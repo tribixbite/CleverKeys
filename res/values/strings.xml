@@ -1456,6 +1456,9 @@
     <string name="layout_manager_custom_desc">Create a custom keyboard layout using XML format</string>
     <string name="layout_manager_create_custom">Create Custom Layout</string>
     <string name="layout_manager_editor_title">Custom Layout Editor</string>
+    <string name="layout_manager_intents_title">Keys that start other apps</string>
+    <string name="layout_manager_intents_message">Pressing these keys starts the following intents. Save only if you trust where this layout came from.</string>
+    <string name="layout_manager_intents_save">Save anyway</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">Import XML</string>
     <string name="layout_manager_export_xml">Export XML</string>
@@ -2270,7 +2273,7 @@
     <string name="short_swipe_intent_app_not_found">App not found for intent</string>
     <string name="short_swipe_intent_permission_denied">Permission denied for intent</string>
     <string name="short_swipe_intent_missing_target">Intent must have either an action or a package name</string>
-    <string name="short_swipe_intent_package_missing">Package not installed: %1$s</string>
+    <string name="short_swipe_intent_own_app">An intent cannot open CleverKeys itself or its internal actions. Assign the matching command instead.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid URI (missing scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Failed to read pinned entry</string>
     <string name="intent_preset_open_browser">Open Browser</string>

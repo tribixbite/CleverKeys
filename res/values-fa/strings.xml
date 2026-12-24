@@ -1087,6 +1087,9 @@
     <string name="layout_manager_custom_desc">ایجاد چیدمان سفارشی صفحه‌کلید با قالب XML</string>
     <string name="layout_manager_create_custom">ایجاد چیدمان سفارشی</string>
     <string name="layout_manager_editor_title">ویرایشگر چیدمان سفارشی</string>
+    <string name="layout_manager_intents_title">کلیدهایی که برنامه‌های دیگر را اجرا می‌کنند</string>
+    <string name="layout_manager_intents_message">فشردن این کلیدها اینتنت‌های زیر را اجرا می‌کند. فقط اگر به منبع این چیدمان اعتماد دارید ذخیره کنید.</string>
+    <string name="layout_manager_intents_save">در هر صورت ذخیره شود</string>
     <string name="layout_manager_xml_label">XML چیدمان</string>
     <string name="layout_manager_import_xml">وارد کردن XML</string>
     <string name="layout_manager_export_xml">برون‌بری XML</string>
@@ -1847,7 +1850,7 @@
     <string name="short_swipe_intent_app_not_found">برنامهٔ مقصد اینتنت یافت نشد</string>
     <string name="short_swipe_intent_permission_denied">اجازهٔ اجرای اینتنت داده نشد</string>
     <string name="short_swipe_intent_missing_target">اینتنت باید یک action یا یک package name داشته باشد</string>
-    <string name="short_swipe_intent_package_missing">بسته نصب نشده است: %1$s</string>
+    <string name="short_swipe_intent_own_app">اینتنت نمی‌تواند خود CleverKeys یا کنش‌های داخلی آن را باز کند. به‌جای آن فرمان مربوط را اختصاص دهید.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI نامعتبر (بدون scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">خواندن مورد سنجاق‌شده ناموفق بود</string>
     <string name="intent_preset_open_browser">باز کردن مرورگر</string>

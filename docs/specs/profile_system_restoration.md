@@ -86,7 +86,7 @@ through kxml2) pin that for every action type.
 | KEY_EVENT | `label:keyevent:66` | the key event |
 | TEMPLATE | `label:template:'…'` | the template key |
 | TIMESTAMP | `label:timestamp:'pattern'` | the timestamp key |
-| INTENT | `label:intent:'{json}'` | a string key `__intent__:{json}`, which `KeyEventHandler` STARTS (custom short swipe's `CustomShortSwipeExecutor.executeIntent`) instead of typing |
+| INTENT | `label:intent:'{json}'` | an intent key (`Kind.Intent`), which `KeyEventHandler` starts through the custom short swipe's `CustomShortSwipeExecutor.executeIntent` |
 
 **Label.** The mapping's own label when a layout can carry it — not blank, no `:` (it ends the
 label), no control or key-font (private-use) character, not starting with `loc ` (the parser's

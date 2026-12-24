@@ -1062,6 +1062,9 @@
     <string name="layout_manager_custom_desc">Utwórz własny układ klawiatury w formacie XML</string>
     <string name="layout_manager_create_custom">Utwórz własny układ</string>
     <string name="layout_manager_editor_title">Edytor własnego układu</string>
+    <string name="layout_manager_intents_title">Klawisze uruchamiające inne aplikacje</string>
+    <string name="layout_manager_intents_message">Naciśnięcie tych klawiszy uruchamia poniższe intencje. Zapisz tylko wtedy, gdy ufasz źródłu tego układu.</string>
+    <string name="layout_manager_intents_save">Zapisz mimo to</string>
     <string name="layout_manager_xml_label">XML układu</string>
     <string name="layout_manager_import_xml">Importuj XML</string>
     <string name="layout_manager_export_xml">Eksportuj XML</string>
@@ -1897,7 +1900,7 @@
     <string name="short_swipe_intent_app_not_found">Nie znaleziono aplikacji dla intencji</string>
     <string name="short_swipe_intent_permission_denied">Odmowa uprawnień dla intencji</string>
     <string name="short_swipe_intent_missing_target">Intencja musi mieć akcję lub nazwę pakietu</string>
-    <string name="short_swipe_intent_package_missing">Pakiet nie jest zainstalowany: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intencja nie może otworzyć samego CleverKeys ani jego akcji wewnętrznych. Przypisz zamiast niej odpowiednie polecenie.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nieprawidłowy URI (brak schematu): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Nie udało się odczytać przypiętego wpisu</string>
     <string name="intent_preset_open_browser">Otwórz przeglądarkę</string>

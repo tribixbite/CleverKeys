@@ -19,16 +19,11 @@ data class IntentDefinition(
 ) {
     companion object {
         /**
-         * Prefix used by KeyValueParser to mark intent JSON in KeyValue strings.
-         * When a layout XML contains `label:intent:'json'` (Export XML of an INTENT short swipe),
-         * parsing produces a string key with this prefix prepended; `KeyEventHandler` starts the
-         * intent when that key is pressed instead of typing it ([layoutIntentJson]).
+         * What marked an intent inside a text key before intents had a key kind of their own
+         * ([tribixbite.cleverkeys.KeyValue.Kind.Intent]). Never saved or exported, and no longer
+         * read: text starting with it is ordinary text, and the tests pin that it is only typed.
          */
         const val INTENT_PREFIX = "__intent__:"
-
-        /** The intent JSON a layout key's string [value] carries, or null when it is ordinary text. */
-        fun layoutIntentJson(value: String): String? =
-            if (value.startsWith(INTENT_PREFIX)) value.substring(INTENT_PREFIX.length) else null
 
         /**
          * Parse an IntentDefinition from JSON with null-safety.
@@ -57,6 +52,28 @@ data class IntentDefinition(
                 null
             }
         }
+
+        /**
+         * [value] as the type the receiving app reads for the extra [key]. Every extra is stored
+         * as text and sent as a string, except the ones Termux's `RunCommandService` reads as a
+         * string array or a boolean (a string there is ignored): its arguments are split at
+         * commas, `\,` being a comma inside an argument, as `am --esa` writes them.
+         */
+        internal fun typedExtra(key: String, value: String): Any = when (key) {
+            TERMUX_ARGUMENTS -> splitArguments(value)
+            TERMUX_BACKGROUND, TERMUX_REPLACE_COMMAS -> value.trim().lowercase().toBooleanStrictOrNull() ?: value
+            else -> value
+        }
+
+        private fun splitArguments(value: String): Array<String> =
+            if (value.isEmpty()) emptyArray()
+            else value.split(UNESCAPED_COMMA).map { it.replace("\\,", ",") }.toTypedArray()
+
+        private val UNESCAPED_COMMA = Regex("""(?<!\\),""")
+        private const val TERMUX_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS"
+        private const val TERMUX_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND"
+        private const val TERMUX_REPLACE_COMMAS =
+            "com.termux.RUN_COMMAND_REPLACE_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS"
 
         /**
          * Common intent presets for quick selection, each with its localized chip label.

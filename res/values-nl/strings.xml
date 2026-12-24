@@ -1048,6 +1048,9 @@
     <string name="layout_manager_custom_desc">Een aangepaste toetsenbordlay-out maken in XML-formaat</string>
     <string name="layout_manager_create_custom">Aangepaste lay-out maken</string>
     <string name="layout_manager_editor_title">Editor voor aangepaste lay-out</string>
+    <string name="layout_manager_intents_title">Toetsen die andere apps starten</string>
+    <string name="layout_manager_intents_message">Als je op deze toetsen drukt, worden de volgende intents gestart. Sla alleen op als je de herkomst van deze lay-out vertrouwt.</string>
+    <string name="layout_manager_intents_save">Toch opslaan</string>
     <string name="layout_manager_xml_label">Lay-out-XML</string>
     <string name="layout_manager_import_xml">XML importeren</string>
     <string name="layout_manager_export_xml">XML exporteren</string>
@@ -1809,7 +1812,7 @@
     <string name="short_swipe_intent_app_not_found">App voor intent niet gevonden</string>
     <string name="short_swipe_intent_permission_denied">Toestemming voor intent geweigerd</string>
     <string name="short_swipe_intent_missing_target">Intent moet een actie of een pakketnaam hebben</string>
-    <string name="short_swipe_intent_package_missing">Pakket niet geïnstalleerd: %1$s</string>
+    <string name="short_swipe_intent_own_app">Een intent kan CleverKeys zelf of de interne acties ervan niet openen. Wijs in plaats daarvan de bijbehorende opdracht toe.</string>
     <string name="short_swipe_intent_uri_no_scheme">Ongeldige URI (schema ontbreekt): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Kon vastgezet item niet lezen</string>
     <string name="intent_preset_open_browser">Browser openen</string>

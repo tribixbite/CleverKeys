@@ -1054,6 +1054,9 @@
     <string name="layout_manager_custom_desc">Egyéni billentyűzetkiosztás létrehozása XML formátumban</string>
     <string name="layout_manager_create_custom">Egyéni kiosztás létrehozása</string>
     <string name="layout_manager_editor_title">Egyéni kiosztásszerkesztő</string>
+    <string name="layout_manager_intents_title">Más alkalmazásokat indító billentyűk</string>
+    <string name="layout_manager_intents_message">E billentyűk lenyomása a következő intenteket indítja el. Csak akkor mentse, ha megbízik a kiosztás forrásában.</string>
+    <string name="layout_manager_intents_save">Mentés mindenképp</string>
     <string name="layout_manager_xml_label">Kiosztás XML</string>
     <string name="layout_manager_import_xml">XML importálása</string>
     <string name="layout_manager_export_xml">XML exportálása</string>
@@ -1815,7 +1818,7 @@
     <string name="short_swipe_intent_app_not_found">Nem található alkalmazás az intenthez</string>
     <string name="short_swipe_intent_permission_denied">Az intenthez nincs engedély</string>
     <string name="short_swipe_intent_missing_target">Az intentnek rendelkeznie kell művelettel vagy csomagnévvel</string>
-    <string name="short_swipe_intent_package_missing">A csomag nincs telepítve: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent nem nyithatja meg magát a CleverKeyst vagy annak belső műveleteit. Rendelje hozzá inkább a megfelelő parancsot.</string>
     <string name="short_swipe_intent_uri_no_scheme">Érvénytelen URI (hiányzó séma): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Nem sikerült beolvasni a rögzített bejegyzést</string>
     <string name="intent_preset_open_browser">Böngésző megnyitása</string>

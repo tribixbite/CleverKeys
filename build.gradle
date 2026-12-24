@@ -319,6 +319,14 @@ android {
       // two would silently disagree. Pinned by
       // ReleasePackagingDriftTest.nativeLibrariesAreDeflatedForASmallerDownload.
       useLegacyPackaging = true
+
+      // REPRODUCIBILITY (2026-12-24): package the libraries byte for byte as the AAR has them.
+      // AGP runs stripReleaseDebugSymbols only where its exact default NDK is installed; elsewhere
+      // it packages them unstripped. The rc.3 comparison (2026-12-20) differed in exactly the two
+      // onnxruntime libraries for that reason. CI and F-Droid have no such NDK, so their APKs do
+      // not change. Pinned by
+      // ReleasePackagingDriftTest.nativeLibrariesSkipNonDeterministicNdkStripping.
+      keepDebugSymbols += "**/*.so"
     }
     resources {
       // REPRODUCIBILITY: Exclude non-deterministic files
@@ -2002,6 +2010,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.customization.ShortSwipeRuntimeKeyCodeTest',
     'tribixbite.cleverkeys.ShortSwipeLabelTextTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyBuiltInLayoutsTest',
+    'tribixbite.cleverkeys.customization.LayoutIntentsTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyEditorTest',
     'tribixbite.cleverkeys.customization.XmlLayoutExporterSlotTest',
     // 2026-10-30: Export XML file → import keeps every action; layout intent keys run.

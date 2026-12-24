@@ -1013,6 +1013,9 @@
     <string name="layout_manager_custom_desc">使用 XML 格式创建自定义键盘布局</string>
     <string name="layout_manager_drag_desc">拖动以重新排序</string>
     <string name="layout_manager_editor_title">自定义布局编辑器</string>
+    <string name="layout_manager_intents_title">会启动其他应用的按键</string>
+    <string name="layout_manager_intents_message">按下这些按键会启动以下 Intent。仅在信任此布局的来源时才保存。</string>
+    <string name="layout_manager_intents_save">仍然保存</string>
     <string name="layout_manager_export_xml">导出 XML</string>
     <string name="layout_manager_import_xml">导入 XML</string>
     <string name="layout_manager_item_index">布局 %1$d</string>
@@ -1768,7 +1771,7 @@
     <string name="short_swipe_intent_app_not_found">找不到 Intent 对应的应用</string>
     <string name="short_swipe_intent_permission_denied">Intent 权限被拒绝</string>
     <string name="short_swipe_intent_missing_target">Intent 必须包含 action 或 package name</string>
-    <string name="short_swipe_intent_package_missing">未安装软件包：%1$s</string>
+    <string name="short_swipe_intent_own_app">Intent 不能打开 CleverKeys 本身或其内部 action。请改为分配相应的命令。</string>
     <string name="short_swipe_intent_uri_no_scheme">URI 无效（缺少 scheme）：%1$s</string>
     <string name="short_swipe_pinned_read_failed">读取已固定条目失败</string>
     <string name="intent_preset_open_browser">打开浏览器</string>

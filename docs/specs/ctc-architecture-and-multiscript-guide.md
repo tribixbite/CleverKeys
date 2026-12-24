@@ -738,7 +738,9 @@ anything compared against a decode):
   on a mark here: Greek accents/diaeresis and Hebrew niqqud are not keys.
 * **ru, bg, mk** — **no NFD** (it decomposes й into и + breve and destroys the alphabet).
   Character folds instead: ru ё→е, ъ→ь; bg ѝ→и; mk ѐ→е, ѝ→и.
-* **el only** — *after* mark stripping, word-final `σ` → `ς`.
+* **el only** — *after* mark stripping, word-final `σ` → `ς`. (Since 2026-12-24 the CKDT readers
+  already deliver `el` words with `ς`, so the suggested and typed word has it too, not only the
+  trie key; a custom word saved with `σ` still needs this step.)
 * **uk** — no folds; words containing ї or ґ are **rejected as untypeable** (4.03 % of the
   vocabulary). Serving them needs the corner-alias path, which is a different input mode.
 

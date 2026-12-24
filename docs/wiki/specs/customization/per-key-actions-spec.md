@@ -61,7 +61,7 @@ Settings UI
        v (if INTENT)
 +----------------------------------+
 | IntentDefinition.parseFromGson() | -- Null-safe JSON deserialization
-| validateIntent()                 | -- URI scheme, package existence
+| validateIntent()                 | -- URI scheme, not this app    
 | context.startActivity/Service/   | -- Dispatch by IntentTargetType
 |   sendBroadcast                  |
 +----------------------------------+
@@ -421,7 +421,7 @@ Before execution, `CustomShortSwipeExecutor.validateIntent()` checks:
 | Check | Rule |
 |-------|------|
 | Action or package | Must have at least one of `action` or `packageName` |
-| Package installed | If `packageName` set, verify via `PackageManager.getPackageInfo()` |
+| Not CleverKeys itself | `packageName` is not this app, `className` and `action` do not start with one of its package names (either build). An intent to itself also reaches components closed to other apps, and a definition may come from somebody else's layout file |
 | URI scheme | If `data` set, `Uri.parse()` result must have a non-blank scheme |
 
 Note: `Uri.parse()` on Android never throws; it silently produces an opaque URI. The scheme check catches malformed URIs like `"not a uri"`.
@@ -439,9 +439,17 @@ when {
 ```
 
 Dispatch by target type:
-- **ACTIVITY**: `context.startActivity(intent)` with `FLAG_ACTIVITY_NEW_TASK`. Pre-checks `resolveActivity()` unless an explicit component is set.
-- **SERVICE**: `context.startService(intent)`.
+- **ACTIVITY**: `context.startActivity(intent)` with `FLAG_ACTIVITY_NEW_TASK`; `ActivityNotFoundException` becomes a message. There is no pre-check: since Android 11 `resolveActivity()` and `getPackageInfo()` report every app outside the manifest's `<queries>` as missing, while `startActivity()` reaches it.
+- **SERVICE**: `context.startService(intent)`; a `null` result (no such service, or not visible to this app) is reported as "app not found".
 - **BROADCAST**: `context.sendBroadcast(intent)`.
+
+Extras are stored as text and sent as strings, except the three `com.termux.RUN_COMMAND_*` ones
+Termux reads as a string array (`ARGUMENTS`, split at commas, `\,` for a literal comma) or a
+boolean (`BACKGROUND`, `REPLACE_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS`): `IntentDefinition.typedExtra`.
+
+TODO(maintainer): the two Termux presets still cannot run. Termux protects `RunCommandService` with
+the permission `com.termux.permission.RUN_COMMAND`, which this app does not declare (nor
+`com.termux` in `<queries>`). Declaring it, and asking for it at run time, is an open decision.
 
 ### Intent Presets (12 built-in)
 
@@ -465,8 +473,9 @@ Dispatch by target type:
 Export XML and modified layout copies write every action type with one serializer,
 `XmlAttributeMapper.layoutValue`, in the `label:action` form the layout parser reads back as the
 same action — e.g. `Open:intent:'{"name":"Open Browser",…}'`, `hell:'hello'`, `{}:template:'…'`.
-`KeyValueParser.parseIntentKeydef()` reads an intent as a string key carrying `__intent__:` + the
-JSON, and the keyboard starts that intent when the key is pressed instead of typing it. Inside the
+`KeyValueParser.parseIntentKeydef()` reads an intent as a key of its own kind (`Kind.Intent`), and
+the keyboard starts that intent when the key is pressed; text is never read as an intent. Saving a
+layout that adds intents lists them and asks first (`LayoutIntents`). Inside the
 quotes a backslash escapes the next character (`\\`, `\'`). Files exported before 2026-10-30
 (a bare `'hello'`, `intent:'…'`) import as before: such a subkey types its quoted source until the
 layout is exported again.

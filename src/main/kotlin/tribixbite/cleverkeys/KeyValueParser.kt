@@ -166,17 +166,11 @@ object KeyValueParser {
      * Syntax: intent:'json_payload'
      * Example: intent:'{"name":"Open Browser","targetType":"ACTIVITY","action":"android.intent.action.VIEW"}'
      *
-     * The JSON is stored as a string key with [IntentDefinition.INTENT_PREFIX] prepended.
-     * This prefix serves as a discriminator for profile importers to recognize intent keys
-     * and route them to CustomShortSwipeExecutor rather than typing them as text.
-     *
-     * @see tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX
+     * The result is a [KeyValue.Kind.Intent] key holding the JSON; [KeyEventHandler] starts it.
      */
     private fun parseIntentKeydef(m: Matcher): KeyValue {
         val json = parseQuotedPayload(m)
-        return KeyValue.makeStringKey(
-            tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX + json, 0
-        )
+        return KeyValue.makeIntentKey("↗", json, 0)
     }
 
     /** Returns [true] if the next token is a comma, [false] if it is the end of the input. Throws an error otherwise. */

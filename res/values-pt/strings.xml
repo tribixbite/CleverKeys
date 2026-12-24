@@ -1050,6 +1050,9 @@
     <string name="layout_manager_custom_desc">Criar um layout de teclado personalizado usando o formato XML</string>
     <string name="layout_manager_create_custom">Criar layout personalizado</string>
     <string name="layout_manager_editor_title">Editor de layout personalizado</string>
+    <string name="layout_manager_intents_title">Teclas que iniciam outros aplicativos</string>
+    <string name="layout_manager_intents_message">Pressionar estas teclas inicia os seguintes intents. Salve somente se você confiar na origem deste layout.</string>
+    <string name="layout_manager_intents_save">Salvar mesmo assim</string>
     <string name="layout_manager_xml_label">XML do layout</string>
     <string name="layout_manager_import_xml">Importar XML</string>
     <string name="layout_manager_export_xml">Exportar XML</string>
@@ -1848,7 +1851,7 @@
     <string name="short_swipe_intent_app_not_found">Aplicativo não encontrado para o intent</string>
     <string name="short_swipe_intent_permission_denied">Permissão negada para o intent</string>
     <string name="short_swipe_intent_missing_target">O intent precisa ter uma ação ou um nome de pacote</string>
-    <string name="short_swipe_intent_package_missing">Pacote não instalado: %1$s</string>
+    <string name="short_swipe_intent_own_app">Um intent não pode abrir o próprio CleverKeys nem suas ações internas. Atribua o comando correspondente.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI inválida (sem esquema): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Falha ao ler o item fixado</string>
     <string name="intent_preset_open_browser">Abrir navegador</string>

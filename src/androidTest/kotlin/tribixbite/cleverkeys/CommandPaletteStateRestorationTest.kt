@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.customization.ActionType
 import tribixbite.cleverkeys.customization.CommandPaletteDialog
+import tribixbite.cleverkeys.customization.CommandRegistry
 import tribixbite.cleverkeys.customization.MappingSelection
 
 /**
@@ -71,6 +73,20 @@ class CommandPaletteStateRestorationTest {
         rule.runOnIdle {
             assertEquals("signature", result?.actionValue)
             assertEquals("SIG", result?.displayLabel)
+        }
+    }
+
+    /** Audit H-30: confirming a command untouched keeps its icon, a blank label meaning the default. */
+    @Test
+    fun aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched() {
+        show()
+        rule.onNode(hasSetTextAction()).performTextInput("copy")
+        rule.onAllNodesWithText(text(CommandRegistry.getByName("copy")!!.nameRes))[0].performClick()
+        rule.onNodeWithText(text(R.string.command_palette_confirm)).performClick()
+        rule.runOnIdle {
+            assertEquals("copy", result?.actionValue)
+            assertEquals(CommandRegistry.getDisplayInfo("copy").displayText, result?.displayLabel)
+            assertEquals(CommandRegistry.getDisplayInfo("copy").useKeyFont, result?.useKeyFont)
         }
     }
 }

@@ -75,4 +75,14 @@ class LateDecodeFilterTest {
         f.reset()
         assertThat(f.isLate("see", 100L)).isFalse()
     }
+
+    /** Undo empties the field, so the same word typed again is the prompt's own answer (audit H-31). */
+    @Test
+    fun afterTheFieldIsClearedTheNextRecordIsNotStripped() {
+        val f = LateDecodeFilter()
+        f.pressTimedOut(0L)
+        assertThat(f.isLate("see", 500L)).isTrue()
+        f.fieldCleared()
+        assertThat(f.stripLateCommit("see ")).isEqualTo("see ")
+    }
 }

@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipFile
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /**
  * Pure-JVM reader for the CleverKeys V2 `CKDT` binary dictionary format, producing a
@@ -135,9 +136,11 @@ object CkdtDictionaryReader {
         val ver = buffer.int
         require(ver == EXPECTED_VERSION_V2) { "unsupported CKDT version $ver (expected $EXPECTED_VERSION_V2)" }
 
-        // Language field (4 bytes, NUL-padded); read but the caller-supplied code wins.
+        // Language field (4 bytes, NUL-padded). For [read] the caller-supplied code wins; here it
+        // says whose spelling the words have.
         val langBytes = ByteArray(4)
         buffer.get(langBytes)
+        val fileLanguage = String(langBytes, Charsets.UTF_8).trim('\u0000')
 
         val wordCount = buffer.int
         require(wordCount in 0..MAX_WORD_COUNT) { "Unsupported wordCount $wordCount (limit $MAX_WORD_COUNT)" }
@@ -155,7 +158,7 @@ object CkdtDictionaryReader {
             val len = buffer.short.toInt() and 0xFFFF
             val wb = ByteArray(len)
             buffer.get(wb)
-            words[i] = String(wb, Charsets.UTF_8)
+            words[i] = CtcGreekOrthography.repairFor(fileLanguage, String(wb, Charsets.UTF_8))
             ranks[i] = buffer.get().toInt() and 0xFF
         }
 
@@ -166,10 +169,13 @@ object CkdtDictionaryReader {
             checkInterrupted()
             ranks[it]
         }  // sortedBy is stable
-        return List(wordCount) {
+        val entries = List(wordCount) {
             checkInterrupted()
             Entry(words[order[it]]!!, ranks[order[it]])
         }
+        // A Greek list with both spellings of a word now holds it twice: keep the more common one,
+        // which comes first.
+        return if (CtcGreekOrthography.appliesTo(fileLanguage)) entries.distinctBy { it.word } else entries
     }
 
     /** Keep retired swipe workers from finishing a large parse or rank sort. */

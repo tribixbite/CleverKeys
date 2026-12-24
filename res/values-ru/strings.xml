@@ -1058,6 +1058,9 @@
     <string name="layout_manager_custom_desc">Создать пользовательскую раскладку клавиатуры в формате XML</string>
     <string name="layout_manager_create_custom">Создать пользовательскую раскладку</string>
     <string name="layout_manager_editor_title">Редактор пользовательских раскладок</string>
+    <string name="layout_manager_intents_title">Клавиши, запускающие другие приложения</string>
+    <string name="layout_manager_intents_message">Нажатие этих клавиш запускает перечисленные ниже Intent. Сохраняйте, только если доверяете источнику этой раскладки.</string>
+    <string name="layout_manager_intents_save">Всё равно сохранить</string>
     <string name="layout_manager_xml_label">XML раскладки</string>
     <string name="layout_manager_import_xml">Импорт XML</string>
     <string name="layout_manager_export_xml">Экспорт XML</string>
@@ -1892,7 +1895,7 @@
     <string name="short_swipe_intent_app_not_found">Приложение для Intent не найдено</string>
     <string name="short_swipe_intent_permission_denied">Нет разрешения для Intent</string>
     <string name="short_swipe_intent_missing_target">Intent должен содержать действие (action) или имя пакета</string>
-    <string name="short_swipe_intent_package_missing">Пакет не установлен: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent не может открывать сам CleverKeys и его внутренние действия. Назначьте вместо него соответствующую команду.</string>
     <string name="short_swipe_intent_uri_no_scheme">Недопустимый URI (нет схемы): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Не удалось прочитать закреплённую запись</string>
     <string name="intent_preset_open_browser">Открыть браузер</string>

@@ -33,6 +33,7 @@ import tribixbite.cleverkeys.prefs.LayoutsPreference
 import tribixbite.cleverkeys.prefs.ListGroupPreference
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import tribixbite.cleverkeys.customization.LayoutIntents
 import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
 import tribixbite.cleverkeys.customization.XmlLayoutExporter
 
@@ -1228,6 +1229,9 @@ fun CustomLayoutEditorDialog(
         }
     }
 
+    // Set by Save when the layout has keys that start other apps and that were not in it before.
+    var confirmIntents by rememberSaveable { mutableStateOf(false) }
+
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -1336,7 +1340,10 @@ fun CustomLayoutEditorDialog(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
-                            onClick = { onSave(xmlText) },
+                            onClick = {
+                                if (LayoutIntents.added(initialXml, xmlText).isEmpty()) onSave(xmlText)
+                                else confirmIntents = true
+                            },
                             enabled = validationError == null && xmlText.isNotBlank()
                         ) {
                             Text(stringResource(R.string.common_save))
@@ -1345,6 +1352,33 @@ fun CustomLayoutEditorDialog(
                 }
             }
         }
+    }
+
+    // After the editor's own Dialog: dialog windows stack in the order they are first composed.
+    if (confirmIntents) {
+        AlertDialog(
+            onDismissRequest = { confirmIntents = false },
+            title = { Text(stringResource(R.string.layout_manager_intents_title)) },
+            text = {
+                val intents = remember(initialXml, xmlText) { LayoutIntents.added(initialXml, xmlText) }
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.layout_manager_intents_message))
+                    for (json in intents) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(LayoutIntents.describe(json), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmIntents = false
+                    onSave(xmlText)
+                }) { Text(stringResource(R.string.layout_manager_intents_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmIntents = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
     }
 }
 

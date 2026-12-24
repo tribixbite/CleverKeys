@@ -36,6 +36,7 @@ import kotlin.math.ln1p
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /**
  * Word prediction engine that matches swipe patterns to dictionary words
@@ -1091,7 +1092,9 @@ class WordPredictor : Predictor {
         // v1.1.92: Use language-specific disabled words key
         val language = dictionaryLanguage
         val disabledWordsKey = LanguagePreferenceKeys.disabledWordsKey(language)
-        val disabledSet = prefs.getStringSet(disabledWordsKey, emptySet()) ?: emptySet()
+        val disabledSet = CtcGreekOrthography.withRepairedSpellings(
+            language, prefs.getStringSet(disabledWordsKey, emptySet()) ?: emptySet(),
+        )
         // Create a new HashSet to avoid modifying the original. D2: with Swiss spelling the list
         // holds `strasse` for the `straße` Dictionary Manager disables ([SwissSpelling.foldDisabled]).
         disabledWords = SwissSpelling.foldDisabled(swissSpellingFor(ctx, language), disabledSet).toMutableSet()
@@ -2803,7 +2806,10 @@ class WordPredictor : Predictor {
                 // D2: a German secondary list respelled the Swiss way is disabled the same way.
                 SwissSpelling.foldDisabled(
                     swissSpellingFor(ctx, language),
-                    prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey(language), emptySet()) ?: emptySet(),
+                    CtcGreekOrthography.withRepairedSpellings(
+                        language,
+                        prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey(language), emptySet()) ?: emptySet(),
+                    ),
                 ),
                 prefs.getString(LanguagePreferenceKeys.customWordsKey(language), "{}") ?: "{}",
             )

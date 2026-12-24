@@ -23,7 +23,7 @@ class LateDecodeFilter(private val lateLimitMs: Long = DEFAULT_LATE_LIMIT_MS) {
     var lateCommit: String? = null
         private set
 
-    /** A word press was recorded at [atUptimeMs] without its decode (the word timeout fired). */
+    /** A word press was recorded (its timeout fired) or undone at [atUptimeMs] without its decode. */
     fun pressTimedOut(atUptimeMs: Long) {
         owed.addLast(atUptimeMs)
     }
@@ -51,6 +51,11 @@ class LateDecodeFilter(private val lateLimitMs: Long = DEFAULT_LATE_LIMIT_MS) {
         if (late.isEmpty()) return committed
         val text = committed.trimStart()
         return if (text.startsWith(late)) text.substring(late.length).trimStart() else committed
+    }
+
+    /** The field was emptied outside a record (undo): no late text is left in it to strip. */
+    fun fieldCleared() {
+        lateCommit = null
     }
 
     /** A new session: nothing owed. */

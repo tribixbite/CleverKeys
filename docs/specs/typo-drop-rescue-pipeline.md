@@ -370,7 +370,8 @@ fallback (non-EN assets ship bin-only).
 - wordfreq casefolds Greek final sigma ς→σ: the whole el stream AND the
   shipped el pack are σ-final; the AOSP el oracle is remapped word-final ς→σ
   (`load_aosp`) — without it 4,670 shipped words were mis-dropped as
-  band2-no-oracle. σ-final display forms remain a documented status-quo caveat.
+  band2-no-oracle. The files keep the σ-final forms; since 2026-12-24 the app writes them with ς
+  when it reads an `el` dictionary (`CtcGreekOrthography.repairFor`).
 - fr/it `contractions_<lang>.json` are ~26k/22k elision-expansion tables, not
   functional-key sets → demoted to positive-evidence-only
   (`FUNC_FORCEKEEP_MAX = 1000`); en/nl/de small maps still force-keep.

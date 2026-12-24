@@ -194,4 +194,33 @@ class CkdtReaderTest {
         assertThat(dict.word(1)).isEqualTo("zed")
         assertThat(dict.word(2)).isEqualTo("alpha")
     }
+
+    /** Audit H-16: the published Greek pack stores a word-final sigma as `σ`; `ς` is its own key. */
+    @Test
+    fun aGreekDictionaryReadsWithFinalSigmaAndOneEntryPerWord() {
+        val bytes = tribixbite.cleverkeys.DictionaryTestFiles.v2(
+            "el", listOf("λόγοσ" to 90, "κόσμοσ" to 10, "λόγος" to 3, "θάλασσα" to 5),
+        )
+
+        val entries = CkdtDictionaryReader.readEntries(bytes)
+
+        assertThat(entries).containsExactly(
+            CkdtDictionaryReader.Entry("λόγος", 3),
+            CkdtDictionaryReader.Entry("θάλασσα", 5),
+            CkdtDictionaryReader.Entry("κόσμος", 10),
+        ).inOrder()
+    }
+
+    @Test
+    fun thePublishedGreekPackHoldsNoWordEndingInMedialSigma() {
+        val dictionary = java.util.zip.ZipFile("scripts/dictionaries/langpack-el.zip").use { zip ->
+            zip.getInputStream(zip.getEntry("dictionary.bin")).readBytes()
+        }
+
+        val words = CkdtDictionaryReader.readEntries(dictionary).map { it.word }
+
+        assertThat(words.count { it.endsWith('σ') }).isEqualTo(0)
+        assertThat(words.count { it.endsWith('ς') }).isGreaterThan(9_000)
+        assertThat(words.toSet()).hasSize(words.size)
+    }
 }

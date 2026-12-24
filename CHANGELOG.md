@@ -30,7 +30,8 @@ editor that used to be listed here already ship in 2.0.)
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
 > (2026-10-31). The work on `develop` after RC1, up to `bdddb65c9` (2026-12-14), is folded in as
 > well: 2.0.0 ships from that code (maintainer decision 2026-12-14), through a second release
-> candidate.
+> candidate. So are the fixes made on `main` after it: up to v2.0.0-rc.3 (`0c542bcc7`, 2026-12-20)
+> and since.
 
 > Note: this file has gaps — v1.2.1, v1.2.2, v1.2.5 and v1.2.6 were tagged and shipped
 > but never given entries here. They are not backfilled by this release.
@@ -716,6 +717,26 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- Clipboard history records again on phones that report another keyboard as the selected one
+  (seen on a POCO with HyperOS 3): History stayed empty, CleverKeys kept asking to be set as the
+  default, and the Quick Settings tile and the setup card showed it as not selected (#211).
+- Private clipboard entries stay private while you edit them: Share in the text toolbar asks first,
+  the toolbar no longer offers other apps' actions (Call, Open, Translate, text-processing apps)
+  for the selected text, and the selection cannot be dragged out of the field (#156).
+- The keyboard no longer blinks to a narrower size on every typed letter in landscape apps that
+  restart input all the time (seen in Minecraft on a phone with a camera cutout).
+- After "No word found for that swipe", typing brings predictions back at once; they were missing
+  for about two seconds.
+- Holding a key to repeat it survives a small roll of the finger; the repeat stopped for good.
+  Sliding the finger away on purpose still ends it.
+- A touch in the thin strip between the suggestion bar and the top row counts for the top row; it
+  was ignored, together with the swipe it started.
+- TalkBack says what a long press on the version card in Settings does (copy version info).
+- Swipe Debug sessions: a word that is decoded late no longer counts for the next prompt, a very
+  long press no longer makes the recording grow without limit, and a session without prompts ends
+  at once.
+- The app's translations were read again by AI reviewers and corrected in all 21 languages. They
+  are still not reviewed by native speakers; see [TRANSLATING.md](TRANSLATING.md).
 - A long press on an image, video or file in the clipboard pane copies the file itself; it
   copied its file name as text. A private entry still asks first.
 - Deleting one clipboard entry deletes only that entry. Deleting a text entry that held an image's

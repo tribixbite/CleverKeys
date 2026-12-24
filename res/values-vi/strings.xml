@@ -1043,6 +1043,9 @@
     <string name="layout_manager_custom_desc">Tạo bố cục bàn phím tùy chỉnh bằng định dạng XML</string>
     <string name="layout_manager_drag_desc">Kéo để sắp xếp lại</string>
     <string name="layout_manager_editor_title">Trình soạn bố cục tùy chỉnh</string>
+    <string name="layout_manager_intents_title">Phím khởi chạy ứng dụng khác</string>
+    <string name="layout_manager_intents_message">Nhấn các phím này sẽ khởi chạy những intent sau. Chỉ lưu nếu bạn tin tưởng nguồn của bố cục này.</string>
+    <string name="layout_manager_intents_save">Vẫn lưu</string>
     <string name="layout_manager_export_xml">Xuất XML</string>
     <string name="layout_manager_import_xml">Nhập XML</string>
     <string name="layout_manager_item_index">Bố cục %1$d</string>
@@ -1798,7 +1801,7 @@
     <string name="short_swipe_intent_app_not_found">Không tìm thấy ứng dụng cho intent</string>
     <string name="short_swipe_intent_permission_denied">Intent bị từ chối quyền</string>
     <string name="short_swipe_intent_missing_target">Intent phải có action hoặc package name</string>
-    <string name="short_swipe_intent_package_missing">Chưa cài gói: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent không thể mở chính CleverKeys hoặc các action nội bộ của nó. Hãy gán lệnh tương ứng thay thế.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI không hợp lệ (thiếu scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Không đọc được mục đã ghim</string>
     <string name="intent_preset_open_browser">Mở trình duyệt</string>
