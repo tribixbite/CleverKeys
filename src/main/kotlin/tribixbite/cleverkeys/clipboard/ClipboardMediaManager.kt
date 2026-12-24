@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * Manages clipboard media file storage, thumbnail generation, and cleanup.
@@ -71,15 +72,15 @@ class ClipboardMediaManager(private val context: Context) {
             Log.w(TAG, "saveMedia: device locked, credential-protected storage unavailable")
             return null
         }
-        // The partial copy, until it is moved into its partition. Deleted on any failure: it sits
-        // at the clipboard_media root, where the orphan sweep never looks, so a leak is permanent.
+        // The partial copy, until it is moved into its partition. Deleted on any failure; one a
+        // killed process leaves at the clipboard_media root goes in a later [cleanupOrphans].
         var pendingTemp: File? = null
         return try {
             val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "media"
             val ext = extensionForMime(mimeType)
 
             // Stream URI content to a temporary file, enforcing size limit
-            val tempFile = File.createTempFile("clip_", ".$ext", mediaBaseDir).also { pendingTemp = it }
+            val tempFile = File.createTempFile(TEMP_PREFIX, ".$ext", mediaBaseDir).also { pendingTemp = it }
             var totalBytes = 0L
 
             val inputStream = context.contentResolver.openInputStream(uri)
@@ -116,7 +117,9 @@ class ClipboardMediaManager(private val context: Context) {
 
             // Move to partitioned storage: clipboard_media/{partition}/{hash}.{ext}
             val partition = (contentHash.hashCode().toLong().and(0xFFFFFFFFL) % 1000).toInt()
-            val partitionDir = File(mediaBaseDir, "%03d".format(partition))
+            // ASCII digits in every locale: Persian and Arabic format %d with their own.
+            val partitionName = String.format(Locale.ROOT, "%03d", partition)
+            val partitionDir = File(mediaBaseDir, partitionName)
             partitionDir.mkdirs()
             val destFile = File(partitionDir, "$contentHash.$ext")
 
@@ -124,10 +127,10 @@ class ClipboardMediaManager(private val context: Context) {
                 // Duplicate file — reuse existing, delete temp
                 tempFile.delete()
             } else {
-                tempFile.renameTo(destFile)
+                moveInto(tempFile, destFile)
             }
 
-            val mediaPath = "$MEDIA_DIR/%03d/$contentHash.$ext".format(partition)
+            val mediaPath = "$MEDIA_DIR/$partitionName/$contentHash.$ext"
 
             // Generate thumbnail (MIME-aware, ≤10KB target)
             val thumbnailBlob = generateThumbnail(destFile.absolutePath, mimeType)
@@ -298,7 +301,7 @@ class ClipboardMediaManager(private val context: Context) {
     }
 
     /**
-     * Delete orphan media files not referenced by any DB table.
+     * Delete orphan media files not referenced by any DB table, and stale partial copies.
      * Call on service startup and after import to reconcile file system with DB.
      */
     fun cleanupOrphans(referencedPaths: Set<String>) {
@@ -306,7 +309,13 @@ class ClipboardMediaManager(private val context: Context) {
         try {
             var deleted = 0
             mediaBaseDir.listFiles()?.forEach { partitionDir ->
-                if (!partitionDir.isDirectory) return@forEach
+                if (!partitionDir.isDirectory) {
+                    // A partial copy of a process that was killed. A recent one may still be
+                    // being written: the sweep runs at startup beside captures, and after an import.
+                    val stale = partitionDir.lastModified() < System.currentTimeMillis() - TEMP_FILE_MAX_AGE_MS
+                    if (partitionDir.name.startsWith(TEMP_PREFIX) && stale && partitionDir.delete()) deleted++
+                    return@forEach
+                }
                 partitionDir.listFiles()?.forEach { file ->
                     val relativePath = "$MEDIA_DIR/${partitionDir.name}/${file.name}"
                     if (relativePath !in referencedPaths) {
@@ -423,29 +432,22 @@ class ClipboardMediaManager(private val context: Context) {
     private fun decodePdfThumbnail(path: String, maxDim: Int): Bitmap? {
         return try {
             val file = File(path)
-            val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            val renderer = PdfRenderer(pfd)
-
-            if (renderer.pageCount == 0) {
-                renderer.close()
-                pfd.close()
-                return null
+            // Each closed however the block ends: a page that does not open or render used to leak
+            // the renderer and the descriptor.
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    if (renderer.pageCount == 0) return null
+                    renderer.openPage(0).use { page ->
+                        // Render directly to target size (not full-page then scale)
+                        val scale = maxDim.toFloat() / maxOf(page.width, page.height, 1)
+                        val width = (page.width * scale).toInt().coerceAtLeast(1)
+                        val height = (page.height * scale).toInt().coerceAtLeast(1)
+                        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
             }
-
-            val page = renderer.openPage(0)
-
-            // Render directly to target size (not full-page then scale)
-            val scale = maxDim.toFloat() / maxOf(page.width, page.height)
-            val width = (page.width * scale).toInt().coerceAtLeast(1)
-            val height = (page.height * scale).toInt().coerceAtLeast(1)
-
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-
-            page.close()
-            renderer.close()
-            pfd.close()
-            bitmap
         } catch (e: SecurityException) {
             // Password-protected PDF — fall back to MIME icon
             Log.w(TAG, "PDF is password-protected, skipping thumbnail")
@@ -469,6 +471,7 @@ class ClipboardMediaManager(private val context: Context) {
             // Scan for application extension with NETSCAPE2.0 (animation loop marker)
             val buf = ByteArray(4096)
             val bytesRead = input.read(buf)
+            if (bytesRead <= 0) return false  // a file cut off after its signature
             val content = String(buf, 0, bytesRead, Charsets.ISO_8859_1)
             return content.contains("NETSCAPE2.0") || content.contains("ANIMEXTS1.0")
         }
@@ -512,6 +515,21 @@ class ClipboardMediaManager(private val context: Context) {
         }
     }
 
+    /**
+     * Move [temp] to [dest], copying when the rename is refused. Throws when neither works, with
+     * no partial [dest] left: a row must never name a file that is not there (v2.0 audit M-38).
+     */
+    private fun moveInto(temp: File, dest: File) {
+        if (temp.renameTo(dest)) return
+        try {
+            temp.copyTo(dest, overwrite = true)
+        } catch (e: Exception) {
+            dest.delete()
+            throw e
+        }
+        temp.delete()
+    }
+
     /** Compute SHA-256 hash of a file, return as hex string */
     private fun hashFile(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -522,7 +540,7 @@ class ClipboardMediaManager(private val context: Context) {
                 digest.update(buffer, 0, bytesRead)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
     }
 
     /** Calculate power-of-2 inSampleSize for BitmapFactory subsampling */
@@ -589,8 +607,12 @@ class ClipboardMediaManager(private val context: Context) {
             else -> {
                 // Extract subtype: "image/heic" → "heic", "application/json" → "json"
                 val subtype = mimeType.substringAfter('/', "bin")
-                // Strip parameters: "text/plain;charset=utf-8" → "plain"
-                subtype.substringBefore(';').substringBefore('+').take(8)
+                // Strip parameters: "text/plain;charset=utf-8" → "plain". The type comes from the
+                // app that owns the clip and ends up in a file name, so only plain characters pass.
+                subtype.substringBefore(';').substringBefore('+').lowercase(Locale.ROOT)
+                    .filter { it in 'a'..'z' || it in '0'..'9' || it == '.' }
+                    .trimStart('.').take(8).trimEnd('.')
+                    .ifEmpty { "bin" }
             }
         }
     }
@@ -598,6 +620,12 @@ class ClipboardMediaManager(private val context: Context) {
     companion object {
         private const val TAG = "ClipboardMedia"
         const val MEDIA_DIR = "clipboard_media"
+
+        /** Name prefix of a copy in progress, at the [MEDIA_DIR] root. */
+        private const val TEMP_PREFIX = "clip_"
+
+        /** Older than this, a copy in progress is one its process never finished. */
+        private const val TEMP_FILE_MAX_AGE_MS = 60 * 60 * 1000L
 
         // Thumbnail constraints
         const val THUMBNAIL_SIZE = 80        // px — matches GIF thumbnails
