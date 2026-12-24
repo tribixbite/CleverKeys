@@ -439,4 +439,26 @@ class CtcModuleTest {
             .that(runCatching { CtcLexiconTrie(CharArray(0)) }.exceptionOrNull())
             .isInstanceOf(IllegalArgumentException::class.java)
     }
+
+    /**
+     * M-19: a wall clock that jumps during a swipe made the 60 Hz path as long as the jump
+     * (an hour: 216,001 points; a day: an allocation that fails). Real strokes are unaffected.
+     */
+    @Test
+    fun featurizer_resampleTo60Hz_capsHugeOrInfiniteTimeSpan() {
+        val x = doubleArrayOf(0.1, 0.5, 0.9)
+        val y = doubleArrayOf(0.2, 0.4, 0.6)
+        val (hx, hy) = CtcFeaturizer.resampleTo60Hz(x, y, doubleArrayOf(0.0, 50.0, 3_600_000.0))
+        assertThat(hx.size).isEqualTo(4096)
+        assertThat(hy.size).isEqualTo(4096)
+        assertThat(hx.first()).isWithin(1e-9).of(0.1)
+        assertThat(hx.last()).isWithin(1e-9).of(0.9)
+
+        val (ix, iy) = CtcFeaturizer.resampleTo60Hz(x, y, doubleArrayOf(0.0, 50.0, Double.POSITIVE_INFINITY))
+        assertThat(ix.toList()).containsExactly(0.1, 0.9).inOrder()
+        assertThat(iy.toList()).containsExactly(0.2, 0.6).inOrder()
+
+        // 60 s, longer than any stroke: the sample count is the 60 Hz one, as before.
+        assertThat(CtcFeaturizer.resampleTo60Hz(x, y, doubleArrayOf(0.0, 50.0, 60_000.0)).first.size).isEqualTo(3601)
+    }
 }

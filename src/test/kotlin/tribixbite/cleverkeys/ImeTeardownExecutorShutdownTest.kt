@@ -217,4 +217,21 @@ class ImeTeardownExecutorShutdownTest {
         field!!.isAccessible = true
         field.set(this, value)
     }
+
+    /** L-13: a result posted before the shutdown ran into a closed adapter afterwards. */
+    @Test
+    fun ctcAndGeometricAdapterShutdownClearMainHandlerCallbacks() {
+        val geometricHandler = mockk<Handler>(relaxed = true)
+        objenesis.newInstance(GeometricEngineAdapter::class.java).apply {
+            setField("tasks", PredictionTaskRunner())
+            setField("mainHandler", geometricHandler)
+        }.shutdown()
+        verify(exactly = 1) { geometricHandler.removeCallbacksAndMessages(null) }
+
+        val ctcHandler = mockk<Handler>(relaxed = true)
+        tribixbite.cleverkeys.swipe.CtcAdapterHarness(mockk(relaxed = true)).adapter().apply {
+            setField("mainHandler", ctcHandler)
+        }.shutdown()
+        verify(exactly = 1) { ctcHandler.removeCallbacksAndMessages(null) }
+    }
 }

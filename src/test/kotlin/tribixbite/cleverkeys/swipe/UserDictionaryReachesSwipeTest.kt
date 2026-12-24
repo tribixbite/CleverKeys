@@ -297,6 +297,34 @@ class UserDictionaryReachesSwipeTest {
         }
     }
 
+    /**
+     * L-13: requests come from the main thread and from dictionary workers. Two that interleave
+     * cancel and post left two rebuilds queued.
+     */
+    @Test
+    fun concurrentRequestRewarmCallsSerializeCancelAndPost() {
+        val between = java.util.concurrent.atomic.AtomicReference<Thread?>()
+        val interleaved = java.util.concurrent.atomic.AtomicInteger()
+        val savedPoster = SwipeRewarmScheduler.poster
+        try {
+            SwipeRewarmScheduler.poster = object : SwipeRewarmScheduler.DelayedPoster {
+                override fun cancelPending() {
+                    if (between.getAndSet(Thread.currentThread()) != null) interleaved.incrementAndGet()
+                    Thread.sleep(1)
+                }
+
+                override fun postDelayed(delayMs: Long, action: Runnable) {
+                    if (between.getAndSet(null) !== Thread.currentThread()) interleaved.incrementAndGet()
+                }
+            }
+            val threads = List(6) { kotlin.concurrent.thread { repeat(20) { SwipeRewarmScheduler.requestRewarm() } } }
+            threads.forEach { it.join() }
+        } finally {
+            SwipeRewarmScheduler.poster = savedPoster
+        }
+        assertWithMessage("a cancel and its post belong together").that(interleaved.get()).isEqualTo(0)
+    }
+
     /** Looper-free [SwipeRewarmScheduler.DelayedPoster]: latest posted action wins. */
     private class RecordingPoster : SwipeRewarmScheduler.DelayedPoster {
         var cancels = 0

@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys.ml
 
 import android.inputmethodservice.InputMethodService
+import android.text.InputType
 import android.util.Log
 import android.view.inputmethod.EditorInfo
 import com.google.common.truth.Truth.assertThat
@@ -78,9 +79,11 @@ class PlaygroundRecordingScopeTest {
      * own package is always [ownPackage] — exactly the production shape, where
      * SuggestionHandler passes the CleverKeysService itself as the context.
      */
-    private fun imeContext(editorPackage: String?): InputMethodService {
+    private fun imeContext(editorPackage: String?, inputType: Int = InputType.TYPE_CLASS_TEXT, imeOptions: Int = 0): InputMethodService {
         val info = ObjenesisStd().newInstance(EditorInfo::class.java)
         info.packageName = editorPackage
+        info.inputType = inputType
+        info.imeOptions = imeOptions
         val ims = mockk<InputMethodService>(relaxed = true)
         every { ims.packageName } returns ownPackage
         every { ims.currentInputEditorInfo } returns info
@@ -140,6 +143,20 @@ class PlaygroundRecordingScopeTest {
         assertThat(row.captured.targetWord).isEqualTo("hello")
         assertThat(row.captured.collectionSource)
             .isEqualTo(PlaygroundTraceRecorder.SOURCE_PLAYGROUND)
+    }
+
+    /** M-16: this app's own password and no-learning fields are not the playground's test field. */
+    @Test
+    fun ownPasswordAndIncognitoFieldsAreNeverRecordedOrBroadcast() {
+        val password = imeContext(ownPackage, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val incognito = imeContext(ownPackage, imeOptions = 0x1000000 /* IME_FLAG_NO_PERSONALIZED_LEARNING */)
+        for (context in listOf(password, incognito)) {
+            PlaygroundTraceRecorder.recordAndBroadcast(
+                context, capturedSwipe(), "secret", engineWordCount = 3, storedGlobally = false
+            )
+            verify(exactly = 0) { context.sendBroadcast(any()) }
+        }
+        verify(exactly = 0) { store.storeSwipeData(any()) }
     }
 
     @Test

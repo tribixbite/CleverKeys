@@ -148,4 +148,35 @@ class SwipeMLRelabelStoreTest {
         field.isAccessible = true
         field.set(this, value)
     }
+
+    // ------------------------------------------------------------------ deletes wait their turn
+
+    /**
+     * L-11: rows are written on the store's worker. A delete on the caller's thread overtook a
+     * write already queued, and the trace the user had just erased was back a moment later.
+     */
+    @Test
+    fun clearAllDataAndDeleteBySourceWaitForQueuedStoreWrites() {
+        val order = java.util.Collections.synchronizedList(ArrayList<String>())
+        val db = mockk<SQLiteDatabase>(relaxed = true)
+        every { db.delete(any(), any(), any()) } answers { order += "delete"; 3 }
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val store = io.mockk.spyk(objenesis.newInstance(SwipeMLDataStore::class.java))
+        store.javaClass.let { SwipeMLDataStore::class.java }.getDeclaredField("_executor").apply { isAccessible = true }.set(store, worker)
+        SwipeMLDataStore::class.java.getDeclaredField("_context").apply { isAccessible = true }.set(store, mockk<Context>(relaxed = true))
+        every { store.writableDatabase } returns db
+        every { Log.w(any(), any<String>()) } returns 0
+        try {
+            worker.execute { Thread.sleep(150); order += "write" }
+            assertThat(store.deleteBySource("playground")).isEqualTo(3)
+            assertThat(order).containsExactly("write", "delete").inOrder()
+
+            order.clear()
+            worker.execute { Thread.sleep(150); order += "write" }
+            store.clearAllData()
+            assertThat(order).containsExactly("write", "delete").inOrder()
+        } finally {
+            worker.shutdownNow()
+        }
+    }
 }

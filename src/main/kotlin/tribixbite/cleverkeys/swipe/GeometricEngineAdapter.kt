@@ -408,6 +408,11 @@ class GeometricEngineAdapter(
      * Runs in the runner's BACKGROUND slot (audit M-2): a prewarm supersedes an older prewarm
      * but never cancels an in-flight [decodeAsync]. A decode may cancel THIS work — that is
      * intended (the user's swipe owns the thread; the decode then builds what it needs).
+     *
+     * [supersedeSameKey] false (a keyboard show): a warm-up of the same layout, geometry and
+     * language still in flight is kept and this call does nothing (audit M-20, as CTC since
+     * 2026-12-11). True (the lexicon or a setting changed): it is replaced, because the running
+     * one may be building the previous lexicon.
      */
     fun warmUpAsync(
         keyboard: KeyboardData,
@@ -415,13 +420,14 @@ class GeometricEngineAdapter(
         frameWidthPx: Float,
         frameHeightPx: Float,
         language: String,
+        supersedeSameKey: Boolean = true,
     ) {
         if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
-        tasks.submitBackground {
+        val warmUp = Runnable {
             try {
                 val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
-                    ?: return@submitBackground
-                val memo = dictionaryFor(language) ?: return@submitBackground
+                    ?: return@Runnable
+                val memo = dictionaryFor(language) ?: return@Runnable
                 val warm = engineFor().warmUp(mapped.geometry, memo.dictionary)
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                     Log.d(
@@ -437,11 +443,32 @@ class GeometricEngineAdapter(
                 Log.e(TAG, "Geometric warmUp failed", e)
             }
         }
+        val key = WarmUpKey(language, System.identityHashCode(keyboard), params, frameWidthPx, frameHeightPx)
+        if (supersedeSameKey) {
+            tasks.submitBackground(warmUp)
+        } else if (!tasks.submitBackgroundUnlessRunning(key, warmUp) && BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(TAG, "warmUp($language): already in flight, kept")
+        }
     }
+
+    /**
+     * What a [warmUpAsync] builds, for [PredictionTaskRunner.submitBackgroundUnlessRunning]. The
+     * templates follow the key positions, so another layout or size is another build.
+     */
+    private data class WarmUpKey(
+        val language: String,
+        val keyboardIdentity: Int,
+        val params: KeyboardGeometry.Params,
+        val frameWidthPx: Float,
+        val frameHeightPx: Float,
+    )
 
     /** Cancels in-flight work and shuts the background thread down (IME teardown). */
     fun shutdown() {
         tasks.shutdown()
+        // A result posted before this would run its callback on a closed coordinator (L-13). Only
+        // this adapter posts to the handler.
+        mainHandler.removeCallbacksAndMessages(null)
     }
 
     // ═══════════════════════════ Geometry conversion ═══════════════════════════

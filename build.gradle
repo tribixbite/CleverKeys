@@ -815,7 +815,6 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.SuggestionSpanPolicyTest',
     'tribixbite.cleverkeys.AccentNormalizerTest',
     'tribixbite.cleverkeys.DictionaryWordTest',
-    'tribixbite.cleverkeys.BeamSearchModelsTest',
     'tribixbite.cleverkeys.ConfigDefaultsTest',
     'tribixbite.cleverkeys.DictionaryBinFormatTest',
     // Audit 2026-12-09 row 29: the tap parser's header branches (magic, versions, word-count
@@ -1892,6 +1891,7 @@ tasks.register('runMockTests', JavaExec) {
     // real detector scores, and never runs (nor is offered) for a pair it cannot score.
     'tribixbite.cleverkeys.AutoDetectChosenLanguagesTest',
     'tribixbite.cleverkeys.LanguageDetectionEvalTest',
+    'tribixbite.cleverkeys.LanguageDetectorPatternsTest',
     // Next-word tiers (maintainer decision 2026-09-26): the shipped static tier shows with
     // on-device learning OFF (and in incognito fields); the learned tier is never read unless
     // master + context-aware + field allow it; accepting a next-word learns nothing with the

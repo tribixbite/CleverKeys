@@ -53,6 +53,19 @@ class TypedElisionTest {
         assertWithMessage("en+it: l'universita").that(enIt.autoCorrect("l'universita", tuning)).isEqualTo("l'università")
     }
 
+    /**
+     * M-13: with French as the primary language only the table's own forms were restored; the
+     * same word through the secondary language already was.
+     */
+    @Test
+    fun primaryAndSecondaryFrenchRestoreArbitraryVowelElisions() {
+        for ((p, label) in listOf(enFr to "en+fr", frOnly to "fr")) {
+            for ((typed, word) in listOf("j'etais" to "j'étais", "l'ame" to "l'âme", "l'idees" to "l'idées", "J'etais" to "J'étais")) {
+                assertWithMessage("$label: $typed").that(p.autoCorrect(typed, tuning)).isEqualTo(word)
+            }
+        }
+    }
+
     /** Not an elision: an English contraction or a clitic of no active language is left to autocorrect. */
     @Test
     fun englishAndForeignCliticsAreNotElisions() {

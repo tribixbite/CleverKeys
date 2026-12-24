@@ -415,6 +415,11 @@ from the JSON (`ee32d912`).
   measures step 1 only (its inputs are exact secondary words, which step 1 returns before 1.1),
   so its numbers do not move.
   Pinned over the shipped en/es/fr/de/it `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).
+- **Completions compare without accents too** (2026-12-24): `WordPredictor.secondaryPrefixScore`
+  scores a secondary candidate on its index key, so `caf` keeps offering `café` at `cafe`. A typed
+  accent must match (`él` does not complete to `elefante`).
+- **Elisions in the primary list**: `j'etais` → `j'étais` when the contraction table has no such
+  key (`primaryElisionTwin`), as for a secondary.
   Still open (2.1): the reverse gap D13 — a third of common French accent words are not corrected
   for en+fr because the English list holds the bare form (`meme`, `deja`, `apres`), and step 1
   returns first.

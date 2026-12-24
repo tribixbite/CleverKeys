@@ -199,6 +199,47 @@ class SwipeNonLatinSwipeTypingTest {
     fun `probabilistic detector still sees Latin keys`() =
         assertDetectorSeesAllKeys(listOf('a', 's', 'd'), board = "latn_qwerty_us")
 
+    // ------------------------------------------- audit M-15: the detector's order and geometry
+
+    /** The keys came in the order of how long the finger stayed near them, not of the stroke. */
+    @Test
+    fun probabilisticDetectorOrdersKeysByStrokeProgressNotDwellDensity() {
+        val detector = ProbabilisticKeyDetector(threeKeyBoard(listOf('a', 's', 'd')), 300f, 100f)
+        // Four samples over `a`, four over `s`, five over `d`; then the same stroke backwards.
+        val xs = List(4) { 50f } + List(4) { 150f } + List(5) { 250f }
+        fun detected(path: List<Float>) =
+            detector.detectKeys(path.map { android.graphics.PointF(it, 50f) }).map { it.keys[0]!!.getChar() }
+        assertThat(detected(xs)).containsExactly('a', 's', 'd').inOrder()
+        assertThat(detected(xs.reversed())).containsExactly('d', 's', 'a').inOrder()
+    }
+
+    /** Keys sit where the keyboard draws them ([tribixbite.cleverkeys.a11y.KeyboardGeometry]). */
+    @Test
+    fun probabilisticDetectorAppliesMarginTopRowShiftAndKeyShift() {
+        fun key(c: Char, shift: Float) = KeyboardData.Key(
+            List(9) { i -> if (i == 0) KeyValue.makeCharKey(c) else null }, null, 0, 1f, shift, null
+        )
+        val kb = mockk<KeyboardData>()
+        every { kb.rows } returns listOf(
+            KeyboardData.Row(listOf(key('a', 0f), key('s', 0f), key('d', 0f)), 1f, 0f),
+            KeyboardData.Row(listOf(key('z', 0.5f), key('x', 0f)), 1f, 0.5f),
+        )
+        every { kb.keysWidth } returns 3f
+        every { kb.keysHeight } returns 2.5f
+        // 100 px units: row 1 spans y 40..140, a half-row gap, row 2 spans y 190..290 from x = 50.
+        val detector = ProbabilisticKeyDetector(kb, 300f, 250f, marginTop = 40f)
+        fun at(x: Float, y: Float) = detector.getKeyAt(x, y)?.keys?.get(0)?.getChar()
+
+        assertWithMessage("above the first row").that(at(50f, 20f)).isNull()
+        assertThat(at(50f, 130f)).isEqualTo('a')
+        assertWithMessage("in the gap between the rows").that(at(100f, 160f)).isNull()
+        assertWithMessage("left of the shifted key").that(at(20f, 240f)).isNull()
+        assertThat(at(60f, 280f)).isEqualTo('z')
+        assertThat(at(200f, 195f)).isEqualTo('x')
+        val path = (0..10).map { android.graphics.PointF(100f + it * 10f, 240f) }
+        assertThat(detector.detectKeys(path).map { it.keys[0]!!.getChar() }).containsExactly('z', 'x').inOrder()
+    }
+
     private companion object {
         /**
          * The gesture's thresholds (fixed at startSwipe since the robustness audit's F8). They

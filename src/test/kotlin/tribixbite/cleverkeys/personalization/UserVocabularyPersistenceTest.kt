@@ -347,4 +347,34 @@ class UserVocabularyPersistenceTest {
         val top = vocab.getTopWords(10)
         assertEquals("frequent", top.first().word)
     }
+
+    /** L-10: while the due cleanup was still running, every further word started another thread. */
+    @Test
+    fun `a burst of words past the interval starts one cleanup`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        val later = System.currentTimeMillis() + 25 * 3_600_000L
+        fun cleanups() = Thread.getAllStackTraces().values.count { frames ->
+            frames.any { it.className == UserVocabulary::class.java.name && it.methodName == "cleanupStaleWords" }
+        }
+        val running: Int
+        // The cleanup needs the vocabulary's lock, so while this holds it none can finish.
+        synchronized(vocab) {
+            repeat(20) { vocab.recordWordUsage("word$it", timestamp = later) }
+            waitUntil { cleanups() > 0 }
+            Thread.sleep(200)
+            running = cleanups()
+        }
+        assertEquals(1, running)
+        val before = lastCleanupOf(vocab)
+        waitUntil { cleanups() == 0 }
+        Thread.sleep(5)
+        // The next due one still runs.
+        vocab.recordWordUsage("again", timestamp = later)
+        waitUntil { lastCleanupOf(vocab) != before }
+    }
+
+    @Test
+    fun `an empty vocabulary has an average of zero`() {
+        assertEquals(0.0, newVocab(InMemoryLearnedStorage()).getStats().averageUsageCount, 0.0)
+    }
 }

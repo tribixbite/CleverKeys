@@ -7,6 +7,7 @@ import android.text.InputType
 import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
@@ -57,6 +58,8 @@ class InputCoordinatorSwipeOrderTest {
     private val pending = ArrayList<(PredictionResult) -> Unit>()
     /** The prediction lists the coordinator handed to the result pipeline, in order. */
     private val committed = ArrayList<List<String>>()
+    /** The active layout's language, which the dictionary manager reports. */
+    private var dictionaryLanguage = "en"
     /** The ML capture's registered keys the coordinator offered at each commit, in order. */
     private val capturedKeys = ArrayList<List<String>?>()
 
@@ -103,7 +106,7 @@ class InputCoordinatorSwipeOrderTest {
         }
 
         val dictionaries = mockk<DictionaryManager>(relaxed = true)
-        every { dictionaries.getCurrentLanguage() } returns "en"
+        every { dictionaries.getCurrentLanguage() } answers { dictionaryLanguage }
         val predictions = mockk<PredictionCoordinator>(relaxed = true)
         every { predictions.getDictionaryManager() } returns dictionaries
 
@@ -251,5 +254,115 @@ class InputCoordinatorSwipeOrderTest {
         config.swipe_on_password_fields = true
         swipe(textField(InputType.TYPE_TEXT_VARIATION_PASSWORD))
         assertWithMessage("decodes dispatched").that(pending).hasSize(1)
+    }
+
+    // ------------------------------------------------------------------ audit M-17 and M-14
+
+    /** What the service reports as the bound input; a change of field replaces both. */
+    private fun bindInput(connection: InputConnection, editor: EditorInfo): (InputConnection, EditorInfo) -> Unit {
+        var live: Pair<InputConnection?, EditorInfo?> = connection to editor
+        coordinator.setCurrentInputProvider { live }
+        return { newConnection, newEditor -> live = newConnection to newEditor }
+    }
+
+    private fun control(completions: MutableList<String?>) =
+        InputCoordinator.SwipeCommitControl(isCurrent = { true }, complete = { completions += it })
+
+    /**
+     * M-17: the letter of a password-field swipe waited for an earlier decode and was then typed
+     * without looking at the field again, so it landed wherever the user had moved to.
+     */
+    @Test
+    fun passwordFallbackDropsCommitWhenFieldChangedBeforeTurn() {
+        val password = textField(InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val moveTo = bindInput(ic, password)
+        val completions = ArrayList<String?>()
+        swipe()
+        swipe(password, control = control(completions))
+        assertWithMessage("the letter waits for the first swipe").that(committed).isEmpty()
+
+        moveTo(mockk(relaxed = true), textField())
+        pending[0](result("one"))
+
+        assertWithMessage("nothing is typed into the new field").that(committed).isEmpty()
+        assertWithMessage("the phrase is not left waiting").that(completions).containsExactly(null)
+    }
+
+    /** The same swipe with the field unchanged still types its letter. */
+    @Test
+    fun passwordFallbackStillTypesItsLetterInTheSameField() {
+        val password = textField(InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        bindInput(ic, password)
+        val completions = ArrayList<String?>()
+        swipe(password, control = control(completions))
+        assertThat(committed).containsExactly(listOf("w"))
+        assertWithMessage("a password letter is never reported as a word").that(completions).containsExactly(null)
+    }
+
+    /**
+     * M-17: the one-key `i`/`a` of a continuous phrase is an English word. It was decided by the
+     * preference, not by the language the active layout is bound to, and not checked at its turn.
+     */
+    @Test
+    fun continuousSingleKeyUsesBoundLayoutLanguageAndChecksFieldStaleness() {
+        val oneKey = listOf(letterKey('i'))
+        // English primary, a French-bound layout: decoded like any French swipe.
+        dictionaryLanguage = "fr"
+        swipe(keys = oneKey, control = control(ArrayList()))
+        assertWithMessage("a French layout's segment is decoded").that(pending).hasSize(1)
+        assertThat(committed).isEmpty()
+        pending[0](PredictionResult(emptyList(), emptyList()))
+        committed.clear()
+
+        // French primary, an English-bound layout: the word itself.
+        config.primary_language = "fr"
+        dictionaryLanguage = "en"
+        swipe(keys = oneKey, control = control(ArrayList()))
+        assertWithMessage("no decode on an English layout").that(pending).hasSize(1)
+        assertThat(committed).containsExactly(listOf("i"))
+        committed.clear()
+
+        // Behind a slow swipe, in a field that is gone when its turn comes.
+        val editor = textField()
+        val moveTo = bindInput(ic, editor)
+        val completions = ArrayList<String?>()
+        swipe(editor)
+        swipe(editor, keys = oneKey, control = control(completions))
+        moveTo(mockk(relaxed = true), textField())
+        pending[1](result("one"))
+        assertThat(committed).isEmpty()
+        assertThat(completions).containsExactly(null)
+    }
+
+    /**
+     * M-14: the statistics screen's "predictions" and "average time" had no writer. A decode that
+     * answers is one prediction, except where nothing may be recorded about the field.
+     */
+    @Test
+    fun completedDecodeRecordsPerformanceStatsAndSkipsPasswordOrIncognito() {
+        val recorded = ArrayList<Long>()
+        coordinator.performanceStatsRecorder = { recorded += it }
+
+        swipe()
+        assertWithMessage("nothing before the decode answers").that(recorded).isEmpty()
+        pending[0](result("one"))
+        assertWithMessage("one decode, one record").that(recorded).hasSize(1)
+        assertThat(recorded.single()).isAtLeast(0L)
+
+        config.swipe_on_password_fields = true
+        swipe(textField(InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        pending[1](result("secret"))
+        swipe(textField().apply { imeOptions = 0x1000000 /* IME_FLAG_NO_PERSONALIZED_LEARNING */ })
+        pending[2](result("private"))
+        assertWithMessage("password and private fields leave no trace").that(recorded).hasSize(1)
+
+        val geometric = mockk<GeometricEngineAdapter>(relaxed = true)
+        every { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            arg<(PredictionResult) -> Unit>(7)(result("two"))
+        }
+        coordinator.setField("geometricAdapter", geometric)
+        config.swipe_engine_mode = "geometric"
+        swipe()
+        assertWithMessage("the geometric engine counts too").that(recorded).hasSize(2)
     }
 }

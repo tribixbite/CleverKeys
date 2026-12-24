@@ -44,6 +44,17 @@ class GestureTraceFenceTest {
         assertThat(GestureTraceFence.isRecording(debugMode = true, editorPackage = null, ownPackage = own)).isFalse()
     }
 
+    /**
+     * M-16: this app has fields of its own that are not the test field — the backup password, any
+     * field that asks for no learning. They passed the package test.
+     */
+    @Test
+    fun ownPasswordAndIncognitoFieldsNeverRecord() {
+        assertThat(GestureTraceFence.isRecording(true, own, own, isPasswordField = true)).isFalse()
+        assertThat(GestureTraceFence.isRecording(true, own, own, noPersonalizedLearning = true)).isFalse()
+        assertThat(GestureTraceFence.isRecording(true, own, own, isPasswordField = false, noPersonalizedLearning = false)).isTrue()
+    }
+
     // ------------------------------------------------------------------ wiring (source scan)
 
     private fun source(path: String): String = File("src/main/kotlin/tribixbite/cleverkeys/$path").readText()
@@ -66,6 +77,8 @@ class GestureTraceFenceTest {
         assertWithMessage("second conjunct: the bound editor's package").that(fn)
             .contains("editorPackage = currentInputEditorInfo?.packageName")
         assertWithMessage("compared with this app's package").that(fn).contains("ownPackage = packageName")
+        assertWithMessage("password fields").that(fn).contains("isPasswordField = SuggestionBar.isPasswordField(")
+        assertWithMessage("fields that forbid learning").that(fn).contains("LearningGate.fieldAllowsPersonalizedLearning(")
     }
 
     @Test

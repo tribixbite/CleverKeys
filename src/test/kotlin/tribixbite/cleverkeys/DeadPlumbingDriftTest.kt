@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.io.File
@@ -455,5 +456,15 @@ class DeadPlumbingDriftTest {
     fun isPointWithinKeyStaysDeleted() {
         val hits = occurrences(Regex("""\bisPointWithinKey(WithTolerance)?\b"""))
         assertWithMessage("isPointWithinKey must stay deleted.\nFound:\n" + hits.joinToString("\n")).that(hits).isEmpty()
+    }
+
+    // ------------------------------------------------- audit L-13 (2026-12-24)
+
+    @Test
+    fun beamSearchModelsStaysDeleted() {
+        // The neural engine's beam state, with no caller since that engine went (2026-08-18).
+        assertWithMessage("BeamSearchModels.kt must stay deleted")
+            .that(File(mainKotlin, "tribixbite/cleverkeys/BeamSearchModels.kt").exists()).isFalse()
+        assertThat(occurrences(Regex("""\b(BeamSearchState|BeamSearchCandidate|IndexValue)\b"""))).isEmpty()
     }
 }

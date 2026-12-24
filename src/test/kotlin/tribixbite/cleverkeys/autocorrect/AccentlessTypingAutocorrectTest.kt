@@ -72,6 +72,17 @@ class AccentlessTypingAutocorrectTest {
         }
     }
 
+    /**
+     * M-13: `ss` for `ß` is answered before the accents are looked at, so `musse` became the noun
+     * `Muße` instead of the far commoner `müsse`. The commoner reading wins either way.
+     */
+    @Test
+    fun theCommonerOfASharpSAndAnUmlautReadingWins() {
+        for ((typed, word) in listOf("musse" to "müsse", "Musse" to "Müsse", "strasse" to "straße", "grosse" to "große")) {
+            assertWithMessage("de: $typed").that(correct("de", typed)).isEqualTo(word)
+        }
+    }
+
     /** One slip in a far commoner word explains the letters better than a rare accented word. */
     @Test
     fun aFarCommonerWordOneSlipAwayStillWins() {

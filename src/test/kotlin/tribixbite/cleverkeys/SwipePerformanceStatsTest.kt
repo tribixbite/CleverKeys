@@ -98,4 +98,29 @@ class SwipePerformanceStatsTest {
 
         assertThat(stored).isEmpty()
     }
+
+    /** M-14: decode timing has a writer again ([InputCoordinator] calls it once per decode). */
+    @Test
+    fun recordPredictionIncrementsCountInferenceTimeAndSeedsAnchor() {
+        val s = stats()
+        val before = System.currentTimeMillis()
+
+        s.recordPrediction(40)
+        s.recordPrediction(20)
+
+        assertThat(s.getTotalPredictions()).isEqualTo(2L)
+        assertThat(s.getTotalInferenceTime()).isEqualTo(60L)
+        assertThat(s.getAverageInferenceTime()).isEqualTo(30)
+        assertThat(s.getFirstStatTimestamp()).isAtLeast(before)
+        assertWithMessage("a decode is not a selection").that(s.getTotalSelections()).isEqualTo(0L)
+    }
+
+    @Test
+    fun recordPredictionNoOpsWhenCollectionDisabled() {
+        every { privacy.canCollectPerformanceData() } returns false
+
+        stats().recordPrediction(40)
+
+        assertThat(stored).isEmpty()
+    }
 }

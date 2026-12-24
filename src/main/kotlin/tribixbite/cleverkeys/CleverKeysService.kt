@@ -833,8 +833,8 @@ class CleverKeysService : InputMethodService(),
     /**
      * Whether presses are traced for the Swipe Debug screen's recorded sessions
      * (`Pointers.IPointerEventHandler.gestureTraceActive`): debug mode is on, which the screen
-     * holds only while visible (I-1), AND the bound editor is this app's own field, the same
-     * second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
+     * holds only while visible (I-1), AND the bound editor is this app's own field, neither a
+     * password nor a private one (audit M-16), the same second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
      * off (every ordinary keyboard use) answers on the first test. The decision itself is
      * [tribixbite.cleverkeys.ml.gesture.GestureTraceFence] (pure, `GestureTraceFenceTest`).
      */
@@ -843,6 +843,9 @@ class CleverKeysService : InputMethodService(),
             debugMode = _debugLoggingManager.isDebugMode(),
             editorPackage = currentInputEditorInfo?.packageName,
             ownPackage = packageName,
+            isPasswordField = SuggestionBar.isPasswordField(currentInputEditorInfo),
+            noPersonalizedLearning = currentInputEditorInfo
+                ?.let { !LearningGate.fieldAllowsPersonalizedLearning(it.imeOptions) } == true,
         )
 
     /**

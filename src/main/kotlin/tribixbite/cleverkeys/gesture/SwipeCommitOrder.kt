@@ -14,8 +14,11 @@ import java.util.TreeMap
  * was no longer the newest swipe's (review 2026-11-14 M16, whose requirement was ORDER), so the
  * first of two quick words vanished.
  *
- * A swipe that is never resolved would hold every later word back, so one that has been at the
- * head longer than [staleAfterMs] when another swipe claims or delivers is abandoned. Every path
+ * A swipe that is never resolved would hold every later word back, so one that has waited at the
+ * head longer than [staleAfterMs] when another swipe claims or delivers is abandoned. Its wait
+ * counts from its own claim, or from the last swipe that WAS resolved before it (a decode starts
+ * when the previous one is done). An abandoned swipe gives the next no fresh limit, or a row of
+ * lost swipes would hold a word back for one limit each (audit L-12). Every path
  * in `InputCoordinator` resolves its swipe; the limit only bounds the damage of a missed one.
  *
  * @param nowMs monotonic clock (ms); injectable for tests.
@@ -24,20 +27,22 @@ class SwipeCommitOrder(
     private val staleAfterMs: Long = DEFAULT_STALE_AFTER_MS,
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
-    /** A resolved swipe: its commit, or nothing. */
-    private class Resolution(val action: (() -> Unit)?)
+    /** A resolved swipe: its commit, or nothing; [stale] when it was given up on, not answered. */
+    private class Resolution(val action: (() -> Unit)?, val stale: Boolean = false)
 
     private var lastClaimed = 0L
     private var nextToRun = 1L
-    /** When the swipe now at the head became the head (for [staleAfterMs]). */
-    private var headSinceMs = 0L
+    /** When each swipe not yet run was claimed (for [staleAfterMs]). */
+    private val claimedAtMs = HashMap<Long, Long>()
+    /** When a swipe was last resolved by its own answer. */
+    private var lastAnswerMs = Long.MIN_VALUE
     private val resolved = TreeMap<Long, Resolution>()
 
     /** Claims the next swipe's place in the order. */
     fun claim(): Long {
         expireStaleHead()
         lastClaimed++
-        if (lastClaimed == nextToRun) headSinceMs = nowMs()
+        claimedAtMs[lastClaimed] = nowMs()
         return lastClaimed
     }
 
@@ -54,6 +59,7 @@ class SwipeCommitOrder(
     /** Drops every pending swipe and commit (the coordinator is closing). */
     fun clear() {
         resolved.clear()
+        claimedAtMs.clear()
         nextToRun = lastClaimed + 1
     }
 
@@ -69,18 +75,21 @@ class SwipeCommitOrder(
     private fun drain() {
         while (true) {
             val head = resolved.remove(nextToRun) ?: return
+            claimedAtMs.remove(nextToRun)
             nextToRun++
-            headSinceMs = nowMs()
+            if (!head.stale) lastAnswerMs = nowMs()
             head.action?.invoke()
         }
     }
 
-    /** Abandons the head when it has waited longer than [staleAfterMs] and others are queued. */
+    /** Abandons every head in turn that has waited longer than [staleAfterMs]. */
     private fun expireStaleHead() {
-        if (nextToRun > lastClaimed || resolved.containsKey(nextToRun)) return
-        if (nowMs() - headSinceMs <= staleAfterMs) return
-        resolved[nextToRun] = Resolution(null)
-        drain()
+        while (nextToRun <= lastClaimed && !resolved.containsKey(nextToRun)) {
+            val claimed = claimedAtMs[nextToRun] ?: return
+            if (nowMs() - maxOf(claimed, lastAnswerMs) <= staleAfterMs) return
+            resolved[nextToRun] = Resolution(null, stale = true)
+            drain()
+        }
     }
 
     companion object {

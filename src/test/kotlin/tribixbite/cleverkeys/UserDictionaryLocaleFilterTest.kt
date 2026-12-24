@@ -9,8 +9,10 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -28,7 +30,8 @@ import org.objenesis.ObjenesisStd
  *
  *  1. the provider query carries a locale predicate at all, with the exact selection SQL and
  *     the exact bound arguments (`fr`, `fr%`) — a locale-prefixed row like `fr_FR` must match,
- *     and a row with no locale (a global word) must still be included;
+ *     and a row with no locale (a global word) must still be included for English, the only
+ *     language the full load ([UserDictionaryWords.read]) admits it for;
  *  2. only rows the provider returned under that filter enter the cache;
  *  3. switching language RE-QUERIES with the new arguments and drops the previous language's
  *     words, which is the contamination fix itself;
@@ -48,6 +51,9 @@ class UserDictionaryLocaleFilterTest {
      *  column names (`UserDictionary.Words.*`); spelled out so a silent change to the predicate
      *  — e.g. dropping the `IS NULL` arm and losing every global word — fails here. */
     private val expectedSelection = "locale = ? OR locale LIKE ? OR locale IS NULL"
+
+    /** Every other language: rows without a locale belong to English only ([UserDictionaryWords.read]). */
+    private val nonEnglishSelection = "locale = ? OR locale LIKE ?"
 
     private val objenesis = ObjenesisStd()
 
@@ -72,6 +78,7 @@ class UserDictionaryLocaleFilterTest {
         every { Log.d(any(), any<String>()) } returns 0
         every { Log.i(any(), any<String>()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>(), any()) } returns 0
 
@@ -178,7 +185,7 @@ class UserDictionaryLocaleFilterTest {
             "the UserDictionary query must be locale-filtered. Without a predicate every " +
                 "language's system words land in the active language's prediction set — the " +
                 "cross-language contamination v1.1.95 fixed."
-        ).that(selections.single()).isEqualTo(expectedSelection)
+        ).that(selections.single()).isEqualTo(nonEnglishSelection)
 
         assertWithMessage(
             "args must be the language and its LIKE prefix, in that order: `fr` matches a row " +
@@ -200,15 +207,29 @@ class UserDictionaryLocaleFilterTest {
     fun aGlobalRowWithNoLocaleIsStillIncludedByThePredicate() {
         assertWithMessage(
             "`OR locale IS NULL` is the arm that keeps words a user added with no locale " +
-                "(the Android UI's default) visible in EVERY language. Dropping it would make " +
-                "the fix over-filter and silently lose those words."
+                "(the Android UI's default) visible in English, the language " +
+                "UserDictionaryWords.read serves them for. Dropping it would silently lose them."
         ).that(expectedSelection).contains("locale IS NULL")
 
         providerRows = listOf(Triple("kotlin", 400, null))
-        val obs = observer(language = "de")
+        val obs = observer(language = "en")
         obs.loadCache()
 
+        assertThat(selections.single()).isEqualTo(expectedSelection)
+
         assertThat(obs.getCachedUserWords()).containsExactly("kotlin", 400)
+    }
+
+    /** M-11: the observer's rows are the full load's rows, on the initial load and on a change. */
+    @Test
+    fun nonEnglishQueryExcludesNullLocaleRowsWhileEnglishIncludesThem() {
+        for ((language, selection) in listOf("de" to nonEnglishSelection, "en" to expectedSelection)) {
+            selections.clear()
+            val obs = observer(language)
+            obs.loadCache()
+            obs.checkChanges()
+            assertWithMessage(language).that(selections).containsExactly(selection, selection)
+        }
     }
 
     // ------------------------------------------------------- (2) what enters the cache
@@ -444,17 +465,85 @@ class UserDictionaryLocaleFilterTest {
         val listener = CustomWordsRecorder()
         obs.setChangeListener(listener)
 
-        // The user re-added the word cased; the folded serving key and the frequency are
-        // unchanged, so the predictor has nothing to do.
+        // The user re-added the word cased. The serving key and the frequency are unchanged, but
+        // the predictor displays the stored casing, so the respelling is a change (M-11). The
+        // test keeps its old name; until then it pinned the opposite.
         customWordsJson("en", """{"LaTeX":200}""")
         obs.checkCustomChanges()
 
-        assertWithMessage(
-            "a case-only respelling must be a no-op for the lowercase serving maps — the " +
-                "folded-key lookup instead reads the respelt entry as the 1000 default and " +
-                "pushes a spurious, WRONG modification"
-        ).that(listener.delivered).isEmpty()
-        assertThat(listener.retracted).isEmpty()
+        assertWithMessage("delivered once, under the new spelling, with its real frequency")
+            .that(listener.delivered).containsExactly(mapOf("LaTeX" to 200))
+        assertWithMessage("a respelling removes nothing").that(listener.retracted.flatten()).isEmpty()
+
+        obs.checkCustomChanges()
+        assertWithMessage("an unchanged store does not notify again").that(listener.delivered).hasSize(1)
+    }
+
+    /** The system dictionary's half of the same contract, plus a frequency edit (M-11). */
+    @Test
+    fun caseOnlyEditAtSameFrequencyIsDelivered() {
+        providerRows = listOf(Triple("latex", 200, "en"), Triple("kotlin", 100, "en"))
+        val obs = observer(language = "en")
+        obs.loadCache()
+        val delivered = mutableListOf<Map<String, Int>>()
+        obs.setChangeListener(object : UserDictionaryObserver.ChangeListener {
+            override fun onUserDictionaryChanged(addedWords: Map<String, Int>, removedWords: Set<String>) {
+                assertThat(removedWords).isEmpty()
+                delivered += addedWords
+            }
+
+            override fun onCustomWordsChanged(addedOrModified: Map<String, Int>, removed: Set<String>) = Unit
+        })
+
+        providerRows = listOf(Triple("LaTeX", 200, "en"), Triple("kotlin", 100, "en"))
+        obs.checkChanges()
+        assertThat(delivered).containsExactly(mapOf("LaTeX" to 200))
+
+        providerRows = listOf(Triple("LaTeX", 200, "en"), Triple("kotlin", 250, "en"))
+        obs.checkChanges()
+        assertThat(delivered.last()).containsExactly("kotlin", 250)
+        assertThat(obs.getCachedUserWords()).containsExactly("latex", 200, "kotlin", 250)
+    }
+
+    // ------------------------------------------------------------------ (5) starting
+
+    /**
+     * M-11: some systems refuse the user dictionary to a keyboard. The refusal took the custom-word
+     * listener and the caches down with it. Without the registration no provider change is
+     * announced, so the row cache must not be switched on.
+     */
+    @Test
+    fun startSurvivesSecurityExceptionFromRegisterContentObserver() {
+        every { resolver.registerContentObserver(any(), any(), any()) } throws SecurityException("denied")
+        customWordsJson("en", """{"flurble":200}""")
+        mockkObject(UserDictionaryWords)
+        val obs = observer(language = "en")
+
+        obs.start()
+
+        verify(exactly = 1) { prefs.registerOnSharedPreferenceChangeListener(any()) }
+        assertThat(obs.getCachedCustomWords()).containsExactly("flurble", 200)
+        verify(exactly = 0) { UserDictionaryWords.onObserverStarted() }
+
+        obs.stop()
+
+        verify(exactly = 0) { resolver.unregisterContentObserver(any()) }
+        verify(exactly = 1) { prefs.unregisterOnSharedPreferenceChangeListener(any()) }
+        verify(exactly = 1) { UserDictionaryWords.onObserverStopped() }
+    }
+
+    /** L-10: a non-English primary started on the English rows and re-read everything afterwards. */
+    @Test
+    fun startLoadsTheGivenLanguageAtOnce() {
+        every { resolver.registerContentObserver(any(), any(), any()) } returns Unit
+        every { resolver.unregisterContentObserver(any()) } returns Unit
+        val obs = observer(language = "en")
+
+        obs.start("fr")
+        obs.setLanguage("fr")
+
+        assertWithMessage("one read, already in French").that(boundArgs).containsExactly(listOf("fr", "fr%"))
+        obs.stop()
     }
 
     @Test

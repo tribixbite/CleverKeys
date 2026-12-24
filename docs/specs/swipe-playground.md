@@ -49,8 +49,10 @@ a recorded session needs neither, and keeps the raw path of every press, which l
 1. **NFR-1**: Outside a recorded window the hot path is unchanged: one `gestureTraceActive()` call per
    touch-down (debug mode off answers on its first test) and one null check per MOVE and per release.
 2. **NFR-2**: Privacy (I-1, I-8): traces are made only while debug mode is on (the screen is visible:
-   `onStart`/`onStop`) AND the bound editor is CleverKeys' own field, checked at touch-down and again
-   at release; the broadcast is package-scoped and received through `PrivateReceivers`. Nothing is
+   `onStart`/`onStop`) AND the bound editor is CleverKeys' own field, AND that field is neither a
+   password field nor one that asks for no personalized learning (2026-12-24: CleverKeys' own
+   settings can be edited beside this screen in split screen), checked at touch-down and again
+   at release (`GestureTraceFence`; the swipe results and the debug log follow the same rule); the broadcast is package-scoped and received through `PrivateReceivers`. Nothing is
    persisted except the export the user asks for. Free play receives the traces and keeps none.
 3. **NFR-3**: A recording fault never affects typing: the release runs first, the trace is handed over
    in `finally`, and `finishTrace` swallows its own exceptions.
@@ -91,7 +93,10 @@ SwipeDebugActivity ──> GestureSession.record(gesture, field text, decoded wo
    field shows its result: 300 ms after a tap/flick/hold; for a word swipe, 150 ms after the
    playground's decode result (or 2.5 s without one). The field is cleared after each prompt. A
    second press before that is stored as `extra_gestures` of the same prompt. The session survives
-   rotation (process-scoped holder); a press pending during the rotation is dropped.
+   rotation (process-scoped holder); a press pending during the rotation is dropped. Leaving the
+   screen frees a session that was exported or copied, or holds no result yet; unsaved results are
+   kept for the next visit. A decode that finds no word is announced too (`announceEmptyDecode`,
+   an empty committed word) and answers its press.
 
 ## Recorded sessions
 

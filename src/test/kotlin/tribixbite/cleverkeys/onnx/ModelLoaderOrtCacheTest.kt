@@ -147,4 +147,36 @@ class ModelLoaderOrtCacheTest {
             assertThat(deleteStaleOptimizedModelCache(ghost)).isEmpty()
         }
     }
+
+    // ------------------------------------------------------------- provider fallback
+
+    /**
+     * L-13: a provider that attaches can still refuse the model when the session is created. The
+     * load failed outright, although the plain CPU session would have worked.
+     */
+    @Test
+    fun modelLoaderFallsBackToCpuWhenHardwareSessionCreationThrows() {
+        val attempts = ArrayList<Boolean>()
+        val session = createWithCpuFallback(hardware = true) { hardware ->
+            attempts += hardware
+            if (hardware) throw IllegalStateException("provider refused the graph") else "cpu session"
+        }
+        assertThat(session).isEqualTo("cpu session")
+        assertThat(attempts).containsExactly(true, false).inOrder()
+
+        // Without hardware there is nothing to fall back to, and a model no provider accepts fails.
+        attempts.clear()
+        val plain = runCatching { createWithCpuFallback<String>(hardware = false) { attempts += it; error("bad model") } }
+        assertThat(plain.exceptionOrNull()).hasMessageThat().isEqualTo("bad model")
+        assertThat(attempts).containsExactly(false)
+        val both = runCatching { createWithCpuFallback<String>(hardware = true) { error("bad model $it") } }
+        assertThat(both.exceptionOrNull()).hasMessageThat().isEqualTo("bad model false")
+        assertThat(both.exceptionOrNull()!!.suppressed.map { it.message }).containsExactly("bad model true")
+    }
+
+    @Test
+    fun theLoaderCreatesItsSessionsThroughTheFallback() {
+        val code = loaderLines().filterNot(::isCommentOnly).joinToString("\n")
+        assertThat(code).contains("createWithCpuFallback(enableHardwareAcceleration)")
+    }
 }

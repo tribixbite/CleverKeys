@@ -263,6 +263,28 @@ class InlineSwipeRoutingTest {
         assertAppUntouched()
     }
 
+    /**
+     * L-8: the bar does not count a repeat of the slate it already shows as a change, so the same
+     * word swiped twice lost its owner and stayed on the bar after the pane closed.
+     */
+    @Test
+    fun duplicateInlineSwipeStillClearsSlateWhenInlinePaneCloses() {
+        every { bar.setSuggestionsWithScores(any(), any(), any(), any()) } answers {
+            val next = firstArg<List<String>?>().orEmpty()
+            if (next != barWords) { barWords = next; barGeneration++ }
+        }
+        inlineTarget = FakeEditor("")
+        val handler = handler()
+        handler.swipe("charlie", "charlotte")
+        handler.swipe("charlie", "charlotte")
+
+        inlineTarget = null
+        handler.onInlineFieldsClosed()
+
+        assertTrue(barWords.isEmpty())
+        assertAppUntouched()
+    }
+
     @Test
     fun aStaleInlineSlateTappedAfterTheFieldWentAwayNeverTypesIntoTheApp() {
         inlineTarget = FakeEditor("")

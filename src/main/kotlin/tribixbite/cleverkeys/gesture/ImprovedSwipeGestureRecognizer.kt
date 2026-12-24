@@ -98,11 +98,18 @@ open class ImprovedSwipeGestureRecognizer(
     /**
      * Set the current keyboard for probabilistic detection
      * @param marginLeft Left margin offset for touch coordinate mapping (screen-relative to keyboard-relative)
+     * @param marginTop Top margin offset, likewise
      */
-    fun setKeyboard(keyboard: KeyboardData?, width: Float, height: Float, marginLeft: Float = 0f) {
+    fun setKeyboard(
+        keyboard: KeyboardData?,
+        width: Float,
+        height: Float,
+        marginLeft: Float = 0f,
+        marginTop: Float = 0f,
+    ) {
         _currentKeyboard = keyboard
         if (keyboard != null) {
-            _probabilisticDetector = ProbabilisticKeyDetector(keyboard, width, height, marginLeft)
+            _probabilisticDetector = ProbabilisticKeyDetector(keyboard, width, height, marginLeft, marginTop)
         }
     }
 

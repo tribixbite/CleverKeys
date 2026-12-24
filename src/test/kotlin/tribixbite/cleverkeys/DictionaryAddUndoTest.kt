@@ -67,6 +67,7 @@ class DictionaryAddUndoTest {
         mockkObject(Config.Companion)
         config = mockk(relaxed = true)
         config.word_prediction_enabled = true
+        config.auto_space_after_suggestion = true // the default; the exact add follows it
         every { Config.globalConfig() } returns config
 
         dictionary = mockk(relaxed = true)

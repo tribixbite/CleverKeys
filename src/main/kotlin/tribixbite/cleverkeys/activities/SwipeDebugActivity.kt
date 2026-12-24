@@ -154,10 +154,14 @@ class SwipeDebugActivity : Activity() {
         /** A decode result this recent counts for a word press that arrives after it. */
         private const val DECODE_MATCH_WINDOW_MS = 1500L
 
+        /** The log keeps its newest lines within this many characters. */
+        private const val MAX_LOG_CHARS = 512_000
+
         /**
          * The session in progress or finished, kept across activity recreation (rotation) for
          * the life of the process; null in free play. [heldSessionSaved] is true once it was
-         * exported or copied, so closing it does not ask first.
+         * exported or copied, so closing it does not ask first. Leaving the screen frees it when
+         * nothing would be lost ([releaseScreen]).
          */
         private var heldSession: GestureSession? = null
         private var heldSessionSaved = false
@@ -194,7 +198,11 @@ class SwipeDebugActivity : Activity() {
             val raw = intent.getStringExtra(PlaygroundTraceRecorder.EXTRA_PAYLOAD) ?: return
             try {
                 val payload = JSONObject(raw)
-                onDecodedWord(payload.optString("committed_word", ""))
+                val word = payload.optString("committed_word", "")
+                onDecodedWord(word)
+                // No word was found (announceEmptyDecode): the panel keeps the last result, and the
+                // IME's own log line already says so.
+                if (word.isEmpty()) return
                 showSwipeResult(payload)
                 appendLog(PlaygroundPayload.formatLogBlock(payload))
                 refreshTraceCount()
@@ -320,7 +328,21 @@ class SwipeDebugActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        uiHandler.removeCallbacks(finalizeRunnable)
+        releaseScreen()
+    }
+
+    /** [onDestroy]'s own part: receivers, pending callbacks and the database worker. */
+    private fun releaseScreen() {
+        uiHandler.removeCallbacksAndMessages(null)
+        // A rotation, or the system reclaiming a screen in the background, keeps the session. Once
+        // the user has left, its traces (megabytes, in the keyboard's process) are freed (audit
+        // M-18), unless they hold recorded gestures nobody has saved: the dropdown asks before it
+        // drops those, and a stray Back must not do it silently.
+        val session = heldSession
+        if (isFinishing && !isChangingConfigurations && (heldSessionSaved || session == null || session.cursor == 0)) {
+            heldSession = null
+            heldSessionSaved = false
+        }
 
         // Unregister broadcast receivers
         try {
@@ -358,15 +380,29 @@ class SwipeDebugActivity : Activity() {
     // not localized product UI.
     @SuppressLint("SetTextI18n")
     private fun appendLog(message: String) {
-        runOnUiThread {
+        onLiveScreen {
+            val restart = logBuffer.isEmpty() // the view still shows its placeholder or banner
             logBuffer.append(message)
-            logOutput.text = logBuffer.toString()
+            if (logBuffer.length > MAX_LOG_CHARS) {
+                // Drop the oldest quarter, so that a long session trims now and then, not per line.
+                logBuffer.delete(0, logBuffer.length - MAX_LOG_CHARS * 3 / 4)
+                logOutput.text = logBuffer.toString()
+            } else if (restart) {
+                logOutput.text = message
+            } else {
+                logOutput.append(message)
+            }
 
             // Auto-scroll to bottom
             logScroll.post {
                 logScroll.fullScroll(View.FOCUS_DOWN)
             }
         }
+    }
+
+    /** Runs [action] on the main thread, unless the user has left the screen by then. */
+    private inline fun onLiveScreen(crossinline action: () -> Unit) {
+        runOnUiThread { if (!isDestroyed && !isFinishing) action() }
     }
 
     private fun clearLogs() {
@@ -376,15 +412,26 @@ class SwipeDebugActivity : Activity() {
     }
 
     private fun copyLogsToClipboard() {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Swipe Debug Logs", logBuffer.toString())
+        val text = logBuffer.toString()
+        // As the session copy: more than one binder transaction carries would be a crash.
+        if (text.length > GestureSessionExport.CLIPBOARD_MAX_CHARS) {
+            Toast.makeText(this, getString(R.string.debug_session_copy_too_large, text.length * 2 / 1024), Toast.LENGTH_LONG).show()
+            return
+        }
+        val clip = ClipData.newPlainText("Swipe Debug Logs", text)
         // The log quotes typed text: mark it sensitive so clipboard histories (CleverKeys' own
         // included) skip it and Android 13+ hides the preview (review 2026-11-14 M4).
         clip.description.extras = android.os.PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
-        clipboard.setPrimaryClip(clip)
-        Toast.makeText(this, R.string.common_copied_to_clipboard, Toast.LENGTH_SHORT).show()
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(clip)
+            Toast.makeText(this, R.string.common_copied_to_clipboard, Toast.LENGTH_SHORT).show()
+        } catch (e: RuntimeException) {
+            // The transaction buffer is shared, so a smaller clip can still be refused.
+            Toast.makeText(this, getString(R.string.debug_session_copy_too_large, text.length * 2 / 1024), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun saveLogsToFile() {
@@ -451,7 +498,7 @@ class SwipeDebugActivity : Activity() {
     // SetTextI18n: internal diagnostic tool, deliberately not localized (see class KDoc).
     @SuppressLint("SetTextI18n")
     private fun showSwipeResult(payload: JSONObject) {
-        runOnUiThread {
+        onLiveScreen {
             resultWord.text = "→ ${payload.optString("committed_word", "?")}"
             resultMeta.text = PlaygroundPayload.formatMeta(payload)
             val candidates = PlaygroundPayload.formatCandidates(payload)
@@ -467,13 +514,13 @@ class SwipeDebugActivity : Activity() {
                 val store = SwipeMLDataStore.getInstance(applicationContext)
                 val playground = store.countBySource(PlaygroundTraceRecorder.SOURCE_PLAYGROUND)
                 val total = store.getStatistics().totalCount
-                runOnUiThread {
+                onLiveScreen {
                     traceCount.text = resources.getQuantityString(
                         R.plurals.swipe_debug_trace_count, total, playground, total
                     )
                 }
             } catch (e: Exception) {
-                runOnUiThread { traceCount.setText(R.string.swipe_debug_trace_count_unavailable) }
+                onLiveScreen { traceCount.setText(R.string.swipe_debug_trace_count_unavailable) }
             }
         }
     }
@@ -487,13 +534,13 @@ class SwipeDebugActivity : Activity() {
         dbExecutor.execute {
             try {
                 val file = SwipeMLDataStore.getInstance(applicationContext).exportToJSON()
-                runOnUiThread {
+                onLiveScreen {
                     appendLog("── EXPORT ──\n${file.absolutePath}\n(adb pull that path, or share below)\n\n")
                     Toast.makeText(this, getString(R.string.swipe_debug_toast_exported, file.name), Toast.LENGTH_SHORT).show()
                     shareExportedFile(file)
                 }
             } catch (e: Exception) {
-                runOnUiThread {
+                onLiveScreen {
                     Toast.makeText(this, getString(R.string.common_export_failed_detail, errorDetail(e)), Toast.LENGTH_LONG).show()
                 }
             }
@@ -549,7 +596,7 @@ class SwipeDebugActivity : Activity() {
                 } else {
                     store.deleteBySource(PlaygroundTraceRecorder.SOURCE_PLAYGROUND)
                 }
-                runOnUiThread {
+                onLiveScreen {
                     appendLog("── CLEARED $removed trace(s) (${if (allData) "all" else "playground"}) ──\n\n")
                     Toast.makeText(
                         this,
@@ -559,7 +606,7 @@ class SwipeDebugActivity : Activity() {
                 }
                 refreshTraceCount()
             } catch (e: Exception) {
-                runOnUiThread {
+                onLiveScreen {
                     Toast.makeText(this, getString(R.string.swipe_debug_toast_clear_failed, errorDetail(e)), Toast.LENGTH_LONG).show()
                 }
             }
@@ -729,7 +776,10 @@ class SwipeDebugActivity : Activity() {
         renderSession()
     }
 
-    /** The decoder committed [word] (playground payload): the result of a pending word press. */
+    /**
+     * The decoder committed [word] (playground payload): the result of a pending word press.
+     * Empty when it found no word, which answers the press all the same (audit L-12).
+     */
     private fun onDecodedWord(word: String) {
         // The result of a word press already recorded by WORD_TIMEOUT_MS: drop it, and strip
         // its text from the next record's field (LateDecodeFilter).
@@ -760,7 +810,7 @@ class SwipeDebugActivity : Activity() {
             lateDecodes.pressTimedOut(android.os.SystemClock.uptimeMillis())
         }
         val committed = lateDecodes.stripLateCommit(inputText.text?.toString() ?: "")
-        val result = session.record(p.gesture, committed, p.decodedWord, p.extras.toList(), System.currentTimeMillis())
+        val result = session.record(p.gesture, committed, p.decodedWord?.takeIf { it.isNotEmpty() }, p.extras.toList(), System.currentTimeMillis())
         inputText.setText("")
         if (result != null) {
             sessionStatus.text = getString(
@@ -888,21 +938,23 @@ class SwipeDebugActivity : Activity() {
      */
     private fun exportSession() {
         val session = heldSession ?: return
+        val snapshot = session.snapshot()
         dbExecutor.execute {
             try {
-                val json = GestureSessionExport.build(session, exportMeta())
+                val json = GestureSessionExport.build(snapshot, exportMeta())
                 val dir = File(getExternalFilesDir(null), "swipe_ml_export").apply { mkdirs() }
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val file = File(dir, "gesture_session_${session.activity.id}_$stamp.json")
                 file.writeText(json.toString(1), Charsets.UTF_8)
-                runOnUiThread {
-                    heldSessionSaved = true
+                // The file exists whatever became of the screen; another session is not saved by it.
+                runOnUiThread { if (heldSession === session) heldSessionSaved = true }
+                onLiveScreen {
                     appendLog("── SESSION EXPORT ──\n${file.absolutePath}\n(adb pull that path, or share below)\n\n")
                     Toast.makeText(this, getString(R.string.debug_session_exported, file.name), Toast.LENGTH_SHORT).show()
                     shareExportedFile(file)
                 }
             } catch (e: Exception) {
-                runOnUiThread {
+                onLiveScreen {
                     Toast.makeText(this, getString(R.string.common_export_failed_detail, errorDetail(e)), Toast.LENGTH_LONG).show()
                 }
             }
@@ -916,19 +968,20 @@ class SwipeDebugActivity : Activity() {
      */
     private fun copySession() {
         val session = heldSession ?: return
+        val snapshot = session.snapshot()
         dbExecutor.execute {
             val text = try {
-                GestureSessionExport.build(session, exportMeta()).toString()
+                GestureSessionExport.build(snapshot, exportMeta()).toString()
             } catch (e: Exception) {
-                runOnUiThread {
+                onLiveScreen {
                     Toast.makeText(this, getString(R.string.common_export_failed_detail, errorDetail(e)), Toast.LENGTH_LONG).show()
                 }
                 return@execute
             }
-            runOnUiThread {
+            onLiveScreen {
                 if (text.length > GestureSessionExport.CLIPBOARD_MAX_CHARS) {
                     Toast.makeText(this, getString(R.string.debug_session_copy_too_large, text.length * 2 / 1024), Toast.LENGTH_LONG).show()
-                    return@runOnUiThread
+                    return@onLiveScreen
                 }
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = ClipData.newPlainText("CleverKeys gesture session", text)
@@ -937,7 +990,7 @@ class SwipeDebugActivity : Activity() {
                     putBoolean("android.content.extra.IS_SENSITIVE", true)
                 }
                 clipboard.setPrimaryClip(clip)
-                heldSessionSaved = true
+                if (heldSession === session) heldSessionSaved = true
                 Toast.makeText(this, R.string.debug_session_copied, Toast.LENGTH_SHORT).show()
             }
         }

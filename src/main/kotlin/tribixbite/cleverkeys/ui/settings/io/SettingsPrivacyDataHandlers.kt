@@ -120,6 +120,7 @@ internal fun SettingsActivity.deleteCollectedData() {
     // The ViewModel's scope: a rotation during the delete still ends in the message and the re-read.
     settingsViewModel.viewModelScope.launch {
         try {
+            // Waits for the store's queued writes too, so not on the main thread.
             withContext(Dispatchers.IO) {
                 tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(appContext).clearAllData()
             }

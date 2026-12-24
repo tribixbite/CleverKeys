@@ -1391,7 +1391,12 @@ class SuggestionHandler(
             val first = predictions?.firstOrNull()?.takeIf { it.isNotEmpty() }
             if (first != null && ic != null) {
                 val letter = first.substring(0, first.offsetByCodePoints(0, 1))
-                ic.commitText(if (shiftActive || shiftLocked) letter.uppercase() else letter, 1)
+                    .let { if (shiftActive || shiftLocked) it.uppercase() else it }
+                // A continuous phrase's guard refuses a field or caret that moved since the swipe,
+                // here as on the word path (audit M-17).
+                val typed = (commitGuard == null || commitGuard.prepare(ic)) && ic.commitText(letter, 1) &&
+                    (commitGuard == null || commitGuard.accepted(ic, letter))
+                if (!typed) clearRejectedCommitState()
             }
             return
         }
@@ -1404,6 +1409,8 @@ class SuggestionHandler(
             // would go straight to the other side; a message costs nothing and tells the user to
             // swipe again or tap.
             sendDebugLog("SWIPE: engine returned no candidates — bar message\n")
+            // A recorded session's press waits for its decode; this one has no word (audit L-12).
+            if (debugMode) tribixbite.cleverkeys.ml.PlaygroundTraceRecorder.announceEmptyDecode(context)
             suggestionBar?.clearSuggestions()
             suggestionBar?.showTemporaryMessage(
                 resources.getString(R.string.swipe_no_word_found), NO_WORD_FOUND_MESSAGE_MS, clearAfter = true
@@ -1746,7 +1753,9 @@ class SuggestionHandler(
         bar?.setSuggestionsWithScores(words, scores?.takeIf { it.size == words.size }, metas)
         // These words belong to the field: dropped when it goes away (onInlineFieldsClosed). A bar
         // that refused the update (password mode, a temporary message) still shows other content.
-        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore }
+        // It does not count a repeat of the slate it already shows, so the same word swiped twice
+        // changes nothing and the slate keeps its owner (audit L-8).
+        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore || it == inlineSlateGeneration }
         // The engine's top word, not the bar's: the bar refuses updates in some states (an app
         // password field, a temporary message) and would answer with stale content.
         val top = words.first().takeIf { it.isNotEmpty() } ?: return
@@ -1798,7 +1807,9 @@ class SuggestionHandler(
      * language lazily LOADS its persisted n-gram blobs, which caused
      * first-swipe jank inline. The append post is guarded by the bar
      * generation (M6): if the bar changed while queued (user typed, new swipe),
-     * the stale append is dropped.
+     * the stale append is dropped. Everything read from the tracker and the config is read HERE,
+     * on the main thread, for the word this swipe typed: the worker used to read the tracker
+     * again, by then possibly past the next word (audit L-7).
      */
     private fun appendNextWordToSwipeAlternates(
         bar: SuggestionBar,
@@ -1809,9 +1820,14 @@ class SuggestionHandler(
     ) {
         val generationAtSubmit = bar.contentGeneration()
         val contextWords = contextTracker.getContextWords().toList()
+        val tiers = nextWordTiers(editorInfo, hasContext = contextWords.isNotEmpty())
+        val predictor = predictionCoordinator.getWordPredictor()
+        // Submitted even with nothing to look up: it cancels the previous word's prediction.
         predictionTasks.cancelAndSubmit {
             if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
-            val candidates = generateNextWordCandidates(editorInfo) ?: return@cancelAndSubmit
+            if (!tiers.showStatic || predictor == null) return@cancelAndSubmit
+            // The learned stores are read only when the learned tier is open.
+            val candidates = NextWordPredictor.candidatesFor(tiers, contextWords, predictor)
 
             val existingLower = barWords.map { it.lowercase() }.toHashSet()
             val appendWords = mutableListOf<String>()
@@ -1862,20 +1878,6 @@ class SuggestionHandler(
             nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito,
             fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5
         )
-
-    /**
-     * Shared gated next-word generation for the swipe append (call-site 3). Returns null when
-     * the static-tier guards fail (feature off, password/prompt/Termux, empty context) or
-     * nothing survives the filters. The learned stores are read only when the learned tier is
-     * open ([NextWordPredictor.candidatesFor]).
-     */
-    private fun generateNextWordCandidates(editorInfo: EditorInfo?): List<NextWordPredictor.Candidate>? {
-        val contextWords = contextTracker.getContextWords().toList()
-        val tiers = nextWordTiers(editorInfo, hasContext = contextWords.isNotEmpty())
-        if (!tiers.showStatic) return null
-        val predictor = predictionCoordinator.getWordPredictor() ?: return null
-        return NextWordPredictor.candidatesFor(tiers, contextWords, predictor).ifEmpty { null }
-    }
 
     /**
      * [text] carrying [word]'s alternatives as a SuggestionSpan ([SuggestionSpanPolicy],
@@ -3828,16 +3830,19 @@ class SuggestionHandler(
         // line as far as the IME can know, and it cannot verify that they still are (Termux's
         // toolbar keys and CTRL act unseen — Saga 2026-10-15: `+foocbar` sent seven Backspaces
         // at a line showing `bar`). Delete nothing there; only the trailing space is committed
-        // ([TerminalSuggestionPolicy]).
+        // ([TerminalSuggestionPolicy]). The space follows the setting, as after every other
+        // suggestion tap (audit L-9).
         val currentWord = contextTracker.getCurrentWord()
+        val suffix = contextTracker.getCurrentWordSuffix()
+        val trailingSpace = if (config.auto_space_after_suggestion) " " else ""
         if (isTerminalEditor(editorInfo)) {
-            ic?.commitText(" ", 1)
+            if (trailingSpace.isNotEmpty()) ic?.commitText(trailingSpace, 1)
         } else {
-            if (currentWord.isNotEmpty() && ic != null) {
-                ic.deleteSurroundingText(currentWord.length, 0)
+            // With the caret inside the word, the letters after it are part of what is replaced.
+            if (currentWord.isNotEmpty() || suffix.isNotEmpty()) {
+                ic?.deleteSurroundingText(currentWord.length, suffix.length)
             }
-            // Commit the exact word with trailing space
-            ic?.commitText("$exactWord ", 1)
+            ic?.commitText(exactWord + trailingSpace, 1)
         }
 
         // Add to user dictionary (the field keeps the letters as typed; only the stored form drops
@@ -3852,6 +3857,7 @@ class SuggestionHandler(
 
         // Reset state
         contextTracker.clearCurrentWord()
+        contextTracker.clearCurrentWordSuffix()
         predictionCoordinator.getWordPredictor()?.reset()
         suggestionBar?.clearSuggestions()
 

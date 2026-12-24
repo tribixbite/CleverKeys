@@ -888,12 +888,14 @@ class WordPredictor : Predictor {
      *
      * OPTIMIZATION: Enables automatic incremental updates without polling.
      * Call this after dictionary is loaded to receive change notifications.
+     *
+     * @param language the language being loaded; its words are the first ones the observer reads
      */
-    fun startObservingDictionaryChanges() {
+    fun startObservingDictionaryChanges(language: String) {
         if (closed) return
         dictionaryObserver?.let {
             if (!observerActive) {
-                it.start()
+                it.start(language)
                 observerActive = true
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                     Log.d(TAG, "Started observing dictionary changes")
@@ -1179,8 +1181,9 @@ class WordPredictor : Predictor {
      * v1.1.90: Filters UserDictionary by locale — the loaded dictionary's language
      * ([dictionaryLanguage]), not the Auto-Detect next-word language (Fable audit 2026-11-26).
      *
-     * TODO: a word deleted from the stores since the last load stays in the maps here (the
-     * observer's incremental update is what removes it).
+     * A word deleted from the stores since the last load goes too, or becomes the bundled word it
+     * replaced (audit M-12): the observer's incremental update does the same, but only for a
+     * change it saw while it was running. When a store could not be read, nothing is removed.
      */
     override fun reloadCustomAndUserWords() {
         val ctx = context ?: return
@@ -1189,11 +1192,11 @@ class WordPredictor : Predictor {
             // thread's edits); if an edit or a load was published meanwhile, read them again.
             val readAt = synchronized(dictionary) { if (closed) return else lexiconEdits }
             val language = dictionaryLanguage
-            val rows = readUserWordRows(ctx, language)
+            val read = readUserWordRows(ctx, language)
             synchronized(dictionary) {
                 if (closed) return
                 if (lexiconEdits == readAt) {
-                    applyReloadedUserWords(rows, language)
+                    applyReloadedUserWords(read, language)
                     lastReloadTime = System.currentTimeMillis()
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                         Log.d(TAG, "Reloaded ${customAndUserWords.size} custom/user words for '$language'")
@@ -1205,22 +1208,35 @@ class WordPredictor : Predictor {
     }
 
     /** [reloadCustomAndUserWords]'s edit. Caller holds `synchronized(dictionary)`. */
-    private fun applyReloadedUserWords(rows: List<Pair<String, Int>>, language: String) {
+    private fun applyReloadedUserWords(read: UserWordRows, language: String) {
         val edit = LexiconEdit(dictionary.get(), prefixIndex.get())
-        // Wave U2: calibrate stored 1..255 user frequencies onto the serving map's base scale
-        // (stable across reloads — see baseFrequencySpanOf).
-        val (scaleFloor, scaleCeil) = baseFrequencySpanOf(edit.words)
         // C-3: an entry for an already-custom word holds the CUSTOM value — never record that as
         // a "base" frequency.
         val previousUserWords = customAndUserWords
-        val userWords = HashSet<String>(rows.size * 2)
+        // Persian/Kurdish lookup fold, as on the full-load paths (follow-up review 2026-11-15);
+        // the word itself for every other language.
+        fun keyOf(word: String) = ArabicScriptFold.fold(word.lowercase(), language)
+        // A failed read says nothing about which words still exist: keep those served so far.
+        val keptUserWords = if (read.complete) emptySet() else previousUserWords
+        if (read.complete) {
+            val stored = read.rows.mapTo(HashSet(read.rows.size * 2)) { keyOf(it.first) }
+            // Before the frequency span below is taken, as in [handleIncrementalUpdate].
+            for (key in previousUserWords) {
+                if (key in stored) continue
+                val shadowedBase = shadowedBaseFrequencies.remove(key)
+                if (shadowedBase != null) edit.put(key, shadowedBase) else edit.remove(key)
+            }
+        }
+        // Wave U2: calibrate stored 1..255 user frequencies onto the serving map's base scale
+        // (stable across reloads — see baseFrequencySpanOf).
+        val (scaleFloor, scaleCeil) = baseFrequencySpanOf(edit.words)
+        val userWords = HashSet<String>(read.rows.size * 2)
         val originalCase = HashMap<String, String>()
-        for ((originalWord, storedFrequency) in rows) {
+        for ((originalWord, storedFrequency) in read.rows) {
             val lowerWord = originalWord.lowercase()
-            // Persian/Kurdish lookup fold, as on the full-load paths (follow-up review 2026-11-15);
-            // the word itself for every other language. A re-keyed word keeps the higher frequency
-            // of the two spellings, as ArabicScriptFold.foldDictionaryKeys does.
-            val key = ArabicScriptFold.fold(lowerWord, language)
+            // A re-keyed word keeps the higher frequency of the two spellings, as
+            // ArabicScriptFold.foldDictionaryKeys does.
+            val key = keyOf(originalWord)
             val existing = edit.words[key]
             if (existing != null && key !in userWords && key !in previousUserWords) {
                 shadowedBaseFrequencies.putIfAbsent(key, existing)
@@ -1230,6 +1246,9 @@ class WordPredictor : Predictor {
             userWords.add(key)
             // Issue #72: preserve the original case of proper nouns.
             if (originalWord != lowerWord) originalCase[key] = originalWord
+        }
+        for (key in keptUserWords) {
+            if (userWords.add(key)) userWordOriginalCase[key]?.let { originalCase[key] = it }
         }
         // Issue #72: exactly the casings read now, without a moment where a reader sees none.
         userWordOriginalCase.keys.retainAll(originalCase.keys)
@@ -1575,17 +1594,28 @@ class WordPredictor : Predictor {
     /**
      * The primary contraction table's display form for [parts]' whole apostrophe-free key when it
      * is the same clitic with an accented spelling of the same remainder (`l` + `ecole` → key
-     * `lecole` → `l'école`), rebuilt on the typed prefix; null otherwise. Reads the raw alias map:
-     * a cross-language demotion concerns the bare KEY typed as a word (`detre`), not the elision.
+     * `lecole` → `l'école`), rebuilt on the typed prefix. Reads the raw alias map: a cross-language
+     * demotion concerns the bare KEY typed as a word (`detre`), not the elision.
+     *
+     * The table holds a fixed set of elisions, so any other remainder is read as a word of the
+     * primary list typed without its accents ([primaryAccentTwin]: `j'etais` → `j'étais`), as the
+     * secondary side always did ([secondaryAccentTwin]; audit M-13). Null when neither knows it.
      */
     private fun primaryElisionTwin(parts: ElisionRule.Parts): String? {
+        val twin = elisionTableTwin(parts)
+            ?: primaryAccentTwin(lookupKey(parts.remainder), correctionTargets())
+            ?: return null
+        return parts.prefix + preserveCapitalization(parts.remainder, twin)
+    }
+
+    /** The accented remainder the primary contraction table gives [parts] ([primaryElisionTwin]). */
+    private fun elisionTableTwin(parts: ElisionRule.Parts): String? {
         val display = contractionAliases[parts.clitic + AccentNormalizer.normalize(parts.remainder)] ?: return null
         val at = display.indexOf('\'')
         if (at < 0 || display.substring(0, at) != parts.clitic) return null
         val twin = display.substring(at + 1)
         if (twin == parts.remainder.lowercase()) return null
-        if (AccentNormalizer.normalize(twin) != AccentNormalizer.normalize(parts.remainder)) return null
-        return parts.prefix + preserveCapitalization(parts.remainder, twin)
+        return twin.takeIf { AccentNormalizer.normalize(it) == AccentNormalizer.normalize(parts.remainder) }
     }
 
     /** [word] is an elision of an active language exactly as typed (audit A.4; [elisionReading]). */
@@ -3227,7 +3257,7 @@ class WordPredictor : Predictor {
         // already loaded into [targetMap] (see baseFrequencySpanOf).
         val (scaleFloor, scaleCeil) = baseFrequencySpanOf(targetMap)
 
-        for ((originalWord, frequency) in readUserWordRows(context, language)) {
+        for ((originalWord, frequency) in readUserWordRows(context, language).rows) {
             checkDictionaryLoadInterrupted()
             val lowerWord = originalWord.lowercase()
             // C-3: a user word about to overwrite a BASE entry records the
@@ -3252,12 +3282,19 @@ class WordPredictor : Predictor {
     }
 
     /**
+     * What [readUserWordRows] read. [complete] is false when a store could not be read, so a word
+     * missing from [rows] is not known to be deleted.
+     */
+    private class UserWordRows(val rows: List<Pair<String, Int>>, val complete: Boolean)
+
+    /**
      * [language]'s own words as `(spelling as stored, stored frequency)`: the custom words
      * (`custom_words_<language>`), then the Android user dictionary's rows, which win a tie by
-     * coming later. What cannot be read is logged and left out.
+     * coming later. What cannot be read is logged and left out ([UserWordRows.complete]).
      */
-    private fun readUserWordRows(context: Context, language: String): List<Pair<String, Int>> {
+    private fun readUserWordRows(context: Context, language: String): UserWordRows {
         val rows = ArrayList<Pair<String, Int>>()
+        var complete = true
         try {
             // v1.1.92: Use language-specific key (custom_words_${lang}) instead of legacy global key
             val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
@@ -3269,19 +3306,22 @@ class WordPredictor : Predictor {
                     for (word in jsonObj.keys()) rows.add(word to jsonObj.optInt(word, 1000))
                 } catch (e: JSONException) {
                     Log.e(TAG, "Failed to parse custom words JSON", e)
+                    complete = false
                 }
             }
             // The locale-filtered read lives in UserDictionaryWords (ARC-081) — the same rows
             // the swipe adapters now merge into their lexicons, so tap and swipe can never
             // disagree about which personal words exist. Its KDoc owns the filter rationale.
             // A failed read is null; the tap path loads it as empty, as it always has.
-            rows.addAll(UserDictionaryWords.read(context, language).orEmpty())
+            val userDictionary = UserDictionaryWords.read(context, language)
+            if (userDictionary != null) rows.addAll(userDictionary) else complete = false
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error reading custom/user words", e)
+            complete = false
         }
-        return rows
+        return UserWordRows(rows, complete)
     }
 
     /**
@@ -3580,6 +3620,7 @@ class WordPredictor : Predictor {
             if (secIndex != null) {
                 val primaryWords = candidates.map { it.word.lowercase() }.toSet()
                 val secondaryResults = secIndex.getWordsWithPrefix(lowerSequence)
+                val normalizedSequence = secIndex.normalizeKey(lowerSequence)
 
                 for (result in secondaryResults) {
                     // Skip if already in primary dictionary
@@ -3597,12 +3638,16 @@ class WordPredictor : Predictor {
                     val frequency = secondaryRankToFrequency(result.bestFrequencyRank)
 
                     // Calculate score with secondary penalty (configurable, default 0.9x)
-                    val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context, scoring)
+                    val prefixScore = secondaryPrefixScore(result, lowerSequence, normalizedSequence)
+                    if (prefixScore == 0) continue
+                    val baseScore = calculateUnifiedScore(
+                        result.bestCanonical, lowerSequence, frequency, context, scoring, prefixScore
+                    )
                     val secondaryWeight = config?.secondary_prediction_weight ?: Defaults.SECONDARY_PREDICTION_WEIGHT
                     val score = (baseScore * secondaryWeight).toInt()
 
                     if (score > 0) {
-                        candidates.add(WordCandidate(result.bestCanonical, score))
+                        candidates.add(WordCandidate(result.bestCanonical, score, prefixScoreOverride = prefixScore))
                     }
                 }
 
@@ -3695,7 +3740,29 @@ class WordPredictor : Predictor {
         frequency: Int,
         context: List<String>,
         scoring: CompletionScoring,
-    ): Int = resolveScoreBreakdown(word, keySequence, frequency, context, scoring = scoring)?.finalScore ?: 0
+        prefixScoreOverride: Int? = null,
+    ): Int = resolveScoreBreakdown(word, keySequence, frequency, context, prefixScoreOverride, scoring)?.finalScore ?: 0
+
+    /**
+     * How well a secondary-lexicon entry completes [typed], 0 when it does not. The index matches
+     * its accent-free keys, so the typed letters are compared the same way: scored against the
+     * accented spelling, `ec` was no prefix of `école` and the completion was dropped (audit M-9;
+     * from three letters the typo search sometimes brought it back, penalised). An accent that was TYPED still counts, as in autocorrect: `él` is not completed to
+     * `elefante`. [normalizedTyped] is the index's key for [typed].
+     */
+    private fun secondaryPrefixScore(
+        entry: NormalizedPrefixIndex.LookupResult,
+        typed: String,
+        normalizedTyped: String,
+    ): Int {
+        if (typed.all { it.code < 0x80 }) return calculatePrefixScore(entry.normalized, normalizedTyped)
+        val language = secondaryLanguageCode
+        val canonical = ArabicScriptFold.fold(entry.bestCanonical.lowercase(), language)
+        val letters = ArabicScriptFold.fold(typed, language)
+        val matches = canonical.length >= letters.length &&
+            letters.indices.all { AccentNormalizer.isLetterOrItsBase(letters[it], canonical[it]) }
+        return if (matches) calculatePrefixScore(entry.normalized, normalizedTyped) else 0
+    }
 
     /**
      * The context-dependent inputs of one completion pass, resolved ONCE per [predictInternal]
@@ -4252,7 +4319,9 @@ class WordPredictor : Predictor {
      * them as well ([PRIMARY_ACCENT_TWIN_MARGIN_STEPS]: `sok` stays Swedish `som`, not `sök`).
      *
      * Null also when the typed form is itself a word (of either active language), and when [result]
-     * is already an accented spelling of the typed letters: the ranking chose between twins.
+     * is already an accented spelling of the typed letters: the ranking chose between twins. Step
+     * 1.3 does not choose: it reads `ss` as `ß` before anything is ranked (`musse` → `muße`), so
+     * against its result the more frequent of the two readings wins (`müsse`; audit M-13).
      */
     private fun primaryAccentReading(typedWord: String, result: String): String? {
         if (config?.autocorrect_enabled != true) return null
@@ -4264,11 +4333,15 @@ class WordPredictor : Predictor {
         if (!disabledTyped && (dictionary.get().containsKey(lower) || sharpSDictionaryKey(lower) != null)) return null
         if (isInSecondaryLexiconExactly(lower) && !isSecondaryWordDisabled(lower)) return null
         val lowerResult = lookupKey(result)
-        if (lowerResult != lower && AccentNormalizer.normalize(lowerResult) == AccentNormalizer.normalize(lower)) return null
+        val sameLetters = lowerResult != lower && AccentNormalizer.normalize(lowerResult) == AccentNormalizer.normalize(lower)
+        if (sameLetters && lowerResult.length == lower.length) return null
 
         val targets = correctionTargets()
         val twin = primaryAccentTwin(lower, targets) ?: return null
-        if (lowerResult != lower && isOneEditApart(lower, lowerResult)) {
+        if (sameLetters) {
+            if (lowerResult in customAndUserWords) return null
+            if (targets.listFrequency(twin) <= targets.listFrequency(lowerResult)) return null
+        } else if (lowerResult != lower && isOneEditApart(lower, lowerResult)) {
             if (lowerResult in customAndUserWords) return null
             val rival = targets.listFrequency(lowerResult).toLong() * 255
             val own = targets.listFrequency(twin).toLong() * 255

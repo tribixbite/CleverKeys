@@ -659,11 +659,12 @@ class InputCoordinator(
         // the same result pipeline, whose password guard types exactly that letter.
         if (SuggestionBar.isPasswordField(editorInfo) && !config.swipe_on_password_fields) {
             val first = swipedKeys.firstOrNull()?.keys?.get(0)?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
-            if (first == null) { commitOrder().abandon(sequence); control?.complete(null); return }
-            commitOrder().deliver(sequence) {
+            if (first == null) { abandonSwipe(sequence, control); return }
+            // Checked against the live field in its turn like every decoded slate (audit M-17):
+            // held behind a slow decode, the letter could land in whatever field came next.
+            deliverSlate(sequence, control, ic, editorInfo, "password letter", capture = null, reportCommittedWord = false) {
                 handlePredictionResults(listOf(first.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked,
                     commitGuard = control?.commitGuard)
-                control?.complete(null)
             }
             return
         }
@@ -674,14 +675,15 @@ class InputCoordinator(
         // "short swipes only" does that) with nothing typed.
         // A one-key letter segment is an observed explicit choice, not a failed-decode guess.
         // English I/a are valid words even though their path cannot satisfy model length gates.
-        if (control != null && config.primary_language == "en" && swipedKeys.distinct().size == 1) {
+        // The language is the one the engines below decode, which a layout may bind.
+        val swipeLanguage = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+            ?: config.primary_language
+        if (control != null && swipeLanguage == "en" && swipedKeys.distinct().size == 1) {
             val char = swipedKeys.first().keys[0]?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
             if (char == 'i' || char == 'a') {
-                commitOrder().deliver(sequence) {
+                deliverSlate(sequence, control, ic, editorInfo, "one-key", capture = null) {
                     contextTracker.setWasLastInputSwipe(true)
-                    control.prepareCommit()
                     handlePredictionResults(listOf(char.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked, commitGuard = control.commitGuard)
-                    control.complete(contextTracker.getLastAutoInsertedWord())
                 }
                 return
             }
@@ -724,7 +726,10 @@ class InputCoordinator(
      * [capture] is THIS swipe's ML trace ([beginSwipeCapture]). It becomes [currentSwipeData]
      * only when the swipe commits (change audit 2026-12-18, finding 7): with two swipes queued
      * (F11), the field written at dispatch held the second swipe's trace when the first word
-     * was stored, pairing word 1 with trace 2.
+     * was stored, pairing word 1 with trace 2. Null for a slate no engine decoded.
+     *
+     * [reportCommittedWord] false tells [control] nothing was committed as a word (the first
+     * letter of a swipe in a password field).
      */
     private fun deliverSlate(
         sequence: Long,
@@ -733,6 +738,7 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         engineName: String,
         capture: SwipeMLData?,
+        reportCommittedWord: Boolean = true,
         commit: () -> Unit,
     ) {
         // A swipe SwipeCommitOrder already gave up on (its stale limit, or a clear) drops this
@@ -745,7 +751,7 @@ class InputCoordinator(
                 currentSwipeData = capture
                 control?.prepareCommit()
                 commit()
-                control?.complete(contextTracker.getLastAutoInsertedWord())
+                control?.complete(if (reportCommittedWord) contextTracker.getLastAutoInsertedWord() else null)
             } else {
                 // A continuous phrase waits for this acknowledgement; never leave it pending.
                 control?.complete(null)
@@ -852,6 +858,22 @@ class InputCoordinator(
 
     // ── WP9 R-1 steps 7-8: geometric engine path (non-QWERTY layouts) ──────────────────
 
+    /** Test override for where [recordDecodeTime] writes; null means [SwipePerformanceStats]. */
+    internal var performanceStatsRecorder: ((Long) -> Unit)? = null
+
+    /**
+     * Counts a decode that began at [startedNanos] and just answered (audit M-14: nothing had
+     * written these figures since the neural engine went). Not for a password field or one that
+     * asks for no personalized learning; the user's consent is checked by the store.
+     */
+    private fun recordDecodeTime(startedNanos: Long, editorInfo: EditorInfo?) {
+        if (SuggestionBar.isPasswordField(editorInfo)) return
+        if (editorInfo != null && !LearningGate.fieldAllowsPersonalizedLearning(editorInfo.imeOptions)) return
+        val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L
+        val record = performanceStatsRecorder ?: { ms -> SwipePerformanceStats.getInstance(context).recordPrediction(ms) }
+        runCatching { record(elapsedMs) }.onFailure { android.util.Log.w(TAG, "Decode time not recorded", it) }
+    }
+
     private var geometricAdapter: GeometricEngineAdapter? = null
 
     private fun geometricAdapterOrCreate(): GeometricEngineAdapter =
@@ -894,9 +916,11 @@ class InputCoordinator(
 
         val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
             ?: config.primary_language
+        val decodeStarted = System.nanoTime()
         geometricAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH, swipePath, timestamps, language
         ) { result ->
+            recordDecodeTime(decodeStarted, editorInfo)
             if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
             // F11: committed in swipe order, after every earlier swipe (a CTC failure re-decoded
             // here may finish after a newer swipe; its word still goes first). The replayed
@@ -1031,6 +1055,7 @@ class InputCoordinator(
 
         // The CTC encoder featurizes the unsmoothed trace (+ lift sample) when the gesture layer
         // supplied one; every geometric hand-off in this function keeps the smoothed swipePath.
+        val decodeStarted = System.nanoTime()
         ctcAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH,
             ctcTrace?.points ?: swipePath, ctcTrace?.timestamps ?: timestamps,
@@ -1067,6 +1092,7 @@ class InputCoordinator(
                 }
             },
         ) { result ->
+            recordDecodeTime(decodeStarted, editorInfo)
             if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
             // F11: committed in swipe order (an earlier swipe on the other engine, or a slow cold
             // decode, goes first). The replayed InputConnection/EditorInfo are checked at commit
@@ -1094,9 +1120,10 @@ class InputCoordinator(
      * a no-op unless the router would pick GEOMETRIC or CTC.
      *
      * [rewarm] true (a lexicon or settings change, [CleverKeysService.requestGeometricRewarm])
-     * replaces a CTC warm-up already in flight, which may be building the previous lexicon; false
-     * (a keyboard show) keeps one for the same languages running instead of restarting it, so a
-     * show/hide faster than the build no longer restarts it on every show
+     * replaces a warm-up already in flight, which may be building the previous lexicon; false
+     * (a keyboard show) keeps one for the same languages (CTC) or the same layout and language
+     * (geometric, audit M-20) running instead of restarting it, so a show/hide faster than the
+     * build no longer restarts it on every show
      * ([PredictionTaskRunner.submitBackgroundUnlessRunning], 2026-12-11).
      */
     fun prewarmGeometricEngine(rewarm: Boolean = false) {
@@ -1113,7 +1140,7 @@ class InputCoordinator(
                 ?: config.primary_language
             when (SwipeEngineRouter.route(keyboard, mode)) {
                 SwipeEngineRouter.Engine.GEOMETRIC ->
-                    geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+                    geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language, supersedeSameKey = rewarm)
                 // G5: front-load the ONNX session + 98k-word trie build (~100-300 ms
                 // background) so the first ctc swipe decodes in warm-path time.
                 // Warm the engine that will ACTUALLY serve this (layout, language) pair —
@@ -1142,7 +1169,7 @@ class InputCoordinator(
                         }
                         // Keep this call on ONE line: CoreImeHygieneDriftTest source-scans
                         // for the literal `geometricAdapterOrCreate().warmUpAsync`.
-                        else -> geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+                        else -> geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language, supersedeSameKey = rewarm)
                     }
                 }
             }
