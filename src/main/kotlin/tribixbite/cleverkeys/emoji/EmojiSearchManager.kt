@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
+import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 
 /**
  * Manages emoji search with a visible EditText input field.
@@ -278,7 +279,7 @@ class EmojiSearchManager {
         val input = searchInput ?: return
         val current = input.text?.toString() ?: ""
         if (current.isNotEmpty()) {
-            val newText = current.dropLast(1)
+            val newText = ClipboardEditCaret.dropLastCodePoint(current)
             input.setText(newText)
             input.setSelection(newText.length)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Backspace in search: '$current' -> '$newText'")

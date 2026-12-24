@@ -29,6 +29,7 @@ import tribixbite.cleverkeys.gif.GifMediaCommit
 import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.gif.GifGridManager
 import tribixbite.cleverkeys.gif.GifGroupButtonsBar
+import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 
 /**
  * Handles keyboard events and state changes for CleverKeysService.
@@ -1213,7 +1214,7 @@ class KeyboardReceiver(
         val input = gifSearchInput ?: return
         val current = input.text?.toString() ?: ""
         if (current.isNotEmpty()) {
-            val newText = current.dropLast(1)
+            val newText = ClipboardEditCaret.dropLastCodePoint(current)
             input.setText(newText)
             input.setSelection(newText.length)
         }
