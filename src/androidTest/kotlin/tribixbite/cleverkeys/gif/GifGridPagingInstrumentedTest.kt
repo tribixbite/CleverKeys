@@ -213,9 +213,9 @@ class GifGridPagingInstrumentedTest {
                 assertEquals("the category's result", "" to love1.size, results.last())
                 var unnamed = -1
                 instrumentation.runOnMainSync {
-                    unnamed = (0 until recycler.childCount).count { recycler.getChildAt(it).contentDescription.isNullOrBlank() }
+                    unnamed = (0 until recycler.childCount).count { i -> recycler.getChildAt(i).let { it.contentDescription.isNullOrBlank() || !it.isFocusable } }
                 }
-                assertEquals("cells without a name", 0, unnamed)
+                assertEquals("cells without a name or focus", 0, unnamed)
             } finally {
                 instrumentation.runOnMainSync { grid.destroy() }
             }

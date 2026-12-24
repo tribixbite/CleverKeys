@@ -310,6 +310,7 @@ class GifGridManager(
                 )
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 adjustViewBounds = true
+                isFocusable = true // API 26+ derives it from the click listener; minSdk is lower
                 val pad = dpToPx(2)
                 setPadding(pad, pad, pad, pad)
             }
