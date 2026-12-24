@@ -594,7 +594,7 @@ class KeyboardReceiver(
                     // #149: primary delivery is the locally-shipped media via commitContent;
                     // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
                     insertGif(gif)
-                    // Record usage and close GIF pane
+                    // Close the GIF pane (the grid recorded the use before calling this)
                     handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
                 }
 
@@ -648,12 +648,13 @@ class KeyboardReceiver(
                 val pageNext = gifPaneView.findViewById<TextView>(R.id.gif_page_next)
                 // ◀/▶ swap under RTL, where the bar lays "previous" out on the right.
                 PanePagerArrows.apply(pagePrev, pageNext)
+                PanePagerArrows.fitBar(paginationBar)
 
                 gifGrid?.onPaginationChanged = { needsPagination, currentPage, totalPages ->
                     paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
                     pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
-                    pagePrev?.alpha = if (gifGrid.hasPreviousPage()) 1.0f else 0.3f
-                    pageNext?.alpha = if (gifGrid.hasNextPage()) 1.0f else 0.3f
+                    PanePagerArrows.setAvailable(pagePrev, gifGrid.hasPreviousPage())
+                    PanePagerArrows.setAvailable(pageNext, gifGrid.hasNextPage())
                 }
 
                 pagePrev?.setOnClickListener { gifGrid?.previousPage() }

@@ -195,6 +195,7 @@
         <TextView
             android:id="@+id/clipboard_page_prev"
             android:text="@string/glyph_page_prev"
+            android:contentDescription="@string/clipboard_edit_page_previous"
             android:layout_width="48dp"
             android:layout_height="match_parent"
             android:gravity="center"
@@ -217,6 +218,7 @@
         <TextView
             android:id="@+id/clipboard_page_next"
             android:text="@string/glyph_page_next"
+            android:contentDescription="@string/clipboard_edit_page_next"
             android:layout_width="48dp"
             android:layout_height="match_parent"
             android:gravity="center"

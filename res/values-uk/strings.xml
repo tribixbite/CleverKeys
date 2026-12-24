@@ -254,6 +254,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Пошук емодзі…</string>
     <string name="emoji_close">Закрити вибір емодзі</string>
+    <string name="emoji_tab_recent">Нещодавні</string>
+    <string name="emoji_tab_smileys">Смайлики</string>
+    <string name="emoji_tab_people">Люди</string>
+    <string name="emoji_tab_animals">Тварини та природа</string>
+    <string name="emoji_tab_food">Їжа та напої</string>
+    <string name="emoji_tab_travel">Подорожі та місця</string>
+    <string name="emoji_tab_activities">Заняття</string>
+    <string name="emoji_tab_objects">Предмети</string>
+    <string name="emoji_tab_symbols">Символи</string>
+    <string name="emoji_tab_flags">Прапори</string>
+    <string name="emoji_tab_new">Нові емодзі</string>
+    <string name="emoji_tab_emoticons">Емотикони</string>
     <string name="emoji_no_results_query">Емодзі не знайдено за запитом «%1$s»</string>
 
     <!-- GIF picker -->

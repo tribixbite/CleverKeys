@@ -249,6 +249,18 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">絵文字を検索…</string>
     <string name="emoji_close">絵文字ピッカーを閉じる</string>
+    <string name="emoji_tab_recent">最近使用した絵文字</string>
+    <string name="emoji_tab_smileys">スマイリー</string>
+    <string name="emoji_tab_people">人</string>
+    <string name="emoji_tab_animals">動物と自然</string>
+    <string name="emoji_tab_food">食べ物と飲み物</string>
+    <string name="emoji_tab_travel">旅行と場所</string>
+    <string name="emoji_tab_activities">アクティビティ</string>
+    <string name="emoji_tab_objects">物</string>
+    <string name="emoji_tab_symbols">記号</string>
+    <string name="emoji_tab_flags">旗</string>
+    <string name="emoji_tab_new">新しい絵文字</string>
+    <string name="emoji_tab_emoticons">顔文字</string>
     <string name="emoji_no_results_query">\"%1$s\" に一致する絵文字が見つかりません</string>
 
     <!-- GIF Picker -->

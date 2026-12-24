@@ -248,6 +248,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Emoji ara…</string>
     <string name="emoji_close">Emoji seçiciyi kapat</string>
+    <string name="emoji_tab_recent">Son kullanılanlar</string>
+    <string name="emoji_tab_smileys">Gülen yüzler</string>
+    <string name="emoji_tab_people">İnsanlar</string>
+    <string name="emoji_tab_animals">Hayvanlar ve doğa</string>
+    <string name="emoji_tab_food">Yiyecek ve içecek</string>
+    <string name="emoji_tab_travel">Seyahat ve yerler</string>
+    <string name="emoji_tab_activities">Etkinlikler</string>
+    <string name="emoji_tab_objects">Nesneler</string>
+    <string name="emoji_tab_symbols">Simgeler</string>
+    <string name="emoji_tab_flags">Bayraklar</string>
+    <string name="emoji_tab_new">Yeni emojiler</string>
+    <string name="emoji_tab_emoticons">İfade simgeleri</string>
     <string name="emoji_no_results_query">\"%1$s\" için emoji bulunamadı</string>
 
     <!-- GIF picker -->

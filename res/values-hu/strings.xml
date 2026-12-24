@@ -245,6 +245,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Emoji keresése…</string>
     <string name="emoji_close">Emoji-választó bezárása</string>
+    <string name="emoji_tab_recent">Legutóbb használt</string>
+    <string name="emoji_tab_smileys">Hangulatjelek</string>
+    <string name="emoji_tab_people">Emberek</string>
+    <string name="emoji_tab_animals">Állatok és természet</string>
+    <string name="emoji_tab_food">Étel és ital</string>
+    <string name="emoji_tab_travel">Utazás és helyek</string>
+    <string name="emoji_tab_activities">Tevékenységek</string>
+    <string name="emoji_tab_objects">Tárgyak</string>
+    <string name="emoji_tab_symbols">Szimbólumok</string>
+    <string name="emoji_tab_flags">Zászlók</string>
+    <string name="emoji_tab_new">Új emojik</string>
+    <string name="emoji_tab_emoticons">Szöveges hangulatjelek</string>
     <string name="emoji_no_results_query">Nem található emoji erre: \"%1$s\"</string>
 
     <!-- GIF picker -->

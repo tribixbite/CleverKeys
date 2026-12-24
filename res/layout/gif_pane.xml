@@ -105,11 +105,11 @@
 
   </FrameLayout>
 
-  <!-- Pagination bar (hidden when ≤100 items) -->
+  <!-- Pagination bar (hidden when ≤100 items); lower on a short screen (PanePagerArrows.fitBar) -->
   <LinearLayout
       android:id="@+id/gif_pagination_bar"
       android:layout_width="match_parent"
-      android:layout_height="28dp"
+      android:layout_height="48dp"
       android:orientation="horizontal"
       android:gravity="center"
       android:background="?attr/colorKey"
@@ -118,6 +118,7 @@
     <TextView
         android:id="@+id/gif_page_prev"
         android:text="@string/glyph_page_prev"
+        android:contentDescription="@string/clipboard_edit_page_previous"
         android:layout_width="48dp"
         android:layout_height="match_parent"
         android:gravity="center"
@@ -140,6 +141,7 @@
     <TextView
         android:id="@+id/gif_page_next"
         android:text="@string/glyph_page_next"
+        android:contentDescription="@string/clipboard_edit_page_next"
         android:layout_width="48dp"
         android:layout_height="match_parent"
         android:gravity="center"

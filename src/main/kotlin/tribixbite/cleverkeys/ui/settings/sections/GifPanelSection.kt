@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -156,10 +159,12 @@ internal fun SettingsActivity.GifPanelSection() {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val removeLabel = stringResource(R.string.gif_remove_pack_confirm, pack.name)
                                 androidx.compose.material3.IconButton(
-                                    onClick = { showGifRemovePackDialog = pack.packId }
+                                    onClick = { showGifRemovePackDialog = pack.packId },
+                                    modifier = Modifier.semantics { contentDescription = removeLabel }
                                 ) {
-                                    Text(REMOVE_PACK_GLYPH, color = MaterialTheme.colorScheme.error, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(REMOVE_PACK_GLYPH, modifier = Modifier.clearAndSetSemantics {}, color = MaterialTheme.colorScheme.error, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

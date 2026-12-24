@@ -252,6 +252,18 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">Meklēt emocijzīmes…</string>
     <string name="emoji_close">Aizvērt emocijzīmju atlasītāju</string>
+    <string name="emoji_tab_recent">Nesen lietotās</string>
+    <string name="emoji_tab_smileys">Smaidiņi</string>
+    <string name="emoji_tab_people">Cilvēki</string>
+    <string name="emoji_tab_animals">Dzīvnieki un daba</string>
+    <string name="emoji_tab_food">Ēdieni un dzērieni</string>
+    <string name="emoji_tab_travel">Ceļojumi un vietas</string>
+    <string name="emoji_tab_activities">Aktivitātes</string>
+    <string name="emoji_tab_objects">Priekšmeti</string>
+    <string name="emoji_tab_symbols">Simboli</string>
+    <string name="emoji_tab_flags">Karogi</string>
+    <string name="emoji_tab_new">Jaunās emocijzīmes</string>
+    <string name="emoji_tab_emoticons">Teksta emocijzīmes</string>
     <string name="emoji_no_results_query">Vaicājumam \"%1$s\" nav atrasta neviena emocijzīme</string>
 
     <!-- GIF Picker -->

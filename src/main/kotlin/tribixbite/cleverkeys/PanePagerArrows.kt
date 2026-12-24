@@ -43,4 +43,24 @@ object PanePagerArrows {
         prev?.setText(glyphs.prev)
         next?.setText(glyphs.next)
     }
+
+    /**
+     * A pager bar's height: 48dp to touch, but 28dp on a short screen (a phone in landscape), where
+     * the whole pane is only about 120dp tall and the bar would take the grid's place.
+     */
+    fun barHeightDp(screenHeightDp: Int): Int = if (screenHeightDp < 480) 28 else 48
+
+    /** Sets [bar]'s height for the screen it is on ([barHeightDp]). */
+    fun fitBar(bar: View?) {
+        val resources = bar?.resources ?: return
+        bar.layoutParams = bar.layoutParams.apply {
+            height = (barHeightDp(resources.configuration.screenHeightDp) * resources.displayMetrics.density).toInt()
+        }
+    }
+
+    /** Whether there is a page to go to: dimmed for the eye, and disabled so TalkBack says so. */
+    fun setAvailable(arrow: View?, available: Boolean) {
+        arrow?.isEnabled = available
+        arrow?.alpha = if (available) 1.0f else 0.3f
+    }
 }

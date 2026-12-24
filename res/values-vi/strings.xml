@@ -278,6 +278,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Tìm emoji…</string>
     <string name="emoji_close">Đóng bộ chọn emoji</string>
+    <string name="emoji_tab_recent">Dùng gần đây</string>
+    <string name="emoji_tab_smileys">Mặt cười</string>
+    <string name="emoji_tab_people">Con người</string>
+    <string name="emoji_tab_animals">Động vật và thiên nhiên</string>
+    <string name="emoji_tab_food">Đồ ăn và đồ uống</string>
+    <string name="emoji_tab_travel">Du lịch và địa điểm</string>
+    <string name="emoji_tab_activities">Hoạt động</string>
+    <string name="emoji_tab_objects">Đồ vật</string>
+    <string name="emoji_tab_symbols">Ký hiệu</string>
+    <string name="emoji_tab_flags">Cờ</string>
+    <string name="emoji_tab_new">Emoji mới</string>
+    <string name="emoji_tab_emoticons">Biểu tượng cảm xúc dạng chữ</string>
     <string name="emoji_no_results_query">Không tìm thấy emoji cho \"%1$s\"</string>
 
     <!-- GIF picker -->

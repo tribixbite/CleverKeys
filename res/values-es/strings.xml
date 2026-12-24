@@ -255,6 +255,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Buscar emojis…</string>
     <string name="emoji_close">Cerrar selector de emojis</string>
+    <string name="emoji_tab_recent">Usados recientemente</string>
+    <string name="emoji_tab_smileys">Caritas</string>
+    <string name="emoji_tab_people">Personas</string>
+    <string name="emoji_tab_animals">Animales y naturaleza</string>
+    <string name="emoji_tab_food">Comida y bebida</string>
+    <string name="emoji_tab_travel">Viajes y lugares</string>
+    <string name="emoji_tab_activities">Actividades</string>
+    <string name="emoji_tab_objects">Objetos</string>
+    <string name="emoji_tab_symbols">Símbolos</string>
+    <string name="emoji_tab_flags">Banderas</string>
+    <string name="emoji_tab_new">Emojis nuevos</string>
+    <string name="emoji_tab_emoticons">Emoticonos</string>
     <string name="emoji_no_results_query">No se encontraron emojis para «%1$s»</string>
 
     <!-- GIF picker -->

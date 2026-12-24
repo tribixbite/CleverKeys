@@ -274,6 +274,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">جستجوی ایموجی…</string>
     <string name="emoji_close">بستن انتخابگر ایموجی</string>
+    <string name="emoji_tab_recent">استفاده‌شدهٔ اخیر</string>
+    <string name="emoji_tab_smileys">شکلک‌ها</string>
+    <string name="emoji_tab_people">افراد</string>
+    <string name="emoji_tab_animals">حیوانات و طبیعت</string>
+    <string name="emoji_tab_food">غذا و نوشیدنی</string>
+    <string name="emoji_tab_travel">سفر و مکان‌ها</string>
+    <string name="emoji_tab_activities">فعالیت‌ها</string>
+    <string name="emoji_tab_objects">اشیا</string>
+    <string name="emoji_tab_symbols">نمادها</string>
+    <string name="emoji_tab_flags">پرچم‌ها</string>
+    <string name="emoji_tab_new">ایموجی‌های جدید</string>
+    <string name="emoji_tab_emoticons">شکلک‌های متنی</string>
     <string name="emoji_no_results_query">ایموجی‌ای برای \"%1$s\" یافت نشد</string>
 
     <!-- GIF picker -->

@@ -276,6 +276,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Caută emoji…</string>
     <string name="emoji_close">Închide selectorul de emoji</string>
+    <string name="emoji_tab_recent">Folosite recent</string>
+    <string name="emoji_tab_smileys">Fețe zâmbitoare</string>
+    <string name="emoji_tab_people">Persoane</string>
+    <string name="emoji_tab_animals">Animale și natură</string>
+    <string name="emoji_tab_food">Mâncare și băutură</string>
+    <string name="emoji_tab_travel">Călătorii și locuri</string>
+    <string name="emoji_tab_activities">Activități</string>
+    <string name="emoji_tab_objects">Obiecte</string>
+    <string name="emoji_tab_symbols">Simboluri</string>
+    <string name="emoji_tab_flags">Steaguri</string>
+    <string name="emoji_tab_new">Emoji noi</string>
+    <string name="emoji_tab_emoticons">Emoticoane</string>
     <string name="emoji_no_results_query">Niciun emoji găsit pentru „%1$s”</string>
 
     <!-- GIF picker -->

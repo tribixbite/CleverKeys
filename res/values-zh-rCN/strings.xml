@@ -248,6 +248,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">搜索表情…</string>
     <string name="emoji_close">关闭表情选择器</string>
+    <string name="emoji_tab_recent">最近使用</string>
+    <string name="emoji_tab_smileys">笑脸</string>
+    <string name="emoji_tab_people">人物</string>
+    <string name="emoji_tab_animals">动物和自然</string>
+    <string name="emoji_tab_food">食物和饮料</string>
+    <string name="emoji_tab_travel">旅行和地点</string>
+    <string name="emoji_tab_activities">活动</string>
+    <string name="emoji_tab_objects">物品</string>
+    <string name="emoji_tab_symbols">符号</string>
+    <string name="emoji_tab_flags">旗帜</string>
+    <string name="emoji_tab_new">新表情</string>
+    <string name="emoji_tab_emoticons">颜文字</string>
     <string name="emoji_no_results_query">未找到与“%1$s”匹配的表情</string>
 
     <!-- GIF picker -->
