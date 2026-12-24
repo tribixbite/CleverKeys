@@ -185,6 +185,7 @@ Only in-force audit records live here; everything superseded is under `docs/hist
 | `2026-11-14-post-v1.5-review.md` | Review of everything since v1.5.0 and the animated-theme audit | ✅ Complete (cited by the release record) |
 | `2026-11-23-translation-*.md` (4 files) | Three AI reviews of the 2026-11 string sheets and the review of their edits | 📚 Reference for M2 (native review still open) |
 | `2026-12-20-llm-translation-review.md` | Machine review of every translated string in the 21 locales (GPT, Mistral, Gemini, Fable): method, coverage per locale, 424 fixes in two passes, what was not applied and why, open glossary questions, TalkBack template check | 📚 Reference for M2 (two blind reads per string; native review still open) |
+| `2026-12-24-v2.0-full-audit.md` | Read-only audit of everything between v1.5.0 and `50bc21c0d` by Gemini 4 Neon (xhigh effort): 126 findings. Tasks: `docs/plans/2026-12-24-v2.0-audit-remediation-plan.md` | 🔧 Remediation in progress |
 | `2026-11-25-pre-tag-review.md` | Pre-tag review and remediation check of every audit since v1.5 | 🚧 §4 minors open (2.1 roadmap 14) |
 | `2026-11-26-memory-analysis.md` | Memory analysis of the debug build on a Saga | ✅ Complete (cited by tests) |
 | `2026-11-29-english-junk-words.md` | English dictionary junk-word pass: method, removals, kept borderline words | ✅ Complete (cited by `EnglishJunkWordDriftTest`) |
