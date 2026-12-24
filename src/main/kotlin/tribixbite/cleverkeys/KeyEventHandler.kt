@@ -87,8 +87,14 @@ class KeyEventHandler(
     fun started(info: EditorInfo) {
         editorEpoch++
         val conn = recv.getCurrentInputConnection()
+        val macro = macroSession
+        // Another app: the macro's remaining steps are not for it. Its auto-capitalisation starts
+        // below from the new field alone, so the macro's end does not resume the old field's.
+        if (macro != null && macroLeftItsApp(macro, info)) endMacros(macro, resumeAutocap = conn == null)
         if (conn != null) {
             autocap.started(info, conn)
+            // A field the macro itself moved to, or a restart of its own: still paused for its steps.
+            macroSession?.let { it.autocapPaused = autocap.pause() }
         }
         moveCursorForceFallback = shouldMoveCursorForceFallback(info)
     }
@@ -283,13 +289,14 @@ class KeyEventHandler(
             KeyValue.Kind.Editing -> handleEditingKey(key.getEditing())
             KeyValue.Kind.Compose_pending -> recv.set_compose_pending(true)
             KeyValue.Kind.Slider -> handleSlider(key.getSlider(), key.getSliderRepeat(), false)
-            KeyValue.Kind.Macro -> evaluateMacro(key.getMacro())
+            KeyValue.Kind.Macro -> evaluateMacro(key.getMacro(), oldMods)
             KeyValue.Kind.Template -> execute_template(key.getTemplateFormat().template)
             KeyValue.Kind.Timestamp -> handleTimestampKey(key.getTimestampFormat())
             else -> {} // Handle Hangul_initial, Hangul_medial, Placeholder
         }
 
-        updateMetaState(oldMods)
+        // While a macro runs the user's modifiers stay up between its steps ([MacroSession]).
+        updateMetaState(if (macroSession != null) Pointers.Modifiers.EMPTY else oldMods)
     }
 
     /** The user is about to edit the text or move the caret: a dictation's tail and a bar prompt end first. */
@@ -309,7 +316,8 @@ class KeyEventHandler(
     }
 
     override fun mods_changed(mods: Pointers.Modifiers) {
-        updateMetaState(mods)
+        val macro = macroSession
+        if (macro != null) macro.heldMods = mods else updateMetaState(mods)
     }
 
     /** The clipboard service's messages go to the bar while the keyboard is shown (Pixel r31). */
@@ -1198,6 +1206,8 @@ class KeyEventHandler(
      * swallowed — never sent to the app behind the panel.
      */
     private fun handleInlineShortcut(keyCode: Int) {
+        // Only Ctrl (with or without Shift) names these: Alt+V, Meta+C or Ctrl+Alt+X is another chord.
+        if ((metaState and SYSTEM_META and KeyEvent.META_CTRL_ON.inv()) != 0) return
         val shifted = (metaState and KeyEvent.META_SHIFT_ON) != 0
         val editing = when (keyCode) {
             KeyEvent.KEYCODE_V -> KeyValue.Editing.PASTE
@@ -1924,22 +1934,64 @@ class KeyEventHandler(
         }
     }
 
-    private fun evaluateMacro(keys: Array<KeyValue>) {
+    /**
+     * The macros running now (one, or several started before the first ended), and what comes back
+     * after the last of them. Their steps run 33 ms apart, so meanwhile:
+     *  - the user's modifiers are up ([heldMods] keeps them current): a macro ignores them, and
+     *    pressed again between the steps the app saw a burst of modifier taps;
+     *  - auto-capitalisation is paused; [autocapPaused] is [Autocapitalisation.pause]'s answer for
+     *    the field typing is in now. One pause for all: a second one would answer "was off".
+     */
+    private class MacroSession(var heldMods: Pointers.Modifiers, val appPackage: String?) {
+        var running = 0
+        var autocapPaused = false
+        /** A step started an intent: the macro means to go on in the app it opens. */
+        var opensAnotherApp = false
+    }
+
+    private var macroSession: MacroSession? = null
+
+    /**
+     * Whether the user or the system moved to another app under a running macro. Another field of
+     * the same app is no reason to stop: a login macro's Tab, one-time-code boxes that advance
+     * after each digit, and apps that restart their own field all change it on purpose.
+     */
+    private fun macroLeftItsApp(macro: MacroSession, info: EditorInfo?): Boolean =
+        info != null && !macro.opensAnotherApp && info.packageName != macro.appPackage
+
+    /** The last macro finished, or its app was left: the modifiers held now go down again. */
+    private fun endMacros(macro: MacroSession, resumeAutocap: Boolean) {
+        macroSession = null
+        updateMetaState(macro.heldMods)
+        if (resumeAutocap) autocap.unpause(macro.autocapPaused)
+    }
+
+    /** Runs [keys] without the modifiers held at the time; [heldMods] come back after the macro. */
+    private fun evaluateMacro(keys: Array<KeyValue>, heldMods: Pointers.Modifiers) {
         if (keys.isEmpty()) return
 
-        // Ignore modifiers that are activated at the time the macro is evaluated
-        mods_changed(Pointers.Modifiers.EMPTY)
-        evaluateMacroLoop(keys, 0, Pointers.Modifiers.EMPTY, autocap.pause())
+        val macro = macroSession ?: MacroSession(heldMods, recv.getCurrentEditorInfo()?.packageName).also {
+            macroSession = it
+            it.autocapPaused = autocap.pause()
+        }
+        macro.running++
+        updateMetaState(Pointers.Modifiers.EMPTY)
+        evaluateMacroLoop(macro, keys, 0, Pointers.Modifiers.EMPTY)
     }
 
     /** Evaluate the macro asynchronously to make sure events are processed in the right order.
      * Always applies a delay between keys to avoid race conditions. */
     private fun evaluateMacroLoop(
+        macro: MacroSession,
         keys: Array<KeyValue>,
         i: Int,
-        mods: Pointers.Modifiers,
-        autocapPaused: Boolean
+        mods: Pointers.Modifiers
     ) {
+        if (macroSession !== macro) return // ended by a move to another app
+        if (macroLeftItsApp(macro, recv.getCurrentEditorInfo())) {
+            endMacros(macro, resumeAutocap = true)
+            return
+        }
         var currentI = i
         var currentMods = mods
 
@@ -1952,6 +2004,7 @@ class KeyEventHandler(
                 }
                 currentMods = currentMods.with_extra_mod(kv)
             } else {
+                if (kv.getKind() == KeyValue.Kind.Intent) macro.opensAnotherApp = true
                 key_down(kv, false)
                 key_up(kv, currentMods)
                 currentMods = Pointers.Modifiers.EMPTY
@@ -1961,14 +2014,14 @@ class KeyEventHandler(
         currentI++
         if (currentI >= keys.size) {
             // Stop looping
-            autocap.unpause(autocapPaused)
+            if (--macro.running == 0 && macroSession === macro) endMacros(macro, resumeAutocap = true)
         } else {
             // Always add a delay before sending the next key to avoid race conditions
             // causing keys to be handled in the wrong order. KeyEvent handling is
             // scheduled differently than other edit functions, so consistent delay
             // ensures proper ordering for all key types.
             recv.getHandler().postDelayed({
-                evaluateMacroLoop(keys, currentI, currentMods, autocapPaused)
+                evaluateMacroLoop(macro, keys, currentI, currentMods)
             }, 1000 / 30)
         }
     }
@@ -2005,7 +2058,7 @@ class KeyEventHandler(
             return true
         }
         // Godot editor: Doesn't handle setSelection() but returns true.
-        return info.packageName.startsWith("org.godotengine.editor")
+        return info.packageName?.startsWith("org.godotengine.editor") == true // null from some apps
     }
 
     /**
