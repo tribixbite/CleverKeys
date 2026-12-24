@@ -155,9 +155,13 @@ class GifAssetManager private constructor(private val context: Context) {
      * and installed a wall of mostly-blank tiles. [GifPackManager] now rolls the import
      * back when [ThumbnailImportResult.failed] > 0.
      *
+     * @param journal records every file written, for a caller that may have to take them back
      * @return imported/failed counts
      */
-    suspend fun importThumbnails(sourceThumbsDir: File): ThumbnailImportResult = withContext(Dispatchers.IO) {
+    internal suspend fun importThumbnails(
+        sourceThumbsDir: File,
+        journal: ImportFileJournal? = null,
+    ): ThumbnailImportResult = withContext(Dispatchers.IO) {
         if (!sourceThumbsDir.exists() || !sourceThumbsDir.isDirectory) {
             return@withContext ThumbnailImportResult(0, 0)
         }
@@ -174,7 +178,7 @@ class GifAssetManager private constructor(private val context: Context) {
                 destFile.parentFile?.mkdirs()
                 val existed = destFile.exists()
                 try {
-                    srcFile.copyTo(destFile, overwrite = true)
+                    if (journal != null) journal.copy(srcFile, destFile) else srcFile.copyTo(destFile, overwrite = true)
                     count++
                     if (!existed) created += id
                 } catch (e: Exception) {
@@ -192,9 +196,13 @@ class GifAssetManager private constructor(private val context: Context) {
      * Import full animated GIF files from an extracted pack directory.
      * Handles both flat layout (full/000001.webp) and partitioned layout (full/000/000001.webp).
      *
+     * A copy that fails throws: the database records that this pack brings animations, so one left
+     * out would never play (audit 2026-12-24, M-26).
+     *
+     * @param journal records every file written, for the caller to take back when the import fails
      * @return number of full GIFs imported
      */
-    suspend fun importFullGifs(sourceFullDir: File): Int = withContext(Dispatchers.IO) {
+    internal suspend fun importFullGifs(sourceFullDir: File, journal: ImportFileJournal): Int = withContext(Dispatchers.IO) {
         if (!sourceFullDir.exists() || !sourceFullDir.isDirectory) return@withContext 0
 
         var count = 0
@@ -203,14 +211,8 @@ class GifAssetManager private constructor(private val context: Context) {
             .forEach { srcFile ->
                 val idStr = srcFile.nameWithoutExtension
                 val id = idStr.toLongOrNull() ?: return@forEach
-                val destFile = fullFileById(id)
-                destFile.parentFile?.mkdirs()
-                try {
-                    srcFile.copyTo(destFile, overwrite = true)
-                    count++
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to import full GIF $idStr: ${e.message}")
-                }
+                journal.copy(srcFile, fullFileById(id))
+                count++
             }
         Log.i(TAG, "Imported $count full GIFs from ${sourceFullDir.absolutePath}")
         count
@@ -323,6 +325,6 @@ class GifAssetManager private constructor(private val context: Context) {
  * partial copy (disk full mid-pack) is detectable instead of masquerading as success.
  *
  * [createdIds]: the GIF ids whose thumbnail file did not exist before this import (2026-12-09).
- * A refused import deletes exactly these, so it never removes a file an installed pack uses.
+ * Taking a refused import back is [ImportFileJournal]'s work, which also restores replaced files.
  */
 data class ThumbnailImportResult(val imported: Int, val failed: Int, val createdIds: List<Long> = emptyList())

@@ -22,9 +22,14 @@ differs from the plan in three ways:
   are expanded only up to the largest importer's cap (512 MiB). A ZIP from another app is imported
   only after the user confirms a prompt naming the pack and the installed pack it would replace
   (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. Import order (2026-12-09):
-  thumbnails are copied first, then the rows go in one transaction (`GifDatabase.swapInPack`) that
-  also removes the pack being replaced, so a failed replacement keeps the installed pack; only
-  after the commit are the replaced pack's orphaned files deleted.
+  thumbnails and animations are copied first, then the rows go in one transaction
+  (`GifDatabase.swapInPack`) that also removes the pack being replaced; only after the commit are
+  the replaced pack's orphaned files deleted. Every copy goes through `ImportFileJournal`, so an
+  import that fails anywhere before the commit (any single file included, 2026-12-24) also restores
+  the files it had overwritten: the installed pack stays as it was. A replacement keeps the "recently
+  used" of the GIFs the new version still has. An archive with two entries for one file, or a
+  manifest over 64 KiB, is refused; extracted leftovers of a killed import are deleted by the next
+  one after an hour.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
   connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
