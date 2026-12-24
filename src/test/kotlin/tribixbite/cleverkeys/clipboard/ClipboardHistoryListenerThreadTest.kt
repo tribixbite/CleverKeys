@@ -6,6 +6,14 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -13,17 +21,15 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.ClipboardDatabase
 import tribixbite.cleverkeys.ClipboardHistoryService
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
+import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.TypedFakePreferences
 
 /**
  * Saga 2026-10-25: copying an image while the clipboard pane was open left the pane on
@@ -98,6 +104,35 @@ class ClipboardHistoryListenerThreadTest {
         service.setOnClipboardHistoryChange { throw failure }
         assertNull("the history change itself succeeded", changeHistoryFromBackgroundThread())
         verify { Log.e(any(), any<String>(), failure) }
+    }
+
+    /**
+     * v2.0 audit L-20: the By Size limit asks the disk for the size of every stored media file. A
+     * copy on the main thread did that before it returned.
+     */
+    @Test
+    fun theBySizeLimitRunsOffTheMainThread() {
+        mockkStatic(DirectBootAwarePreferences::class)
+        every { DirectBootAwarePreferences.get_shared_preferences(any()) } returns TypedFakePreferences(
+            mapOf("clipboard_limit_type" to "size", "clipboard_size_limit_mb" to 1))
+        val prunedOn = CompletableFuture<String>()
+        every { database.addClipboardEntry(any(), any(), any(), any()) } returns true
+        every { database.applySizeLimitBytes(any(), any(), any()) } answers {
+            prunedOn.complete(Thread.currentThread().name)
+            0 to emptyList()
+        }
+        // Main knows its own thread, as Android's does (an executor's dispatcher never does).
+        Dispatchers.setMain(object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = main.execute(block)
+            override fun isDispatchNeeded(context: CoroutineContext) = Thread.currentThread().name != MAIN_THREAD
+        })
+        service.setField("_context", mockk<android.content.Context>(relaxed = true))
+        service.setField("serviceScope", CoroutineScope(Dispatchers.Main.immediate))
+
+        main.submit { service.addMergedClip(ClipboardBulkPlans.MergePlan("a\nb", 2, 0, false)).getOrThrow() }
+            .get(5, TimeUnit.SECONDS)
+
+        assertNotEquals(MAIN_THREAD, prunedOn.get(5, TimeUnit.SECONDS))
     }
 
     private fun Any.setField(name: String, value: Any?) {

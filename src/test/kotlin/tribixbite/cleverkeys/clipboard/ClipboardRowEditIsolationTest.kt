@@ -321,6 +321,69 @@ class ClipboardRowEditIsolationTest {
         assertThat(inserted.single().second["is_private"]).isEqualTo(0)
     }
 
+    // ─── v2.0 audit M-35: Pin / Add to To-dos of media ───
+    // Every copied image is called "image.png" by many apps; the copy tables told them apart by
+    // that name, so the second one was refused as already pinned.
+
+    private val hashA = "a1".repeat(32)
+    private val hashB = "b2".repeat(32)
+    private val imageA = "clipboard_media/001/$hashA.png"
+    private val imageB = "clipboard_media/002/$hashB.png"
+
+    private fun pinImage(path: String) = service.pinEntry("image.png", 1L, "image/png", null, path)
+    private fun todoImage(path: String) = service.addToTodo("image.png", 1L, "image/png", null, path)
+
+    @Test
+    fun `two images with the same name can both be pinned and added to To-dos`() {
+        for (table in listOf("pinned_entries", "todo_entries")) {
+            rows(table) += Row(nextId++, "image.png", imageA, contentHash = hashA)
+        }
+
+        assertWithMessage("pin the other image").that(pinImage(imageB)).isTrue()
+        assertWithMessage("add the other image").that(todoImage(imageB)).isTrue()
+
+        for ((table, columns) in inserted) {
+            assertWithMessage("$table path").that(columns["media_path"]).isEqualTo(imageB)
+            assertWithMessage("$table hash is the file's, as in History").that(columns["content_hash"]).isEqualTo(hashB)
+        }
+    }
+
+    @Test
+    fun `the same image is still a duplicate, also in a row an older build pinned by its name`() {
+        rows("pinned_entries") += Row(nextId++, "image.png", imageA)                         // hash of the name
+        rows("todo_entries") += Row(nextId++, "renamed.png", imageA, contentHash = hashA)    // another name
+
+        assertThat(pinImage(imageA)).isFalse()
+        assertThat(todoImage(imageA)).isFalse()
+        assertThat(inserted).isEmpty()
+        assertThat(database.isPinned("image.png", imageA)).isTrue()
+        assertThat(database.isPinned("image.png", imageB)).isFalse()
+        assertThat(database.isTodo("image.png", imageA)).isTrue()
+    }
+
+    @Test
+    fun `an image and a text with the image's name do not stand in for each other`() {
+        rows("pinned_entries") += Row(nextId++, "image.png", imageA, contentHash = hashA)
+        rows("todo_entries") += Row(nextId++, "image.png")
+
+        assertWithMessage("pin the text").that(service.pinEntry("image.png")).isTrue()
+        assertWithMessage("add the image").that(todoImage(imageA)).isTrue()
+        assertThat(inserted.map { it.first }).containsExactly("pinned_entries", "todo_entries").inOrder()
+    }
+
+    @Test
+    fun `adding a selection to Pinned counts an image as present only when that image is`() {
+        rows("pinned_entries") += Row(nextId++, "image.png", imageA)
+        val selection = listOf(imageA, imageB).map {
+            ClipboardEntry("image.png", 1L, mimeType = "image/png", mediaPath = it)
+        }
+
+        val result = service.copyEntriesTo(ClipboardTab.PINNED, selection).getOrThrow()
+
+        assertThat(result).isEqualTo(tribixbite.cleverkeys.ClipboardCopyResult(added = 1, alreadyPresent = 1, failed = 0))
+        assertThat(inserted.single().second["media_path"]).isEqualTo(imageB)
+    }
+
     // ─── The fake SQLite layer ───
 
     /**

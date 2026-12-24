@@ -445,6 +445,13 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     var onReorderUnavailable: (() -> Unit)? = null
 
     /**
+     * Shows a short message about the last action in the pane itself (its result line, a polite
+     * live region). Not a Toast: Android 13+ does not show an input method's Toasts. Nor the
+     * suggestion bar: the open pane takes the bar's place on screen.
+     */
+    var onPaneMessage: ((String) -> Unit)? = null
+
+    /**
      * A search, date, size, private-only or tag filter is active. The status filter is not
      * counted: it is the To-dos default view and hidden statuses keep their order.
      */

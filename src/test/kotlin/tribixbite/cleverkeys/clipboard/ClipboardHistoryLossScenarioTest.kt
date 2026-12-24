@@ -133,6 +133,10 @@ class ClipboardHistoryLossScenarioTest {
 
     private fun fakeSqlite(): SQLiteDatabase {
         val sqlite = mockk<SQLiteDatabase>()
+        // The database's own transactions (v2.0 audit M-39); nothing here depends on a rollback.
+        every { sqlite.beginTransaction() } returns Unit
+        every { sqlite.setTransactionSuccessful() } returns Unit
+        every { sqlite.endTransaction() } returns Unit
         every { sqlite.rawQuery(any(), any()) } answers {
             val sql = firstArg<String>().replace(Regex("\\s+"), " ").trim()
             val args = secondArg<Array<String>?>() ?: emptyArray()

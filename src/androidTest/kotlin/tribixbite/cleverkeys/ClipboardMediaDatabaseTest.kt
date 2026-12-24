@@ -601,4 +601,62 @@ class ClipboardMediaDatabaseTest {
         assertTrue("Should delete the large entry", removed >= 1)
         assertEquals("Should return the media path", "clipboard_media/0/huge.jpg", mediaPaths.firstOrNull())
     }
+
+    // =========================================================================
+    // v2.0 audit M-35: media copies are told apart by their file, not their name
+    // =========================================================================
+
+    private val fileHashA = "a1".repeat(32)
+    private val fileHashB = "b2".repeat(32)
+    private val fileA = "clipboard_media/001/$fileHashA.png"
+    private val fileB = "clipboard_media/002/$fileHashB.png"
+
+    private fun pinImage(path: String) =
+        db.pinEntry("image.png", mimeType = "image/png", thumbnailBlob = testThumbnail, mediaPath = path)
+
+    private fun todoImage(path: String) =
+        db.addTodoEntry("image.png", mimeType = "image/png", thumbnailBlob = testThumbnail, mediaPath = path)
+
+    @Test
+    fun pinAndTodoAllowTwoDistinctImagesWithSameDisplayName() {
+        for (path in listOf(fileA, fileB)) {
+            assertTrue("pin $path", pinImage(path))
+            assertTrue("to-do $path", todoImage(path))
+            assertFalse("pin $path again", pinImage(path))
+            assertFalse("to-do $path again", todoImage(path))
+        }
+        assertEquals(listOf(fileHashA, fileHashB), db.getPinnedEntriesFull().map { it.contentHash })
+        assertEquals(listOf(fileHashA, fileHashB), db.getTodoEntriesFull().map { it.contentHash })
+        assertTrue("a text with the same name is another entry", db.pinEntry("image.png"))
+    }
+
+    /** Older builds stored the hash of the display name; those rows stay and are still recognised. */
+    @Test
+    fun anImagePinnedByAnOlderBuildIsKeptAndRecognised() {
+        db.writableDatabase.execSQL(
+            "INSERT INTO pinned_entries (content, content_hash, created_timestamp, pinned_timestamp, position, tags, mime_type, media_path) " +
+                "VALUES ('image.png', '${"image.png".hashCode()}', 1, 2, 1.0, '[\"work\"]', 'image/png', '$fileA')"
+        )
+        assertFalse("the same image", pinImage(fileA))
+        assertTrue("another image of the same name", pinImage(fileB))
+
+        // Its own backup, restored over it, adds nothing.
+        val backup = db.exportToJSON()!!
+        assertEquals("rows added by restoring the current state", 0, db.importFromJSON(backup)[1])
+        val rows = db.getPinnedEntries()
+        assertEquals(listOf(fileA, fileB), rows.map { it.mediaPath })
+        assertEquals(listOf("work"), rows.first().tags)
+    }
+
+    @Test
+    fun pinAndTodoExportImportRoundTripPreservesDistinctSameNamedMedia() {
+        for (path in listOf(fileA, fileB)) { pinImage(path); todoImage(path) }
+        val backup = db.exportToJSON()!!
+        clearAllTables()
+
+        db.importFromJSON(backup)
+
+        assertEquals(listOf(fileA, fileB), db.getPinnedEntries().map { it.mediaPath })
+        assertEquals(listOf(fileA, fileB), db.getTodoEntries().map { it.mediaPath })
+    }
 }

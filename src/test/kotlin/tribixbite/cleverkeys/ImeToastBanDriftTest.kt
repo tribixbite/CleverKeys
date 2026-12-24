@@ -41,6 +41,7 @@ class ImeToastBanDriftTest {
         val BANNED_FILES = listOf(
             "src/main/kotlin/tribixbite/cleverkeys/KeyboardReceiver.kt",
             "src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt",
+            "src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryView.kt",
         )
 
         /** Both the call and the import — either one is how the pattern creeps back. */

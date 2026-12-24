@@ -925,8 +925,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     /** Update todo entry status (active/planned/completed) */
-    fun setTodoStatus(clip: String, status: String) {
-        val updated = _database.setTodoEntryStatus(clip, status)
+    fun setTodoStatus(clip: String, status: String, rowId: Long = 0) {
+        val updated = _database.setTodoEntryStatus(clip, status, rowId)
         if (updated) notifyHistoryChanged()
     }
 
@@ -1093,15 +1093,15 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     // ─── Tag management wrappers (database methods exist, service exposes + notifies) ───
 
     /** Set tags for a pinned entry. Returns true if updated. */
-    fun setPinnedTags(clip: String, tags: List<String>): Boolean {
-        val updated = _database.setPinnedEntryTags(clip, tags)
+    fun setPinnedTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean {
+        val updated = _database.setPinnedEntryTags(clip, tags, rowId)
         if (updated) notifyHistoryChanged()
         return updated
     }
 
     /** Set tags for a todo entry. Returns true if updated. */
-    fun setTodoTags(clip: String, tags: List<String>): Boolean {
-        val updated = _database.setTodoEntryTags(clip, tags)
+    fun setTodoTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean {
+        val updated = _database.setTodoEntryTags(clip, tags, rowId)
         if (updated) notifyHistoryChanged()
         return updated
     }

@@ -2092,6 +2092,9 @@ class ClipboardManager(
         appliedThemeSignature = null
     }
 
+    /** The keyboard service is being destroyed (never a theme rebuild, which is only [cleanup]). */
+    fun destroy() = Unit
+
     /** Reset tag state without triggering data reload (used during cleanup) */
     private fun hideTagPanelSilent() {
         tagMode = false

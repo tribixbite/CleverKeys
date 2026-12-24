@@ -208,4 +208,14 @@ class ClipboardEditDraftTest {
         val (s, e) = d.fullSelection()
         return ClipboardEditDraftStore.Persisted(d.tab, d.rowId, d.originalContent, d.fullText(), s, e)
     }
+
+    /** v2.0 audit M-37: every keyboard service instance left a live writer thread behind. */
+    @Test
+    fun keeperShutdownOrSharedExecutorDoesNotSpawnUnboundedThreads() {
+        repeat(5) {
+            ClipboardEditDraftKeeper(ClipboardEditDraftStore(file)).keep(draft())
+        }
+        val writers = Thread.getAllStackTraces().keys.count { it.name == "clipboard-edit-draft" && it.isAlive }
+        assertWithMessage("draft writer threads in the process").that(writers).isAtMost(1)
+    }
 }

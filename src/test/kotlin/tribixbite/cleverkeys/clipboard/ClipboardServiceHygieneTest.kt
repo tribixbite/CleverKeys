@@ -1,7 +1,11 @@
 package tribixbite.cleverkeys.clipboard
 
 import android.content.ClipData
+import android.provider.Settings
 import android.util.Log
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
@@ -9,6 +13,8 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -16,7 +22,15 @@ import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.ClipboardDatabase
 import tribixbite.cleverkeys.ClipboardEntry
 import tribixbite.cleverkeys.ClipboardHistoryService
+import tribixbite.cleverkeys.ClipboardManager
 import tribixbite.cleverkeys.ClipboardMediaManager
+import tribixbite.cleverkeys.ClipboardTab
+import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.IMEStatusHelper
+import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.TypedFakePreferences
+import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
 
 /**
  * 2026-09-06 comprehensive-audit fixes D-4 and D-5 — service-tier hygiene around
@@ -66,7 +80,12 @@ class ClipboardServiceHygieneTest {
     }
 
     @After
-    fun teardown() = unmockkAll()
+    fun teardown() {
+        installService(null)
+        ClipboardHistoryService.resetPlatformSdk()
+        IMEStatusHelper.resetSeams()
+        unmockkAll()
+    }
 
     // ------------------------------------------------------------------ fixtures
 
@@ -254,6 +273,232 @@ class ClipboardServiceHygieneTest {
         service.addClip("")
         verify { database wasNot Called }
         verify { mediaManager wasNot Called }
+    }
+
+    // ------------------- v2.0 audit M-33: the sanitization-rules receiver comes back
+
+    /** The service as its constructor leaves it, on a mocked broadcast manager; History is off. */
+    private fun withBroadcasts(historyEnabled: Boolean = false): LocalBroadcastManager {
+        val broadcasts = mockk<LocalBroadcastManager>(relaxed = true)
+        mockkStatic(LocalBroadcastManager::class)
+        every { LocalBroadcastManager.getInstance(any()) } returns broadcasts
+        useSettings(historyEnabled)
+        val receiver = ClipboardHistoryService::class.java.getDeclaredField("_sanitizationRulesReceiver")
+        service.setField("_sanitizationRulesReceiver", objenesis.newInstance(receiver.type))
+        return broadcasts
+    }
+
+    private fun useSettings(historyEnabled: Boolean): android.content.Context {
+        mockkStatic(DirectBootAwarePreferences::class)
+        every { DirectBootAwarePreferences.get_shared_preferences(any()) } returns
+            TypedFakePreferences(mapOf("clipboard_history_enabled" to historyEnabled))
+        val context = mockk<android.content.Context>(relaxed = true)
+        every { context.packageName } returns "tribixbite.cleverkeys"
+        service.setField("_context", context)
+        service.setField("serviceScope", CoroutineScope(Dispatchers.Unconfined))
+        return context
+    }
+
+    /** Another keyboard is selected; [ourServiceAlive] is GH #211's third signal. */
+    private fun anotherKeyboardIsTheDefault(sdk: Int = 34, ourServiceAlive: Boolean = false) {
+        ClipboardHistoryService.platformSdk = { sdk }
+        IMEStatusHelper.platformSdk = { 33 }
+        IMEStatusHelper.serviceAlive = { ourServiceAlive }
+        mockkStatic(Settings.Secure::class)
+        every { Settings.Secure.getString(any(), Settings.Secure.DEFAULT_INPUT_METHOD) } returns "com.other/.Keyboard"
+    }
+
+    private fun installService(instance: ClipboardHistoryService?) {
+        ClipboardHistoryService::class.java.getDeclaredField("_service").apply { isAccessible = true }.set(null, instance)
+    }
+
+    @Test
+    fun sanitizationReceiverIsReRegisteredAfterShutdownAndStartup() {
+        val broadcasts = withBroadcasts()
+        service.setField("_sanitizationReceiverRegistered", true)  // as the constructor leaves it
+
+        service.unregisterClipboardListener()                      // the keyboard was switched away
+        verify(exactly = 1) { broadcasts.unregisterReceiver(any()) }
+        service.registerClipboardListener()                        // and back, in the same process
+
+        verify(exactly = 1) {
+            broadcasts.registerReceiver(any(), match { it.hasAction(SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED) })
+        }
+        service.registerClipboardListener()
+        verify(exactly = 1) { broadcasts.registerReceiver(any(), any()) }
+    }
+
+    @Test
+    fun aRulesFileImportedWhileTheReceiverWasGoneIsReadAfterStartup() {
+        withBroadcasts()
+        val rules = mockk<SanitizationConfig>(relaxed = true)
+        service.setField("_sanitizationConfig\$delegate", lazyOf(rules))
+
+        service.registerClipboardListener()
+
+        verify(exactly = 1) { rules.rebuild() }
+    }
+
+    @Test
+    fun startupRestoresTheReceiverEvenWhenTheListenerIsRefused() {
+        val broadcasts = withBroadcasts()
+        anotherKeyboardIsTheDefault()
+        installService(service)
+
+        ClipboardHistoryService.on_startup(mockk(relaxed = true), mockk(relaxed = true))
+
+        verify(exactly = 1) { broadcasts.registerReceiver(any(), any()) }
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
+    }
+
+    // ------------------- v2.0 audit M-34: History switched on from Settings
+
+    @Test
+    fun setHistoryEnabledTrueDoesNotCrashWhenGlobalConfigIsNull() {
+        // Settings can run in a process where the keyboard never built the Config.
+        mockkObject(Config.Companion)
+        every { Config.globalConfigOrNull() } returns null
+        every { Config.globalConfig() } throws NullPointerException("not initialised")
+        useSettings(historyEnabled = true)
+        ClipboardHistoryService.platformSdk = { 34 }
+        IMEStatusHelper.serviceAlive = { true }
+        installService(service)
+
+        ClipboardHistoryService.set_history_enabled(true)
+
+        verify(exactly = 1) { cm.addPrimaryClipChangedListener(any()) }
+    }
+
+    @Test
+    fun setHistoryEnabledTrueDoesNotCaptureWhenNotDefaultImeOnApi29Plus() {
+        givenGlobalConfig()
+        useSettings(historyEnabled = true)
+        anotherKeyboardIsTheDefault()
+        installService(service)
+
+        ClipboardHistoryService.set_history_enabled(true)
+
+        verify(exactly = 0) { cm.primaryClip }
+        verify(exactly = 0) { cm.primaryClipDescription }
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
+    }
+
+    @Test
+    fun beforeAndroid10TooSettingsDoesNotRecordForAnotherKeyboard() {
+        givenGlobalConfig()
+        useSettings(historyEnabled = true)
+        anotherKeyboardIsTheDefault(sdk = 28)
+        installService(service)
+
+        ClipboardHistoryService.set_history_enabled(true)
+
+        verify(exactly = 0) { cm.primaryClip }
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
+    }
+
+    /** GH #211: HyperOS names another keyboard as the default while CleverKeys runs as it. */
+    @Test
+    fun setHistoryEnabledTrueStillRecordsWhereTheRomMasksTheDefaultKeyboard() {
+        givenGlobalConfig()
+        useSettings(historyEnabled = true)
+        anotherKeyboardIsTheDefault(ourServiceAlive = true)
+        installService(service)
+
+        ClipboardHistoryService.set_history_enabled(true)
+
+        verify(exactly = 1) { cm.addPrimaryClipChangedListener(any()) }
+        verify(atLeast = 1) { cm.primaryClip }
+    }
+
+    /** The listener outlives the switch being off; turning it on records the current clip at once. */
+    @Test
+    fun setHistoryEnabledTrueReadsTheCurrentClipWithTheListenerAlreadyRegistered() {
+        givenGlobalConfig()
+        useSettings(historyEnabled = true)
+        anotherKeyboardIsTheDefault(ourServiceAlive = true)
+        service.setField("_isListenerRegistered", true)
+        installService(service)
+
+        ClipboardHistoryService.set_history_enabled(true)
+
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
+        verify(atLeast = 1) { cm.primaryClip }
+    }
+
+    private fun givenGlobalConfig() {
+        mockkObject(Config.Companion)
+        val config = mockk<Config>(relaxed = true)
+        every { Config.globalConfigOrNull() } returns config
+        every { Config.globalConfig() } returns config
+    }
+
+    // ------------------- v2.0 audit M-37: the edit draft when the keyboard service ends
+
+    /** Which History row the service keeps from pruning (0 = none). */
+    private fun keptRow(): Long = ClipboardHistoryService::class.java.getDeclaredMethod("editDraftHistoryRowId")
+        .apply { isAccessible = true }.invoke(service) as Long
+
+    private fun managerHolding(isPrivate: Boolean): Pair<ClipboardManager, ClipboardEditDraftKeeper> {
+        useSettings(historyEnabled = true)
+        installService(service)
+        val keeper = ClipboardEditDraftKeeper(null) { it.run() }
+        keeper.keep(ClipboardEditDraft(ClipboardTab.HISTORY, 7, "text", isPrivate, "edited", 6, 6))
+        service.setEditDraftRow(ClipboardTab.HISTORY, 7)
+        val manager = objenesis.newInstance(ClipboardManager::class.java)
+        manager.setField("editDraftKeeperField", keeper)
+        return manager to keeper
+    }
+
+    @Test
+    fun destroyingPrivateDraftClearsServiceEditDraftRow() {
+        // A private draft has no disk copy: it dies with the service, so nothing may keep its row.
+        val (manager, keeper) = managerHolding(isPrivate = true)
+        assertThat(keptRow()).isEqualTo(7L)
+
+        manager.destroy()
+
+        assertThat(keptRow()).isEqualTo(0L)
+        assertThat(keeper.current()).isNull()
+    }
+
+    @Test
+    fun destroyingWithAnOrdinaryDraftKeepsItsRow() {
+        val (manager, keeper) = managerHolding(isPrivate = false)
+
+        manager.destroy()
+
+        assertThat(keptRow()).isEqualTo(7L)
+        assertThat(keeper.current()).isNotNull()
+    }
+
+    /**
+     * Clear history right after an edit was suspended: the draft's write is still queued on the
+     * keeper's thread, and it wrote the cleared text back to disk after the clear had deleted it.
+     */
+    @Test
+    fun clearingHistoryDeletesADraftWhoseWriteIsStillQueued() {
+        val dir = java.nio.file.Files.createTempDirectory("ck-draft").toFile()
+        try {
+            val context = useSettings(historyEnabled = true)
+            every { context.noBackupFilesDir } returns dir
+            every { database.clearAllEntries() } returns Result.success(1 to emptyList())
+            val file = java.io.File(dir, ClipboardEditDraftStore.FILE_NAME)
+            val keeper = ClipboardEditDraftKeeper(ClipboardEditDraftStore(file))
+            val text = "secret ".repeat(1_000_000)  // slow enough to still be queued
+            repeat(4) {
+                keeper.keep(ClipboardEditDraft(ClipboardTab.HISTORY, 7, "secret", false, text, 0, 0))
+            }
+            service.setEditDraftRow(ClipboardTab.HISTORY, 7)
+
+            service.clearHistory()
+
+            // Every queued write takes milliseconds; the file must be gone once they are through.
+            Thread.sleep(3_000)
+            assertWithMessage("the draft's plaintext after Clear history")
+                .that(dir.listFiles()!!.map { it.name }).isEmpty()
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     // ------------------------------------------------------------------ helpers

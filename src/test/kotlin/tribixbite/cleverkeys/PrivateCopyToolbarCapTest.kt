@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
@@ -16,6 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.clipboard.PrivateCopyIntentParser
+import tribixbite.cleverkeys.clipboard.PrivateCopyRateLimiter
 
 /**
  * The selection-toolbar "Private copy" (`PrivateCopyProcessTextActivity`) enforces the STORED
@@ -147,6 +149,19 @@ class PrivateCopyToolbarCapTest {
 
         assertWithMessage("a selection just under the default cap is stored")
             .that(storedClips).containsExactly(selection)
+    }
+
+    /** v2.0 audit L-18: the size message came before the rate limit, so a flood showed every one. */
+    @Test
+    fun floodingOverCapLaunchesIsRateLimitedBeforeShowingToasts() {
+        prefs.edit().putInt("clipboard_max_item_size_kb", 1).commit()
+        val selection = "a".repeat(2 * 1024)
+
+        repeat(PrivateCopyRateLimiter.PER_KEY_LIMIT + 10) { launchWith(selection) }
+
+        assertWithMessage("too-large messages from one app within the window")
+            .that(tooLargeMessages).hasSize(PrivateCopyRateLimiter.PER_KEY_LIMIT)
+        assertThat(storedClips).isEmpty()
     }
 
     /** Launch the activity as the selection toolbar does, with [text] selected. */

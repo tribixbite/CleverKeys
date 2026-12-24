@@ -7,20 +7,21 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import tribixbite.cleverkeys.ClipboardMediaManager
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.security.MessageDigest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import tribixbite.cleverkeys.ClipboardMediaManager
 
 /**
  * The on-disk side of clipboard media (2026-12-04 coverage lane): what [ClipboardMediaManager]
@@ -342,5 +343,62 @@ class ClipboardMediaStorageTest {
         cases.forEach { (mime, label) ->
             assertThat(ClipboardMediaManager.mimeTypeLabel(mime)).isEqualTo(label)
         }
+    }
+
+    // ─── v2.0 audit M-38 ─────────────────────────────────────────────────
+
+    @Test
+    fun saveMediaUnderPersianLocaleProducesAsciiPartitionDigits() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale("fa", "IR"))
+        try {
+            val result = manager.saveMedia(source("payload".toByteArray()), "application/zip")!!
+            assertThat(result.mediaPath).matches("clipboard_media/[0-9]{3}/[0-9a-f]{64}\\.zip")
+            assertThat(manager.getMediaFile(result.mediaPath).isFile).isTrue()
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    @Test
+    fun saveMediaSanitizesHostileMimeSubtype() {
+        val cases = listOf("image/../../evil;x=1", "image/...", "image/a b/c", "image/", "image/X-Foo_Bar", "application/\u0000\u202E")
+        for ((i, mime) in cases.withIndex()) {
+            val result = manager.saveMedia(source(byteArrayOf(i.toByte(), 9)), mime)
+            assertWithMessage("$mime is stored").that(result).isNotNull()
+            assertWithMessage("path for $mime").that(result!!.mediaPath)
+                .matches("clipboard_media/[0-9]{3}/[0-9a-f]{64}\\.[a-z0-9]+")
+            assertThat(manager.getMediaFile(result.mediaPath).isFile).isTrue()
+        }
+        assertThat(filesOnDisk()).hasSize(cases.size)
+    }
+
+    @Test
+    fun saveMediaReturnsNullWhenMoveFails() {
+        val bytes = "cannot be moved".toByteArray()
+        // A plain file where the partition directory belongs: neither a rename nor a copy works.
+        val partition = (sha256(bytes).hashCode().toLong().and(0xFFFFFFFFL) % 1000).toInt()
+        val blocker = File(mediaDir.apply { mkdirs() }, String.format(java.util.Locale.ROOT, "%03d", partition))
+            .apply { writeText("in the way") }
+
+        assertWithMessage("a row for a file that is not there").that(manager.saveMedia(source(bytes), "application/zip")).isNull()
+        assertWithMessage("no temp copy left").that(filesOnDisk()).containsExactly(blocker)
+    }
+
+    /** A process killed while copying leaves its temp file at the root, which no row references. */
+    @Test
+    fun cleanupOrphansRemovesLeakedRootTempFiles() {
+        mediaDir.mkdirs()
+        val leaked = File(mediaDir, "clip_12345.png").apply {
+            writeText("partial")
+            setLastModified(System.currentTimeMillis() - 24 * 3_600_000L)
+        }
+        // The sweep runs while captures do: a copy still being written stays.
+        val running = File(mediaDir, "clip_67890.png").apply { writeText("being written") }
+
+        manager.cleanupOrphans(emptySet())
+
+        assertWithMessage("the old partial copy").that(leaked.exists()).isFalse()
+        assertWithMessage("the copy in progress").that(running.exists()).isTrue()
     }
 }

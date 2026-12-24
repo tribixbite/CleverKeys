@@ -919,7 +919,7 @@ class ClipboardDatabase private constructor(context: Context) :
         ).use { it.moveToFirst() }
 
     /** Check if content exists in pinned_entries */
-    fun isPinned(content: String?): Boolean {
+    fun isPinned(content: String?, mediaPath: String? = null): Boolean {
         if (content.isNullOrBlank()) return false
         return try {
             holdsContent(readableDatabase, TABLE_PINNED, content)
@@ -1093,7 +1093,7 @@ class ClipboardDatabase private constructor(context: Context) :
     fun removeTodoEntry(content: String?): String? = removeEntryByContent(TABLE_TODO, content, "todo")
 
     /** Update the status of a todo entry (active → planned → completed or any transition) */
-    fun setTodoEntryStatus(content: String?, status: String): Boolean {
+    fun setTodoEntryStatus(content: String?, status: String, rowId: Long = 0): Boolean {
         if (content.isNullOrBlank()) return false
         if (status !in TodoEntry.VALID_STATUSES) {
             Log.w(TAG, "Invalid todo status: $status")
@@ -1328,7 +1328,7 @@ class ClipboardDatabase private constructor(context: Context) :
     }
 
     /** Check if content exists in todo_entries */
-    fun isTodo(content: String?): Boolean {
+    fun isTodo(content: String?, mediaPath: String? = null): Boolean {
         if (content.isNullOrBlank()) return false
         return try {
             holdsContent(readableDatabase, TABLE_TODO, content)
@@ -1822,7 +1822,7 @@ class ClipboardDatabase private constructor(context: Context) :
     // ═══════════════════════════════════════════════════════════════════
 
     /** Set tags for a pinned entry by content */
-    fun setPinnedEntryTags(content: String, tags: List<String>): Boolean {
+    fun setPinnedEntryTags(content: String, tags: List<String>, rowId: Long = 0): Boolean {
         val contentKey = resolveContentKey(TABLE_PINNED, content)
         return try {
             val arr = JSONArray()
@@ -1837,7 +1837,7 @@ class ClipboardDatabase private constructor(context: Context) :
     }
 
     /** Set tags for a todo entry by content */
-    fun setTodoEntryTags(content: String, tags: List<String>): Boolean {
+    fun setTodoEntryTags(content: String, tags: List<String>, rowId: Long = 0): Boolean {
         val contentKey = resolveContentKey(TABLE_TODO, content)
         return try {
             val arr = JSONArray()
