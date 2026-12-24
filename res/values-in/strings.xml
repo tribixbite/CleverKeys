@@ -313,7 +313,6 @@
     <string name="theme_delete_title">Hapus Tema</string>
     <string name="theme_delete_confirm">Apakah Anda yakin ingin menghapus tema kustom ini?</string>
     <string name="theme_edit_desc">Edit</string>
-    <string name="theme_selected_desc">Dipilih</string>
     <string name="theme_trail_label">Jejak</string>
     <string name="theme_name_label">Nama Tema</string>
     <string name="theme_section_preview">Pratinjau</string>
@@ -333,6 +332,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Masukan warna heksadesimal</string>
     <string name="theme_quick_colors">Warna Cepat</string>
+    <string name="theme_color_name_red">Merah</string>
+    <string name="theme_color_name_green">Hijau</string>
+    <string name="theme_color_name_blue">Biru</string>
+    <string name="theme_color_name_yellow">Kuning</string>
+    <string name="theme_color_name_cyan">Sian</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Pengaturan / Settings -->
     <string name="settings_search_hint">Cari pengaturan…</string>
@@ -1004,6 +1009,7 @@
     <string name="intent_editor_extra_value_label">Nilai</string>
     <string name="intent_editor_add_extra_desc">Tambah Ekstra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Intent ini terlalu panjang untuk disimpan (%1$d dari maksimal %2$d karakter). Persingkat data atau ekstranya.</string>
     <string name="command_palette_title_select">Pilih Perintah</string>
     <string name="command_palette_title_custom_text">Masukkan Teks Kustom</string>
     <string name="command_palette_select_desc">Pilih</string>

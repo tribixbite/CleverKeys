@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.burnoutcrew.reorderable.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.prefs.LayoutsPreference
 import tribixbite.cleverkeys.prefs.ListGroupPreference
 import androidx.activity.result.contract.ActivityResultContracts
@@ -238,7 +243,7 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
     var showThemePickerFor by rememberSaveable { mutableStateOf<String?>(null) }
     var showKeyGeometryFor by rememberSaveable { mutableStateOf<String?>(null) }
     // (row id or null for a new layout, initial XML); a Pair of Strings is Serializable.
-    var showCustomLayoutDialog by rememberSaveable { mutableStateOf<Pair<String?, String>?>(null) }
+    var showCustomLayoutDialog by rememberSaveable(stateSaver = EditorTargetSaver) { mutableStateOf<Pair<String?, String>?>(null) }
     var showDeleteConfirmDialog by rememberSaveable { mutableStateOf<String?>(null) }
     // A modified copy (Short Swipe Customization) waiting for the revert confirmation
     var showRevertConfirmFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -407,7 +412,8 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
             initialXml = initialXml,
             exportThemeEntry = layoutsWithIds.getOrNull(index)?.layout?.theme,
             exportKeyGeometryEntry = layoutsWithIds.getOrNull(index)?.layout?.keyGeometry,
-            allowRemove = index >= 0,
+            // The last layout stays (onRemove refuses it too).
+            allowRemove = index >= 0 && layoutsWithIds.size > 1,
             onDismiss = { showCustomLayoutDialog = null },
             onSave = { xml ->
                 // Editing the XML (including renaming it) keeps the entry's language binding
@@ -1132,33 +1138,41 @@ fun CustomLayoutEditorDialog(
     // saved state — a rotation lost the XML being edited, and an export whose file picker came
     // back after a rotation found no content and left a 0-byte file. (The validation result is
     // re-derived from the text below.)
-    var xmlText by rememberSaveable { mutableStateOf(initialXml) }
+    var xmlText by rememberSaveable(stateSaver = LayoutTextSaver) { mutableStateOf(initialXml) }
     var validationError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     // Import Launcher
+    val importScope = rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let {
-            try {
-                xmlText = LayoutXmlTransfer.read { context.contentResolver.openInputStream(it) }
-            } catch (e: Exception) {
-                // Audit M6: a failed import used to leave the editor unchanged with no message.
-                android.util.Log.w(LayoutXmlTransfer.TAG, "Layout XML import failed", e)
-                android.widget.Toast.makeText(
-                    context,
-                    LayoutXmlTransfer.failureMessage(
-                        R.string.layout_manager_import_failed, e, ResourcesResultText(context.resources)
-                    ),
-                    android.widget.Toast.LENGTH_LONG,
-                ).show()
+        uri?.let { picked ->
+            importScope.launch {
+                try {
+                    // Off the main thread: the document can live with a slow (cloud) provider.
+                    xmlText = withContext(Dispatchers.IO) {
+                        LayoutXmlTransfer.read { context.contentResolver.openInputStream(picked) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e // the editor closed meanwhile
+                } catch (e: Exception) {
+                    // Audit M6: a failed import used to leave the editor unchanged with no message.
+                    android.util.Log.w(LayoutXmlTransfer.TAG, "Layout XML import failed", e)
+                    android.widget.Toast.makeText(
+                        context,
+                        LayoutXmlTransfer.failureMessage(
+                            R.string.layout_manager_import_failed, e, ResourcesResultText(context.resources)
+                        ),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }
 
     // Export Launcher
-    var pendingExportContent by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExportContent by rememberSaveable(stateSaver = OptionalLayoutTextSaver) { mutableStateOf<String?>(null) }
     // Short swipes the exported file could not hold (XmlLayoutExporter.Injection.notWritten).
     var pendingExportSkipped by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -1186,6 +1200,7 @@ fun CustomLayoutEditorDialog(
                 ).show()
             }
         }
+        pendingExportContent = null // written, failed or cancelled: no longer part of the saved state
     }
 
     // Export can embed the layout's effective CUSTOM theme as its <theme> element, so the file
@@ -1426,6 +1441,24 @@ private fun readInitialCustomLayout(context: android.content.Context): String {
     }
 }
 
+/** A layout's XML in the saved state ([LayoutXmlTransfer.pack]). */
+private val LayoutTextSaver = Saver<String, ByteArray>(
+    save = { text -> LayoutXmlTransfer.pack(text) },
+    restore = { packed -> LayoutXmlTransfer.unpack(packed) },
+)
+
+/** [LayoutTextSaver] for a text that may be absent; null is not saved and restores as null. */
+private val OptionalLayoutTextSaver = Saver<String?, ByteArray>(
+    save = { text -> text?.let(LayoutXmlTransfer::pack) },
+    restore = { packed -> LayoutXmlTransfer.unpack(packed) },
+)
+
+/** The open editor's row id (null: a new layout) and starting XML, as [LayoutTextSaver] saves text. */
+private val EditorTargetSaver = Saver<Pair<String?, String>?, ArrayList<Any?>>(
+    save = { target -> target?.let { (rowId, xml) -> arrayListOf<Any?>(rowId, LayoutXmlTransfer.pack(xml)) } },
+    restore = { (rowId, xml) -> (rowId as String?) to LayoutXmlTransfer.unpack(xml as ByteArray) },
+)
+
 /**
  * Reading and writing a layout XML document picked through the Storage Access Framework, and
  * the user-visible message for a failure (audit M6, 2026-10-20: both used to be swallowed).
@@ -1439,13 +1472,41 @@ internal object LayoutXmlTransfer {
     /** The largest layout file read: far above any layout (the biggest built-in one is under 5 KB). */
     const val MAX_LAYOUT_XML_BYTES = 256 * 1024
 
-    /** Read the whole document as UTF-8. @throws ClassifiedIoException when no stream opens */
+    /**
+     * Read the whole document as UTF-8.
+     *
+     * @throws ClassifiedIoException when no stream opens, or when the document is larger than
+     *   [maxBytes] (a wrong pick in the file chooser): it is then not read past that.
+     */
     fun read(maxBytes: Int = MAX_LAYOUT_XML_BYTES, open: () -> java.io.InputStream?): String {
         val stream = open() ?: throw ClassifiedIoException(
             IoFailureReason.FILE_NOT_FOUND, "Content provider returned no input stream"
         )
-        return stream.use { it.bufferedReader(Charsets.UTF_8).readText() }
+        return stream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            while (out.size() <= maxBytes) {
+                val n = input.read(buffer, 0, minOf(buffer.size, maxBytes + 1 - out.size()))
+                if (n < 0) return@use out.toString("UTF-8")
+                out.write(buffer, 0, n)
+            }
+            throw ClassifiedIoException(IoFailureReason.TOO_LARGE, "Layout document larger than $maxBytes bytes")
+        }
     }
+
+    /**
+     * [text] compressed for the saved screen state, which Android limits to about 1 MB for the
+     * whole app; the editor keeps the layout there up to three times (opened, edited, exported).
+     */
+    fun pack(text: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        return out.toByteArray()
+    }
+
+    /** The text [pack] compressed. */
+    fun unpack(packed: ByteArray): String =
+        java.util.zip.GZIPInputStream(packed.inputStream()).use { it.readBytes().toString(Charsets.UTF_8) }
 
     /** Write [content] as UTF-8. @throws ClassifiedIoException when no stream opens */
     fun write(open: () -> java.io.OutputStream?, content: String) {

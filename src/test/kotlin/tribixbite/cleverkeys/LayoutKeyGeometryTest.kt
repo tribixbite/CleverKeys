@@ -240,4 +240,18 @@ class LayoutKeyGeometryTest {
         assertThat(R.range).isEqualTo(SettingsRanges.ImportEnvelope.CUSTOM_BORDER_RADIUS.toSliderRange())
         assertThat(W.range).isEqualTo(SettingsRanges.CUSTOM_BORDER_LINE_WIDTH)
     }
+
+    // ── editor draft in the saved state (audit 2026-12-24 M-48) ─────────────────
+
+    @Test
+    fun keyGeometryChoicesSaverRoundTripsAllNullAndFloatValues() {
+        val all = KeyGeometryField.entries
+        for (choices in listOf(
+            all.associateWith { null },
+            mapOf(H to 1.35f, V to null, B to 0f, R to 100f, W to 2.5f),
+            emptyMap<KeyGeometryField, Float?>(),
+        )) {
+            assertThat(LayoutKeyGeometryEditor.decodeChoices(LayoutKeyGeometryEditor.encodeChoices(choices))).isEqualTo(choices)
+        }
+    }
 }

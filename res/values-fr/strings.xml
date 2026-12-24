@@ -311,7 +311,6 @@
     <string name="theme_delete_title">Supprimer le thème</string>
     <string name="theme_delete_confirm">Voulez-vous vraiment supprimer ce thème personnalisé ?</string>
     <string name="theme_edit_desc">Modifier</string>
-    <string name="theme_selected_desc">Sélectionné</string>
     <string name="theme_trail_label">Traînée</string>
     <string name="theme_name_label">Nom du thème</string>
     <string name="theme_section_preview">Aperçu</string>
@@ -331,6 +330,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Saisie de couleur hexadécimale</string>
     <string name="theme_quick_colors">Couleurs rapides</string>
+    <string name="theme_color_name_red">Rouge</string>
+    <string name="theme_color_name_green">Vert</string>
+    <string name="theme_color_name_blue">Bleu</string>
+    <string name="theme_color_name_yellow">Jaune</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Chrome des paramètres et dialogues -->
     <string name="settings_search_hint">Rechercher dans les paramètres…</string>
@@ -1002,6 +1007,7 @@
     <string name="intent_editor_extra_value_label">Valeur</string>
     <string name="intent_editor_add_extra_desc">Ajouter un extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Cet Intent est trop long pour être enregistré (%1$d caractères sur %2$d au maximum). Raccourcissez les données ou les extras.</string>
     <string name="command_palette_title_select">Sélectionner une commande</string>
     <string name="command_palette_title_custom_text">Saisir un texte personnalisé</string>
     <string name="command_palette_select_desc">Sélectionner</string>

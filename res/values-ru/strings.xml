@@ -308,7 +308,6 @@
     <string name="theme_delete_title">Удалить тему</string>
     <string name="theme_delete_confirm">Удалить эту пользовательскую тему?</string>
     <string name="theme_edit_desc">Изменить</string>
-    <string name="theme_selected_desc">Выбрана</string>
     <string name="theme_trail_label">След</string>
     <string name="theme_name_label">Название темы</string>
     <string name="theme_section_preview">Предварительный просмотр</string>
@@ -328,6 +327,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Ввод цвета в формате HEX</string>
     <string name="theme_quick_colors">Быстрые цвета</string>
+    <string name="theme_color_name_red">Красный</string>
+    <string name="theme_color_name_green">Зелёный</string>
+    <string name="theme_color_name_blue">Синий</string>
+    <string name="theme_color_name_yellow">Жёлтый</string>
+    <string name="theme_color_name_cyan">Голубой</string>
+    <string name="theme_color_name_magenta">Пурпурный</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Поиск настроек…</string>
@@ -998,6 +1003,7 @@
     <string name="intent_editor_extra_value_label">Значение</string>
     <string name="intent_editor_add_extra_desc">Добавить extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Этот Intent слишком длинный для сохранения (символов: %1$d, максимум %2$d). Сократите данные или extras.</string>
     <string name="command_palette_title_select">Выберите команду</string>
     <string name="command_palette_title_custom_text">Введите свой текст</string>
     <string name="command_palette_select_desc">Выбрать</string>

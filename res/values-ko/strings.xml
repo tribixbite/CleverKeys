@@ -309,7 +309,6 @@
     <string name="theme_delete_title">테마 삭제</string>
     <string name="theme_delete_confirm">이 사용자 지정 테마를 삭제하시겠습니까?</string>
     <string name="theme_edit_desc">편집</string>
-    <string name="theme_selected_desc">선택됨</string>
     <string name="theme_trail_label">궤적</string>
     <string name="theme_name_label">테마 이름</string>
     <string name="theme_section_preview">미리보기</string>
@@ -329,6 +328,12 @@
     <string name="theme_color_hex">16진수</string>
     <string name="theme_color_hex_desc">16진수 색상 입력</string>
     <string name="theme_quick_colors">빠른 색상</string>
+    <string name="theme_color_name_red">레드</string>
+    <string name="theme_color_name_green">그린</string>
+    <string name="theme_color_name_blue">블루</string>
+    <string name="theme_color_name_yellow">옐로</string>
+    <string name="theme_color_name_cyan">시안</string>
+    <string name="theme_color_name_magenta">마젠타</string>
     <string name="settings_search_hint">설정 검색…</string>
     <string name="settings_swipe_data_title">스와이프 데이터</string>
     <string name="settings_search_words_hint">단어 검색…</string>
@@ -992,6 +997,7 @@
     <string name="intent_editor_extra_value_label">값</string>
     <string name="intent_editor_add_extra_desc">엑스트라 추가</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">이 인텐트는 너무 길어 저장할 수 없습니다(%1$d자, 최대 %2$d자). 데이터나 엑스트라를 줄이세요.</string>
     <string name="command_palette_title_select">명령 선택</string>
     <string name="command_palette_title_custom_text">사용자 정의 텍스트 입력</string>
     <string name="command_palette_select_desc">선택</string>

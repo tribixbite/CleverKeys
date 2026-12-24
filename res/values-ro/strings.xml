@@ -335,7 +335,6 @@
     <string name="theme_delete_title">Șterge tema</string>
     <string name="theme_delete_confirm">Sigur doriți să ștergeți această temă personalizată?</string>
     <string name="theme_edit_desc">Editează</string>
-    <string name="theme_selected_desc">Selectată</string>
     <string name="theme_trail_label">Urmă</string>
     <string name="theme_name_label">Numele temei</string>
     <string name="theme_section_preview">Previzualizare</string>
@@ -355,6 +354,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Introducere culoare hex</string>
     <string name="theme_quick_colors">Culori rapide</string>
+    <string name="theme_color_name_red">Roșu</string>
+    <string name="theme_color_name_green">Verde</string>
+    <string name="theme_color_name_blue">Albastru</string>
+    <string name="theme_color_name_yellow">Galben</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
     <string name="settings_search_hint">Caută setări…</string>
     <string name="settings_swipe_data_title">Date de glisare</string>
     <string name="settings_search_words_hint">Caută cuvinte…</string>
@@ -1019,6 +1024,7 @@
     <string name="intent_editor_extra_value_label">Valoare</string>
     <string name="intent_editor_add_extra_desc">Adaugă extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Acest Intent este prea lung pentru a fi salvat (%1$d din maximum %2$d caractere). Scurtează datele sau extras.</string>
     <string name="command_palette_title_select">Selectează comanda</string>
     <string name="command_palette_title_custom_text">Introduceți text personalizat</string>
     <string name="command_palette_select_desc">Selectează</string>

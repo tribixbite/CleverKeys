@@ -42,10 +42,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -793,6 +798,7 @@ fun ThemeCard(
         onClick = { onSelect() },
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { selected = isSelected }
             .then(
                 if (isSelected) {
                     Modifier.border(2.dp, borderColor, RoundedCornerShape(12.dp))
@@ -829,7 +835,7 @@ fun ThemeCard(
                 if (isCustom || onExport != null) {
                     Row {
                         onExport?.let {
-                            IconButton(onClick = it, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = it) {
                                 Icon(
                                     Icons.Default.Share,
                                     contentDescription = stringResource(R.string.theme_export_xml),
@@ -839,7 +845,7 @@ fun ThemeCard(
                             }
                         }
                         onEdit?.let {
-                            IconButton(onClick = it, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = it) {
                                 Icon(
                                     Icons.Default.Edit,
                                     contentDescription = stringResource(R.string.theme_edit_desc),
@@ -849,7 +855,7 @@ fun ThemeCard(
                             }
                         }
                         onDelete?.let {
-                            IconButton(onClick = it, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = it) {
                                 Icon(
                                     Icons.Default.Delete,
                                     contentDescription = stringResource(R.string.common_delete),
@@ -873,7 +879,8 @@ fun ThemeCard(
 @Composable
 fun ThemePreview(colorScheme: KeyboardColorScheme, backdrop: LookBackdrop? = null, trueBlack: Boolean = false) {
     val scene = backdrop?.let { rememberScenePreview(it, colorScheme.keyboardBackground.toArgb(), trueBlack) }
-    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))) {
+    // A picture of the theme: its letters are not read out as part of the card.
+    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clearAndSetSemantics {}) {
         // A scene look: its painting (or the aurora) behind the keys, as the keyboard shows it.
         scene?.let {
             Image(
@@ -929,12 +936,18 @@ fun ThemePreview(colorScheme: KeyboardColorScheme, backdrop: LookBackdrop? = nul
             ) {
                 Text(
                     stringResource(R.string.theme_trail_label),
-                    color = Color.White,
+                    color = trailLabelColor(colorScheme),
                     fontSize = 10.sp
                 )
             }
         }
     }
+}
+
+/** Black or white, whichever reads better on the middle of [ThemePreview]'s trail gradient. */
+private fun trailLabelColor(colorScheme: KeyboardColorScheme): Color {
+    val fill = colorScheme.swipeTrail.copy(alpha = 0.65f).compositeOver(colorScheme.keyboardBackground.copy(alpha = 1f))
+    return if (fill.luminance() > 0.179f) Color.Black else Color.White // equal contrast at 0.179
 }
 
 /**
@@ -985,6 +998,7 @@ fun BuiltinThemeCard(
         onClick = { onSelect() },
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { selected = isSelected }
             .then(
                 if (isSelected) {
                     Modifier.border(2.dp, borderColor, RoundedCornerShape(12.dp))
@@ -1015,7 +1029,7 @@ fun BuiltinThemeCard(
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = stringResource(R.string.theme_selected_desc),
+                                contentDescription = null, // the card says it is selected
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1043,7 +1057,7 @@ fun BuiltinThemeCard(
 @Composable
 fun BuiltinThemePreview(theme: ThemeSettingsActivity.BuiltinTheme) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         // Sample keys
@@ -1315,6 +1329,19 @@ fun ColorAttributeRow(
     }
 }
 
+/** The colour picker's quick colours, with the names a screen reader says. */
+private val QUICK_COLORS: List<Pair<Color, Int>> = listOf(
+    Color.Red to R.string.theme_color_name_red,
+    Color.Green to R.string.theme_color_name_green,
+    Color.Blue to R.string.theme_color_name_blue,
+    Color.Yellow to R.string.theme_color_name_yellow,
+    Color.Cyan to R.string.theme_color_name_cyan,
+    Color.Magenta to R.string.theme_color_name_magenta,
+    Color.White to R.string.theme_builtin_white_name,
+    Color.Black to R.string.theme_builtin_black_name,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPickerDialog(
     initialColor: Color,
@@ -1322,14 +1349,15 @@ fun ColorPickerDialog(
     onDismiss: () -> Unit,
     onColorSelected: (Color) -> Unit
 ) {
-    var hue by remember { mutableFloatStateOf(initialColor.toHsl()[0]) }
-    var saturation by remember { mutableFloatStateOf(initialColor.toHsl()[1]) }
-    var lightness by remember { mutableFloatStateOf(initialColor.toHsl()[2]) }
-    var alpha by remember { mutableFloatStateOf(initialColor.alpha) }
+    // Saved: a rotation recreates the activity, and the colour being mixed was gone (M-48).
+    var hue by rememberSaveable { mutableFloatStateOf(initialColor.toHsl()[0]) }
+    var saturation by rememberSaveable { mutableFloatStateOf(initialColor.toHsl()[1]) }
+    var lightness by rememberSaveable { mutableFloatStateOf(initialColor.toHsl()[2]) }
+    var alpha by rememberSaveable { mutableFloatStateOf(initialColor.alpha) }
     // The exact ARGB set by the hex field or a preset (and the initial colour); null once a
     // slider moves. The 8-bit → HSL → 8-bit round trip is lossy, so without it a typed value
     // came back one step off, re-formatted the field mid-entry, and Apply saved a different colour.
-    var exactArgb by remember { mutableStateOf<Int?>(initialColor.toArgb()) }
+    var exactArgb by rememberSaveable { mutableStateOf<Int?>(initialColor.toArgb()) }
 
     val currentColor by remember(hue, saturation, lightness, alpha, exactArgb) {
         derivedStateOf {
@@ -1448,7 +1476,7 @@ fun ColorPickerDialog(
                 // only once the text is a complete valid value, and the text is replaced only when
                 // a slider or preset moved the colour to one the text does not denote.
                 val currentArgb = currentColor.toArgb()
-                var hexField by remember {
+                var hexField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
                     val initial = HexColorText.format(currentArgb)
                     mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
                 }
@@ -1485,21 +1513,18 @@ fun ColorPickerDialog(
 
                 // Quick color presets
                 Text(stringResource(R.string.theme_quick_colors), style = MaterialTheme.typography.labelSmall)
-                Row(
+                // 48 dp targets, wrapped: eight of them are wider than the dialog on a phone.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    listOf(
-                        Color.Red, Color.Green, Color.Blue, Color.Yellow,
-                        Color.Cyan, Color.Magenta, Color.White, Color.Black
-                    ).forEach { preset ->
+                    QUICK_COLORS.forEach { (preset, nameRes) ->
+                        val presetName = stringResource(nameRes)
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(preset)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     val hsl = preset.toHsl()
                                     exactArgb = preset.toArgb()
                                     hue = hsl[0]
@@ -1507,7 +1532,17 @@ fun ColorPickerDialog(
                                     lightness = hsl[2]
                                     alpha = preset.alpha
                                 }
-                        )
+                                .semantics { contentDescription = presetName },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(preset)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                            )
+                        }
                     }
                 }
 

@@ -339,7 +339,6 @@
     <string name="theme_delete_title">حذف تم</string>
     <string name="theme_delete_confirm">آیا مطمئن هستید که می‌خواهید این تم سفارشی را حذف کنید؟</string>
     <string name="theme_edit_desc">ویرایش</string>
-    <string name="theme_selected_desc">انتخاب‌شده</string>
     <string name="theme_trail_label">ردپا</string>
     <string name="theme_name_label">نام تم</string>
     <string name="theme_section_preview">پیش‌نمایش</string>
@@ -359,6 +358,12 @@
     <string name="theme_color_hex">هگز</string>
     <string name="theme_color_hex_desc">ورودی رنگ هگزادسیمال</string>
     <string name="theme_quick_colors">رنگ‌های سریع</string>
+    <string name="theme_color_name_red">قرمز</string>
+    <string name="theme_color_name_green">سبز</string>
+    <string name="theme_color_name_blue">آبی</string>
+    <string name="theme_color_name_yellow">زرد</string>
+    <string name="theme_color_name_cyan">فیروزه‌ای</string>
+    <string name="theme_color_name_magenta">سرخابی</string>
 
     <!-- تنظیمات / Settings -->
     <string name="settings_search_hint">جستجوی تنظیمات…</string>
@@ -1029,6 +1034,7 @@
     <string name="intent_editor_extra_value_label">مقدار</string>
     <string name="intent_editor_add_extra_desc">افزودن اکسترا</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">این اینتنت برای ذخیره بیش از حد طولانی است (%1$d نویسه؛ حداکثر %2$d). داده یا اکستراها را کوتاه کنید.</string>
     <string name="command_palette_title_select">انتخاب فرمان</string>
     <string name="command_palette_title_custom_text">ورود متن سفارشی</string>
     <string name="command_palette_select_desc">انتخاب</string>
