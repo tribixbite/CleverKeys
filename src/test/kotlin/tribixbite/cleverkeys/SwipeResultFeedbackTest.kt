@@ -139,6 +139,7 @@ class SwipeResultFeedbackTest {
         val accepting = mockk<EditorCommitGuard>()
         every { accepting.prepare(any()) } returns true
         every { accepting.accepted(any(), any()) } returns true
+        every { ic.commitText(any(), any()) } returns true // the editor took it; a relaxed mock says no
         swipe(accepting)
         verify(exactly = 1) { ic.commitText("h", 1) }
         verify(exactly = 1) { accepting.accepted(ic, "h") }

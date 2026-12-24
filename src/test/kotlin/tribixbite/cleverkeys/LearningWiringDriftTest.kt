@@ -363,13 +363,18 @@ class LearningWiringDriftTest {
                 .that(handler).doesNotContain(read)
         }
 
-        for (fn in listOf("generateNextWordCandidates", "maybeShowNextWordPredictions")) {
-            val body = handler.substringAfter("private fun $fn")
+        // The append path returns from its worker task, having cancelled the previous word's one.
+        for ((fn, stop) in listOf(
+            "appendNextWordToSwipeAlternates" to "if (!tiers.showStatic || predictor == null) return@cancelAndSubmit",
+            "maybeShowNextWordPredictions" to "if (!tiers.showStatic) return\n",
+        )) {
+            assertWithMessage("$fn exists").that(handler).contains("private fun $fn(")
+            val body = handler.substringAfter("private fun $fn(")
                 .substringBefore("NextWordPredictor.candidatesFor(")
             assertWithMessage("$fn must decide the tiers before generating")
                 .that(body).contains("nextWordTiers(")
             assertWithMessage("$fn must stop when even the static tier is closed")
-                .that(body).contains("if (!tiers.showStatic) return")
+                .that(body).contains(stop)
         }
 
         val predictorSrc = readSource("NextWordPredictor.kt")

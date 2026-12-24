@@ -78,6 +78,7 @@ class UserDictionaryLocaleFilterTest {
         every { Log.d(any(), any<String>()) } returns 0
         every { Log.i(any(), any<String>()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>(), any()) } returns 0
 
@@ -535,6 +536,7 @@ class UserDictionaryLocaleFilterTest {
     @Test
     fun startLoadsTheGivenLanguageAtOnce() {
         every { resolver.registerContentObserver(any(), any(), any()) } returns Unit
+        every { resolver.unregisterContentObserver(any()) } returns Unit
         val obs = observer(language = "en")
 
         obs.start("fr")
