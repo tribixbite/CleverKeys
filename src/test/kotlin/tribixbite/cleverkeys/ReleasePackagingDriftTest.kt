@@ -778,12 +778,15 @@ class ReleasePackagingDriftTest {
         val pattern = Regex("""ignoreAssetsPattern\s+"([^"]+)"""").find(buildGradle)?.groupValues?.get(1)
             ?: throw AssertionError("build.gradle no longer declares ignoreAssetsPattern")
         val excluded = pattern.split(':').filter { it.startsWith("!") }.map { it.drop(1) }.toSet()
-        val sidecars = File("src/main/assets/lm").listFiles { f -> f.extension == "json" }.orEmpty().map { it.name }
+        val models = listOf("lm", "lm_swipe") // the app opens their .cklm files only
+        val sidecars = models.flatMap { dir ->
+            File("src/main/assets/$dir").listFiles { f -> f.extension == "json" }.orEmpty().map { it.name }
+        }
         assertThat(sidecars).isNotEmpty()
         assertThat(excluded).containsAtLeastElementsIn(sidecars + "clearurls.version")
         // The pattern matches a NAME anywhere under assets/: it must hit only these files.
         val elsewhere = File("src/main/assets").walkTopDown()
-            .filter { it.name in sidecars && it.parentFile.name != "lm" }.map { it.path }.toList()
+            .filter { it.name in sidecars && it.parentFile.name !in models }.map { it.path }.toList()
         assertWithMessage("other assets the name-only pattern would drop").that(elsewhere).isEmpty()
     }
 

@@ -54,7 +54,7 @@ class CiWorkflowSecurityDriftTest {
     /** `${{ secrets.X }}` in a `run:` script is pasted in before the shell parses it. */
     @Test
     fun secretsReachScriptsOnlyThroughTheEnvironment() {
-        val mapping = Regex("""^\s+[A-Za-z_]+:\s*\$\{\{\s*secrets\.\w+\s*\}\}\s*$""")
+        val mapping = Regex("""^\s+\w+:\s*\$\{\{\s*secrets\.\w+\s*\}\}\s*$""")
         val offenders = workflows.flatMap { (name, text) ->
             text.lines().withIndex()
                 .filter { (_, line) -> "secrets." in line && "\${{" in line && !line.trimStart().startsWith("#") && !mapping.matches(line) }

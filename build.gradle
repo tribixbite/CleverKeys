@@ -290,9 +290,9 @@ android {
     // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
     // Remove that entry and the file (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
     // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
-    // Then build metadata the app never opens: the ClearURLs pin and the sidecars of assets/lm/*.cklm
-    // (their provenance, read by StaticLmAssetDriftTest). Names match at any depth, so exact names only.
-    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts:!clearurls.version:!en.json:!de.json:!fr.json:!it.json:!pt.json:!sv.json"
+    // Then build metadata the app never opens: the ClearURLs pin and the sidecars of the .cklm
+    // models in assets/lm and assets/lm_swipe (their provenance, read by tests and scripts). Names match at any depth, so exact names only.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!clearurls.version:!en.json:!de.json:!fr.json:!it.json:!pt.json:!sv.json:!prefix_boosts"
   }
 
   packaging {
