@@ -143,7 +143,7 @@
     <string name="settings_debug_desc">Zobrazit podrobné protokoly a metriky výkonu</string>
 
     <!-- Information &amp; Actions Section -->
-    <string name="settings_section_info">📋 Informace &amp; Akce</string>
+    <string name="settings_section_info">📋 Informace &amp; akce</string>
     <string name="settings_version_title">📱 Informace o verzi</string>
     <string name="settings_version_build">Sestavení: %1$s</string>
     <string name="settings_version_copied">Informace o verzi zkopírovány</string>
@@ -165,7 +165,7 @@
     <string name="suggestion_prefer_when_swiping_added">Psaní tahem nyní upřednostňuje „%1$s“</string>
     <string name="suggestion_prefer_when_swiping_raised">Psaní tahem nyní výrazně upřednostňuje „%1$s“</string>
     <string name="suggestion_added_to_dictionary">„%1$s“ přidáno do slovníku</string>
-    <string name="suggestion_tap_again_to_undo">Klepnutím znovu vrátíte zpět</string>
+    <string name="suggestion_tap_again_to_undo">Opětovným klepnutím vrátíte zpět</string>
     <string name="suggestion_removed_from_dictionary">„%1$s“ odebráno ze slovníku</string>
 
     <!-- Dictionary management -->
@@ -311,7 +311,7 @@
     <string name="theme_builtin_desc">Tyto motivy se přímo použijí na klávesnici</string>
     <string name="theme_section_custom">Vlastní motivy</string>
     <string name="theme_section_decorative">Dekorativní motivy</string>
-    <string name="theme_decorative_desc">Designerská barevná schémata pro vaši klávesnici</string>
+    <string name="theme_decorative_desc">Designérská barevná schémata pro vaši klávesnici</string>
     <string name="theme_delete_title">Smazat motiv</string>
     <string name="theme_delete_confirm">Opravdu chcete smazat tento vlastní motiv?</string>
     <string name="theme_edit_desc">Upravit</string>
@@ -381,7 +381,7 @@
     <string name="accessibility_swipe_complete_title">Tah dokončen</string>
     <string name="accessibility_swipe_complete_desc">Vibrovat po dokončení tahového gesta</string>
     <string name="advanced_ime_prompt_title">Připomenutí výchozí klávesnice</string>
-    <string name="advanced_ime_prompt_desc">Jednou za spuštění zařízení připomenout nastavení CleverKeys jako výchozí klávesnice. Vypnutím se už nikdy neptat.</string>
+    <string name="advanced_ime_prompt_desc">Jednou za spuštění zařízení připomenout nastavení CleverKeys jako výchozí klávesnice. Vypněte, aby se aplikace už nikdy neptala.</string>
     <string name="advanced_swipe_debug_log_title">Protokol ladění tahů</string>
     <string name="advanced_swipe_debug_log_desc">Analýza pipeline v reálném čase pro tahová gesta (vyžaduje logcat)</string>
     <string name="advanced_detailed_logging_title">Podrobné protokolování</string>
@@ -509,9 +509,9 @@
     <string name="clipboard_max_media_size_title">Max. velikost médií</string>
     <string name="clipboard_max_media_size_desc">Přeskočit zkopírovaná média větší než tato velikost</string>
     <string name="clipboard_pinned_tab_title">Záložka Připnuté</string>
-    <string name="clipboard_pinned_tab_desc">Zobrazit záložku Připnuté pro ukládání důležitých klipů</string>
+    <string name="clipboard_pinned_tab_desc">Zobrazit záložku Připnuté pro ukládání důležitých položek</string>
     <string name="clipboard_todo_tab_title">Záložka Úkoly</string>
-    <string name="clipboard_todo_tab_desc">Zobrazit záložku Úkoly pro označování klipů jako úkolů</string>
+    <string name="clipboard_todo_tab_desc">Zobrazit záložku Úkoly pro označování položek jako úkolů</string>
     <string name="clipboard_swipe_delete_title">Mazání záznamů schránky přejetím</string>
     <string name="clipboard_swipe_delete_desc">Přejetím záznamu doleva nebo doprava jej smažete z aktuální záložky. Zpět je k dispozici %1$d sekund.</string>
     <string name="clipboard_swipe_deleted">Smazáno</string>
@@ -528,7 +528,7 @@
     <string name="clipboard_sanitize_links_desc">Odstraňovat utm_*, fbclid atd. z kopírovaných URL. Využívá ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Čistit také systémovou schránku</string>
     <string name="clipboard_sanitize_system_desc">Pokud je zkopírovaná URL vyčištěna, přepsat i systémovou schránku, aby se v jakékoli aplikaci vkládala vyčištěná URL — nejen z panelu CleverKeys.</string>
-    <string name="clipboard_embed_enrich_title">Obohatit vložení pro sdílení</string>
+    <string name="clipboard_embed_enrich_title">Obohatit náhledy odkazů pro sdílení</string>
     <string name="clipboard_embed_enrich_desc">Přepisovat x.com → fxtwitter.com, reddit.com → rxddit.com atd.</string>
     <string name="clipboard_custom_rules_title">Použít vlastní pravidla</string>
     <string name="clipboard_custom_rules_desc">Použít vlastní JSON ve formátu ClearURLs.</string>
@@ -557,17 +557,17 @@
     <string name="gesture_double_space_period_title">Dvojitá mezera pro tečku</string>
     <string name="gesture_double_space_period_desc">Dvakrát rychle klepnout na mezerník pro vložení tečky. Aktivuje se pouze po písmenech/číslicích.</string>
     <string name="gesture_double_space_timing_title">Načasování dvojité mezery</string>
-    <string name="gesture_double_space_timing_desc">Maximální čas mezi mezerníky pro aktivaci tečky (ms)</string>
-    <string name="gesture_sensitivity_preset_title">Preset citlivosti</string>
-    <string name="gesture_sensitivity_preset_desc">Rychlé presety pro rozpoznávání tahů. Vlastní se zobrazí, pokud se hodnoty liší od presetů.</string>
+    <string name="gesture_double_space_timing_desc">Maximální čas mezi mezerami pro aktivaci tečky (ms)</string>
+    <string name="gesture_sensitivity_preset_title">Předvolba citlivosti</string>
+    <string name="gesture_sensitivity_preset_desc">Rychlé předvolby pro rozpoznávání tahů. Vlastní se zobrazí, pokud se hodnoty liší od předvoleb.</string>
     <string name="gesture_min_swipe_distance_title">Minimální vzdálenost tahu</string>
     <string name="gesture_min_swipe_distance_desc">Minimální délka trasované dráhy, než se gesto může kvalifikovat jako tažené slovo, vyjádřená jako podíl šířky klávesy, takže se mění s velikostí klávesnice. Nižší pomáhá registrovat velmi krátká slova; zvyšte, pokud náhodné dotyky chybně spouštějí slova. (O krátkém a dlouhém tahu rozhoduje Maximální vzdálenost výše.)</string>
     <string name="gesture_min_key_distance_title">Minimální vzdálenost kláves</string>
     <string name="gesture_min_key_distance_desc">Dráha (px) od poslední zaznamenané klávesy, než se během tahu může zaznamenat další klávesa. Nižší zachytí více kláves, ale může přidat šum.</string>
     <string name="gesture_min_key_dwell_title">Minimální prodlení na klávese</string>
-    <string name="gesture_min_key_dwell_desc">Čas pro registraci klávesy při tahu (ms). Nižší umožňuje rychlejší tahání.</string>
+    <string name="gesture_min_key_dwell_desc">Čas pro registraci klávesy při tahu (ms). Nižší umožňuje rychlejší psaní tahem.</string>
     <string name="gesture_noise_filter_title">Filtr pohybového šumu</string>
-    <string name="gesture_noise_filter_desc">Minimální pohyb pro registraci (px). Vyšší filtruje jitter, ale může ztratit data.</string>
+    <string name="gesture_noise_filter_desc">Minimální pohyb pro registraci (px). Vyšší filtruje chvění, ale může ztratit data.</string>
     <string name="gesture_high_velocity_title">Práh vysoké rychlosti</string>
     <string name="gesture_high_velocity_desc">Rychlost pro detekci rychlého tahu (px/sek). Vyšší umožňuje rychlejší tahy.</string>
     <string name="gesture_speed_smoothing_title">Vyhlazování rychlosti</string>
@@ -587,7 +587,7 @@
     <string name="input_auto_space_after_title">Automatická mezera za návrhem</string>
     <string name="input_auto_space_after_desc">Přidat mezeru za výběrem návrhu</string>
     <string name="input_auto_space_before_title">Automatická mezera před návrhem</string>
-    <string name="input_auto_space_before_desc">Vložit mezeru před klepnutý návrh (tah vždy přidá mezeru)</string>
+    <string name="input_auto_space_before_desc">Vložit mezeru před návrh vybraný klepnutím (tah vždy přidá mezeru)</string>
     <string name="input_backspace_undo_swipe_title">Backspace vrátí tažené slovo</string>
     <string name="input_backspace_undo_swipe_desc">Stisk Backspace ihned po taženém slově smaže celé slovo</string>
     <string name="input_delete_word_url_pairs_title">Mazat po jednom páru klíč=hodnota</string>
@@ -832,7 +832,7 @@
     <string name="backup_password_error_too_short">Heslo musí mít alespoň %1$d znaků.</string>
     <string name="backup_password_error_mismatch">Hesla se neshodují.</string>
     <string name="backup_passphrase_prompt_title">Šifrovaná záloha</string>
-    <string name="backup_passphrase_prompt_body">Tato záloha je šifrovaná. Zadejte její heslo zálohy.</string>
+    <string name="backup_passphrase_prompt_body">Tato záloha je šifrovaná. Zadejte heslo zálohy.</string>
     <string name="backup_passphrase_prompt_label">Heslo zálohy</string>
     <string name="backup_passphrase_prompt_decrypt">Dešifrovat</string>
     <string name="backup_section_intro">Export a import nastavení klávesnice, slovníku a historie schránky.</string>
@@ -1170,7 +1170,7 @@
     <string name="privacy_learned_data_header">Naučená jazyková data</string>
     <string name="privacy_learned_data_desc">Modely frází a používání slov vytvořené v tomto zařízení z toho, co píšete.</string>
     <string name="privacy_learned_counts">Dvojice slov: %1$d • Trojice slov: %2$d • Slova: %3$d</string>
-    <string name="privacy_learned_none">Zatím nic naučeno.</string>
+    <string name="privacy_learned_none">Zatím není nic naučeno.</string>
     <string name="privacy_learned_sources">Právě se zaznamenává: %1$s</string>
     <string name="privacy_learned_sources_none">Právě se nic nezaznamenává.</string>
     <string name="privacy_learned_source_swipe_corrections">Opravy tahů</string>
@@ -1374,7 +1374,7 @@
     <string name="clipboard_url_handling_header">Zpracování URL</string>
     <string name="clipboard_custom_rules_browse">Vybrat soubor custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">Nahradit vlastní pravidla</string>
-    <string name="clipboard_url_handling_note">Poznámka: čištění proběhne, když CleverKeys ukládá klip do své historie, takže vložení z panelu CleverKeys jsou vždy vyčištěná. Se zapnutou volbou „Čistit také systémovou schránku“ se vyčištěnou URL přepíše i systémová schránka Androidu, takže vyčištěná jsou i vložení v jiných aplikacích (podle možností — jen dokud má klávesnice přístup ke schránce). Při vypnuté volbě vidí jiné aplikace stále původní URL.</string>
+    <string name="clipboard_url_handling_note">Poznámka: čištění proběhne, když CleverKeys ukládá položku do své historie, takže vložení z panelu CleverKeys jsou vždy vyčištěná. Se zapnutou volbou „Čistit také systémovou schránku“ se vyčištěnou URL přepíše i systémová schránka Androidu, takže vyčištěná jsou i vložení v jiných aplikacích (podle možností — jen dokud má klávesnice přístup ke schránce). Při vypnuté volbě vidí jiné aplikace stále původní URL.</string>
     <string name="input_context_source_both">Vestavěné + naučené</string>
     <string name="input_context_source_learned_only">Pouze naučené</string>
     <string name="input_context_source_static_only">Pouze vestavěné</string>
@@ -1485,8 +1485,8 @@
     <string name="backup_result_oversized_excluded">• Položky schránky příliš velké ke čtení, nejsou v této záloze: %1$d</string>
     <string name="backup_result_source_oversized">• Položky schránky, které tato záloha vynechala jako příliš velké ke čtení: %1$d</string>
     <string name="backup_headless_private_target_refused">Odmítnuto: toto umístění je v soukromém úložišti CleverKeys. Použijte sdílenou složku, například /sdcard/Download.</string>
-    <string name="backup_result_full_clipboard_imported">• Importováno ze schránky: %1$d</string>
-    <string name="backup_result_full_clipboard_skipped">• Přeskočeno ze schránky: %1$d (duplikáty)</string>
+    <string name="backup_result_full_clipboard_imported">• Importované položky schránky: %1$d</string>
+    <string name="backup_result_full_clipboard_skipped">• Přeskočené položky schránky: %1$d (duplikáty)</string>
     <string name="backup_result_media_restored">• Obnovené mediální soubory: %1$d</string>
     <string name="backup_result_full_import_failed_title">Import úplné zálohy se nezdařil</string>
     <string name="backup_result_full_import_failed">Úplnou zálohu se nepodařilo importovat:\n\n%1$s</string>
@@ -1527,7 +1527,7 @@
     <string name="gif_toast_pack_imported">Balíček GIF importován: %1$s</string>
     <string name="gif_pack_busy">Ještě probíhá jiný import nebo odebrání balíčku GIF. Zkuste to znovu, až skončí.</string>
     <string name="gif_replace_dialog_title">Balíček je již nainstalován</string>
-    <string name="gif_replace_dialog_body">„%1$s“ je již nainstalován. Nahradit jej vybraným souborem? (Opětovný import přestavěného balíčku aktualizuje jeho GIFy.)</string>
+    <string name="gif_replace_dialog_body">„%1$s“ je již nainstalován. Nahradit jej vybraným souborem? (Opětovný import znovu sestaveného balíčku aktualizuje jeho GIFy.)</string>
     <string name="gif_replace_dialog_confirm">Nahradit</string>
     <string name="pack_share_confirm_title">Importovat tento balíček?</string>
     <string name="pack_share_confirm_body_language">Jiná aplikace poslala do CleverKeys jazykový balíček: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
@@ -1939,7 +1939,7 @@
     <string name="theme_predefined_nature_forest">Les</string>
     <string name="theme_predefined_nature_forest_desc">Temně lesní zelené odstíny inspirované lesy</string>
     <string name="theme_predefined_nature_ocean">Oceán</string>
-    <string name="theme_predefined_nature_ocean_desc">Hluboké oceánské modré inspirované mořem</string>
+    <string name="theme_predefined_nature_ocean_desc">Hluboké oceánské modré odstíny inspirované mořem</string>
     <string name="theme_predefined_nature_desert">Poušť</string>
     <string name="theme_predefined_nature_desert_desc">Teplé písečné tóny inspirované pouštěmi</string>
     <string name="theme_predefined_utilitarian_charcoal">Uhel</string>
@@ -1951,9 +1951,9 @@
     <string name="theme_predefined_modern_midnight">Půlnoc</string>
     <string name="theme_predefined_modern_midnight_desc">Tmavě fialovomodrá inspirovaná půlnoční oblohou</string>
     <string name="theme_predefined_modern_sunrise">Východ slunce</string>
-    <string name="theme_predefined_modern_sunrise_desc">Teplé oranžové a růžové inspirované svítáním</string>
+    <string name="theme_predefined_modern_sunrise_desc">Teplé oranžové a růžové odstíny inspirované svítáním</string>
     <string name="theme_predefined_modern_aurora">Polární záře</string>
-    <string name="theme_predefined_modern_aurora_desc">Chladné modré a zelené inspirované polární září</string>
+    <string name="theme_predefined_modern_aurora_desc">Chladné modré a zelené odstíny inspirované polární září</string>
     <string name="theme_category_gemstone">Drahokamy</string>
     <string name="theme_category_neon">Neonové</string>
     <string name="theme_category_pastel">Pastelové</string>
@@ -2657,7 +2657,7 @@
     <string name="clipboard_delete_selected">Smazat vybrané</string>
     <string name="clipboard_selection_exit">Ukončit výběr</string>
     <string name="clipboard_select_entry_descr">Vybrat výstřižek: %1$s</string>
-    <string name="clipboard_entry_preview_truncated">Zobrazeno prvních %1$s z %2$s znaků. Vložení a kopírování použije celý výstřižek; editor jej otevře po jednotlivých stránkách.</string>
+    <string name="clipboard_entry_preview_truncated">Zobrazeno prvních %1$s z %2$s znaků. Vložení a kopírování použijí celý výstřižek; editor jej otevře po jednotlivých stránkách.</string>
     <string name="clipboard_edit_page">Strana %1$d z %2$d</string>
     <string name="clipboard_edit_page_previous">Předchozí strana</string>
     <string name="clipboard_edit_page_next">Další strana</string>
@@ -2810,7 +2810,7 @@
     <string name="theme_bar_slots">Pole</string>
     <string name="theme_bar_centre">Nejlepší slovo uprostřed</string>
     <string name="theme_bar_quote_typed">Napsané slovo v uvozovkách</string>
-    <string name="theme_bar_emphasis_commit">Tučně čekající oprava</string>
+    <string name="theme_bar_emphasis_commit">Čekající oprava tučně</string>
     <string name="theme_bar_emphasis_centre">Ztlumená slova po stranách</string>
     <string name="theme_bar_separators">Oddělovače mezi návrhy</string>
     <string name="theme_bar_separators_show">Zobrazit</string>
@@ -2831,7 +2831,7 @@
     <string name="voice_announce_cancelled">Hlasové zadávání zrušeno</string>
     <string name="voice_msg_disabled">Hlasové zadávání je vypnuté. Zapněte ho v Nastavení → Hlasové zadávání.</string>
     <string name="voice_msg_need_pack">Není nainstalován žádný hlasový balíček. Importujte ho v Nastavení → Hlasové zadávání.</string>
-    <string name="voice_msg_tap_again">Klepnutím na klávesu znovu otevřete nastavení.</string>
+    <string name="voice_msg_tap_again">Dalším klepnutím na klávesu otevřete nastavení.</string>
     <string name="voice_msg_permission">Hlasové zadávání potřebuje přístup k mikrofonu.</string>
     <string name="voice_msg_blocked">Přístup k mikrofonu je zablokován. Povolte ho pro CleverKeys v nastavení systému.</string>
     <string name="voice_msg_password">Hlasové zadávání není v polích pro hesla k dispozici.</string>
@@ -2863,7 +2863,7 @@
     <string name="voice_pack_error_not_voice_pack">Tento soubor není hlasový balíček.</string>
     <string name="voice_pack_error_invalid_manifest">Manifest hlasového balíčku je poškozený nebo neplatný.</string>
     <string name="voice_pack_error_invalid_id">Hlasový balíček uvádí neplatné ID: %1$s</string>
-    <string name="voice_pack_error_sample_rate">Hlasový balíček nahrává se vzorkovací frekvencí %1$d Hz; podporována je jen 16000 Hz.</string>
+    <string name="voice_pack_error_sample_rate">Hlasový balíček nahrává se vzorkovací frekvencí %1$d Hz; podporována je jen frekvence 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Tento hlasový balíček vyžaduje novější verzi CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Hlasový balíček obsahuje více než %1$d souborů.</string>
     <string name="settings_support_title">Podpořte CleverKeys</string>

@@ -333,7 +333,7 @@
     <string name="settings_perf_stats_title">性能统计</string>
     <string name="settings_copy_version_desc">复制版本信息</string>
     <string name="settings_version_long_click_label">复制版本信息</string>
-    <string name="activities_section_title">📱 活动</string>
+    <string name="activities_section_title">📱 功能页面</string>
     <string name="activities_dictionary_title">词典管理器</string>
     <string name="activities_dictionary_desc">自定义词汇、禁用词汇 &amp; 词库</string>
     <string name="activities_theme_title">主题管理器</string>
@@ -554,7 +554,7 @@
     <string name="gesture_sensitivity_preset_desc">滑动识别的快速预设。当值与预设不同时显示「自定义」。</string>
     <string name="gesture_min_swipe_distance_title">最小滑动距离</string>
     <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径，以按键宽度的比例表示，因此会随键盘大小缩放。低值有助于识别很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
-    <string name="gesture_min_key_distance_title">最小按键间距</string>
+    <string name="gesture_min_key_distance_title">最小按键距离</string>
     <string name="gesture_min_key_distance_desc">滑动过程中，从上一个已记录的按键起需要移动的距离（像素），之后才能记录下一个按键。低值捕捉更多按键，但可能增加噪声。</string>
     <string name="gesture_min_key_dwell_title">最小按键停留时间</string>
     <string name="gesture_min_key_dwell_desc">滑动时识别按键所需时间（毫秒）。低值允许更快滑动。</string>
@@ -567,7 +567,7 @@
     <string name="gesture_max_speed_multiplier_title">最大速度倍率</string>
     <string name="gesture_max_speed_multiplier_desc">滑块的最大加速度。值越高，允许越快的滑动。</string>
     <string name="gif_enable_title">启用 GIF 面板</string>
-    <string name="gif_enable_desc">在键盘上显示 GIF 键并启用反应选择器。</string>
+    <string name="gif_enable_desc">在键盘上显示 GIF 键并启用 GIF 表情选择器。</string>
     <string name="gif_key_panel_off">GIF 面板已关闭。请在设置 → GIF 面板中开启。</string>
     <string name="gif_grid_columns_title">网格列数</string>
     <string name="gif_grid_columns_desc">GIF 选择器网格的列数。</string>
@@ -1244,7 +1244,7 @@
     <string name="settings_swipe_data_target_word">“%1$s”</string>
     <string name="settings_swipe_data_keys">按键：%1$s</string>
     <string name="settings_faq_numbers_q">如何输入数字和符号？</string>
-    <string name="settings_faq_numbers_a">在字母键上使用短滑动（子键）。每个按键最多有 8 个子键，分别对应北、东北、东、东南、南、西南、西、西北八个方向。例如，在 Q 上向东北滑动可输入“1”（提示：从按键的西南角开始）。前往 设置 → 活动 → 自定义按键操作 可添加你自己的子键设置。</string>
+    <string name="settings_faq_numbers_a">在字母键上使用短滑动（子键）。每个按键最多有 8 个子键，分别对应北、东北、东、东南、南、西南、西、西北八个方向。例如，在 Q 上向东北滑动可输入“1”（提示：从按键的西南角开始）。前往 设置 → 功能页面 → 自定义按键操作 可添加你自己的子键设置。</string>
     <string name="settings_faq_cursor_q">如何移动光标？</string>
     <string name="settings_faq_cursor_a">在空格键上滑动——光标移动速度与滑动距离成正比。如需精确定位，长按导航键（位于空格键和回车键之间）进入 TrackPoint 模式，然后像操纵摇杆一样移动手指。</string>
     <string name="settings_faq_select_delete_q">如何选择和删除文字？</string>
@@ -1318,11 +1318,11 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">空格会保留 tomorr 原样，而不是改成另一个单词（timor）。候选栏仍会提供 tomorrow。</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">空格把 tomorr 当作普通拼写错误，可能把它改成另一个单词（timor）。</string>
     <string name="autocorrect_max_correction_cost_off">关闭</string>
-    <string name="autocorrect_short_deletion_scope_title">删除代价的适用范围</string>
+    <string name="autocorrect_short_deletion_scope_title">删成短词代价的适用范围</string>
     <string name="autocorrect_short_deletion_scope_desc">希伯来语的单字母前缀让这项代价在那里有用；在英语中，两字母单词旁多出的字母（tpo → to）是真正的打字错误，所以其他文字默认关闭。</string>
     <string name="autocorrect_short_deletion_scope_hebrew">仅希伯来文</string>
     <string name="autocorrect_short_deletion_scope_all">所有语言</string>
-    <string name="autocorrect_frequency_ignored">忽略词频，只由编辑决定。</string>
+    <string name="autocorrect_frequency_ignored">忽略词频，只由编辑操作决定。</string>
     <string name="autocorrect_channel_inflection_cost_title">保留词形代价</string>
     <string name="autocorrect_channel_inflection_cost_desc">纠正结果要好多少，才能替换带词尾的已知词。调到最高时，这类词总会保留。</string>
     <string name="autocorrect_value_always_keep">始终保留</string>

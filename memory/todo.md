@@ -352,10 +352,15 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   ([lists](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-28-evening)). Minor
   carried style items: quote style, KB/MB spelling. Not decided.
   2026-12-20 machine review of all 21 locales
-  ([record](../docs/audit/2026-12-20-llm-translation-review.md)): 188 fixes on `develop`. The
-  strings added since 2026-11-23 got two blind model reads in every locale; the older strings got
-  two only in cs de hu pl zh-rCN and one in the other 16 (its §4, §9). Open leads and glossary
-  questions: its §6 and §8. Still not a native review; M2 stays not decided.
+  ([record](../docs/audit/2026-12-20-llm-translation-review.md)): 424 fixes on `develop` in two
+  passes; every string in all 21 locales was read blind by two models of different families,
+  and `settings_version_long_click_label` was checked against TalkBack's own template (de, ja,
+  ro, tr changed; cs, in, nl open). Open leads and glossary questions: its §6, §8, §11. Still not
+  a native review; M2 stays not decided.
+  2026-12-23: the second pass's 236 corrections are on `main` too (`50bc21c0d`, maintainer: yes).
+  2026-12-23 third round (record §12): no newer model is measurably better at our languages, but
+  mixing vendors helps, so cs de hu pl zh-rCN got the Gemini 4 Neon read the other 16 had: 91 fixes
+  plus 6 matching strings; on `main` too since 2026-12-24 (maintainer: yes).
 - **M4** maintainer + agent: the tag sequence, checklist §3. The RC1 run (47578415267) exercised
   every job of `release.yml`, `setup-android` (`1d6d46c1e`) and the `runMockTests` gate included;
   only the tag-only branches are unexercised (tag-vs-`build.gradle` check, the `FROM=HEAD^`

@@ -628,3 +628,44 @@ of seven clipboard plurals (three model families say they need the genitive plur
 
 **Still not done.** A native-speaker review; `lintDebug`; device checks; Codex as a third
 reviewer (login revoked); the review sheets of `docs/i18n/review/2026-11/` were not re-exported.
+
+## 12. Third round: cs, de, hu, pl, zh-rCN (2026-12-23)
+
+**Why.** The maintainer asked whether a newer model justifies another pass. No published
+per-language error-detection result exists for GPT-6.3/6.2 Astra or Gemini 4 Carbon, Neon or
+Helium. Older models miss most errors: the best of over 50 reached an MCC of 0.36 at spotting
+grammar errors ([M-GATE](https://arxiv.org/abs/2608.03803)), and fusing different models beats
+repeated calls to one ([Beyond Prompts](https://arxiv.org/abs/2610.33741)). These five locales
+were the ones no Gemini 4 model had read in full (§11 covered the other 16), so they got the same
+treatment. The reason is a different vendor, not a newer model.
+
+**Method.** As §11: `gemini-4-neon-high` read every item blind (30 calls), `claude-opus-5-5-high`
+arbitrated (5 calls), both through `agy`; then rules R1 to R4 and the coordinator check. de and
+zh-rCN ran first as a pilot; the rule for going on was at least 12 surviving fixes, 6 of them real
+defects.
+
+| locale | candidates | arbiter accepted | applied | matching strings also changed |
+|---|---|---|---|---|
+| de | 29 | 15 | 15 | 0 |
+| zh-rCN | 21 | 5 | 5 | 1 |
+| cs | 33 | 26 | 26 | 0 |
+| hu | 44 | 22 | 17 | 1 |
+| pl | 38 | 32 | 28 | 4 |
+| **total** | **165** | **100** | **91** | **6** |
+
+**Not applied (9), each a partial swap:** "&amp;" to "and" in the Backup & Restore name (hu, pl;
+three strings each, while the section title and the plural items keep "&amp;"); hu *playground*
+(two plural items; `swipe_debug_clear_traces_playground` keeps it); pl `theme_section_looks`
+(*wyglądy* stays in three strings).
+
+**Changed by the coordinator.** zh-rCN `gif_enable_desc` and
+`autocorrect_short_deletion_scope_title` were reworded to the file's own terms (*GIF 表情*,
+*删成短词*). Matching strings, so that a term does not split: zh-rCN `settings_faq_numbers_a` (the
+renamed Activities section), hu `gif_enable_desc`, pl `cmd_combining_grave` and its `_desc` (all
+grave accents are now *ciężki*; §6 had left this open) and the two keyboard-height titles (all
+orientation labels are now adverbs).
+
+Machine review, not a native-speaker review.
+
+**Tests.** The four Translation* classes, `SettingsSearchLocalizationTest` and
+`CommandCatalogLocalizationTest`: `OK (29 tests)`.
