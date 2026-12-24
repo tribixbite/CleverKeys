@@ -19,7 +19,7 @@ Wall times were measured 2026-12-03.
 | **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans, the device script tests (`memory-scripts-test.sh` against a fake phone, since 2026-12-18) | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
 | **Nightly** (`nightly.yml`) | GitHub, 02:30 UTC | pure + mock, then publishes the `nightly` prerelease | as CI | ~25 min | schedule |
 | **Instrumented on push** (`instrumented-full.yml`) | GitHub emulators, API 34 × 4 orchestrated shards | as the nightly | ~1,650 | ~27 min | every push to `main` touching `src/main`, `src/androidTest*`, `build.gradle`, `gradle/` or the emulator script (since 2026-12-03). A post-push check: a newer push cancels it; a red run is the next task |
-| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK is built with `-PtestVoicePack` (the tiny voice pack and its sample only), so `VoiceInputInstrumentedTest` and `VoiceEngineReleaseInstrumentedTest` run (§6.1) | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
+| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 / 37.2 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK is built with `-PtestVoicePack` (the tiny voice pack and its sample only), so `VoiceInputInstrumentedTest` and `VoiceEngineReleaseInstrumentedTest` run (§6.1) | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
 | **Instrumented targeted** | same workflow with `-f test-class=A,B` (and `-f api-levels='[34]'`); names must be fully qualified (`tribixbite.cleverkeys.X#m`): a bare class name runs 0 tests and the run still succeeds. One dispatch at a time per branch: the workflow's concurrency group cancels the older run | the named classes/methods | any | ~12–15 min | you, on demand |
 | **Low-API gate** (`ui-testing.yml`) | GitHub emulators API 24 / 29 / 34 | the curated six-class gate (`CuratedInstrumentationListTest` pins the list) | 6 classes | ~15 min | PR, 06:00 UTC daily, dispatch. The only CI coverage of minSdk 24 and API 29. |
 | **Release gate** (`release.yml`) | GitHub, tag push | pure, mock, lint, androidTest compile, the six-class gate on an emulator, then signing | | | tag |
@@ -63,7 +63,7 @@ test-class=… -f api-levels='[34]'`. Delete the remote `verify/` branch when th
 
 Use it when one of these holds:
 - a result is needed in under ~10 min to keep working (GitHub's targeted run takes 12–15);
-- a device or API that GitHub's images lack (API 37, another model, a locale);
+- a device or API that GitHub's images lack (Android 18's stable release, another model, a locale);
 - the pre-tag full run (§4);
 - a GitHub-emulator result is suspect and needs a second, independent emulator.
 
@@ -85,7 +85,7 @@ Every run follows these rules:
 
 All on the candidate commit:
 1. CI green: pure, mock and lint.
-2. Instrumented full on GitHub green on API 34 / 35 / 36. Re-dispatch a single red test with a
+2. Instrumented full on GitHub green on API 34 / 35 / 36 / 37.2. Re-dispatch a single red test with a
    targeted run once; a test that fails twice is a finding.
 3. emulator.wtf full suite on Pixel 7 API 34 once, with the rules of §3, on APKs built with
    `-PandroidTestCoverage` and run with `--with-coverage`: the independent second emulator and the
@@ -138,8 +138,8 @@ Done 2026-12-03 (the four proposals of the first version of this procedure):
 
 ## 6. Agent-driven runs on the three test phones
 
-The phones cover what no emulator does: Android 17 (Pixel 8 Pro, API 37; GitHub's images stop at
-36), a Samsung One UI build (Note10+ SM-N975U1, API 31), the Saga (API 33), real touch and real
+The phones cover what no emulator does: Android 17 on real hardware (Pixel 8 Pro, API 37,
+with its memory limiter), a Samsung One UI build (Note10+ SM-N975U1, API 31), the Saga (API 33), real touch and real
 OEM IMEs. Addresses: `memory/todo.md` "Test phones" (DHCP; second adb server `-P 5038`).
 
 | Phone | API | Use it for |
