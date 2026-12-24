@@ -117,6 +117,10 @@ class MultiLanguageSectionComposeTest {
 
     private fun dialogNode(value: String) = composeRule.onNode(hasText(value) and hasAnyAncestor(isDialog()))
 
+    /** The language's name as the section shows it, in the app's language. */
+    private fun name(code: String): String =
+        LanguageDisplayNames.displayName(code, composeRule.activity.resources.configuration.locales[0])
+
     private fun openManageDialog() {
         composeRule.onNodeWithText(text(R.string.multilang_manage)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.multilang_packs_dialog_title)).assertExists()
@@ -136,7 +140,7 @@ class MultiLanguageSectionComposeTest {
             R.string.multilang_quick_toggle_header, R.string.multilang_packs_header,
         )
         // The selectors show the chosen languages, and the quick toggle names both of its ends.
-        composeRule.onNodeWithText(text(R.string.multilang_toggle_between, "en", "fr")).assertExists()
+        composeRule.onNodeWithText(text(R.string.multilang_toggle_between, name("en"), name("fr"))).assertExists()
     }
 
     @Test
