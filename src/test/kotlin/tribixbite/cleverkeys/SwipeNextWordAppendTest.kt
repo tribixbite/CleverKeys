@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.InputConnection
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
@@ -253,6 +254,27 @@ class SwipeNextWordAppendTest {
         runPredictions()
 
         assertWithMessage("the newer bar is left alone").that(barWords).containsExactly("hellos")
+    }
+
+    /**
+     * L-7: the context was read again on the worker, where the main thread may already have
+     * committed the next word (and `PredictionContextTracker` is not thread-safe).
+     */
+    @Test
+    fun appendNextWordUsesMainThreadContextSnapshotEvenIfTrackerMutatesBeforeWorkerRuns() {
+        val asked = ArrayList<List<String>>()
+        every { predictor.getStaticNextWordSeed(any(), any()) } answers {
+            asked += firstArg<Any>().let { if (it is List<*>) it.map(Any?::toString) else listOf(it.toString()) }
+            continuations("world")
+        }
+
+        swipe("hello", "jello")
+        tracker.commitWord("elsewhere", PredictionSource.USER_TYPED_TAP, false)
+        runPredictions()
+
+        assertThat(asked).isNotEmpty()
+        assertWithMessage("the lookup is for the word the swipe typed").that(asked.flatten()).contains("hello")
+        assertThat(asked.flatten()).doesNotContain("elsewhere")
     }
 
     @Test

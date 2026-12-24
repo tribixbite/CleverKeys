@@ -23,6 +23,13 @@ object GestureTraceFence {
      * @param editorPackage the bound editor's package (`EditorInfo.packageName`), null when unknown
      * @param ownPackage this app's package name
      */
-    fun isRecording(debugMode: Boolean, editorPackage: String?, ownPackage: String): Boolean =
+    @Suppress("UNUSED_PARAMETER") // audit M-16 seam: used by the fix that follows
+    fun isRecording(
+        debugMode: Boolean,
+        editorPackage: String?,
+        ownPackage: String,
+        isPasswordField: Boolean = false,
+        noPersonalizedLearning: Boolean = false,
+    ): Boolean =
         debugMode && editorPackage != null && editorPackage == ownPackage
 }

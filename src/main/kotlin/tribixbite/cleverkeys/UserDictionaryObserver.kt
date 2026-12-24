@@ -134,7 +134,8 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
      * Start observing dictionary changes.
      * Registers ContentObserver and SharedPreferences listener.
      */
-    fun start() {
+    @Suppress("UNUSED_PARAMETER") // audit L-10 seam: used by the fix that follows
+    fun start(language: String = currentLanguage) {
         // Register ContentObserver for UserDictionary
         context.contentResolver.registerContentObserver(
             UserDictionary.Words.CONTENT_URI,

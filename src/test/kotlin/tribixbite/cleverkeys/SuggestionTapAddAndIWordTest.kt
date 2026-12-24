@@ -80,6 +80,7 @@ class SuggestionTapAddAndIWordTest {
         mockkObject(Config.Companion)
         config = mockk(relaxed = true)
         config.autocapitalize_i_words = true
+        config.auto_space_after_suggestion = true
         every { Config.globalConfig() } returns config
 
         dictionary = mockk(relaxed = true)
@@ -203,6 +204,36 @@ class SuggestionTapAddAndIWordTest {
         verify(exactly = 0) { keyEvents.send_key_down_up(android.view.KeyEvent.KEYCODE_DEL, any()) }
         verify(exactly = 1) { ic.commitText(" ", 1) }
         verify(exactly = 1) { dictionary.addUserWordOutcome("abcd") }
+    }
+
+    /** L-9: every other suggestion tap follows this setting. */
+    @Test
+    fun exactWordAddRespectsAutoSpaceAfterSuggestionOff() {
+        config.auto_space_after_suggestion = false
+        every { contextTracker.getCurrentWord() } returns "kotl"
+
+        handler().onSuggestionSelected("exact_add:kotlin", ic, editorInfo("com.example.notes"), resources)
+        verify(exactly = 1) { ic.commitText("kotlin", 1) }
+
+        // In a terminal the word is on the line already: with the space off, nothing is sent.
+        handler().apply { setField("keyeventhandler", mockk<KeyEventHandler>(relaxed = true)) }
+            .onSuggestionSelected("exact_add:kotl", ic, editorInfo(SuggestionHandler.TERMUX_PACKAGE), resources)
+        verify(exactly = 1) { ic.commitText(any(), any()) }
+    }
+
+    /** L-9: the caret inside a word; the letters after it belong to the word being replaced. */
+    @Test
+    fun exactWordAddDeletesMidWordSuffixAndClearsSuffixState() {
+        every { contextTracker.getCurrentWord() } returns "kot"
+        every { contextTracker.getCurrentWordSuffix() } returns "lin"
+
+        handler().onSuggestionSelected("exact_add:kotlin", ic, editorInfo("com.example.notes"), resources)
+
+        verifyOrder {
+            ic.deleteSurroundingText(3, 3)
+            ic.commitText("kotlin ", 1)
+        }
+        verify(atLeast = 1) { contextTracker.clearCurrentWordSuffix() }
     }
 
     @Test

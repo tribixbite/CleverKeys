@@ -229,6 +229,19 @@ class DebugLoggingManagerTest {
         assertThat(send).contains("forwardsLogsFor(")
     }
 
+    /** M-16: the log lines carry the text around the cursor, so this app's own secrets count too. */
+    @Test
+    fun forwardsLogsForAndSendDebugLogSkipOwnPasswordAndIncognitoFields() {
+        val own = "tribixbite.cleverkeys"
+        assertThat(DebugLoggingManager.forwardsLogsFor(own, own, isPasswordField = true)).isFalse()
+        assertThat(DebugLoggingManager.forwardsLogsFor(own, own, noPersonalizedLearning = true)).isFalse()
+
+        // The broadcast itself cannot be built off-device (Intent is a stub), so the call is read.
+        val send = managerSource.substringAfter("fun sendDebugLog(").substringBefore("\n    }\n")
+        assertThat(send).contains("isPasswordField = SuggestionBar.isPasswordField(")
+        assertThat(send).contains("LearningGate.fieldAllowsPersonalizedLearning(")
+    }
+
     @Test
     fun `copied debug logs are marked sensitive so no clipboard history keeps them`() {
         val activity = java.io.File("src/main/kotlin/tribixbite/cleverkeys/activities/SwipeDebugActivity.kt").readText()

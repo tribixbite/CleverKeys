@@ -286,6 +286,46 @@ class WordPredictorDictionaryUpdateTest {
         ).that(predictor.applyUserWordCase("latex")).isEqualTo("latex")
     }
 
+    // --------------------------------- M-12: a full reload also removes deleted words
+
+    @Test
+    fun reloadCustomAndUserWordsRemovesDeletedCustomWordsAndRestoresShadowedBase() {
+        seedBaseDictionary("hello" to 800_000)
+        setField("context", mockLoadSeams(mapOf("custom_words_en" to """{"hello":255,"Flurble":255}""")))
+        predictor.reloadCustomAndUserWords()
+        assertWithMessage("precondition").that(dict()["hello"]).isEqualTo(1_000_000)
+        assertWithMessage("precondition").that(dict()).containsKey("flurble")
+
+        // Both words are deleted in the Dictionary Manager, which then asks for a reload.
+        setField("context", mockLoadSeams())
+        predictor.reloadCustomAndUserWords()
+
+        assertWithMessage("the bundled word is back at its own frequency").that(dict()["hello"]).isEqualTo(800_000)
+        assertWithMessage("the user's word is gone").that(dict()).doesNotContainKey("flurble")
+        assertThat(prefixIndex()["flu"].orEmpty()).doesNotContain("flurble")
+        assertThat(prefixIndex()["hel"].orEmpty()).contains("hello")
+        assertThat(customAndUserWords()).isEmpty()
+        assertThat(predictor.applyUserWordCase("flurble")).isEqualTo("flurble")
+    }
+
+    /** A provider that cannot be read says nothing about deletions: the words stay until it answers. */
+    @Test
+    fun aFailedStoreReadDuringAReloadDeletesNoUserWord() {
+        seedBaseDictionary()
+        setField("context", mockLoadSeams())
+        every { UserDictionaryWords.read(any(), any()) } returns listOf("Kubernetes" to 255)
+        predictor.reloadCustomAndUserWords()
+        assertWithMessage("precondition").that(dict()).containsKey("kubernetes")
+
+        setField("context", mockLoadSeams(mapOf("custom_words_en" to """{"flurble":255}""")))
+        every { UserDictionaryWords.read(any(), any()) } returns null
+        predictor.reloadCustomAndUserWords()
+
+        assertThat(dict()).containsKey("kubernetes")
+        assertThat(customAndUserWords()).containsExactly("kubernetes", "flurble")
+        assertWithMessage("its casing stays with it").that(predictor.applyUserWordCase("kubernetes")).isEqualTo("Kubernetes")
+    }
+
     // --------------------------------- C-9 mirror: case tracking on the INCREMENTAL path
     //
     // The full-load paths record userWordOriginalCase from the spelling as stored (Issue #72)

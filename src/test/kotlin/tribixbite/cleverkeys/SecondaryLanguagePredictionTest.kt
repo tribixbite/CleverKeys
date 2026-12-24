@@ -175,6 +175,32 @@ class SecondaryLanguagePredictionTest {
         assertThat(words).contains("parler")
     }
 
+    /**
+     * M-9: the index finds `école` for typed `eco`, but the score compared the raw letters and
+     * dropped every completion with an accent inside the typed part.
+     */
+    @Test
+    fun secondaryAccentedPrefixCompletionsSurviveScoring() {
+        installPack("fr", DictionaryTestFiles.v2Pack("fr", listOf("école" to 0, "économie" to 5, "écorce" to 30)))
+        loadSecondary("fr")
+
+        assertThat(bar("eco")).containsAtLeast("école", "économie", "écorce")
+        assertWithMessage("the whole word typed without its accent").that(bar("ecole")).contains("école")
+        assertWithMessage("the accent typed").that(bar("éco")).containsAtLeast("école", "économie")
+    }
+
+    /** M-9's guard: an accent the user typed is not ignored. */
+    @Test
+    fun aTypedAccentDoesNotCompleteToAnUnaccentedSecondaryWord() {
+        installPack("fr", DictionaryTestFiles.v2Pack("fr", listOf("ecclésiastique" to 0, "éclair" to 5)))
+        loadSecondary("fr")
+
+        val words = bar("éc")
+
+        assertThat(words).contains("éclair")
+        assertThat(words).doesNotContain("ecclésiastique")
+    }
+
     // ------------------------------------------------------------------ failed loads and unload
 
     @Test

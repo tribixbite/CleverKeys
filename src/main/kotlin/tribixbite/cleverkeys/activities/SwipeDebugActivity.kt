@@ -320,6 +320,11 @@ class SwipeDebugActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        releaseScreen()
+    }
+
+    /** [onDestroy]'s own part: receivers, pending callbacks and the database worker. */
+    private fun releaseScreen() {
         uiHandler.removeCallbacks(finalizeRunnable)
 
         // Unregister broadcast receivers

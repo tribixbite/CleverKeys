@@ -48,7 +48,13 @@ class DebugLoggingManager(
     companion object {
         /** Debug log lines leave the IME only while [editorPackage] is CleverKeys itself ([ownPackage]). */
         @JvmStatic
-        fun forwardsLogsFor(editorPackage: String?, ownPackage: String): Boolean = editorPackage == ownPackage
+        @Suppress("UNUSED_PARAMETER") // audit M-16 seam: used by the fix that follows
+        fun forwardsLogsFor(
+            editorPackage: String?,
+            ownPackage: String,
+            isPasswordField: Boolean = false,
+            noPersonalizedLearning: Boolean = false,
+        ): Boolean = editorPackage == ownPackage
 
         private const val DEBUG_MODE_ACTION = "tribixbite.cleverkeys.SET_DEBUG_MODE"
         private const val EXTRA_DEBUG_ENABLED = "debug_enabled"

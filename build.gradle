@@ -1884,6 +1884,7 @@ tasks.register('runMockTests', JavaExec) {
     // real detector scores, and never runs (nor is offered) for a pair it cannot score.
     'tribixbite.cleverkeys.AutoDetectChosenLanguagesTest',
     'tribixbite.cleverkeys.LanguageDetectionEvalTest',
+    'tribixbite.cleverkeys.LanguageDetectorPatternsTest',
     // Next-word tiers (maintainer decision 2026-09-26): the shipped static tier shows with
     // on-device learning OFF (and in incognito fields); the learned tier is never read unless
     // master + context-aware + field allow it; accepting a next-word learns nothing with the

@@ -415,6 +415,7 @@ class GeometricEngineAdapter(
         frameWidthPx: Float,
         frameHeightPx: Float,
         language: String,
+        @Suppress("UNUSED_PARAMETER") supersedeSameKey: Boolean = true,
     ) {
         if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
         tasks.submitBackground {

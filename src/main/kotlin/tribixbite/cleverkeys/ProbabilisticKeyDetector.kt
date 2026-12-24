@@ -14,7 +14,8 @@ class ProbabilisticKeyDetector(
     private val keyboard: KeyboardData?,
     private val keyboardWidth: Float,
     private val keyboardHeight: Float,
-    private val marginLeft: Float = 0f  // Left margin offset for touch coordinate mapping
+    private val marginLeft: Float = 0f,  // Left margin offset for touch coordinate mapping
+    @Suppress("unused") private val marginTop: Float = 0f,
 ) {
     /**
      * Detect keys along a swipe path using probabilistic weighting

@@ -85,4 +85,24 @@ class LateDecodeFilterTest {
         f.fieldCleared()
         assertThat(f.stripLateCommit("see ")).isEqualTo("see ")
     }
+
+    /**
+     * L-12: a press that timed out and whose decode found no word still owed one, so the next
+     * press's real word was taken for it. The empty result settles the debt and types nothing.
+     */
+    @Test
+    fun emptyLateDecodeRetiresPendingTimeoutSlotWithoutDroppingNextValidWord() {
+        val f = LateDecodeFilter()
+        f.pressTimedOut(0L)
+        assertThat(f.isLate("", 500L)).isTrue()
+        assertThat(f.lateCommit).isNull()
+        assertThat(f.isLate("we", 900L)).isFalse()
+
+        // It does not hide an earlier late word that did reach the field.
+        f.pressTimedOut(1_000L)
+        f.pressTimedOut(1_100L)
+        assertThat(f.isLate("see", 1_200L)).isTrue()
+        assertThat(f.isLate("", 1_300L)).isTrue()
+        assertThat(f.stripLateCommit("see by ")).isEqualTo("by ")
+    }
 }

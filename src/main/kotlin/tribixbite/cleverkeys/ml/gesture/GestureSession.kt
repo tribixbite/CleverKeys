@@ -347,6 +347,9 @@ class GestureSession(
         }
     }
 
+    /** Audit M-18 seam: the fix that follows returns an independent copy. */
+    fun snapshot(): GestureSession = this
+
     /** Per block, in prompt order: see [BlockSummary]. */
     fun summary(): List<BlockSummary> = prompts.groupBy { it.block }.map { (block, ps) ->
         val rs = ps.map { results[it.index] }

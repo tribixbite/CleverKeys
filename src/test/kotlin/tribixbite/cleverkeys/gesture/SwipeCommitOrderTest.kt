@@ -78,4 +78,35 @@ class SwipeCommitOrderTest {
         order.deliver(c) { committed += "c" }
         assertThat(committed).containsExactly("c")
     }
+
+    /**
+     * L-12: each abandoned head restarted the clock for the swipe behind it, so two lost swipes
+     * held a third back for two stale limits.
+     */
+    @Test
+    fun twoStaleSwipesBothExpireByTheirOwnClaimTimeWithoutRefreshingWindow() {
+        val a = order.claim()
+        now += 1_000L
+        val b = order.claim()
+        now += 11_000L
+        val c = order.claim()
+        assertThat(order.isPending(a)).isFalse()
+        assertThat(order.isPending(b)).isFalse()
+        order.deliver(c) { committed += "c" }
+        assertThat(committed).containsExactly("c")
+    }
+
+    /** The second swipe keeps its own whole limit. */
+    @Test
+    fun aSwipeBehindAStaleOneIsNotAbandonedWithIt() {
+        order.claim()
+        now += 6_000L
+        val b = order.claim()
+        now += 5_000L
+        val c = order.claim() // a waited 11 s, b only 5 s
+        order.deliver(c) { committed += "c" }
+        assertThat(committed).isEmpty()
+        order.deliver(b) { committed += "b" }
+        assertThat(committed).containsExactly("b", "c").inOrder()
+    }
 }

@@ -42,6 +42,10 @@ object PlaygroundTraceRecorder {
     const val ACTION_SWIPE_RESULT = "tribixbite.cleverkeys.SWIPE_PLAYGROUND_RESULT"
     const val EXTRA_PAYLOAD = "payload"
 
+    /** Audit L-12 seam: the fix that follows tells the debug screen that a decode found no word. */
+    @Suppress("UNUSED_PARAMETER")
+    fun announceEmptyDecode(context: Context) = Unit
+
     /**
      * Persist the enriched trace (unless the global collection already did) and
      * broadcast the live-panel payload to the playground activity.

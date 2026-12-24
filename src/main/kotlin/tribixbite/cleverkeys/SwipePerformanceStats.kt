@@ -103,6 +103,10 @@ class SwipePerformanceStats(context: Context) {
         }
     }
 
+    /** Audit M-14 seam: the fix that follows records one decode here. */
+    @Suppress("UNUSED_PARAMETER")
+    fun recordPrediction(inferenceTimeMs: Long) = Unit
+
     // Getters
 
     fun getTotalPredictions(): Long = prefs.getLong(KEY_TOTAL_PREDICTIONS, 0)

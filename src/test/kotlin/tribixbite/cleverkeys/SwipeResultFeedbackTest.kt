@@ -120,4 +120,49 @@ class SwipeResultFeedbackTest {
         swipe(listOf("hunter"), field(InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD), shiftActive = true)
         verify { ic.commitText("H", 1) }
     }
+
+    /**
+     * M-17: in a continuous phrase the commit guard says whether the editor is still the one the
+     * phrase was captured in. The password letter was typed without asking it.
+     */
+    @Test
+    fun passwordFallbackHonoursRejectedCommitGuard() {
+        val editor = field(InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        fun swipe(guard: EditorCommitGuard) = handler().handleSwipePredictionResults(
+            listOf("hunter"), listOf(100), ic, editor, resources, false, false, inputCoordinator, commitGuard = guard
+        )
+        val rejecting = mockk<EditorCommitGuard>()
+        every { rejecting.prepare(any()) } returns false
+        swipe(rejecting)
+        verify(exactly = 0) { ic.commitText(any(), any()) }
+
+        val accepting = mockk<EditorCommitGuard>()
+        every { accepting.prepare(any()) } returns true
+        every { accepting.accepted(any(), any()) } returns true
+        swipe(accepting)
+        verify(exactly = 1) { ic.commitText("h", 1) }
+        verify(exactly = 1) { accepting.accepted(ic, "h") }
+    }
+
+    /**
+     * L-12: with the debug screen open, a press whose decode found no word is answered too, or it
+     * waits for its timeout and then takes the next press's word for its own.
+     */
+    @Test
+    fun anEmptySlate_isAnnouncedToTheDebugScreenOnly() {
+        mockkObject(tribixbite.cleverkeys.ml.PlaygroundTraceRecorder)
+        every { tribixbite.cleverkeys.ml.PlaygroundTraceRecorder.announceEmptyDecode(any()) } returns Unit
+        val editor = field(InputType.TYPE_TEXT_VARIATION_NORMAL)
+        fun empty(handler: SuggestionHandler) = handler.handleSwipePredictionResults(
+            emptyList(), emptyList(), ic, editor, resources, false, false, inputCoordinator
+        )
+        empty(handler())
+        verify(exactly = 0) { tribixbite.cleverkeys.ml.PlaygroundTraceRecorder.announceEmptyDecode(any()) }
+
+        empty(handler().apply {
+            setField("debugMode", true)
+            setField("context", mockk<android.content.Context>(relaxed = true))
+        })
+        verify(exactly = 1) { tribixbite.cleverkeys.ml.PlaygroundTraceRecorder.announceEmptyDecode(any()) }
+    }
 }

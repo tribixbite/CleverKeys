@@ -277,4 +277,29 @@ class GestureSessionTest {
         assertThat(empty.emitted).isNull()
         assertThat(empty.distDp.isNaN()).isTrue()
     }
+
+    /** M-18: an export runs off the main thread while the session goes on; it writes a copy. */
+    @Test
+    fun snapshotIsolatesExportFromSubsequentMutations() {
+        val prompts = CollisionPrompts.build(layout = null, seed = 7L).prompts.take(3)
+        val live = GestureSession(SessionActivity.SHORT_LONG_COLLISIONS, prompts, 7L, PromptSource.FALLBACK, null, 100L)
+        live.skip(110L)
+
+        val copy = live.snapshot()
+        live.skip(120L)
+        live.abandon(130L)
+
+        assertThat(copy.cursor).isEqualTo(1)
+        assertThat(copy.status).isEqualTo(SessionStatus.IN_PROGRESS)
+        assertThat(copy.finishedAtMs).isNull()
+        assertThat(copy.resultAt(0)).isEqualTo(live.resultAt(0))
+        assertThat(copy.resultAt(1)).isNull()
+        assertThat(copy.prompts).isEqualTo(live.prompts)
+        // And the other way round.
+        val finished = live.snapshot()
+        assertThat(finished.status).isEqualTo(SessionStatus.ABANDONED)
+        assertThat(finished.finishedAtMs).isEqualTo(130L)
+        copy.undo()
+        assertThat(live.resultAt(0)).isNotNull()
+    }
 }

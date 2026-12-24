@@ -847,6 +847,9 @@ class InputCoordinator(
 
     // ── WP9 R-1 steps 7-8: geometric engine path (non-QWERTY layouts) ──────────────────
 
+    /** Test override for where a decode's duration is recorded (audit M-14). */
+    internal var performanceStatsRecorder: ((Long) -> Unit)? = null
+
     private var geometricAdapter: GeometricEngineAdapter? = null
 
     private fun geometricAdapterOrCreate(): GeometricEngineAdapter =

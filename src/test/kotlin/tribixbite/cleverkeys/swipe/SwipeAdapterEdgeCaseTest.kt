@@ -166,6 +166,69 @@ class SwipeAdapterEdgeCaseTest {
         ).that(thrown).isInstanceOf(InterruptedException::class.java)
     }
 
+    // ── Audit M-20 / L-13 ────────────────────────────────────────────────────────────────
+
+    /**
+     * M-20: every show of the keyboard restarted the template build of the same layout and
+     * language, so a show/hide quicker than the build never got a warm engine. A changed lexicon
+     * ([supersedeSameKey]) and another layout or language still replace it.
+     */
+    @Test
+    fun geometricWarmUpDeduplicatesSameKeyWhenNotSuperseding() {
+        val started = java.util.concurrent.Semaphore(0)
+        val release = CountDownLatch(1)
+        val builds = java.util.concurrent.atomic.AtomicInteger()
+        every { KeyboardGeometry.computeKeyRects(any<KeyboardData>(), any()) } answers {
+            builds.incrementAndGet()
+            started.release()
+            // CPU-bound work does not observe the interrupt; neither does this.
+            while (true) try { release.await(5, TimeUnit.SECONDS); break } catch (e: InterruptedException) { /* keep building */ }
+            emptyList()
+        }
+        val adapter = geometricAdapter(runPostsInline = true)
+        fun warm(language: String = "en", supersede: Boolean = false) =
+            adapter.warmUpAsync(keyboard, params, 1000f, 300f, language, supersedeSameKey = supersede)
+        fun settle() {
+            release.countDown()
+            val idle = CountDownLatch(1)
+            val field = GeometricEngineAdapter::class.java.getDeclaredField("tasks").apply { isAccessible = true }
+            (field.get(adapter) as PredictionTaskRunner).submitBackgroundUnlessRunning("idle") { idle.countDown() }
+            assertThat(idle.await(5, TimeUnit.SECONDS)).isTrue()
+        }
+
+        warm()
+        assertThat(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
+        warm(); warm()
+        settle()
+
+        assertWithMessage("two more shows of the same keyboard build nothing").that(builds.get()).isEqualTo(1)
+        warm(language = "de")
+        assertWithMessage("another language is another build").that(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
+        warm(language = "de", supersede = true)
+        assertWithMessage("a changed lexicon builds again").that(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
+    }
+
+    /** L-13: the scan of the cache folder for files of builds before 2026-09-09 ran per model load. */
+    @Test
+    fun staleCachePurgeRunsOncePerProcess() {
+        tribixbite.cleverkeys.onnx.ModelLoader::class.java.declaredFields.firstOrNull { it.name == "staleCachePurged" }?.let {
+            it.isAccessible = true
+            (it.get(null) as java.util.concurrent.atomic.AtomicBoolean).set(false)
+        }
+        val cacheDir = temp.newFolder("cache")
+        val context = mockk<Context>(relaxed = true)
+        every { context.cacheDir } returns cacheDir
+        val environment = objenesis.newInstance(ai.onnxruntime.OrtEnvironment::class.java)
+        val stale = File(cacheDir, "onnx_optimized_encoder.ort").apply { writeText("stale") }
+
+        tribixbite.cleverkeys.onnx.ModelLoader(context, environment)
+        assertWithMessage("the first loader of the process purges").that(stale.exists()).isFalse()
+
+        stale.writeText("stale")
+        tribixbite.cleverkeys.onnx.ModelLoader(context, environment)
+        assertWithMessage("later loaders do not scan the folder again").that(stale.exists()).isTrue()
+    }
+
     // ── Harness ─────────────────────────────────────────────────────────────────────────
 
     private fun geometricAdapter(

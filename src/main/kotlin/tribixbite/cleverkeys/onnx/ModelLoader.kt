@@ -74,6 +74,9 @@ internal fun deleteStaleOptimizedModelCache(cacheDir: File): List<String> =
         }
         .mapNotNull { file -> if (file.delete()) file.name else null }
 
+/** Audit L-13 seam: the fix that follows retries without hardware acceleration. */
+internal fun <T> createWithCpuFallback(hardware: Boolean, create: (hardware: Boolean) -> T): T = create(hardware)
+
 /**
  * Model loading and ONNX session initialization.
  *
