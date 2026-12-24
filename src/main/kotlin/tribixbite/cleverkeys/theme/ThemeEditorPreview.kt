@@ -56,8 +56,13 @@ object ThemeEditorPreview {
     /** The trail colour the keyboard uses for [scheme] once applied (pref-sync format). */
     fun trailColorFor(scheme: KeyboardColorScheme): Int = scheme.swipeTrail.toArgb()
 
-    /** The trail colour the keyboard draws with [theme] applied, built from [scheme]. */
-    fun trailColorFor(theme: Theme, scheme: KeyboardColorScheme): Int = trailColorFor(scheme)
+    /**
+     * The trail colour the keyboard draws with [theme] applied, built from [scheme]: the theme's
+     * own (a version-2 theme's light / dark variant or dynamic colour), else the scheme's, as
+     * `Keyboard2View.initSwipeTrailPaint` chooses.
+     */
+    fun trailColorFor(theme: Theme, scheme: KeyboardColorScheme): Int =
+        theme.swipeTrailColor.takeIf { it != 0 } ?: trailColorFor(scheme)
 
     /**
      * The layout the preview draws, from the user's enabled layouts ([Config.layouts], null =
