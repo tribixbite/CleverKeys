@@ -1,5 +1,8 @@
 package tribixbite.cleverkeys.backup
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import tribixbite.cleverkeys.SettingsRanges
@@ -337,8 +340,48 @@ object SettingsValidation {
             is PrefValue.IntV -> validateInt(key, value.v)
             is PrefValue.FloatV -> validateFloat(key, value.v)
             is PrefValue.Str -> validateString(key, value.v)
-            is PrefValue.JsonBlob -> null   // JSON-blob prefs are validated by their own consumers (ListGroupPreference)
+            is PrefValue.JsonBlob -> validateJsonBlob(key, value.raw)
             is PrefValue.Unset -> "value is unset"
+        }
+    }
+
+    /**
+     * Structure of the JSON-list settings, as their readers need it
+     * (`LayoutsPreference.Serializer`, `ListGroupPreference.StringSerializer`): one element of the
+     * wrong type makes the reader drop the whole list, so the user would lose every layout to a
+     * damaged file. Values the reader handles alone stay accepted: a layout `kind` it does not know
+     * (a newer version's) shows as System, and a wrong language, theme or geometry is dropped.
+     */
+    private fun validateJsonBlob(key: String, raw: String): String? {
+        val root = try {
+            JsonParser.parseString(raw)
+        } catch (e: JsonParseException) {
+            return "not JSON"
+        }
+        return when (key) {
+            "layouts" -> when {
+                !root.isJsonArray || root.asJsonArray.isEmpty -> "expected a non-empty list of layouts"
+                !root.asJsonArray.all(::isLayoutEntry) -> "a layout in the list is malformed"
+                else -> null
+            }
+            "custom_extra_keys" ->
+                if (root.isJsonArray && root.asJsonArray.all(::isJsonString)) null else "expected a list of key names"
+            else -> null // `extra_keys` has no reader
+        }
+    }
+
+    private fun isJsonString(e: JsonElement?): Boolean = e != null && e.isJsonPrimitive && e.asJsonPrimitive.isString
+
+    private fun isLayoutEntry(e: JsonElement): Boolean {
+        if (isJsonString(e)) return e.asString.isNotBlank()
+        if (!e.isJsonObject) return false
+        val layout = e.asJsonObject
+        val kind = layout.get("kind") ?: return true // read as the System layout
+        if (!isJsonString(kind)) return false
+        return when (kind.asString) {
+            "named" -> isJsonString(layout.get("name"))
+            "custom" -> isJsonString(layout.get("xml"))
+            else -> true
         }
     }
 

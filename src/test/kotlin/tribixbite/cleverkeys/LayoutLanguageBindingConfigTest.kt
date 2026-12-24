@@ -214,4 +214,38 @@ class LayoutLanguageBindingConfigTest {
                 "<row><key key0=\"ض\"/><key key0=\"ص\"/><key key0=\"ث\"/></row>" +
                 "</keyboard>"
     }
+
+    // ── a damaged list never throws (it crashed the keyboard and Settings on every start) ──
+
+    @Test
+    fun anElementOfTheWrongTypeIsAnUnreadableListNotACrash() {
+        val hostileLayouts = listOf(
+            "[123]", "[null]", "[true]", "[[]]", "[{}]", "[1.5,\"latn_qwerty_us\"]",
+            """[{"kind":"custom"}]""", """[{"kind":null}]""", "{", "",
+        )
+        for (raw in hostileLayouts) {
+            assertWithMessage(raw).that(ListGroupPreference.loadFromString(raw, serializer)).isNull()
+        }
+        for (raw in listOf("[123]", "[null]", "[{}]", "[\"a\",false]")) {
+            assertWithMessage(raw)
+                .that(ListGroupPreference.loadFromString(raw, ListGroupPreference.StringSerializer())).isNull()
+        }
+    }
+
+    @Test
+    fun aStoredDamagedOrEmptyLayoutListLoadsAsTheSystemLayout() {
+        for (raw in listOf("[123]", "[null]", "[]")) {
+            val prefs = MockSharedPreferences()
+            prefs.edit().putString(LayoutsPreference.KEY, raw).apply()
+            val loaded = LayoutsPreference.loadLayoutsWithBindings(mockk<Resources>(relaxed = true), prefs)
+            assertWithMessage(raw).that(loaded.layouts).containsExactly(null)
+        }
+    }
+
+    @Test
+    fun damagedCustomExtraKeysLoadAsNone() {
+        val prefs = MockSharedPreferences()
+        prefs.edit().putString("custom_extra_keys", "[123]").apply()
+        assertThat(tribixbite.cleverkeys.prefs.CustomExtraKeysPreference.get(prefs)).isEmpty()
+    }
 }
