@@ -735,6 +735,44 @@ editor that used to be listed here already ship in 2.0.)
 - Swipe Debug sessions: a word that is decoded late no longer counts for the next prompt, a very
   long press no longer makes the recording grow without limit, and a session without prompts ends
   at once.
+- The keyboard no longer crashes in private fields when "Learned Next-Word in
+  Private Fields" is on.
+- Russian and Ukrainian: a slip onto `и` is corrected to the word you meant; it was taken for a `й`
+  without its mark (`неи` became `ней`, now `нет`).
+- Greek words from the language pack are spelled with a final `ς` in suggestions, swipes and the
+  Dictionary Manager; the pack stores them with `σ`.
+- Dictation stops the microphone the moment you stop or cancel, and only writes into the field it
+  started in. Typing or pasting while you dictate keeps the words already spoken.
+- The "microphone blocked" explanation stays on screen when you turn the phone.
+- Recently Used GIFs fills again, and "No GIFs found" goes away when you pick a category.
+- Emoji and GIF tabs, GIF tiles and page arrows have names and work with TalkBack, Switch Access and
+  a hardware keyboard.
+- Pinning a private clipboard entry, or adding it to To-do, keeps it private after an edit that left
+  a space at its start or end. A private copy that could not be stored says so.
+- With "Respect Sensitive Flag" on, a clip marked sensitive is refused without reading its content.
+- Link cleaning also removes the tracking from the target of a wrapped link (YouTube, Facebook,
+  Reddit and others), and an unusable custom rule is skipped; it crashed the cleaning.
+- A pack file that another app opens with CleverKeys or shares to it is imported only after you
+  confirm it.
+- Keys that start another app: text in a layout can no longer be taken for one, they cannot target
+  CleverKeys itself, and the layout editor asks before saving new ones. On Android 11 and later they
+  find apps that CleverKeys cannot see (they said "not installed").
+- A damaged layout or extra-keys list in a backup is refused, and one already saved no longer keeps
+  the keyboard from starting.
+- A backup password that this phone can no longer read can be replaced or removed.
+- After a restart, no CleverKeys screen opens before the first unlock, when its settings cannot be
+  read yet.
+- Autofill suggestions show with predictions turned off (#148), and never carry over from a password
+  field to the next field.
+- Emoji, GIF and clipboard panes keep their height limit in landscape after the keyboard was
+  minimized.
+- The back gesture no longer starts from the keyboard's edge keys: the protected area was in the
+  wrong place.
+- Ctrl and Shift shortcuts work in apps that follow the modifier keys themselves, such as remote
+  desktops.
+- Sliding off a repeating key no longer types its corner symbol or a word.
+- The command palette keeps a command's icon when you leave its label alone.
+- The short-swipe calibration screen opens before the keyboard has run once; it crashed.
 - The app's translations were read again by AI reviewers and corrected in all 21 languages. They
   are still not reviewed by native speakers; see [TRANSLATING.md](TRANSLATING.md).
 - A long press on an image, video or file in the clipboard pane copies the file itself; it
