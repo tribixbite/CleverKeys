@@ -777,7 +777,8 @@ editor that used to be listed here already ship in 2.0.)
 - After "No word found for that swipe", typing brings predictions back at once; they were missing
   for about two seconds.
 - Holding a key to repeat it survives a small roll of the finger; the repeat stopped for good.
-  Sliding the finger away on purpose still ends it.
+  Sliding the finger away on purpose still ends it, except on Backspace, which repeats until you
+  lift the finger.
 - A touch in the thin strip between the suggestion bar and the top row counts for the top row; it
   was ignored, together with the swipe it started.
 - TalkBack says what a long press on the version card in Settings does (copy version info).
