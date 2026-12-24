@@ -47,14 +47,18 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
     private val handler = Handler(Looper.getMainLooper())
 
     // v1.1.91: Current language for filtering UserDictionary queries
-    // Only words matching this language (or null locale) will be tracked
+    // Only words matching this language will be tracked, and for English the rows without a
+    // locale too ([localeSelection])
     private var currentLanguage: String = "en"
 
-    // Cached user dictionary words (for detecting changes)
-    private val cachedUserWords: MutableMap<String, Int> = mutableMapOf()
+    /** Whether the provider accepted this observer ([start]). */
+    private var contentObserverRegistered = false
 
-    // Cached custom words from SharedPreferences
-    private val cachedCustomWords: MutableMap<String, Int> = mutableMapOf()
+    // Cached user dictionary words (for detecting changes), by lowercase-folded word
+    private val cachedUserWords: MutableMap<String, StoredWord> = mutableMapOf()
+
+    // Cached custom words from SharedPreferences, by lowercase-folded word
+    private val cachedCustomWords: MutableMap<String, StoredWord> = mutableMapOf()
 
     // SharedPreferences listener
     // v1.1.92: Listen for language-specific custom words key (custom_words_${lang})
@@ -71,8 +75,9 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
 
     /**
      * A tracked word: the spelling exactly as stored (provider row / pref JSON key) and its
-     * stored frequency. Diff identity is the lowercase-folded key the maps below use; the
-     * spelling rides along so deliveries can carry it (Issue #72 case recording).
+     * stored frequency. The maps are keyed by the lowercase-folded word; a word whose spelling
+     * or frequency differs from the cached one is a change (Issue #72: the predictor records the
+     * casing, so `bonn` corrected to `Bonn` has to reach it).
      */
     private data class StoredWord(val spelling: String, val frequency: Int)
 
@@ -86,9 +91,9 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
      */
     interface ChangeListener {
         /**
-         * Called when UserDictionary words are added or removed.
+         * Called when UserDictionary words are added, removed, or modified.
          *
-         * @param addedWords Words added to UserDictionary (stored spelling -> frequency)
+         * @param addedWords Words added, respelled or with frequency changed (stored spelling -> frequency)
          * @param removedWords Words removed from UserDictionary (lowercase-folded)
          */
         fun onUserDictionaryChanged(addedWords: Map<String, Int>, removedWords: Set<String>)
@@ -96,7 +101,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
         /**
          * Called when custom words are added, removed, or modified.
          *
-         * @param addedOrModified Words added or with frequency changed (stored spelling -> frequency)
+         * @param addedOrModified Words added, respelled or with frequency changed (stored spelling -> frequency)
          * @param removed Words removed from custom dictionary (lowercase-folded)
          */
         fun onCustomWordsChanged(addedOrModified: Map<String, Int>, removed: Set<String>)
@@ -111,7 +116,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
 
     /**
      * Set the current language for filtering UserDictionary queries.
-     * Only words matching this language (or null locale) will be tracked.
+     * Only words [localeSelection] admits for it will be tracked.
      *
      * Call this when the keyboard language changes to ensure only
      * relevant words are included in change notifications.
@@ -133,15 +138,27 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
     /**
      * Start observing dictionary changes.
      * Registers ContentObserver and SharedPreferences listener.
+     *
+     * A provider that refuses the registration (a work profile or a ROM without the user
+     * dictionary throws SecurityException) costs only its own notifications: the custom words are
+     * still watched, and the keyboard starts (audit M-11).
+     *
+     * @param language the language to track; passing it here instead of a later [setLanguage]
+     *   reads the stores once, not first for English
      */
-    @Suppress("UNUSED_PARAMETER") // audit L-10 seam: used by the fix that follows
     fun start(language: String = currentLanguage) {
+        currentLanguage = language
         // Register ContentObserver for UserDictionary
-        context.contentResolver.registerContentObserver(
-            UserDictionary.Words.CONTENT_URI,
-            true,
-            this
-        )
+        try {
+            context.contentResolver.registerContentObserver(
+                UserDictionary.Words.CONTENT_URI,
+                true,
+                this
+            )
+            contentObserverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "User dictionary cannot be observed", e)
+        }
 
         // Register SharedPreferences listener
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
@@ -151,7 +168,8 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
         loadUserDictionaryCache()
         loadCustomWordsCache()
 
-        UserDictionaryWords.onObserverStarted()
+        // The snapshot cache may be reused only while provider edits are observed.
+        if (contentObserverRegistered) UserDictionaryWords.onObserverStarted()
 
         Log.d(TAG, "Started observing dictionary changes")
     }
@@ -162,7 +180,10 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
      */
     fun stop() {
         try {
-            context.contentResolver.unregisterContentObserver(this)
+            if (contentObserverRegistered) {
+                contentObserverRegistered = false
+                context.contentResolver.unregisterContentObserver(this)
+            }
         } finally {
             try {
                 val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
@@ -189,28 +210,31 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
     }
 
     /**
-     * Load UserDictionary into cache.
-     *
-     * v1.1.91: Filters by currentLanguage to prevent cross-language contamination.
-     * Matches exact language code, locale prefix (e.g., fr_FR), or null locale (global).
+     * The rows of [currentLanguage]: its code or a locale of it (`fr_FR`), and for English also
+     * rows without a locale. The same filter as [UserDictionaryWords.read], whose KDoc has the
+     * reason; a row only this query admitted reached the predictor when edited and vanished at
+     * the next full load (audit M-11).
+     */
+    private fun localeSelection(): String {
+        val ownLocale = "${UserDictionary.Words.LOCALE} = ? OR ${UserDictionary.Words.LOCALE} LIKE ?"
+        return if (currentLanguage == "en") "$ownLocale OR ${UserDictionary.Words.LOCALE} IS NULL" else ownLocale
+    }
+
+    /**
+     * Load UserDictionary into cache ([localeSelection]).
      */
     private fun loadUserDictionaryCache() {
         cachedUserWords.clear()
 
         try {
-            // v1.1.91: Filter by locale to prevent English contamination
-            // Match: exact language code, locale starting with language (e.g., fr_FR), or null (global)
-            val selection = "${UserDictionary.Words.LOCALE} = ? OR ${UserDictionary.Words.LOCALE} LIKE ? OR ${UserDictionary.Words.LOCALE} IS NULL"
-            val selectionArgs = arrayOf(currentLanguage, "$currentLanguage%")
-
             val cursor: Cursor? = context.contentResolver.query(
                 UserDictionary.Words.CONTENT_URI,
                 arrayOf(
                     UserDictionary.Words.WORD,
                     UserDictionary.Words.FREQUENCY
                 ),
-                selection,
-                selectionArgs,
+                localeSelection(),
+                arrayOf(currentLanguage, "$currentLanguage%"),
                 null
             )
 
@@ -219,9 +243,9 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
                 val freqIndex = it.getColumnIndex(UserDictionary.Words.FREQUENCY)
 
                 while (it.moveToNext()) {
-                    val word = it.getString(wordIndex).lowercase()
+                    val storedWord = it.getString(wordIndex)
                     val frequency = if (freqIndex >= 0) it.getInt(freqIndex) else 1000
-                    cachedUserWords[word] = frequency
+                    cachedUserWords[storedWord.lowercase()] = StoredWord(storedWord, frequency)
                 }
 
                 Log.d(TAG, "Loaded ${cachedUserWords.size} user dictionary words for locale '$currentLanguage' into cache")
@@ -276,9 +300,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
         cachedCustomWords.clear()
 
         try {
-            for ((folded, stored) in readCustomWords()) {
-                cachedCustomWords[folded] = stored.frequency
-            }
+            cachedCustomWords.putAll(readCustomWords())
             if (cachedCustomWords.isNotEmpty()) {
                 Log.d(TAG, "Loaded ${cachedCustomWords.size} custom words for '$currentLanguage' into cache")
             }
@@ -290,7 +312,8 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
     /**
      * Check for UserDictionary changes and notify listener.
      *
-     * v1.1.91: Filters by currentLanguage to prevent cross-language contamination.
+     * v1.1.91: Filters by currentLanguage to prevent cross-language contamination
+     * ([localeSelection]).
      */
     private fun checkUserDictionaryChanges() {
         try {
@@ -299,19 +322,14 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
             // spelling as stored (Issue #72 — see the ChangeListener contract).
             val currentWords = mutableMapOf<String, StoredWord>()
 
-            // v1.1.91: Filter by locale to prevent English contamination
-            // Match: exact language code, locale starting with language (e.g., fr_FR), or null (global)
-            val selection = "${UserDictionary.Words.LOCALE} = ? OR ${UserDictionary.Words.LOCALE} LIKE ? OR ${UserDictionary.Words.LOCALE} IS NULL"
-            val selectionArgs = arrayOf(currentLanguage, "$currentLanguage%")
-
             val cursor: Cursor? = context.contentResolver.query(
                 UserDictionary.Words.CONTENT_URI,
                 arrayOf(
                     UserDictionary.Words.WORD,
                     UserDictionary.Words.FREQUENCY
                 ),
-                selection,
-                selectionArgs,
+                localeSelection(),
+                arrayOf(currentLanguage, "$currentLanguage%"),
                 null
             )
 
@@ -330,9 +348,9 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
             val addedWords = mutableMapOf<String, Int>()
             val removedWords = mutableSetOf<String>()
 
-            // Find added words
+            // Find added and changed words (spelling or frequency, see StoredWord)
             for ((folded, stored) in currentWords) {
-                if (!cachedUserWords.containsKey(folded)) {
+                if (cachedUserWords[folded] != stored) {
                     addedWords[stored.spelling] = stored.frequency
                 }
             }
@@ -346,9 +364,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
 
             // Update cache (folded keys, like loadUserDictionaryCache)
             cachedUserWords.clear()
-            for ((folded, stored) in currentWords) {
-                cachedUserWords[folded] = stored.frequency
-            }
+            cachedUserWords.putAll(currentWords)
 
             // Notify listener if there are changes
             if (addedWords.isNotEmpty() || removedWords.isNotEmpty()) {
@@ -365,8 +381,8 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
      * Check for custom words changes and notify listener.
      *
      * The diff is computed over lowercase-folded keys with the STORED frequencies (see
-     * [readCustomWords]) — so a cased word's frequency edit is delivered, and a case-only
-     * respelling with an unchanged frequency is a no-op for the lowercase serving maps.
+     * [readCustomWords]) — so a cased word's frequency edit is delivered — and the stored
+     * spelling: the predictor serves the user's casing, so a case-only respelling counts.
      */
     private fun checkCustomWordsChanges() {
         try {
@@ -376,11 +392,10 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
             val addedOrModified = mutableMapOf<String, Int>()
             val removed = mutableSetOf<String>()
 
-            // Find added or modified words — diffed on the folded key + frequency, delivered
+            // Find added or modified words — by folded key, spelling and frequency — delivered
             // under the spelling as stored (see the ChangeListener contract).
             for ((folded, stored) in currentWords) {
-                val cachedFreq = cachedCustomWords[folded]
-                if (cachedFreq == null || cachedFreq != stored.frequency) {
+                if (cachedCustomWords[folded] != stored) {
                     addedOrModified[stored.spelling] = stored.frequency
                 }
             }
@@ -394,9 +409,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
 
             // Update cache (folded keys, like loadCustomWordsCache)
             cachedCustomWords.clear()
-            for ((folded, stored) in currentWords) {
-                cachedCustomWords[folded] = stored.frequency
-            }
+            cachedCustomWords.putAll(currentWords)
 
             // Notify listener if there are changes
             if (addedOrModified.isNotEmpty() || removed.isNotEmpty()) {
@@ -413,13 +426,13 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
      * Get current cached user dictionary words.
      */
     fun getCachedUserWords(): Map<String, Int> {
-        return cachedUserWords.toMap()
+        return cachedUserWords.mapValues { it.value.frequency }
     }
 
     /**
      * Get current cached custom words.
      */
     fun getCachedCustomWords(): Map<String, Int> {
-        return cachedCustomWords.toMap()
+        return cachedCustomWords.mapValues { it.value.frequency }
     }
 }

@@ -191,7 +191,8 @@ secondary index when it is built, and its `disabled_words_<lang>` (less its cust
 candidates (`WordPredictor.isSecondaryWordDisabled`, beside the primary's disabled words). A change
 to either preference rebuilds the secondary dictionary (`PredictionCoordinator.onUserWordsChanged`,
 from the service's preference listener): the primary's words go through `UserDictionaryObserver`,
-which listens to that one language, so before this a Dutch word imported, added or disabled while
+which listens to that one language (rows without a locale count for English only, as in
+`UserDictionaryWords.read`; a changed casing is a change), so before this a Dutch word imported, added or disabled while
 Dutch was secondary changed nothing until the next language change or keyboard restart.
 
 ### Manual Language Switching (as built)
@@ -248,7 +249,8 @@ observer's incremental update, `reloadCustomAndUserWords`) edits copies
 (`WordPredictor.LexiconEdit`: only the maps and buckets that really change) or loads
 fresh maps, and publishes under `synchronized(dictionary)`, a lock only writers take. A
 reload reads the stores outside the lock and reads them again if an edit was published
-meanwhile. `DictionaryManager.userWords` and `ContractionManager.tables` are replaced
+meanwhile; a user word no longer stored is removed, or its bundled entry restored, unless a
+store could not be read (then no word is taken for deleted). `DictionaryManager.userWords` and `ContractionManager.tables` are replaced
 whole in the same way (`DictionaryConcurrencySnapshotTest`).
 
 Primary dictionary, prefix index, casing, custom-word, shadowed-frequency and

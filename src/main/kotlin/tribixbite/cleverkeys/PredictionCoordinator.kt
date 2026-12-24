@@ -174,7 +174,7 @@ class PredictionCoordinator(
             }
 
             // OPTIMIZATION: Start observing dictionary changes for automatic updates
-            startObservingDictionaryChanges()
+            startObservingDictionaryChanges(primaryLang)
         }
 
         Log.d(TAG, "WordPredictor initialized with automatic update observation")

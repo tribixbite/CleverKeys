@@ -93,6 +93,29 @@ internal fun ByteBuffer.seekSection(offset: Int, sectionName: String) {
     position(offset)
 }
 
+/** The fewest bytes a V1 word takes: a uint16 length in the word section, a uint32 frequency. */
+private const val V1_MIN_BYTES_PER_WORD = 6
+
+/** The fewest bytes a V1 prefix entry takes: a uint8 length and a uint32 match count. */
+private const val V1_MIN_BYTES_PER_PREFIX = 5
+
+/**
+ * Check a file-declared [count] of [what] before anything is allocated for it: like the section
+ * offsets, it comes from an untrusted file, and `Array(Int.MAX_VALUE)` is an OutOfMemoryError no
+ * loader catches (audit L-10).
+ *
+ * @throws IOException unless [count] is in `0..most`.
+ */
+private fun checkedCount(count: Int, most: Int, what: String): Int {
+    if (count !in 0..most) {
+        throw IOException("Impossible $what count $count (at most $most) — truncated or corrupt binary dictionary")
+    }
+    return count
+}
+
+/** The V1 header's word count, read from the buffer and bounded by the file's size. */
+private fun ByteBuffer.readV1WordCount(): Int = checkedCount(int, limit() / V1_MIN_BYTES_PER_WORD, "word")
+
 /**
  * Android-free parse of a V1 (`DICT`) or V2 (`CKDT`) binary dictionary into a word →
  * frequency map plus a 1–3 character prefix index — the TAP-typing dictionary that
@@ -183,7 +206,7 @@ internal object BinaryDictionaryParser {
         outDictionary: MutableMap<String, Int>,
         outPrefixIndex: MutableMap<String, MutableSet<String>>
     ): Int {
-        val wordCount = buffer.int
+        val wordCount = buffer.readV1WordCount()
         val dictOffset = buffer.int
         val freqOffset = buffer.int
         val prefixOffset = buffer.int
@@ -208,7 +231,7 @@ internal object BinaryDictionaryParser {
 
         // Load prefix index
         buffer.seekSection(prefixOffset, "prefix index")
-        val prefixCount = buffer.int
+        val prefixCount = checkedCount(buffer.int, buffer.remaining() / V1_MIN_BYTES_PER_PREFIX, "prefix")
         for (i in 0 until prefixCount) {
             checkDictionaryLoadInterrupted()
             val prefixLen = buffer.get().toInt() and 0xFF // Unsigned byte
@@ -216,12 +239,13 @@ internal object BinaryDictionaryParser {
             buffer.get(prefixBytes)
             val prefix = String(prefixBytes, Charsets.UTF_8)
 
-            val matchCount = buffer.int
+            val matchCount = checkedCount(buffer.int, minOf(wordCount, buffer.remaining() / Int.SIZE_BYTES), "match")
             // HashSet, not LinkedHashSet (mutableSetOf default): ~16 bytes/entry less.
             val matchingWords = HashSet<String>(matchCount)
             for (j in 0 until matchCount) {
                 checkDictionaryLoadInterrupted()
-                matchingWords.add(words[buffer.int])
+                val index = buffer.int
+                matchingWords.add(words.getOrNull(index) ?: throw IOException("Prefix index names word $index of $wordCount"))
             }
             outPrefixIndex[prefix] = matchingWords
         }
@@ -631,7 +655,7 @@ object BinaryDictionaryLoader {
      * Converts raw frequencies to ranks (0-255).
      */
     private fun loadV1IntoNormalizedIndex(buffer: ByteBuffer, outIndex: NormalizedPrefixIndex) {
-        val wordCount = buffer.int
+        val wordCount = buffer.readV1WordCount()
         val dictOffset = buffer.int
         val freqOffset = buffer.int
         buffer.position(buffer.position() + 12) // Skip prefix offset + reserved

@@ -120,6 +120,9 @@ class UserVocabulary internal constructor(
     // Primary storage: word → usage data
     private val vocabulary: ConcurrentHashMap<String, UserWordUsage> = ConcurrentHashMap()
 
+    /** Whether a [performCleanupAsync] thread is at work. */
+    private val cleanupRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
     // Gson for JSON serialization
     private val gson = Gson()
 
@@ -564,8 +567,15 @@ class UserVocabulary internal constructor(
      * Perform cleanup asynchronously.
      */
     private fun performCleanupAsync() {
+        // One at a time: the due time only moves when a cleanup finishes, so every word typed
+        // while one ran started another thread for the same work (audit L-10).
+        if (!cleanupRunning.compareAndSet(false, true)) return
         thread {
-            cleanupStaleWords()
+            try {
+                cleanupStaleWords()
+            } finally {
+                cleanupRunning.set(false)
+            }
         }
     }
 
@@ -578,7 +588,7 @@ class UserVocabulary internal constructor(
 
         return VocabularyStats(
             totalWords = allWords.size,
-            averageUsageCount = allWords.map { it.usageCount }.average(),
+            averageUsageCount = if (allWords.isEmpty()) 0.0 else allWords.map { it.usageCount }.average(),
             mostUsedWord = allWords.maxByOrNull { it.usageCount },
             recentlyUsedCount = allWords.count {
                 (currentTime - it.lastUsed) < 7 * 86400000L // Last 7 days
