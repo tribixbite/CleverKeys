@@ -68,7 +68,8 @@ class SecondaryPredictionWeightTest {
     @Test
     fun slider_exposesTheAnnouncedZeroPointFiveToOnePointFiveRange() {
         val src = SECTION.readText()
-        assertThat(src).contains("valueRange = 0.5f..1.5f")
+        assertThat(src).contains("valueRange = SettingsRanges.SECONDARY_PREDICTION_WEIGHT")
+        assertThat(SettingsRanges.SECONDARY_PREDICTION_WEIGHT).isEqualTo(0.5f..1.5f)
         // 0.05x granularity, which is what the "%.2f" read-out displays. The slider takes the
         // increment; `steps = 20` used to stand here and gave 21 stops of 0.0476 (sliderSteps).
         assertThat(src).contains("increment = 0.05f")

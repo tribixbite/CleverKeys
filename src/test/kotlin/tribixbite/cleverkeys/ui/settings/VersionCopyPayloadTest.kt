@@ -122,7 +122,7 @@ class VersionCopyPayloadTest {
     @Test
     fun settingsSwitchOnlyCreatesInfiniteTransitionWhenHighlighted() {
         val controls = File("src/main/kotlin/tribixbite/cleverkeys/ui/settings/SettingsControls.kt").readText()
-        val start = controls.indexOf("fun SettingsSwitch(")
+        val start = controls.indexOf("fun SettingsActivity.SettingsSwitch(")
         check(start >= 0) { "SettingsSwitch not found: re-point this test." }
         val body = controls.substring(start, controls.indexOf("\n}\n", start))
         assertWithMessage("SettingsSwitch runs an endless animation per switch; use searchHighlight, which starts one only for the highlighted row")

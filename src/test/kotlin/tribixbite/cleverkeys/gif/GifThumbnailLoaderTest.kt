@@ -89,7 +89,8 @@ class GifThumbnailLoaderTest {
         settle()
 
         assertThat(shown[cell]).isSameInstanceAs(bitmapOf("c.webp"))
-        verify(exactly = 0) { cell.setImageBitmap(bitmapOf("b.webp")) }
+        val skipped = bitmapOf("b.webp")
+        verify(exactly = 0) { cell.setImageBitmap(skipped) }
     }
 
     @Test

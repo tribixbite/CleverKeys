@@ -248,8 +248,9 @@ class SettingsSearchRowCoverageTest {
                 }
                 raw += m.range.first to label
             }
-            // Clickable rows: the composable whose modifier carries `.clickable` / `.combinedClickable`.
-            for (m in Regex("""\.(?:clickable|combinedClickable)\b""").findAll(t)) {
+            // Clickable rows: the composable whose modifier carries `.clickable` / `.combinedClickable`,
+            // or reacts to a long press only (the version card).
+            for (m in Regex("""\.(?:clickable|combinedClickable)\b|\bdetectTapGestures\b""").findAll(t)) {
                 if (inDialog(m.range.first)) continue
                 val owner = Regex("""(?<![\w.])([A-Z]\w*)\s*\(""").findAll(t.substring(0, m.range.first)).toList()
                     .map { it to callRange(t, it.range.last) }
