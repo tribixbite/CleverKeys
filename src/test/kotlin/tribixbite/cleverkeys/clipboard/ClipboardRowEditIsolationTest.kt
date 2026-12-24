@@ -380,7 +380,7 @@ class ClipboardRowEditIsolationTest {
 
         val result = service.copyEntriesTo(ClipboardTab.PINNED, selection).getOrThrow()
 
-        assertThat(result).isEqualTo(tribixbite.cleverkeys.ClipboardCopyResult(added = 1, alreadyPresent = 1, failed = 0))
+        assertThat(result).isEqualTo(ClipboardCopyResult(added = 1, alreadyPresent = 1, failed = 0))
         assertThat(inserted.single().second["media_path"]).isEqualTo(imageB)
     }
 
