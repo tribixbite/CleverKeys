@@ -2000,6 +2000,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.customization.ShortSwipeRuntimeKeyCodeTest',
     'tribixbite.cleverkeys.ShortSwipeLabelTextTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyBuiltInLayoutsTest',
+    'tribixbite.cleverkeys.customization.LayoutIntentsTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyEditorTest',
     'tribixbite.cleverkeys.customization.XmlLayoutExporterSlotTest',
     // 2026-10-30: Export XML file → import keeps every action; layout intent keys run.

@@ -1059,6 +1059,9 @@
     <string name="layout_manager_custom_desc">XML biçimini kullanarak özel bir klavye düzeni oluştur</string>
     <string name="layout_manager_create_custom">Özel Düzen Oluştur</string>
     <string name="layout_manager_editor_title">Özel Düzen Düzenleyici</string>
+    <string name="layout_manager_intents_title">Başka uygulamaları başlatan tuşlar</string>
+    <string name="layout_manager_intents_message">Bu tuşlara basmak aşağıdaki intent\'leri başlatır. Yalnızca bu düzenin kaynağına güveniyorsanız kaydedin.</string>
+    <string name="layout_manager_intents_save">Yine de kaydet</string>
     <string name="layout_manager_xml_label">Düzen XML\'i</string>
     <string name="layout_manager_import_xml">XML İçe Aktar</string>
     <string name="layout_manager_export_xml">XML Dışa Aktar</string>
@@ -1819,7 +1822,7 @@
     <string name="short_swipe_intent_app_not_found">Intent için uygulama bulunamadı</string>
     <string name="short_swipe_intent_permission_denied">Intent için izin reddedildi</string>
     <string name="short_swipe_intent_missing_target">Intent\'in bir eylemi veya paket adı olmalıdır</string>
-    <string name="short_swipe_intent_package_missing">Paket yüklü değil: %1$s</string>
+    <string name="short_swipe_intent_own_app">Bir intent CleverKeys\'in kendisini veya dahili eylemlerini açamaz. Bunun yerine ilgili komutu atayın.</string>
     <string name="short_swipe_intent_uri_no_scheme">Geçersiz URI (şema eksik): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Sabitlenmiş kayıt okunamadı</string>
     <string name="intent_preset_open_browser">Tarayıcıyı Aç</string>

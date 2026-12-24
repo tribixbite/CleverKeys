@@ -1044,6 +1044,9 @@
     <string name="layout_manager_custom_desc">XML 形式でカスタムキーボードレイアウトを作成</string>
     <string name="layout_manager_create_custom">カスタムレイアウトを作成</string>
     <string name="layout_manager_editor_title">カスタムレイアウトエディター</string>
+    <string name="layout_manager_intents_title">他のアプリを起動するキー</string>
+    <string name="layout_manager_intents_message">これらのキーを押すと次のインテントが起動します。このレイアウトの入手元を信頼できる場合のみ保存してください。</string>
+    <string name="layout_manager_intents_save">このまま保存</string>
     <string name="layout_manager_xml_label">レイアウト XML</string>
     <string name="layout_manager_import_xml">XML をインポート</string>
     <string name="layout_manager_export_xml">XML をエクスポート</string>
@@ -1768,7 +1771,7 @@
     <string name="short_swipe_intent_app_not_found">インテントの対象アプリが見つかりません</string>
     <string name="short_swipe_intent_permission_denied">インテントの権限が拒否されました</string>
     <string name="short_swipe_intent_missing_target">インテントにはアクションまたはパッケージ名のどちらかが必要です</string>
-    <string name="short_swipe_intent_package_missing">パッケージがインストールされていません: %1$s</string>
+    <string name="short_swipe_intent_own_app">インテントで CleverKeys 自体やその内部アクションを開くことはできません。代わりに対応するコマンドを割り当ててください。</string>
     <string name="short_swipe_intent_uri_no_scheme">無効な URI(スキームがありません): %1$s</string>
     <string name="short_swipe_pinned_read_failed">ピン留めした項目を読み込めませんでした</string>
     <string name="intent_preset_open_browser">ブラウザーを開く</string>

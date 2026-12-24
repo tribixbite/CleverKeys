@@ -161,11 +161,8 @@ internal object XmlActionRoundTripFixtures {
     fun actionOf(kv: KeyValue): Pair<ActionType, Any> = when (kv.getKind()) {
         KeyValue.Kind.Macro -> kv.getMacro().singleOrNull()?.let(::actionOf) ?: (ActionType.COMMAND to kv)
         KeyValue.Kind.Char -> ActionType.TEXT to kv.getChar().toString()
-        KeyValue.Kind.String -> {
-            val s = kv.getString()
-            if (s.startsWith(IntentDefinition.INTENT_PREFIX)) ActionType.INTENT to s.removePrefix(IntentDefinition.INTENT_PREFIX)
-            else ActionType.TEXT to s
-        }
+        KeyValue.Kind.String -> ActionType.TEXT to kv.getString()
+        KeyValue.Kind.Intent -> ActionType.INTENT to kv.getIntentFormat().json
         KeyValue.Kind.Keyevent -> ActionType.KEY_EVENT to kv.getKeyevent().toString()
         KeyValue.Kind.Template -> ActionType.TEMPLATE to kv.getTemplateFormat().template
         KeyValue.Kind.Timestamp -> ActionType.TIMESTAMP to kv.getTimestampFormat().pattern

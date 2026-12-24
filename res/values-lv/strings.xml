@@ -1060,6 +1060,9 @@
     <string name="layout_manager_custom_desc">Izveidot pielāgotu tastatūras izkārtojumu XML formātā</string>
     <string name="layout_manager_create_custom">Izveidot pielāgotu izkārtojumu</string>
     <string name="layout_manager_editor_title">Pielāgotā izkārtojuma redaktors</string>
+    <string name="layout_manager_intents_title">Taustiņi, kas palaiž citas lietotnes</string>
+    <string name="layout_manager_intents_message">Nospiežot šos taustiņus, tiek palaisti tālāk norādītie nolūki (intent). Saglabājiet tikai tad, ja uzticaties šī izkārtojuma avotam.</string>
+    <string name="layout_manager_intents_save">Tomēr saglabāt</string>
     <string name="layout_manager_xml_label">Izkārtojuma XML</string>
     <string name="layout_manager_import_xml">Importēt XML</string>
     <string name="layout_manager_export_xml">Eksportēt XML</string>
@@ -1858,7 +1861,7 @@
     <string name="short_swipe_intent_app_not_found">Nolūkam (intent) nav atrasta lietotne</string>
     <string name="short_swipe_intent_permission_denied">Nolūkam (intent) liegta atļauja</string>
     <string name="short_swipe_intent_missing_target">Nolūkam (intent) jābūt norādītai darbībai vai pakotnes nosaukumam</string>
-    <string name="short_swipe_intent_package_missing">Pakotne nav instalēta: %1$s</string>
+    <string name="short_swipe_intent_own_app">Nolūks (intent) nevar atvērt pašu CleverKeys vai tā iekšējās darbības. Tā vietā piešķiriet atbilstošo komandu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nederīgs URI (trūkst shēmas): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Neizdevās nolasīt piesprausto ierakstu</string>
     <string name="intent_preset_open_browser">Atvērt pārlūku</string>

@@ -1060,6 +1060,9 @@
     <string name="layout_manager_custom_desc">Gumawa ng custom na keyboard layout gamit ang XML format</string>
     <string name="layout_manager_create_custom">Gumawa ng Custom na Layout</string>
     <string name="layout_manager_editor_title">Editor ng Custom na Layout</string>
+    <string name="layout_manager_intents_title">Mga key na nagbubukas ng ibang app</string>
+    <string name="layout_manager_intents_message">Sisimulan ng pagpindot sa mga key na ito ang mga sumusunod na intent. I-save lang kung pinagkakatiwalaan mo ang pinagmulan ng layout na ito.</string>
+    <string name="layout_manager_intents_save">I-save pa rin</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">I-import ang XML</string>
     <string name="layout_manager_export_xml">I-export ang XML</string>
@@ -1820,7 +1823,7 @@
     <string name="short_swipe_intent_app_not_found">Hindi nahanap ang app para sa intent</string>
     <string name="short_swipe_intent_permission_denied">Tinanggihan ang pahintulot para sa intent</string>
     <string name="short_swipe_intent_missing_target">Dapat may action o package name ang intent</string>
-    <string name="short_swipe_intent_package_missing">Hindi naka-install ang package: %1$s</string>
+    <string name="short_swipe_intent_own_app">Hindi mabubuksan ng intent ang CleverKeys mismo o ang mga internal na action nito. Italaga na lang ang katumbas na command.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid na URI (walang scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Nabigong basahin ang naka-pin na entry</string>
     <string name="intent_preset_open_browser">Buksan ang Browser</string>

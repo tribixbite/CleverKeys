@@ -175,6 +175,7 @@ class KeyValue private constructor(
         Macro, // [_payload] is a [KeyValue.Macro], value is unused.
         Timestamp, // [_payload] is a [KeyValue.TimestampFormat], formats current date/time.
         Template, // [_payload] is a TemplateFormat, expanded only on explicit invocation.
+        Intent, // [_payload] is an [IntentFormat]; its intent is started, nothing is typed.
     }
 
     enum class Slider(val symbol: String) {
@@ -238,6 +239,18 @@ class KeyValue private constructor(
         override fun hashCode(): Int = template.hashCode() * 31 + symbol.hashCode()
     }
 
+    /**
+     * A key that starts an Android intent (`label:intent:'json'`). [json] is an
+     * [tribixbite.cleverkeys.customization.IntentDefinition]. Only the parser's `intent:` syntax
+     * makes one: a key that types text can never become an intent, whatever its text is.
+     */
+    class IntentFormat(val json: String, private val symbol: String) : Comparable<IntentFormat> {
+        override fun toString(): String = symbol
+        override fun compareTo(other: IntentFormat): Int = compareValuesBy(this, other, { it.json }, { it.symbol })
+        override fun equals(other: Any?): Boolean = other is IntentFormat && compareTo(other) == 0
+        override fun hashCode(): Int = json.hashCode() * 31 + symbol.hashCode()
+    }
+
     // Accessors - methods that work from both Kotlin and Java
     // (Kotlin allows property-style access like .kind instead of .getKind())
     fun getKind(): Kind = Kind.entries[(_code and KIND_BITS) ushr KIND_OFFSET]
@@ -254,6 +267,7 @@ class KeyValue private constructor(
     fun getMacro(): Array<KeyValue> = (_payload as Macro).keys
     fun getTemplateFormat(): TemplateFormat = _payload as TemplateFormat
     fun getTimestampFormat(): TimestampFormat = _payload as TimestampFormat
+    fun getIntentFormat(): IntentFormat = _payload as IntentFormat
 
     fun hasFlagsAny(has: Int): Boolean = ((_code and has) != 0)
 
@@ -296,6 +310,7 @@ class KeyValue private constructor(
             Kind.Macro -> makeMacro(symbol, getMacro(), f)
             Kind.Template -> makeTemplateKey(symbol, getTemplateFormat().template, f)
             Kind.Timestamp -> makeTimestampKey(symbol, getTimestampFormat().pattern, f)
+            Kind.Intent -> makeIntentKey(symbol, getIntentFormat().json, f)
             else -> makeMacro(symbol, arrayOf(this), f)
         }
     }
@@ -548,6 +563,15 @@ class KeyValue private constructor(
             var f = flags
             if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
             return KeyValue(TimestampFormat(pattern, symbol), Kind.Timestamp, 0, f)
+        }
+
+        /** Make a key that starts the intent [json] describes ([IntentFormat]) and shows [symbol]. */
+        @JvmStatic
+        @JvmOverloads
+        fun makeIntentKey(symbol: String, json: String, flags: Int = 0): KeyValue {
+            var f = flags
+            if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
+            return KeyValue(IntentFormat(json, symbol), Kind.Intent, 0, f)
         }
 
         /** Make a modifier key for passing to [KeyModifier]. */

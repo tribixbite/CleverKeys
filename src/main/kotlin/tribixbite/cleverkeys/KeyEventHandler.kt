@@ -24,7 +24,7 @@ class KeyEventHandler(
 ) : Config.IKeyEventHandler, ClipboardHistoryService.ClipboardPasteCallback {
 
     /**
-     * Starts a layout key's intent (`label:intent:'json'`, see [IntentDefinition.layoutIntentJson])
+     * Starts a layout key's intent (`label:intent:'json'`, [KeyValue.Kind.Intent])
      * with the custom short swipe's implementation; tests replace it.
      */
     internal var layoutIntentRunner: (Context, String) -> Boolean =
@@ -152,16 +152,9 @@ class KeyEventHandler(
 
         when (key.getKind()) {
             KeyValue.Kind.Char -> sendText(key.getChar().toString(), isKeyRepeat)
-            KeyValue.Kind.String -> {
-                // An exported INTENT short swipe is a string key carrying the intent's JSON: start
-                // it, never type it (it typed `__intent__:{…}` before 2026-10-30).
-                val intentJson = tribixbite.cleverkeys.customization.IntentDefinition.layoutIntentJson(key.getString())
-                if (intentJson != null) {
-                    recv.getContext()?.let { layoutIntentRunner(it, intentJson) }
-                } else {
-                    sendText(key.getString(), isKeyRepeat)
-                }
-            }
+            // Always typed, whatever the text says: only a Kind.Intent key starts an intent.
+            KeyValue.Kind.String -> sendText(key.getString(), isKeyRepeat)
+            KeyValue.Kind.Intent -> recv.getContext()?.let { layoutIntentRunner(it, key.getIntentFormat().json) }
             KeyValue.Kind.Event -> {
                 if (key.getEvent() == KeyValue.Event.ACTION && isInlineFieldActive()) {
                     // Behind an inline field the action (Go / Search / Send: the Enter key of a
@@ -297,7 +290,8 @@ class KeyEventHandler(
         KeyValue.Kind.Modifier, KeyValue.Kind.Compose_pending -> false
         KeyValue.Kind.Event -> key.getEvent() == KeyValue.Event.ACTION
         KeyValue.Kind.Char, KeyValue.Kind.String, KeyValue.Kind.Keyevent, KeyValue.Kind.Editing,
-        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp -> true
+        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp,
+        KeyValue.Kind.Intent -> true
         else -> false
     }
 

@@ -1051,6 +1051,9 @@
     <string name="layout_manager_custom_desc">Vytvořte vlastní rozložení klávesnice ve formátu XML</string>
     <string name="layout_manager_create_custom">Vytvořit vlastní rozložení</string>
     <string name="layout_manager_editor_title">Editor vlastních rozložení</string>
+    <string name="layout_manager_intents_title">Klávesy, které spouštějí jiné aplikace</string>
+    <string name="layout_manager_intents_message">Stisknutím těchto kláves se spustí následující intenty. Uložte jen tehdy, pokud důvěřujete zdroji tohoto rozložení.</string>
+    <string name="layout_manager_intents_save">Přesto uložit</string>
     <string name="layout_manager_xml_label">XML rozložení</string>
     <string name="layout_manager_import_xml">Importovat XML</string>
     <string name="layout_manager_export_xml">Exportovat XML</string>
@@ -1886,7 +1889,7 @@
     <string name="short_swipe_intent_app_not_found">Aplikace pro intent nebyla nalezena</string>
     <string name="short_swipe_intent_permission_denied">Oprávnění pro intent bylo odepřeno</string>
     <string name="short_swipe_intent_missing_target">Intent musí mít akci nebo název balíčku</string>
-    <string name="short_swipe_intent_package_missing">Balíček není nainstalován: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent nemůže otevřít samotný CleverKeys ani jeho interní akce. Přiřaďte místo něj odpovídající příkaz.</string>
     <string name="short_swipe_intent_uri_no_scheme">Neplatné URI (chybí schéma): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Připnutou položku se nepodařilo přečíst</string>
     <string name="intent_preset_open_browser">Otevřít prohlížeč</string>

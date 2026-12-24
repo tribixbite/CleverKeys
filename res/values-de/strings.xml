@@ -1067,6 +1067,9 @@
     <string name="layout_manager_custom_desc">Eigenes Tastaturlayout im XML-Format erstellen</string>
     <string name="layout_manager_create_custom">Eigenes Layout erstellen</string>
     <string name="layout_manager_editor_title">Editor für eigene Layouts</string>
+    <string name="layout_manager_intents_title">Tasten, die andere Apps starten</string>
+    <string name="layout_manager_intents_message">Beim Drücken dieser Tasten werden die folgenden Intents gestartet. Speichern Sie nur, wenn Sie der Herkunft dieses Layouts vertrauen.</string>
+    <string name="layout_manager_intents_save">Trotzdem speichern</string>
     <string name="layout_manager_xml_label">Layout-XML</string>
     <string name="layout_manager_import_xml">XML importieren</string>
     <string name="layout_manager_export_xml">XML exportieren</string>
@@ -1828,7 +1831,7 @@
     <string name="short_swipe_intent_app_not_found">App für Intent nicht gefunden</string>
     <string name="short_swipe_intent_permission_denied">Berechtigung für Intent verweigert</string>
     <string name="short_swipe_intent_missing_target">Intent benötigt entweder eine Aktion oder einen Paketnamen</string>
-    <string name="short_swipe_intent_package_missing">Paket nicht installiert: %1$s</string>
+    <string name="short_swipe_intent_own_app">Ein Intent kann weder CleverKeys selbst noch dessen interne Aktionen öffnen. Weisen Sie stattdessen den passenden Befehl zu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Ungültige URI (Schema fehlt): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Angehefteter Eintrag konnte nicht gelesen werden</string>
     <string name="intent_preset_open_browser">Browser öffnen</string>

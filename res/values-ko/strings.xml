@@ -1045,6 +1045,9 @@
     <string name="layout_manager_custom_desc">XML 형식으로 사용자 정의 키보드 레이아웃 만들기</string>
     <string name="layout_manager_create_custom">사용자 정의 레이아웃 만들기</string>
     <string name="layout_manager_editor_title">사용자 정의 레이아웃 편집기</string>
+    <string name="layout_manager_intents_title">다른 앱을 실행하는 키</string>
+    <string name="layout_manager_intents_message">이 키를 누르면 다음 인텐트가 실행됩니다. 이 레이아웃의 출처를 신뢰하는 경우에만 저장하세요.</string>
+    <string name="layout_manager_intents_save">그래도 저장</string>
     <string name="layout_manager_xml_label">레이아웃 XML</string>
     <string name="layout_manager_import_xml">XML 가져오기</string>
     <string name="layout_manager_export_xml">XML 내보내기</string>
@@ -1769,7 +1772,7 @@
     <string name="short_swipe_intent_app_not_found">인텐트 대상 앱을 찾을 수 없습니다</string>
     <string name="short_swipe_intent_permission_denied">인텐트 권한이 거부되었습니다</string>
     <string name="short_swipe_intent_missing_target">인텐트에는 액션 또는 패키지 이름이 있어야 합니다</string>
-    <string name="short_swipe_intent_package_missing">패키지가 설치되지 않음: %1$s</string>
+    <string name="short_swipe_intent_own_app">인텐트로 CleverKeys 자체나 내부 액션을 열 수 없습니다. 대신 해당하는 명령을 지정하세요.</string>
     <string name="short_swipe_intent_uri_no_scheme">잘못된 URI(스킴 없음): %1$s</string>
     <string name="short_swipe_pinned_read_failed">고정된 항목을 읽지 못했습니다</string>
     <string name="intent_preset_open_browser">브라우저 열기</string>

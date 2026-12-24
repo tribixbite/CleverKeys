@@ -1057,6 +1057,9 @@
     <string name="layout_manager_custom_desc">Buat tata letak keyboard kustom menggunakan format XML</string>
     <string name="layout_manager_create_custom">Buat Tata Letak Kustom</string>
     <string name="layout_manager_editor_title">Editor Tata Letak Kustom</string>
+    <string name="layout_manager_intents_title">Tombol yang membuka aplikasi lain</string>
+    <string name="layout_manager_intents_message">Menekan tombol-tombol ini menjalankan intent berikut. Simpan hanya jika Anda memercayai asal tata letak ini.</string>
+    <string name="layout_manager_intents_save">Tetap simpan</string>
     <string name="layout_manager_xml_label">XML Tata Letak</string>
     <string name="layout_manager_import_xml">Impor XML</string>
     <string name="layout_manager_export_xml">Ekspor XML</string>
@@ -1781,7 +1784,7 @@
     <string name="short_swipe_intent_app_not_found">Aplikasi untuk intent tidak ditemukan</string>
     <string name="short_swipe_intent_permission_denied">Izin ditolak untuk intent</string>
     <string name="short_swipe_intent_missing_target">Intent harus memiliki action atau nama paket</string>
-    <string name="short_swipe_intent_package_missing">Paket tidak terpasang: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent tidak dapat membuka CleverKeys sendiri atau action internalnya. Tetapkan perintah yang sesuai sebagai gantinya.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI tidak valid (skema tidak ada): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Gagal membaca entri yang disematkan</string>
     <string name="intent_preset_open_browser">Buka Browser</string>

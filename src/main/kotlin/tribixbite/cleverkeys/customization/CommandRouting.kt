@@ -44,6 +44,7 @@ object CommandRouting {
         KeyValue.Kind.Compose_pending,
         KeyValue.Kind.Template,
         KeyValue.Kind.Timestamp,
+        KeyValue.Kind.Intent,
         KeyValue.Kind.Macro,
         KeyValue.Kind.Slider,
         KeyValue.Kind.Hangul_initial,

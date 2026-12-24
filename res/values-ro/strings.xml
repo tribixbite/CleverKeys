@@ -1077,6 +1077,9 @@
     <string name="layout_manager_custom_desc">Creează un aranjament de tastatură personalizat folosind formatul XML</string>
     <string name="layout_manager_create_custom">Creează aranjament personalizat</string>
     <string name="layout_manager_editor_title">Editor de aranjamente personalizate</string>
+    <string name="layout_manager_intents_title">Taste care pornesc alte aplicații</string>
+    <string name="layout_manager_intents_message">Apăsarea acestor taste pornește următoarele intenturi. Salvați numai dacă aveți încredere în sursa acestui aranjament.</string>
+    <string name="layout_manager_intents_save">Salvează oricum</string>
     <string name="layout_manager_xml_label">XML-ul aranjamentului</string>
     <string name="layout_manager_import_xml">Importă XML</string>
     <string name="layout_manager_export_xml">Exportă XML</string>
@@ -1874,7 +1877,7 @@
     <string name="short_swipe_intent_app_not_found">Aplicația pentru intent nu a fost găsită</string>
     <string name="short_swipe_intent_permission_denied">Permisiune refuzată pentru intent</string>
     <string name="short_swipe_intent_missing_target">Intentul trebuie să aibă fie o acțiune, fie un nume de pachet</string>
-    <string name="short_swipe_intent_package_missing">Pachetul nu este instalat: %1$s</string>
+    <string name="short_swipe_intent_own_app">Un intent nu poate deschide CleverKeys și nici acțiunile sale interne. Atribuiți în schimb comanda corespunzătoare.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI invalid (lipsește schema): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Citirea intrării fixate a eșuat</string>
     <string name="intent_preset_open_browser">Deschide browserul</string>

@@ -1060,6 +1060,9 @@
     <string name="layout_manager_custom_desc">Créer une disposition de clavier personnalisée au format XML</string>
     <string name="layout_manager_create_custom">Créer une disposition personnalisée</string>
     <string name="layout_manager_editor_title">Éditeur de disposition personnalisée</string>
+    <string name="layout_manager_intents_title">Touches qui lancent d’autres applis</string>
+    <string name="layout_manager_intents_message">Appuyer sur ces touches lance les Intents suivants. N’enregistrez que si vous faites confiance à la provenance de cette disposition.</string>
+    <string name="layout_manager_intents_save">Enregistrer quand même</string>
     <string name="layout_manager_xml_label">XML de la disposition</string>
     <string name="layout_manager_import_xml">Importer le XML</string>
     <string name="layout_manager_export_xml">Exporter le XML</string>
@@ -1857,7 +1860,7 @@
     <string name="short_swipe_intent_app_not_found">Appli introuvable pour l\'Intent</string>
     <string name="short_swipe_intent_permission_denied">Autorisation refusée pour l\'Intent</string>
     <string name="short_swipe_intent_missing_target">L\'Intent doit avoir une action ou un nom de package</string>
-    <string name="short_swipe_intent_package_missing">Package non installé : %1$s</string>
+    <string name="short_swipe_intent_own_app">Un Intent ne peut pas ouvrir CleverKeys ni ses actions internes. Attribuez plutôt la commande correspondante.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI non valide (schéma manquant) : %1$s</string>
     <string name="short_swipe_pinned_read_failed">Impossible de lire l\'élément épinglé</string>
     <string name="intent_preset_open_browser">Ouvrir le navigateur</string>

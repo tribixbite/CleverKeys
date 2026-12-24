@@ -26,6 +26,12 @@ import tribixbite.cleverkeys.R
  */
 class CustomShortSwipeExecutor(private val context: Context) {
 
+    /** Creates the empty intent [executeIntent] fills in; JVM tests replace it (android.jar stub). */
+    internal var newIntent: () -> android.content.Intent = { android.content.Intent() }
+
+    /** Shows a failure to the user; JVM tests replace it. */
+    internal var notifyUser: (String) -> Unit = ::showToast
+
     /**
      * Execute a custom short swipe mapping.
      *
@@ -143,11 +149,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             val validationError = validateIntent(intentDef)
             if (validationError != null) {
                 Log.w(TAG, "Intent validation failed: $validationError")
-                showToast(context.getString(R.string.short_swipe_intent_failed, validationError))
+                notifyUser(context.getString(R.string.short_swipe_intent_failed, validationError))
                 return false
             }
 
-            val intent = android.content.Intent()
+            val intent = newIntent()
 
             // Set basic fields - use setDataAndType when both are present to avoid
             // mutual clearing (Intent.setData clears type, Intent.setType clears data)
@@ -166,44 +172,56 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
             // Set component if both package and class are provided
             if (!intentDef.packageName.isNullOrBlank() && !intentDef.className.isNullOrBlank()) {
-                intent.component = android.content.ComponentName(intentDef.packageName, intentDef.className)
+                intent.setClassName(intentDef.packageName, intentDef.className)
             }
 
             // Set extras
             intentDef.extras?.forEach { (key, value) ->
-                intent.putExtra(key, value)
+                when (val typed = IntentDefinition.typedExtra(key, value)) {
+                    is Boolean -> intent.putExtra(key, typed)
+                    is Array<*> -> intent.putExtra(key, typed.filterIsInstance<String>().toTypedArray())
+                    else -> intent.putExtra(key, value)
+                }
             }
 
             // Add flags
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
 
             when (intentDef.targetType) {
-                IntentTargetType.ACTIVITY -> {
-                    // Check if activity can be resolved before starting
-                    if (intent.resolveActivity(context.packageManager) == null && intentDef.className.isNullOrBlank()) {
-                        Log.w(TAG, "No activity found to handle intent: ${intentDef.name}")
-                        showToast(context.getString(R.string.short_swipe_intent_no_app, intentDef.name))
-                        return false
-                    }
+                // Start it and see: on Android 11+ resolveActivity and getPackageInfo answer "not
+                // found" for every app outside the manifest's <queries>, installed or not, while
+                // startActivity itself is not limited by package visibility.
+                IntentTargetType.ACTIVITY -> try {
                     context.startActivity(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    Log.w(TAG, "No activity found to handle intent: ${intentDef.name}")
+                    notifyUser(
+                        if (intentDef.className.isNullOrBlank()) {
+                            context.getString(R.string.short_swipe_intent_no_app, intentDef.name)
+                        } else {
+                            context.getString(R.string.short_swipe_intent_app_not_found)
+                        }
+                    )
+                    return false
                 }
-                IntentTargetType.SERVICE -> context.startService(intent)
+                // startService answers null for a service that is not there (or not visible).
+                IntentTargetType.SERVICE -> if (context.startService(intent) == null) {
+                    Log.w(TAG, "No service found for intent: ${intentDef.name}")
+                    notifyUser(context.getString(R.string.short_swipe_intent_app_not_found))
+                    return false
+                }
                 IntentTargetType.BROADCAST -> context.sendBroadcast(intent)
             }
 
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed INTENT action: ${intentDef.name}")
             true
-        } catch (e: android.content.ActivityNotFoundException) {
-            Log.e(TAG, "Activity not found for intent", e)
-            showToast(context.getString(R.string.short_swipe_intent_app_not_found))
-            false
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for intent", e)
-            showToast(context.getString(R.string.short_swipe_intent_permission_denied))
+            notifyUser(context.getString(R.string.short_swipe_intent_permission_denied))
             false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute INTENT action", e)
-            showToast(
+            notifyUser(
                 context.getString(
                     R.string.short_swipe_intent_failed,
                     e.message?.take(40) ?: context.getString(R.string.common_unknown_error)
@@ -223,14 +241,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             return context.getString(R.string.short_swipe_intent_missing_target)
         }
 
-        // If package specified, check it exists (for all target types)
-        if (!intentDef.packageName.isNullOrBlank()) {
-            try {
-                context.packageManager.getPackageInfo(intentDef.packageName, 0)
-            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-                return context.getString(R.string.short_swipe_intent_package_missing, intentDef.packageName)
-            }
-        }
+        if (targetsThisApp(intentDef)) return context.getString(R.string.short_swipe_intent_own_app)
 
         // Validate URI format if data is provided
         // Uri.parse() never throws, so we check scheme presence for non-empty URIs
@@ -242,6 +253,19 @@ class CustomShortSwipeExecutor(private val context: Context) {
         }
 
         return null
+    }
+
+    /**
+     * Whether [intentDef] names CleverKeys itself (either build) or one of its internal actions.
+     * An intent this app sends to itself also reaches components closed to every other app, and
+     * the definition may come from a layout file somebody else wrote. The keyboard's own screens
+     * have commands instead.
+     */
+    private fun targetsThisApp(intentDef: IntentDefinition): Boolean {
+        val own = setOf(context.packageName, OWN_PACKAGE, "$OWN_PACKAGE.debug").map { it.lowercase(Locale.ROOT) }
+        fun clean(value: String?) = value.orEmpty().trim().lowercase(Locale.ROOT)
+        return clean(intentDef.packageName) in own ||
+            listOf(clean(intentDef.className), clean(intentDef.action)).any { name -> own.any { name.startsWith("$it.") } }
     }
 
     /**
@@ -525,6 +549,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
     companion object {
         private const val TAG = "ShortSwipeExecutor"
+
+        /** The code namespace, which every internal action and component name starts with. */
+        private const val OWN_PACKAGE = "tribixbite.cleverkeys"
 
         /**
          * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
