@@ -2,7 +2,6 @@ package tribixbite.cleverkeys.backup
 
 import android.content.SharedPreferences
 import android.util.Log
-import com.google.gson.JsonParser
 import tribixbite.cleverkeys.BackupRestoreManager.ImportResult
 import tribixbite.cleverkeys.theme.CustomThemePrefPolicy
 import tribixbite.cleverkeys.theme.ThemeProvider
@@ -305,8 +304,7 @@ object SettingsImportApplier {
             is PrefValue.FloatV -> now == planCurrent.v
             // A [STORED_AS_INT] key's plan value is its String form (2026-11-24).
             is PrefValue.Str -> now == planCurrent.v || (now is Int && now.toString() == planCurrent.v)
-            is PrefValue.JsonBlob -> now is String &&
-                JsonParser.parseString(now).toString() == planCurrent.raw
+            is PrefValue.JsonBlob -> now is String && SettingsImportPlanBuilder.storedJsonBlob(now) == planCurrent
             PrefValue.Unset -> false   // unreachable; guard above
         }
     }

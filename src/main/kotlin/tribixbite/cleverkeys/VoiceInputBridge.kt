@@ -133,7 +133,7 @@ internal class VoiceInputBridge(
     override fun requestMicPermission() = MicPermissionActivity.start(context, enableOnGrant = false)
 
     override fun openVoiceSettings() {
-        context.startActivity(
+        context.startActivityFromKeyboard(
             Intent(context, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_SCROLL_TO, SettingsActivity.SCROLL_TO_VOICE_INPUT)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -141,7 +141,7 @@ internal class VoiceInputBridge(
     }
 
     override fun openAppSystemSettings() {
-        context.startActivity(
+        context.startActivityFromKeyboard(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )

@@ -389,7 +389,7 @@ class KeyboardReceiver(
                 val intent = Intent(context, SettingsActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                context.startActivityFromKeyboard(intent)
             }
 
             KeyValue.Event.SWITCH_TEXT -> showTextLayout(layoutManager.clearSpecialLayout())

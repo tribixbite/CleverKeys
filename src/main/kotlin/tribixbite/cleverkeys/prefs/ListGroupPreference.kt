@@ -195,7 +195,8 @@ abstract class ListGroupPreference<E>(context: Context, attrs: AttributeSet?) : 
     }
 
     class StringSerializer : Serializer<String> {
-        override fun loadItem(obj: Any): String = obj as String
+        override fun loadItem(obj: Any): String =
+            obj as? String ?: throw JSONException("expected a string, got ${obj.javaClass.simpleName}")
         override fun saveItem(v: String): Any = v
     }
 

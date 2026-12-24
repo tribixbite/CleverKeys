@@ -230,6 +230,15 @@ class BackupRestoreActivityHeadlessDispatchTest {
     }
 
     @Test
+    fun aUserPrefixedOwnFileProviderTargetIsRefused() {
+        installRecording()
+        val target = Uri.parse("content://0@${context.packageName}.fileprovider/clipboard_media/x.json")
+        assertEquals(Lifecycle.State.DESTROYED, runToEnd(intent(BackupRestoreActivity.ACTION_EXPORT_SETTINGS, target)))
+        assertEquals(0, exportCalls.get())
+        assertTrue("a refusal is not a redirect", startedActivities.isEmpty())
+    }
+
+    @Test
     fun anUndecodableBase64ExtraImportsNothingAndLeavesNoScratchFile() {
         installRecording()
         val scratchBefore = context.cacheDir.listFiles().orEmpty().count { it.name.startsWith("import_base64_") }

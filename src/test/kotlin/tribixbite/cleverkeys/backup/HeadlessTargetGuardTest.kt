@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.backup
 
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -138,5 +139,27 @@ class HeadlessTargetGuardTest {
         val prefs = File(dataDir, "shared_prefs/x.xml")
         assertThat(HeadlessTargetGuard.check("FILE", prefs.path, null, roots, ownAuthorities))
             .isEqualTo(Verdict.PRIVATE_STORAGE)
+    }
+
+    /**
+     * Android drops everything up to the last `@` of an authority (the user id of a cross-user
+     * URI) before it looks the provider up, so a prefixed authority still names our provider.
+     */
+    @Test
+    fun aUserIdPrefixDoesNotHideTheAppsOwnProvider() {
+        for (authority in listOf(
+            "0@tribixbite.cleverkeys.fileprovider",
+            "10@Tribixbite.CleverKeys.FileProvider",
+            "0@1@tribixbite.cleverkeys.fileprovider",
+            "@tribixbite.cleverkeys.fileprovider",
+        )) {
+            assertWithMessage(authority)
+                .that(HeadlessTargetGuard.check("content", "/clipboard_media/a.jpg", authority, roots, ownAuthorities))
+                .isEqualTo(Verdict.OWN_PROVIDER)
+        }
+        // A work-profile document stays a valid target.
+        assertThat(
+            HeadlessTargetGuard.check("content", "/x", "10@com.android.externalstorage.documents", roots, ownAuthorities)
+        ).isEqualTo(Verdict.ALLOWED)
     }
 }

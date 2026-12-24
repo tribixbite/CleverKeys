@@ -756,6 +756,7 @@
     <string name="backup_password_not_set_desc">Не встановлено. Потрібен для експорту/імпорту через автоматизацію (am start); шифрує всі резервні копії.</string>
     <string name="backup_password_remove">Видалити</string>
     <string name="backup_password_remove_dialog_body">Резервне копіювання/відновлення через автоматизацію перестане працювати, а нові експорти будуть незашифрованими лише через ручну відмову від шифрування. Введіть поточний пароль для підтвердження.</string>
+    <string name="backup_password_remove_unreadable_body">Збережений пароль більше не вдається прочитати на цьому пристрої, тому він не запитується. Без пароля резервне копіювання/відновлення через автоматизацію не працює, а нові експорти не шифруються. Для копій, створених зі старим паролем, він і далі потрібен.</string>
     <string name="backup_password_remove_dialog_title">Видалити пароль резервної копії</string>
     <string name="backup_password_set">Встановити пароль</string>
     <string name="backup_password_set_dialog_title">Встановити пароль резервної копії</string>
@@ -1524,6 +1525,12 @@
     <string name="gif_replace_dialog_title">Пакет уже встановлено</string>
     <string name="gif_replace_dialog_body">«%1$s» уже встановлено. Замінити його вибраним файлом? (Повторний імпорт перезібраного пакета оновлює його GIF.)</string>
     <string name="gif_replace_dialog_confirm">Замінити</string>
+    <string name="pack_share_confirm_title">Імпортувати цей пакет?</string>
+    <string name="pack_share_confirm_body_language">Інший застосунок передав до CleverKeys мовний пакет: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_body_voice">Інший застосунок передав до CleverKeys голосовий пакет: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_body_gif">Інший застосунок передав до CleverKeys пакет GIF: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_replaces">Він замінить встановлений пакет %1$s.</string>
+    <string name="pack_share_confirm_import">Імпортувати</string>
     <string name="gif_toast_pack_removed">Пакет GIF видалено</string>
     <string name="gif_toast_all_removed">Усі дані GIF видалено</string>
     <string name="privacy_error_loading_data">Помилка завантаження даних: %1$s</string>
@@ -1534,13 +1541,7 @@
     <string name="backup_headless_throttled">Забагато запитів резервного копіювання — повторіть трохи згодом</string>
     <string name="backup_headless_plaintext_rejected">Помилка імпорту: незашифровані резервні копії не приймаються через автоматизацію — скористайтеся кнопкою імпорту в застосунку</string>
     <string name="backup_headless_invalid_base64">Недійсні дані base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">пошкоджені дані резервної копії</string>
     <string name="backup_headless_reason_unreadable">файл не читається</string>
-    <string name="backup_headless_reason_access_denied">доступ заборонено</string>
-    <string name="backup_headless_reason_io">помилка введення-виведення</string>
-    <string name="backup_headless_reason_invalid_input">недійсні вхідні дані</string>
-    <string name="backup_headless_reason_see_logcat">див. logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Словники експортовано: %1$d власних + %2$d вимкнених</string>
     <string name="backup_headless_dict_export_failed">Помилка експорту словника: %1$s</string>

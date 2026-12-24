@@ -59,6 +59,7 @@ import tribixbite.cleverkeys.ui.settings.io.performSwipeDataJsonExport
 import tribixbite.cleverkeys.ui.settings.io.performSwipeDataNdjsonExport
 import tribixbite.cleverkeys.ui.settings.io.refreshBoundLayoutLanguages
 import tribixbite.cleverkeys.ui.settings.refreshGermanSwissSpelling
+import tribixbite.cleverkeys.ui.settings.ExternalPackImportDialog
 import tribixbite.cleverkeys.ui.settings.fallbackEncrypted
 import tribixbite.cleverkeys.ui.settings.handlePreferenceChanged
 import tribixbite.cleverkeys.ui.settings.loadCurrentSettings
@@ -373,6 +374,10 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var pendingGifReplace: PendingGifReplace?
         get() = settingsViewModel.pendingGifReplace
         set(value) { settingsViewModel.pendingGifReplace = value }
+    // The prompt for a pack ZIP from another app, delegated like pendingGifReplace.
+    internal var pendingExternalPackImport: PendingExternalPackImport?
+        get() = settingsViewModel.pendingExternalPackImport
+        set(value) { settingsViewModel.pendingExternalPackImport = value }
     internal var gifStorageUsed by mutableLongStateOf(0L)
 
     internal var autoCapitalizationEnabled by mutableStateOf(Defaults.AUTOCAPITALISATION)
@@ -976,6 +981,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             // card would claim CTC does not serve a language the IME is happily serving.
             // Pinned by CoreImeHygieneDriftTest.
             tribixbite.cleverkeys.swipe.CtcInstalledPacks.bind(this)
+
+            // Credential-encrypted storage: in the guarded block, like everything above.
+            backupPasswordSet = backupPassphraseStore.hasPassphrase()
         } catch (e: Exception) {
             android.util.Log.e(TAG, "Error initializing settings", e)
             fallbackEncrypted()
@@ -984,7 +992,6 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
         // Load current settings
         loadCurrentSettings()
-        backupPasswordSet = backupPassphraseStore.hasPassphrase()
 
         // Review 2026-11-14 M24: listen from create to destroy. Unregistered in onPause, the
         // keyboard's toggle_scene_motion / toggle_true_black writes (made while Settings sits
@@ -1003,7 +1010,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         observeSettingsImports()
 
         if (savedInstanceState == null) {
-            // Handle share intent for GIF pack ZIP import
+            // A pack ZIP shared to or opened with Settings: ask, then import
             handleGifPackShareIntent(intent)
             handleScrollToIntent(intent)
         }
@@ -1050,6 +1057,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                             }
                         )
                     }
+                    // A pack ZIP another app opened with or shared to Settings: import it?
+                    ExternalPackImportDialog()
                     // A GIF pack import found the pack installed: replace it with the file?
                     // Rendered here, not in the collapsible GIF section, so it shows for a
                     // shared ZIP too, and from the ViewModel, so it survives a rotation.

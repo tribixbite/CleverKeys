@@ -212,4 +212,33 @@ class IoFailureLocalizationTest {
         )
         assertEquals(IoFailureReason.INVALID_FORMAT, classify(com.google.gson.JsonIOException("bad")))
     }
+
+    /**
+     * The headless backup toast named the exception's class. R8 renames the app's and the
+     * libraries' classes in the release build, so the user read a letter, and its own short table
+     * sent wrong-password, newer-version and Gson failures to "see logcat". It uses the shared
+     * classifier.
+     */
+    @Test
+    fun theHeadlessBackupToastUsesTheClassifierNotTheClassName() {
+        val source = KotlinSourceScan.stripComments(
+            File("src/main/kotlin/tribixbite/cleverkeys/activities/BackupRestoreActivity.kt").readText()
+        )
+        val classNames = Regex("(::class\\.java|javaClass)\\.(simpleName|name)").findAll(source).map { it.value }.toList()
+        assertTrue("reflective class names in BackupRestoreActivity: $classNames", classNames.isEmpty())
+        val label = source.substringAfter("fun sanitizedFailureLabel(").substringBefore("\n\n")
+        assertTrue(label, "IoFailureClassifier.classify(" in label)
+        assertTrue("messageRes" in label)
+    }
+
+    @Test
+    fun undecodableBase64IsAnInvalidFormat() {
+        val source = KotlinSourceScan.stripComments(
+            File("src/main/kotlin/tribixbite/cleverkeys/activities/BackupRestoreActivity.kt").readText()
+        )
+        // android.util.Base64 throws a bare IllegalArgumentException, which says nothing by itself.
+        assertEquals(IoFailureReason.UNKNOWN, classify(IllegalArgumentException("bad base-64")))
+        val resolve = source.substringAfter("fun resolveBase64Extra(").substringBefore("override fun onDestroy")
+        assertTrue(resolve, Regex("catch \\(e: IllegalArgumentException\\)[\\s\\S]{0,120}INVALID_FORMAT").containsMatchIn(resolve))
+    }
 }

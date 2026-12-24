@@ -169,4 +169,87 @@ class BackupPassphraseStoreTest {
         store.setPassphrase(pass)
         assertThat(String(store.getPassphrase()!!)).isEqualTo("pä55wörd-🔒-Ω")
     }
+
+    // ── A saved password whose Keystore key is gone or unusable ──────────────
+
+    /** The store over an in-memory "Keystore" whose key can be lost or become unusable. */
+    private open inner class FakeKeystoreStore : BackupPassphraseStore(context, sdkInt = 34) {
+        var key: Int? = null
+        var keyUsable = true
+        var keystoreDown = false
+        private var nextKey = 1
+
+        override fun wrapWithKeystore(plaintext: ByteArray): Wrapped {
+            check(!keystoreDown) { "keystore down" }
+            val k = key ?: nextKey++.also { key = it; keyUsable = true }
+            check(keyUsable) { "key permanently invalidated" }
+            return Wrapped(plaintext.map { (it.toInt() xor k).toByte() }.toByteArray(), byteArrayOf(k.toByte()))
+        }
+
+        override fun unwrapWithKeystore(ciphertext: ByteArray, iv: ByteArray): ByteArray {
+            check(!keystoreDown && keyUsable && key == iv[0].toInt()) { "cannot unwrap" }
+            return ciphertext.map { (it.toInt() xor iv[0].toInt()).toByte() }.toByteArray()
+        }
+
+        override fun deleteWrapKey() {
+            key = null
+        }
+    }
+
+    @Test
+    fun aPasswordIsUnreadableOnlyWhenOneIsSavedAndCannotBeUnwrapped() {
+        val store = FakeKeystoreStore()
+        assertThat(store.isPassphraseUnreadable()).isFalse()
+        store.setPassphrase("first password".toCharArray())
+        assertThat(store.isPassphraseUnreadable()).isFalse()
+
+        store.key = null // the Keystore lost its key
+        assertThat(store.hasPassphrase()).isTrue()
+        assertThat(store.isPassphraseUnreadable()).isTrue()
+        store.clear()
+        assertThat(store.hasPassphrase()).isFalse()
+        assertThat(store.isPassphraseUnreadable()).isFalse()
+    }
+
+    @Test
+    fun anUnreadablePasswordCanBeReplacedEvenWhenItsKeyIsStillThereButUnusable() {
+        val store = FakeKeystoreStore()
+        store.setPassphrase("first password".toCharArray())
+        store.keyUsable = false
+        assertThat(store.isPassphraseUnreadable()).isTrue()
+
+        store.setPassphrase("second password".toCharArray())
+        assertThat(String(store.getPassphrase()!!)).isEqualTo("second password")
+        assertThat(store.isPassphraseUnreadable()).isFalse()
+    }
+
+    @Test
+    fun aFailedReplacementKeepsTheSavedStateSoExportsStayClosed() {
+        val store = FakeKeystoreStore()
+        store.setPassphrase("first password".toCharArray())
+        store.keystoreDown = true
+        org.junit.Assert.assertThrows(BackupPassphraseStore.StorageUnavailableException::class.java) {
+            store.setPassphrase("second password".toCharArray())
+        }
+        // Never "not set": an export would then be written without encryption.
+        assertThat(store.hasPassphrase()).isTrue()
+        assertThat(store.protectionState()).isEqualTo(BackupPassphraseStore.ProtectionState.ANDROID_KEYSTORE)
+    }
+
+    @Test
+    fun aReadablePasswordsKeyIsNeverDeletedByAFailedChange() {
+        val store = object : FakeKeystoreStore() {
+            var failWrap = false
+            override fun wrapWithKeystore(plaintext: ByteArray): Wrapped {
+                check(!failWrap) { "transient" }
+                return super.wrapWithKeystore(plaintext)
+            }
+        }
+        store.setPassphrase("first password".toCharArray())
+        store.failWrap = true
+        org.junit.Assert.assertThrows(BackupPassphraseStore.StorageUnavailableException::class.java) {
+            store.setPassphrase("second password".toCharArray())
+        }
+        assertThat(String(store.getPassphrase()!!)).isEqualTo("first password")
+    }
 }

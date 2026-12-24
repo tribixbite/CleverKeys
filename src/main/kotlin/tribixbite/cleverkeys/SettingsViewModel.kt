@@ -90,6 +90,9 @@ class SettingsViewModel : ViewModel() {
      */
     var pendingGifReplace by mutableStateOf<PendingGifReplace?>(null)
 
+    /** The "import this pack?" prompt for a ZIP from another app; data here like [pendingGifReplace]. */
+    var pendingExternalPackImport by mutableStateOf<PendingExternalPackImport?>(null)
+
     // ── Collected-data viewer paging and content ──────────────────────────────
 
     var collectedDataList by mutableStateOf<List<SwipeMLData>>(emptyList())
@@ -116,3 +119,14 @@ class SettingsViewModel : ViewModel() {
 
 /** A GIF pack import that found [name] already installed: [uri] is the file to replace it with. */
 data class PendingGifReplace(val uri: Uri, val name: String)
+
+/**
+ * A pack ZIP another app handed to Settings, waiting for the user's yes: the [kind] and [name] its
+ * manifest claims, and [replacesName], the installed pack it would replace (null when it is new).
+ */
+data class PendingExternalPackImport(
+    val uri: Uri,
+    val kind: tribixbite.cleverkeys.ui.settings.io.PackArchiveKind,
+    val name: String,
+    val replacesName: String?,
+)

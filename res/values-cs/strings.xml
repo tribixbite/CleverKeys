@@ -810,6 +810,7 @@
     <string name="backup_password_change_dialog_title">Změnit heslo zálohy</string>
     <string name="backup_password_remove_dialog_title">Odebrat heslo zálohy</string>
     <string name="backup_password_remove_dialog_body">Automatizovaná záloha/obnovení přestane fungovat a nové exporty budou nešifrované jen přes ruční výjimku. Pro potvrzení zadejte aktuální heslo.</string>
+    <string name="backup_password_remove_unreadable_body">Uložené heslo už na tomto zařízení nelze přečíst, proto se nevyžaduje. Bez hesla přestane automatizovaná záloha/obnovení fungovat a nové exporty nebudou šifrované. Zálohy vytvořené se starým heslem ho budou dál vyžadovat.</string>
     <string name="backup_password_current_label">Aktuální heslo</string>
     <string name="backup_password_new_label">Nové heslo</string>
     <string name="backup_password_confirm_label">Potvrdit heslo</string>
@@ -1513,6 +1514,12 @@
     <string name="gif_replace_dialog_title">Balíček je již nainstalován</string>
     <string name="gif_replace_dialog_body">„%1$s“ je již nainstalován. Nahradit jej vybraným souborem? (Opětovný import přestavěného balíčku aktualizuje jeho GIFy.)</string>
     <string name="gif_replace_dialog_confirm">Nahradit</string>
+    <string name="pack_share_confirm_title">Importovat tento balíček?</string>
+    <string name="pack_share_confirm_body_language">Jiná aplikace poslala do CleverKeys jazykový balíček: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_body_voice">Jiná aplikace poslala do CleverKeys hlasový balíček: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_body_gif">Jiná aplikace poslala do CleverKeys balíček GIF: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_replaces">Nahradí nainstalovaný balíček %1$s.</string>
+    <string name="pack_share_confirm_import">Importovat</string>
     <string name="gif_toast_pack_removed">Balíček GIF odebrán</string>
     <string name="gif_toast_all_removed">Všechna data GIF odstraněna</string>
     <string name="privacy_error_loading_data">Chyba při načítání dat: %1$s</string>
@@ -1523,13 +1530,7 @@
     <string name="backup_headless_throttled">Akce zálohy omezena — zkuste to za chvíli znovu</string>
     <string name="backup_headless_plaintext_rejected">Import se nezdařil: nešifrované zálohy nejsou přes automatizaci přijímány — použijte tlačítko Importovat v aplikaci</string>
     <string name="backup_headless_invalid_base64">Neplatná data base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">poškozená data zálohy</string>
     <string name="backup_headless_reason_unreadable">soubor nelze přečíst</string>
-    <string name="backup_headless_reason_access_denied">přístup odepřen</string>
-    <string name="backup_headless_reason_io">chyba I/O</string>
-    <string name="backup_headless_reason_invalid_input">neplatný vstup</string>
-    <string name="backup_headless_reason_see_logcat">viz logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Slovníky exportovány: %1$d vlastních + %2$d zakázaných</string>
     <string name="backup_headless_dict_export_failed">Export slovníku se nezdařil: %1$s</string>
