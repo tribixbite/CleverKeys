@@ -512,6 +512,9 @@ open class ImprovedSwipeGestureRecognizer(
         return _smoothedPath.toList()
     }
 
+    /** The current swipe path for drawing one frame. */
+    internal fun getSwipePathView(): List<PointF> = getSwipePath()
+
     /**
      * Records the finger-lift sample (ACTION_UP position, lift time on [clock], or [timeMs]: the
      * up event's time mapped like [addPoint]'s `pathTimeMs`, never before the last sample). Called by

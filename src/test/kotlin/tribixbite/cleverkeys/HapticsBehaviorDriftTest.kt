@@ -296,4 +296,17 @@ class HapticsBehaviorDriftTest {
         assertWithMessage("accessibility_custom_duration_desc must not tell users to 'leave at default' (#154)")
             .that(line.contains("Leave at default", ignoreCase = true)).isFalse()
     }
+
+    /**
+     * Audit 2026-12-24, M-8: the key view's custom swipes and the minimized bar / button called the
+     * view's haptic directly, so they ticked with haptics off and ignored a custom duration.
+     */
+    @Test
+    fun keyboardAndMinimizedViewsRouteHapticsThroughVibratorCompat() {
+        for (file in listOf("Keyboard2View.kt", "minimize/MinimizedKeyboardView.kt")) {
+            val code = KotlinSourceScan.stripComments(read(file))
+            assertWithMessage("$file: a haptic that skips the user's settings").that(code).doesNotContain("performHapticFeedback(")
+            assertWithMessage("$file: haptics through VibratorCompat").that(code).contains("VibratorCompat.vibrate(")
+        }
+    }
 }

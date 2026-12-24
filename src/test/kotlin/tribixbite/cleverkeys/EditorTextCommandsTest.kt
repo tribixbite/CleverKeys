@@ -173,6 +173,21 @@ class EditorTextCommandsTest {
         ProcessTextReturn.reset()
     }
 
+    /**
+     * Audit 2026-12-24, M-5: some apps bind an editor whose `packageName` is null; the Godot check
+     * in `started` read it as non-null and took the keyboard down as the field opened.
+     */
+    @Test
+    fun startedWithNullPackageNameDoesNotThrowNpe() {
+        val info = objenesis.newInstance(EditorInfo::class.java).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            packageName = null
+        }
+        handler.started(info)
+        info.packageName = "org.godotengine.editor.v4"
+        handler.started(info)
+    }
+
     // ------------------------------------------------------------------ word moves (command 5)
 
     @Test

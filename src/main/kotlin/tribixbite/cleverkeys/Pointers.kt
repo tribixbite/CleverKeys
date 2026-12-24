@@ -3193,6 +3193,9 @@ class Pointers(
         /** Execute a custom short swipe mapping defined by the user. */
         fun onCustomShortSwipe(mapping: ShortSwipeMapping)
 
+        /** [onCustomShortSwipe] with the modifiers held, latched or locked when the swipe ended. */
+        fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Modifiers): Unit = onCustomShortSwipe(mapping)
+
         // ---- Recorded gesture sessions (Swipe Debug screen). Defaults: never recording. ----
 
         /**

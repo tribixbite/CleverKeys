@@ -2299,6 +2299,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.EditingCommandParityTest',
     // 2026-10-13 Saga: Ctrl+V with the clipboard editor open pasted into the app behind it.
     'tribixbite.cleverkeys.InlineFieldShortcutTest',
+    // Audit 2026-12-24, M-7: fold changes are delivered on the main thread.
+    'tribixbite.cleverkeys.FoldStateTrackerExecutorTest',
     // Saga 2026-10-25: a 524,000-char clipboard entry exceeded one binder transaction; every
     // clipboard-entry commit is chunked inside one batch edit and a refused chunk is reported.
     'tribixbite.cleverkeys.ClipboardLargePasteTest',

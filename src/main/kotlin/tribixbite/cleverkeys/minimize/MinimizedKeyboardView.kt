@@ -88,6 +88,18 @@ internal object MinimizedInsets {
         else MinimizedInsetsPlan(topInsets = windowHeight(), touchRegionOnly = true)
 }
 
+/** Where the minimized views draw across the input window, in view pixels. */
+internal object MinimizedFabLayout {
+    /** The centre of the width left between the two side insets (the BAR's chevron). */
+    fun contentCenterX(width: Int, insetLeft: Int, insetRight: Int): Float = width / 2f
+
+    /** The button's centre: [margin] from the end edge (right in LTR, left in RTL). */
+    fun fabCenterX(width: Int, insetLeft: Int, insetRight: Int, diameter: Float, margin: Float, rtl: Boolean): Float {
+        val r = diameter / 2f
+        return if (rtl) margin + r else width - margin - r
+    }
+}
+
 /** How the minimized keyboard looks (gh #175, docs/specs/keyboard-minimize.md). */
 enum class MinimizedStyle {
     /** A thin full-width strip; the app is resized to sit above it. */
@@ -184,7 +196,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
         // The button sits at the end (right in LTR, left in RTL), centred in the content height.
         val r = fabDiameter / 2f
         val cy = (height - navInset) / 2f
-        val cx = if (isRtl()) fabMargin + r else width - fabMargin - r
+        val cx = MinimizedFabLayout.fabCenterX(width, 0, 0, fabDiameter, fabMargin, isRtl())
         fabBounds.set(cx - r, cy - r, cx + r, cy + r)
     }
 
@@ -193,7 +205,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
             MinimizedStyle.BAR -> {
                 fillPaint.color = if (pressed) pressedColour else backgroundColour
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
-                drawChevron(canvas, width / 2f, (height - navInset) / 2f, barHeight * 0.32f, labelColour)
+                drawChevron(canvas, MinimizedFabLayout.contentCenterX(width, 0, 0), (height - navInset) / 2f, barHeight * 0.32f, labelColour)
             }
             MinimizedStyle.FAB -> {
                 // The rest of the strip stays transparent: the app shows (and is touchable) there.

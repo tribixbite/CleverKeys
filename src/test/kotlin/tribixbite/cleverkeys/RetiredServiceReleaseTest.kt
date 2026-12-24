@@ -103,4 +103,23 @@ class RetiredServiceReleaseTest {
         verify(exactly = 1) { container.removeView(keyboard) }
         // The orphan has no parent and is no group: nothing to call, and no failure.
     }
+
+    /** The key handler outlives the service in the framework's hands; its bridge must not lead back. */
+    @Test
+    fun receiverBridgeClearReceiverDropsReceiverAndTracker() {
+        val receiver = mockk<KeyboardReceiver>(relaxed = true)
+        val tracker = mockk<PredictionContextTracker>(relaxed = true)
+        val bridge = KeyEventReceiverBridge(mockk(relaxed = true), mockk(relaxed = true))
+        bridge.setReceiver(receiver)
+        bridge.setContextTracker(tracker)
+
+        bridge.clearReceiver()
+        bridge.handle_event_key(KeyValue.Event.CONFIG)
+
+        verify(exactly = 0) { receiver.handle_event_key(any()) }
+        for (name in listOf("receiver", "contextTracker")) {
+            val held = KeyEventReceiverBridge::class.java.getDeclaredField(name).apply { isAccessible = true }.get(bridge)
+            assertWithMessage(name).that(held).isNull()
+        }
+    }
 }

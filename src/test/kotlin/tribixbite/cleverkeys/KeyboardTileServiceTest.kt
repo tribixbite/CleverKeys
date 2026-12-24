@@ -112,6 +112,10 @@ class KeyboardTileServiceTest {
         // icon came out as a solid shape (maintainer, 2026-11-11). It must be the monochrome mask.
         assertWithMessage("the tile icon is the monochrome raccoon mask, never the launcher icon")
             .that(declaration).contains("""android:icon="@drawable/ic_qs_tile"""")
+        // Audit 2026-12-24, L-6: the keyboard runs before the first unlock, so its tile must too;
+        // the tile reads only system settings and the running service.
+        assertWithMessage("the tile works before the first unlock")
+            .that(declaration).contains("""android:directBootAware="true"""")
         for (dpi in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) {
             assertWithMessage("ic_qs_tile at $dpi").that(File("res/drawable-$dpi/ic_qs_tile.png").isFile).isTrue()
         }

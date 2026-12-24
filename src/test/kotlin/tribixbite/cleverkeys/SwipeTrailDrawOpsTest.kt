@@ -146,4 +146,30 @@ class SwipeTrailDrawOpsTest {
         verify(exactly = 0) { canvas.saveLayer(any(), any(), any(), any(), any()) }
         verify(exactly = 0) { canvas.drawLines(any(), any(), any(), any()) }
     }
+
+    /**
+     * Audit 2026-12-24, L-6: per-frame garbage of a word swipe. The rainbow trail made a new HSV
+     * array each frame, and the draw copied the whole path although it only reads it.
+     */
+    @Test
+    fun rainbowTrailReusesHsvBufferAndReadsZeroCopyPathView() {
+        seed(alpha = 200, glowRadius = 9f)
+        mockkStatic(android.graphics.Color::class)
+        val buffers = mutableListOf<FloatArray>()
+        every { android.graphics.Color.HSVToColor(any<Int>(), any<FloatArray>()) } answers {
+            buffers += secondArg<FloatArray>()
+            0xC8FF0000.toInt()
+        }
+        drawFrame("rainbow", points = 20)
+        drawFrame("rainbow", points = 40)
+        assertWithMessage("frames drawn").that(buffers).hasSize(2)
+        assertWithMessage("one HSV buffer for all frames").that(buffers[1]).isSameInstanceAs(buffers[0])
+
+        val recognizer = tribixbite.cleverkeys.ImprovedSwipeGestureRecognizer()
+        assertWithMessage("the path view is the recognizer's own list, not a copy")
+            .that(recognizer.getSwipePathView()).isSameInstanceAs(recognizer.getSwipePathView())
+        val source = KotlinSourceScan.stripComments(java.io.File(KotlinSourceScan.sourceRoot, "Keyboard2View.kt").readText())
+        assertWithMessage("the live trail draws from the view")
+            .that(source).contains("drawSwipeTrail(canvas, snap, _swipeRecognizer!!.getSwipePathView())")
+    }
 }

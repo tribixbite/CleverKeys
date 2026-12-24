@@ -392,6 +392,31 @@ class InlineFieldShortcutTest {
         assertTrue(press(KeyValue.getKeyByName("action")).contains("handle_event_key(ACTION)"))
     }
 
+    /**
+     * Audit 2026-12-24, L-4: Alt+V, Meta+C or Ctrl+Alt+X is not Ctrl+V/C/X. The inline fields ran
+     * the Ctrl shortcut for any of them; as an app would, they now ignore the chord, and it still
+     * never reaches the app behind the panel.
+     */
+    @Test
+    fun altAndMetaChordsAreSwallowedWithoutRunningCtrlShortcuts() {
+        val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        val alt = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        val meta = KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
+        for (field in listOf("edit", "search", "tag", "emoji", "gif")) {
+            mode = field
+            for (held in listOf(alt, meta, ctrl or alt, ctrl or meta)) {
+                for (code in listOf(KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_C,
+                    KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y)) {
+                    log.clear()
+                    holdModifiers(held)
+                    handler.key_up(KeyValue.keyeventKey("k", code, 0), Pointers.Modifiers.EMPTY, false)
+                    assertEquals("key $code with meta $held in $field", emptyList<String>(),
+                        log.filter { !it.startsWith("is") && !it.startsWith("get") })
+                }
+            }
+        }
+    }
+
     /** A proxy that logs every call as `prefix + name(args)` and answers via [answer]. */
     @Suppress("UNCHECKED_CAST")
     private fun <T> recordingProxy(type: Class<T>, prefix: String, answer: (String) -> Any?): T =

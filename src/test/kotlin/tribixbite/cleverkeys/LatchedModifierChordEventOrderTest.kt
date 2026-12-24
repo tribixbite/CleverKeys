@@ -15,7 +15,11 @@ import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.Pointers.Companion.FLAG_P_LATCHED
+import tribixbite.cleverkeys.customization.ActionType
+import tribixbite.cleverkeys.customization.CommandRouting
 import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
+import tribixbite.cleverkeys.customization.ShortSwipeMapping
+import tribixbite.cleverkeys.customization.SwipeDirection
 
 /**
  * A latched (tapped) Ctrl, then a key: the app receives the events a hardware keyboard sends for
@@ -73,7 +77,9 @@ class LatchedModifierChordEventOrderTest {
         override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float) = true
         override fun getKeyHypotenuse(key: KeyboardData.Key): Float = 200f
         override fun getKeyWidth(key: KeyboardData.Key): Float = 120f
-        override fun onCustomShortSwipe(mapping: tribixbite.cleverkeys.customization.ShortSwipeMapping) {}
+        override fun onCustomShortSwipe(mapping: ShortSwipeMapping): Unit = onCustomShortSwipe(mapping, Pointers.Modifiers.EMPTY)
+        override fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Pointers.Modifiers): Unit =
+            keys.key_up(CommandRouting.keyEventValue(mapping), mods)
     }
 
     @Before
@@ -161,6 +167,65 @@ class LatchedModifierChordEventOrderTest {
             .inOrder()
     }
 
+    // ------------------------------ a user's own short swipe (audit 2026-12-24, L-5)
+
+    private val shift = KeyValue.getKeyByName("shift")
+    private val shiftKey = KeyboardData.Key.EMPTY.withKeyValue(0, shift)
+
+    /** The user's swipe on a letter key, mapped to Home, as [Pointers] resolves it at the release. */
+    private fun customHomeSwipe() {
+        val letter = KeyValue.makeCharKey('q')
+        val ptr = Pointers.Pointer(0, KeyboardData.Key.EMPTY.withKeyValue(0, letter), letter, 100f, 100f,
+            pointers.getModifiers(), pointers.pointer_flags_of_kv(letter, snap), snap)
+        ptrs.add(ptr)
+        Pointers::class.java.getDeclaredMethod("executeCustomShortSwipe", Pointers.Pointer::class.java, ShortSwipeMapping::class.java)
+            .apply { isAccessible = true }
+            .invoke(pointers, ptr, ShortSwipeMapping("q", SwipeDirection.W, "home", ActionType.COMMAND, "home"))
+    }
+
+    private fun homeHasShift() = sent.filter { it.code == KeyEvent.KEYCODE_MOVE_HOME }
+        .also { assertWithMessage("Home down and up").that(it).hasSize(2) }
+        .all { (it.meta and KeyEvent.META_SHIFT_ON) != 0 }
+
+    /**
+     * Home on a custom swipe selects to the line start with Shift, as the layout's Home does. The
+     * mapping was pressed with no modifiers, so a caps lock was released and pressed again around
+     * it and Home went out bare.
+     */
+    @Test
+    fun customShortSwipeKeyEventPreservesLockedShiftWithoutFlicker() {
+        pointers.set_fake_pointer_state(shiftKey, shift, latched = true, lock = true)
+        customHomeSwipe()
+
+        assertWithMessage("a locked Shift stays down").that(sent.map { it.toString() })
+            .containsExactly("down Shift", "down Home", "up Home").inOrder()
+        assertWithMessage("Home carries it").that(homeHasShift()).isTrue()
+        assertWithMessage("still locked").that(pointers.getModifiers().has(KeyValue.Modifier.SHIFT)).isTrue()
+    }
+
+    @Test
+    fun customShortSwipeKeyEventSpendsALatchedShiftAfterTheKey() {
+        ptrs.add(Pointers.Pointer(-1, shiftKey, shift, 0f, 0f, mods(), pointers.pointer_flags_of_kv(shift, snap) or FLAG_P_LATCHED, snap))
+        keys.mods_changed(pointers.getModifiers())
+        customHomeSwipe()
+
+        assertWithMessage("one Shift pair around Home").that(sent.map { it.toString() })
+            .containsExactly("down Shift", "down Home", "up Home", "up Shift").inOrder()
+        assertWithMessage("Home carries it").that(homeHasShift()).isTrue()
+        assertWithMessage("the one-shot Shift is spent").that(pointers.getModifiers().size()).isEqualTo(0)
+    }
+
+    /** At a sentence start the Shift is the keyboard's, not the user's: it must not turn Home into a selection. */
+    @Test
+    fun customShortSwipeKeyEventIgnoresAutoCapitalisationsShift() {
+        pointers.set_fake_pointer_state(shiftKey, shift, latched = true, lock = false)
+        customHomeSwipe()
+
+        assertWithMessage("Home goes out without the automatic Shift")
+            .that(sent.filter { it.code == KeyEvent.KEYCODE_MOVE_HOME }.map { it.meta }).containsExactly(0, 0)
+        assertWithMessage("and spends it").that(pointers.getModifiers().size()).isEqualTo(0)
+    }
+
     private fun setField(target: Any, name: String, value: Any?) = field(target, name).set(target, value)
 
     private fun Any.getField(name: String): Any? = field(this, name).get(this)
@@ -177,6 +242,8 @@ class LatchedModifierChordEventOrderTest {
     private companion object {
         val NAMES = mapOf(
             KeyEvent.KEYCODE_CTRL_LEFT to "Ctrl",
+            KeyEvent.KEYCODE_SHIFT_LEFT to "Shift",
+            KeyEvent.KEYCODE_MOVE_HOME to "Home",
             KeyEvent.KEYCODE_A to "A",
             KeyEvent.KEYCODE_DEL to "Del",
         )

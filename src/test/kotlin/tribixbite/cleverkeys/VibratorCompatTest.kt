@@ -257,6 +257,26 @@ class VibratorCompatTest {
         assertThat(capturedConstants[0]).isNotEqualTo(capturedConstants[1])
     }
 
+    /**
+     * Audit 2026-12-24, L-6: the vibrator is cached for the process. Fetched through the view's
+     * context it kept the keyboard service that showed the first view, for good.
+     */
+    @Test
+    fun getVibratorUsesApplicationContextNotServiceContext() {
+        val app = mockk<Context>(relaxed = true)
+        every { mockContext.applicationContext } returns app
+        every { app.getSystemService(Context.VIBRATOR_SERVICE) } returns mockVibrator
+        every { mockContext.getSystemService(any<String>()) } returns mockVibrator
+        every { mockVibrator.hasVibrator() } returns false
+        mockConfig.vibrate_custom = true
+        mockConfig.vibrate_duration = 20L
+
+        VibratorCompat.vibrate(mockView, mockConfig, HapticEvent.KEY_PRESS)
+
+        verify(exactly = 1) { app.getSystemService(Context.VIBRATOR_SERVICE) }
+        verify(exactly = 0) { mockContext.getSystemService(any<String>()) }
+    }
+
     // =========================================================================
     // Helper: set Build.VERSION.SDK_INT via reflection
     // =========================================================================

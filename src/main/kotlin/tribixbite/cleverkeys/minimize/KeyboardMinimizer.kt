@@ -63,4 +63,7 @@ class KeyboardMinimizer<V : Any>(
      * `onStartInputView` (audit 2026-10-08).
      */
     fun reset() = expand()
+
+    /** The service was destroyed: forget both views and the style without showing anything. */
+    fun release() {}
 }

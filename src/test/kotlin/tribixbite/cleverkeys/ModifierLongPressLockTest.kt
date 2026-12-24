@@ -744,6 +744,41 @@ class ModifierLongPressLockTest {
         assertThat(pointers.getModifiers().has(KeyValue.Modifier.SHIFT)).isTrue()
     }
 
+    // ------------------------------------ releasing a lock (audit 2026-12-24, L-2)
+
+    /**
+     * Caps lock from the caps_lock key is a fake pointer too. Tapping Shift to release it was taken
+     * for a tap on auto-capitalisation's Shift, so a quick second tap (a capital wanted next)
+     * locked it again instead of giving a one-shot Shift.
+     */
+    @Test
+    fun unlockingFakeLockedShiftDoesNotReLockOnQuickFollowUpTap() {
+        pointers.set_fake_pointer_state(shiftKey, shift, latched = true, lock = true)
+        clockMs += 1_000
+        tap(shiftKey)
+        assertWithMessage("the first tap releases caps lock").that(pointersFor(shift)).isEmpty()
+
+        clockMs += 100
+        tap(shiftKey)
+
+        val again = pointersFor(shift).single()
+        assertWithMessage("the second tap is a one-shot Shift").that(again.flags and FLAG_P_LATCHED).isNotEqualTo(0)
+        assertWithMessage("not caps lock").that(again.flags and FLAG_P_LOCKED).isEqualTo(0)
+    }
+
+    @Test
+    fun unlockingCtrlLockDoesNotReLockOnQuickFollowUpTap() {
+        pointers.lockModifier(ctrlKey, ctrl)
+        clockMs += 1_000
+        tap(ctrlKey)
+        assertWithMessage("the first tap releases Ctrl lock").that(pointersFor(ctrl)).isEmpty()
+
+        clockMs += 100
+        tap(ctrlKey)
+
+        assertWithMessage("a one-shot Ctrl, not a lock").that(pointersFor(ctrl).single().flags and FLAG_P_LOCKED).isEqualTo(0)
+    }
+
     // ------------------------------------------------------------------ harness
 
     /** compose_data.bin for the Compose key, loaded as [CtrlShiftLabelTest] does. */

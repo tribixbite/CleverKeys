@@ -166,6 +166,41 @@ class ImeTeardownExecutorShutdownTest {
         coordinator.shutdown()
     }
 
+    // ------------------------------------------ the suggestion bar (audit 2026-12-24, M-4)
+
+    /** A retired coordinator the framework keeps reachable must not keep the bar's view tree. */
+    @Test
+    fun inputCoordinatorShutdownClearsSuggestionBar() {
+        val coordinator = objenesis.newInstance(InputCoordinator::class.java).apply {
+            setField("syncHandler", mockk<Handler>(relaxed = true))
+            setField("suggestionBar", mockk<SuggestionBar>(relaxed = true))
+        }
+
+        coordinator.shutdown()
+
+        assertWithMessage("the bar of a closed coordinator").that(coordinator.getField("suggestionBar")).isNull()
+    }
+
+    /** Both directions of the handler/bar pair go: the field, and the bar's listener on the handler. */
+    @Test
+    fun suggestionHandlerShutdownClearsSuggestionBarAndInspectorListener() {
+        val bar = mockk<SuggestionBar>(relaxed = true)
+        val handler = objenesis.newInstance(SuggestionHandler::class.java).apply {
+            setField("predictionTasks", PredictionTaskRunner())
+            setField("mainHandler", mockk<Handler>(relaxed = true))
+            setField("autocorrectMemo", tribixbite.cleverkeys.autocorrect.AutocorrectMemo())
+        }
+        handler.setSuggestionBar(bar)
+
+        handler.shutdown()
+
+        assertWithMessage("the bar of a closed handler").that(handler.getField("suggestionBar")).isNull()
+        verify(exactly = 1) { bar.setOnSuggestionInspectedListener(null) }
+    }
+
+    private fun Any.getField(name: String): Any? =
+        javaClass.getDeclaredField(name).apply { isAccessible = true }.get(this)
+
     // ------------------------------------------------------------------ helper
 
     /**

@@ -517,6 +517,43 @@ class Keyboard2ViewCustomSwipeDispatchTest {
     @Test fun suffixCommandsUseSharedHandlerAndSuccessHaptic() = assertSuffixDispatch(true)
     @Test fun rejectedSuffixCommandsNeverFallBackToRawEditorWrites() = assertSuffixDispatch(false)
 
+    // ------------------------------------------------ audit 2026-12-24: M-8 and L-5
+
+    /** M-8: a custom swipe ticked although the user had turned key haptics off in the settings. */
+    @Test
+    fun customShortSwipeHonoursDisabledHaptics() {
+        every { view.performHapticFeedback(any(), any()) } returns true
+        for ((all, keyPress) in listOf(false to true, true to false)) {
+            view.setField("_config", mockk<Config>(relaxed = true).apply {
+                setField("handler", mockk<Config.IKeyEventHandler>(relaxed = true))
+                haptic_enabled = all
+                haptic_key_press = keyPress
+            })
+            for (command in listOf("copy", "home", "switch_forward", "textAssist")) {
+                view.onCustomShortSwipe(commandMapping(command))
+            }
+            view.onCustomShortSwipe(ShortSwipeMapping("a", SwipeDirection.N, "t", ActionType.TEMPLATE, "x{cursor}"))
+        }
+        verify(exactly = 0) { view.performHapticFeedback(any()) }
+        verify(exactly = 0) { view.performHapticFeedback(any(), any()) }
+    }
+
+    /** L-5: the modifiers held at the swipe reach the key handler, as they do for a layout subkey. */
+    @Test
+    fun customShortSwipeForwardsNonEmptyModifiersToKeyEventHandler() {
+        val handler = explicitActionHandler()
+        val shift = KeyValue.getKeyByName("shift")
+        val held = Pointers.Modifiers.ofArray(arrayOf<KeyValue?>(shift), 1)
+
+        view.onCustomShortSwipe(commandMapping("home"), held)
+        view.onCustomShortSwipe(commandMapping("doc_end"), held)
+        view.onCustomShortSwipe(textMapping("'"), held)
+        view.onCustomShortSwipe(commandMapping("action"), held)
+
+        verify(exactly = 4) { handler.key_up(any(), match { it.has(KeyValue.Modifier.SHIFT) }, any()) }
+        verify(exactly = 0) { handler.key_up(any(), match { it.size() == 0 }, any()) }
+    }
+
     // ----------------------------------------------------------------- helpers
 
     private fun Any.setField(name: String, value: Any?) {

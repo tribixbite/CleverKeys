@@ -164,6 +164,15 @@ class ServiceFieldStartTest {
         verify(exactly = 1) { harness.suggestionHandler.setPasswordMode(true) }
     }
 
+    // ------------------------------------------------ cursor sync (audit 2026-12-24, L-1)
+
+    /** A restart does not run onFinishInputView, which is where the pending sync was dropped. */
+    @Test
+    fun restartingInputViewCancelsPendingCursorSync() {
+        start(InputType.TYPE_CLASS_TEXT, restarting = true)
+        verify(exactly = 1) { harness.inputCoordinator.cancelPendingCursorSync() }
+    }
+
     // --------------------------------------------------------------- voice (row 2)
 
     @Test
