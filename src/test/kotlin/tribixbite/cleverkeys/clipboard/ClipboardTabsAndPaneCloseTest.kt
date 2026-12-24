@@ -1051,6 +1051,7 @@ class ClipboardTabsAndPaneCloseTest {
     fun theTagPanelIsBuiltWithTheRuntimeThemesColours() {
         val mgr = manager(startTab = ClipboardTab.PINNED)
         mgr.setField("config", config(todosEnabled = true))
+        mgr.inOrientation(PORTRAIT)
         mgr.withSearchBox()
         mgr.withTagPanel(mockk(relaxed = true))
         val colors = tribixbite.cleverkeys.ClipboardPaneThemePolicy.RuntimeColors(1, 2, 3, 4, 5)

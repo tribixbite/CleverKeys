@@ -293,7 +293,7 @@ class SubtypeLayoutFollowTest {
      */
     @Test
     fun incrTextLayoutWithEmptyLayoutsDoesNotThrowDivideByZero() {
-        mockkObject(LayoutModifier)
+        mockkStatic(LayoutModifier::class) // modify_layout is @JvmStatic
         every { LayoutModifier.modify_layout(any()) } answers { firstArg() }
         val system = layout("QWERTY (US)")
         val empty = layoutManager(locale = system, layouts = emptyList())

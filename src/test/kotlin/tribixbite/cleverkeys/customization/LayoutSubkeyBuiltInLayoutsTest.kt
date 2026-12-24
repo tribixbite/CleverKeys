@@ -115,7 +115,8 @@ class LayoutSubkeyBuiltInLayoutsTest {
             val parsed = KeyboardData.load_string_exn(LayoutSubkeyXml.setSubkey(xml, 0, 0, SwipeDirection.N, value))
             assertWithMessage(cmd.name).that(parsed.rows[0].keys[0].keys[SwipeDirection.N.subLabelIndex])
                 .isEqualTo(KeyValue.getSpecialKeyByName(cmd.name)!!.let { key ->
-                    key.withSymbol("x").takeIf { it.getKind() == key.getKind() } ?: key
+                    // A name with a backslash (`\t`) cannot follow a label: the parser drops it there.
+                    key.withSymbol("x").takeIf { it.getKind() == key.getKind() && '\\' !in cmd.name } ?: key
                 })
         }
         assertThat(XmlAttributeMapper.layoutValue(
