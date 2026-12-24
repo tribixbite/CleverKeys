@@ -9,6 +9,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /**
  * A dictionary could not be loaded; [message] is user-facing (the word list shows it in its
@@ -39,8 +40,12 @@ internal object DictionaryListSpelling {
      */
     class RowSpellings(val shipped: List<String>, val keys: List<String>)
 
-    /** One entry of a language's shipped list: [row] in its canonical spelling, and its normalized [key]. */
-    class Shipped(val row: DictionaryWord, val key: String)
+    /**
+     * One entry of a language's shipped list: [row] in its canonical spelling, its normalized
+     * [key], and the [oldSpelling] a stored entry may name it by when the app respells the list
+     * ([CtcGreekOrthography.oldSpelling]).
+     */
+    class Shipped(val row: DictionaryWord, val key: String, val oldSpelling: String? = null)
 
     /** The rows to show, in shipped order, and (by row identity) their non-default [spellings]. */
     class Listing(val words: List<DictionaryWord>, val spellings: Map<DictionaryWord, RowSpellings>)
@@ -76,8 +81,8 @@ internal object DictionaryListSpelling {
         val spellings = java.util.IdentityHashMap<DictionaryWord, RowSpellings>()
         if (!swiss) {
             for (entry in shipped) {
-                val extra = if (entry.key == entry.row.word.lowercase()) null
-                else RowSpellings(listOf(entry.row.word), listOf(entry.key))
+                val extra = if (entry.key == entry.row.word.lowercase() && entry.oldSpelling == null) null
+                else RowSpellings(listOf(entry.row.word), listOfNotNull(entry.key, entry.oldSpelling))
                 if (extra != null) spellings[entry.row] = extra
                 entry.row.enabled = check.isEnabled(entry.row, extra)
             }
@@ -559,6 +564,7 @@ class MainDictionarySource(
                         source = WordSource.MAIN,
                     ),
                     key = word,
+                    oldSpelling = CtcGreekOrthography.oldSpelling(languageCode, canonical),
                 )
             )
         }

@@ -160,4 +160,34 @@ class BinaryDictionaryHeaderTest {
             "e", setOf("eau"), "ea", setOf("eau"), "eau", setOf("eau"),
         )
     }
+
+    // ------------------------------------------------------------------ Greek final sigma (audit H-16)
+
+    @Test
+    fun aGreekPackStoredWithAMedialSigmaAtTheEndLoadsCorrectlySpelled() {
+        val (dict, prefix) = previousLoad()
+
+        parse(v2File("el", listOf("λόγοσ" to 3, "θάλασσα" to 5, "ως" to 7)), dict, prefix)
+
+        assertThat(dict.keys).containsExactly("λόγος", "θάλασσα", "ως")
+        assertThat(prefix["λόγ"]).containsExactly("λόγος")
+    }
+
+    @Test
+    fun aGreekPackHoldingBothSpellingsKeepsTheMoreCommonRank() {
+        val (dict, prefix) = previousLoad()
+
+        parse(v2File("el", listOf("λόγος" to 3, "λόγοσ" to 90)), dict, prefix)
+
+        assertThat(dict).containsExactly("λόγος", BinaryDictionaryParser.frequencyForRank(3))
+    }
+
+    @Test
+    fun anotherLanguagesWordsAreNeverRespelled() {
+        val (dict, prefix) = previousLoad()
+
+        parse(v2File("mk", listOf("λόγοσ" to 3)), dict, prefix)
+
+        assertThat(dict.keys).containsExactly("λόγοσ")
+    }
 }

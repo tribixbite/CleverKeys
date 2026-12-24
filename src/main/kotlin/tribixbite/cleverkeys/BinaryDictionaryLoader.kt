@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /** Cancellation is not a format/read failure: callers must not fall back and keep allocating. */
 internal fun checkDictionaryLoadInterrupted() {
@@ -172,7 +173,7 @@ internal object BinaryDictionaryParser {
             val langBytes = ByteArray(4)
             buffer.get(langBytes)
             val language = String(langBytes, Charsets.UTF_8).trim('\u0000')
-            Result.Loaded(VERSION_V2, language, parseV2(buffer, outDictionary, outPrefixIndex))
+            Result.Loaded(VERSION_V2, language, parseV2(buffer, language, outDictionary, outPrefixIndex))
         }
     }
 
@@ -234,6 +235,7 @@ internal object BinaryDictionaryParser {
      */
     private fun parseV2(
         buffer: ByteBuffer,
+        language: String,
         outDictionary: MutableMap<String, Int>,
         outPrefixIndex: MutableMap<String, MutableSet<String>>
     ): Int {
@@ -241,15 +243,17 @@ internal object BinaryDictionaryParser {
         val canonicalOffset = buffer.int
         buffer.position(buffer.position() + 28) // Skip normalized/accent offsets + reserved
 
+        val greek = CtcGreekOrthography.appliesTo(language)
         buffer.seekSection(canonicalOffset, "canonical")
         for (i in 0 until wordCount) {
             checkDictionaryLoadInterrupted()
             val wordLen = buffer.short.toInt() and 0xFFFF
             val wordBytes = ByteArray(wordLen)
             buffer.get(wordBytes)
-            val word = String(wordBytes, Charsets.UTF_8)
-            val rank = buffer.get().toInt() and 0xFF
-            outDictionary[word] = frequencyForRank(rank)
+            val word = CtcGreekOrthography.repairFor(language, String(wordBytes, Charsets.UTF_8))
+            val frequency = frequencyForRank(buffer.get().toInt() and 0xFF)
+            // A Greek list with both spellings of a word holds it twice: the more common one counts.
+            outDictionary[word] = if (greek) maxOf(frequency, outDictionary[word] ?: 0) else frequency
 
             val maxPrefixLen = kotlin.math.min(V2_PREFIX_MAX_LENGTH, word.length)
             for (len in 1..maxPrefixLen) {
@@ -715,7 +719,7 @@ object BinaryDictionaryLoader {
             val wordLen = buffer.short.toInt() and 0xFFFF
             val wordBytes = ByteArray(wordLen)
             buffer.get(wordBytes)
-            canonicals[i] = String(wordBytes, Charsets.UTF_8)
+            canonicals[i] = CtcGreekOrthography.repairFor(language, String(wordBytes, Charsets.UTF_8))
             ranks[i] = buffer.get().toInt() and 0xFF
         }
 
@@ -736,6 +740,14 @@ object BinaryDictionaryLoader {
             normalizeds[i] = String(wordBytes, Charsets.UTF_8)
         }
 
+        // A Greek list with both spellings of a word holds it twice after the repair: index it once,
+        // at its better rank.
+        val bestRank: Map<String, Int>? = if (!CtcGreekOrthography.appliesTo(language)) null else
+            HashMap<String, Int>(wordCount * 2).also { best ->
+                for (i in 0 until wordCount) best[canonicals[i]] = minOf(ranks[i], best[canonicals[i]] ?: Int.MAX_VALUE)
+            }
+        val indexed = HashSet<String>()
+
         // Load accent map and populate index
         buffer.seekSection(accentMapOffset, "accent map")
         for (i in 0 until normalizedCount) {
@@ -745,7 +757,9 @@ object BinaryDictionaryLoader {
                 checkDictionaryLoadInterrupted()
                 val canonicalIdx = buffer.int
                 if (canonicalIdx < wordCount) {
-                    outIndex.addWord(canonicals[canonicalIdx], ranks[canonicalIdx])
+                    val word = canonicals[canonicalIdx]
+                    if (bestRank == null) outIndex.addWord(word, ranks[canonicalIdx])
+                    else if (indexed.add(word)) outIndex.addWord(word, bestRank.getValue(word))
                 }
             }
         }
