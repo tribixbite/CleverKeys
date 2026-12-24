@@ -36,7 +36,8 @@ class NextWordPredictorTest {
         context: Boolean = true,
         master: Boolean = true,
         contextAware: Boolean = true,
-        fieldAllows: Boolean = true
+        fieldAllows: Boolean = true,
+        learnedInIncognito: Boolean = false
     ) = NextWordPredictor.decideTiers(
         featureEnabled = feature,
         wordPredictionEnabled = wordPrediction,
@@ -45,7 +46,7 @@ class NextWordPredictorTest {
         inTermuxApp = termux,
         hasContext = context,
         nextWordUseLearned = master && contextAware,
-        nextWordUseLearnedInIncognito = false,
+        nextWordUseLearnedInIncognito = learnedInIncognito,
         fieldAllowsPersonalizedLearning = fieldAllows
     )
 
@@ -102,23 +103,32 @@ class NextWordPredictorTest {
 
     @Test
     fun `the learned tier never opens without the static-tier guards`() {
-        // Exhaustive over all 2^9 inputs: useLearned ⇒ showStatic, and useLearned is exactly
-        // showStatic ∧ master ∧ contextAware ∧ fieldAllows.
-        for (bits in 0 until (1 shl 9)) {
+        // Exhaustive over all 2^10 inputs: useLearned ⇒ showStatic, and useLearned is exactly
+        // showStatic ∧ master ∧ contextAware ∧ (fieldAllows ∨ the private-field switch).
+        for (bits in 0 until (1 shl 10)) {
             fun b(i: Int) = (bits shr i) and 1 == 1
-            val g = tiers(b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7), b(8))
+            val g = tiers(b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7), b(8), b(9))
             val expectStatic = b(0) && b(1) && !b(2) && !b(3) && !b(4) && b(5)
             assertEquals("static bits=$bits", expectStatic, g.showStatic)
-            assertEquals("learned bits=$bits", expectStatic && b(6) && b(7) && b(8), g.useLearned)
+            assertEquals("learned bits=$bits", expectStatic && b(6) && b(7) && (b(8) || b(9)), g.useLearned)
             // The field flag rides along whenever next-word may run, so the static tier's
             // dictionary filter can keep learned selection history out of incognito fields.
             assertEquals("field bits=$bits", expectStatic && b(8), g.fieldAllowsPersonalizedLearning)
         }
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `a learned gate in an incognito field cannot be constructed`() {
-        NextWordPredictor.TierGate(showStatic = true, useLearned = true, fieldAllowsPersonalizedLearning = false)
+    /**
+     * G3 (2026-11-29): "Learned Next-Word in Private Fields" opens the learned tier in an incognito
+     * field. The gate's constructor refused that state until 2026-12-24 and threw on the main thread.
+     */
+    @Test
+    fun `incognito opt-in opens learned tier without throwing`() {
+        val gate = tiers(fieldAllows = false, learnedInIncognito = true)
+        assertTrue(gate.showStatic)
+        assertTrue(gate.useLearned)
+        assertFalse(gate.fieldAllowsPersonalizedLearning)
+        // The private-field switch adds to the main switch, never replaces it.
+        assertFalse(tiers(contextAware = false, fieldAllows = false, learnedInIncognito = true).useLearned)
     }
 
     @Test(expected = IllegalArgumentException::class)
