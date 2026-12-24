@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    # verify/**: throwaway branches that run a change here before it lands (deleted afterwards);
+    # one phone has one build slot, GitHub has many. See docs/specs/testing-procedure.md §2.
+    branches: [ main, develop, 'verify/**' ]
     tags-ignore:
       - '**'  # Don't run on tag pushes - release.yml handles those
   pull_request:
