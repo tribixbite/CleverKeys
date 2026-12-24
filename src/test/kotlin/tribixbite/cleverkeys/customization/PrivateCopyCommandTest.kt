@@ -85,4 +85,29 @@ class PrivateCopyCommandTest {
         // so executeCommandByName routes it through CommandRegistry (the working path).
         assertThat(AvailableCommand.fromString("copy_private")).isNull()
     }
+
+    // =========================================================================
+    // Palette label step (audit H-30)
+    // =========================================================================
+
+    @Test
+    fun `a command with its own symbol starts with an empty label so the symbol is used`() {
+        // Blank means "the default": the key-font glyph, or the declared symbol.
+        assertThat(CommandRegistry.initialPaletteLabel("copy_private", "Private Copy")).isEmpty()
+        assertThat(CommandRegistry.initialPaletteLabel("undo", "Undo")).isEmpty()
+        for (cmd in CommandRegistry.ALL_COMMANDS) {
+            if (KeyValue.getSpecialKeyByName(cmd.name) == null && cmd.symbol.isNullOrEmpty()) continue
+            com.google.common.truth.Truth.assertWithMessage(cmd.name)
+                .that(CommandRegistry.initialPaletteLabel(cmd.name, "Some Name")).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a command without a symbol starts with its localized name, not its id`() {
+        val plain = CommandRegistry.ALL_COMMANDS.filter {
+            KeyValue.getSpecialKeyByName(it.name) == null && it.symbol.isNullOrEmpty()
+        }
+        for (cmd in plain) assertThat(CommandRegistry.initialPaletteLabel(cmd.name, "Einfügen")).isEqualTo("Einf")
+        assertThat(CommandRegistry.initialPaletteLabel("no_such_command", "Einfügen")).isEqualTo("Einf")
+    }
 }

@@ -822,6 +822,18 @@ object CommandRegistry {
     }
 
     /**
+     * The palette label step's initial text for [commandName], shown to the user as
+     * [localizedName]. Empty when the command has a symbol of its own: a blank label means "the
+     * default" there, which is the icon with its key font ([getDisplayInfo]). Text in the field
+     * counts as the user's label and replaces the icon.
+     */
+    fun initialPaletteLabel(commandName: String, localizedName: String): String {
+        val hasSymbol = KeyValue.getSpecialKeyByName(commandName) != null ||
+            !getByName(commandName)?.symbol.isNullOrEmpty()
+        return if (hasSymbol) "" else localizedName.take(ShortSwipeMapping.MAX_DISPLAY_LENGTH)
+    }
+
+    /**
      * Default labels a command used to have, as saved into short-swipe mappings created before
      * the label changed (command name → old default text). A mapping still showing one of these
      * was never customised by the user — it carries a default that is no longer drawable the
