@@ -123,6 +123,14 @@ commits; guard `SwipeRobustnessTest`):
   touch slop) of the touch-down point for the WHOLE long-press timeout
   (`Pointer.farthestFromDown`), for every key; Backspace's selection mode and TrackPoint keep
   their movement rules (F7, F9).
+- **A press whose key repeat has run** (`Pointer.repeating`) stays a hold until it is released:
+  no path, word, short swipe or Event subkey comes out of it, and the lift is that key's own
+  release wherever the finger is by then. Only a slider subkey may still take it over (a held Space
+  becoming the cursor slider). A deliberate slide ends the repeat of every key but Backspace
+  (2026-12-24, M-1).
+- **A detached keyboard view** (`Pointers.close()`) drops its pressed fingers and every pending
+  long-press or repeat timer; latched and locked modifiers stay, because minimizing the keyboard and
+  each `setInputView` detach the same view and attach it again (2026-12-24, M-2).
 - **Recognizer thresholds** (`swipe_min_distance_percent`, key distance, dwell, noise,
   high-velocity, smoothing) are fixed per gesture from the owner pointer's snapshot
   (`RecognizerThresholds`); the coordinator does not re-read the live `swipe_typing_enabled` (F8).
