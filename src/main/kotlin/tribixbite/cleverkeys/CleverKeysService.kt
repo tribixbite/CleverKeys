@@ -1199,6 +1199,11 @@ class CleverKeysService : InputMethodService(),
         _contentPaneContainer = predictionSetup.contentPaneContainer
         _topPane = predictionSetup.topPane
         _scrollView = predictionSetup.scrollView
+        // With predictions and swipe off the strip has no height; autofill chips need one (H-8).
+        _suggestionBar?.let { bar ->
+            bar.onInlineAutofillVisibilityChanged = { showing -> _receiver?.setInlineChipsShowing(showing) }
+            _receiver?.setInlineChipsShowing(bar.isInInlineAutofillMode())
+        }
         setInputView(predictionSetup.inputView)
 
         // #41 v5: Emoji search manager persists across onStartInputView calls
@@ -1515,10 +1520,11 @@ class CleverKeysService : InputMethodService(),
     /**
      * After a shown layout: caps an open content pane so the keyboard and the pane fit
      * [maxImeHeightNow] ([RotationHeightClamp.paneHeightCap]); the receiver resizes it. Posted:
-     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard.
+     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard
+     * (its STYLE: the minimizer keeps the minimized view after an expand).
      */
     private fun updatePaneHeightCap() {
-        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.minimized != null) return
+        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.style != null) return
         val keyboard = _keyboardView.measuredHeight
         val cap = RotationHeightClamp.paneHeightCap(maxImeHeightNow(), keyboard, resources.displayMetrics.density)
         if (cap == _lastPaneHeightCap) return
@@ -2169,6 +2175,9 @@ class CleverKeysService : InputMethodService(),
         // Clear suggestions to prevent stale state/crashes on app switch. A live bar message is
         // dropped first: clearSuggestions leaves one alone (Note10+ r18, 2026-11-26).
         _suggestionBar?.dismissTemporaryMessage()
+        // The field's autofill chips go with it, in password mode too (clearSuggestions returns
+        // early there).
+        _suggestionBar?.setInlineAutofillView(null)
         _suggestionBar?.clearSuggestions()
         // clearSuggestions leaves the password UI alone; the field's password must not outlive it.
         _suggestionBar?.clearPasswordText()
@@ -2235,6 +2244,8 @@ class CleverKeysService : InputMethodService(),
             _suggestionBar?.setInlineAutofillView(null)
             return false
         }
+        // No bar yet (a response before the first input view): not shown, so not handled.
+        val bar = _suggestionBar ?: return false
 
         return try {
             val inlineSuggestionView = tribixbite.cleverkeys.autofill.InlineAutofillUtils.createView(
@@ -2243,7 +2254,7 @@ class CleverKeysService : InputMethodService(),
             )
 
             // Display inline autofill suggestions in the suggestion bar
-            _suggestionBar?.setInlineAutofillView(inlineSuggestionView)
+            bar.setInlineAutofillView(inlineSuggestionView)
 
             true
         } catch (e: Exception) {

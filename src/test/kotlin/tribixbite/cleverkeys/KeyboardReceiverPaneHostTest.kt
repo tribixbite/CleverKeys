@@ -205,6 +205,47 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 0) { keyboard2.setInputView(any()) }
     }
 
+    // ── 1b. Autofill chips with predictions off (audit 2026-12-24, H-8) ───────────
+
+    /**
+     * Predictions and swipe typing off: the strip rests at 0 px ([wireContainer]), so the password
+     * manager's chips were laid out in no height at all.
+     */
+    @Test
+    fun predictionsOffExpandsZeroHeightTopPaneOnChipsAndCollapsesOnClear() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val (_, container, topPane) = wireContainer()
+
+        receiver.setInlineChipsShowing(true)
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 120) }
+
+        receiver.setInlineChipsShowing(false)
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 0) }
+    }
+
+    @Test
+    fun chipsBehindAnOpenPaneWaitForItsCloseToOpenTheStrip() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val (_, container, topPane) = wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+
+        receiver.setInlineChipsShowing(true)
+        verify(exactly = 0) { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) }
+
+        receiver.resetContentPaneState()
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 120) }
+    }
+
+    @Test
+    fun withPredictionsOnChipsLeaveTheStripAlone() {
+        val container = mockk<FrameLayout>(relaxed = true)
+        receiver.setViewReferences(mockk(relaxed = true), container, mockk(relaxed = true),
+            mockk(relaxed = true), 120, 400)
+        receiver.setInlineChipsShowing(true)
+        receiver.setInlineChipsShowing(false)
+        verify(exactly = 0) { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) }
+    }
+
     // ── 1a. The open pane, as the rotation guard reopens it (2026-11-19) ──────────
 
     @Test

@@ -135,6 +135,14 @@ fun switchToSuggestionBarMode(topPane: FrameLayout, contentPane: FrameLayout,
 }
 ```
 
+### Strip height
+
+The strip is 40 dp (`SuggestionBarPane.stripHeightPx`). With word predictions and swipe typing both
+off it rests at 0 px (#148) and opens to 40 dp only while inline autofill chips are on the bar:
+`SuggestionBar.onInlineAutofillVisibilityChanged` → `KeyboardReceiver.setInlineChipsShowing`. A pane
+open at that moment keeps `topPane`; closing it (`hideContentPane`) goes to `restingStripHeight()`,
+the same rule. `PredictionViewSetup` does not collapse the strip under chips on a field restart.
+
 ### Content Pane Addition
 
 Emoji/clipboard panes are added dynamically:
@@ -200,7 +208,7 @@ private fun hideContentPane() {
         return  // Views null, but state already reset
     }
 
-    SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+    SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
 }
 ```
 
