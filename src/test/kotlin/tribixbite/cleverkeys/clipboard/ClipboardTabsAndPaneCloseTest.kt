@@ -696,7 +696,7 @@ class ClipboardTabsAndPaneCloseTest {
         val built = mutableListOf<TagField>()
         mockkObject(tribixbite.cleverkeys.ClipboardTagPanel)
         every {
-            tribixbite.cleverkeys.ClipboardTagPanel.populate(any(), any(), any(), any(), any(), any(), any())
+            tribixbite.cleverkeys.ClipboardTagPanel.populate(any(), any(), any(), any(), any(), any(), any(), any())
         } answers {
             val et = mockk<EditText>(relaxed = true)
             val field = TagField(et)
@@ -1044,5 +1044,25 @@ class ClipboardTabsAndPaneCloseTest {
         /** `Configuration.ORIENTATION_PORTRAIT` / `_LANDSCAPE`. */
         const val PORTRAIT = 1
         const val LANDSCAPE = 2
+    }
+
+    /** Audit 2026-12-24 M-40: the panel is built with the colours the pane was painted in. */
+    @Test
+    fun theTagPanelIsBuiltWithTheRuntimeThemesColours() {
+        val mgr = manager(startTab = ClipboardTab.PINNED)
+        mgr.setField("config", config(todosEnabled = true))
+        mgr.inOrientation(PORTRAIT)
+        mgr.withSearchBox()
+        mgr.withTagPanel(mockk(relaxed = true))
+        val colors = tribixbite.cleverkeys.ClipboardPaneThemePolicy.RuntimeColors(1, 2, 3, 4, 5)
+        mgr.setField("appliedThemeSignature", tribixbite.cleverkeys.ClipboardPaneThemePolicy.ThemeSignature(
+            "custom_light", 1, colors, tribixbite.cleverkeys.ClipboardPaneThemePolicy.InflationConfig(1f, 420, "en"),
+        ))
+
+        mgr.openTagPanel(taggedEntry, ClipboardTab.PINNED)
+
+        verify(exactly = 1) {
+            tribixbite.cleverkeys.ClipboardTagPanel.populate(any(), any(), any(), any(), any(), any(), any(), colors)
+        }
     }
 }

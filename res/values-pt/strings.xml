@@ -312,7 +312,6 @@
     <string name="theme_delete_title">Excluir tema</string>
     <string name="theme_delete_confirm">Tem certeza de que deseja excluir este tema personalizado?</string>
     <string name="theme_edit_desc">Editar</string>
-    <string name="theme_selected_desc">Selecionado</string>
     <string name="theme_trail_label">Rastro</string>
     <string name="theme_name_label">Nome do tema</string>
     <string name="theme_section_preview">Pré-visualização</string>
@@ -332,6 +331,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Entrada de cor hexadecimal</string>
     <string name="theme_quick_colors">Cores rápidas</string>
+    <string name="theme_color_name_red">Vermelho</string>
+    <string name="theme_color_name_green">Verde</string>
+    <string name="theme_color_name_blue">Azul</string>
+    <string name="theme_color_name_yellow">Amarelo</string>
+    <string name="theme_color_name_cyan">Ciano</string>
+    <string name="theme_color_name_magenta">Magenta</string>
     <string name="settings_search_hint">Buscar configurações…</string>
     <string name="settings_swipe_data_title">Dados de deslize</string>
     <string name="settings_search_words_hint">Buscar palavras…</string>
@@ -996,6 +1001,7 @@
     <string name="intent_editor_extra_value_label">Valor</string>
     <string name="intent_editor_add_extra_desc">Adicionar extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Este intent é longo demais para salvar (%1$d de no máximo %2$d caracteres). Encurte os dados ou os extras.</string>
     <string name="command_palette_title_select">Selecionar comando</string>
     <string name="command_palette_title_custom_text">Inserir texto personalizado</string>
     <string name="command_palette_select_desc">Selecionar</string>

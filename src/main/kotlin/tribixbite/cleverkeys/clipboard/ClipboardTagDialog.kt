@@ -55,6 +55,8 @@ object ClipboardTagPanel {
      * @param entry The entry being tagged
      * @param onTagsChanged Callback invoked after any tag change (triggers data reload)
      * @param onClose Callback to close the tag panel
+     * @param runtimeColors The active runtime theme's colours; null for an XML theme, whose
+     *   colours [context]'s `?attr` values carry
      * @return The EditText for key routing registration, or null if tab doesn't support tags
      */
     fun populate(
@@ -64,7 +66,8 @@ object ClipboardTagPanel {
         tab: ClipboardTab,
         entry: ClipboardEntry,
         onTagsChanged: () -> Unit,
-        onClose: () -> Unit
+        onClose: () -> Unit,
+        runtimeColors: ClipboardPaneThemePolicy.RuntimeColors? = null,
     ): EditText? {
         if (service == null) return null
         // Only pinned and todos tabs support tags
@@ -80,9 +83,12 @@ object ClipboardTagPanel {
         }
 
         // Resolve theme colors for consistent styling
-        val labelColor = resolveThemeColor(context, R.attr.colorLabel, Color.WHITE)
-        val subLabelColor = resolveThemeColor(context, R.attr.colorSubLabel, 0x99FFFFFF.toInt())
-        val keyBg = resolveThemeColor(context, R.attr.colorKey, 0xFF3A3A3A.toInt())
+        val (labelColor, subLabelColor, keyBg, dividerColor) = ClipboardPaneThemePolicy.tagPanelColors(
+            runtimeColors,
+            xmlLabel = resolveThemeColor(context, R.attr.colorLabel),
+            xmlSubLabel = resolveThemeColor(context, R.attr.colorSubLabel),
+            xmlKey = resolveThemeColor(context, R.attr.colorKey),
+        )
 
         // ── New tag input row ──
         val inputRow = LinearLayout(context).apply {
@@ -194,7 +200,7 @@ object ClipboardTagPanel {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
             ).apply { topMargin = dp(8); bottomMargin = dp(8) }
-            setBackgroundColor(0x33FFFFFF)
+            setBackgroundColor(dividerColor)
         }
         container.addView(divider1)
 
@@ -287,14 +293,10 @@ object ClipboardTagPanel {
         return newTagInput
     }
 
-    /** Resolve a theme attribute color, falling back to [fallback] if unavailable */
-    private fun resolveThemeColor(context: Context, attr: Int, fallback: Int): Int {
+    /** The colour [context]'s theme gives [attr], or null when it defines none. */
+    private fun resolveThemeColor(context: Context, attr: Int): Int? {
         val tv = TypedValue()
-        return if (context.theme.resolveAttribute(attr, tv, true)) {
-            tv.data
-        } else {
-            fallback
-        }
+        return if (context.theme.resolveAttribute(attr, tv, true)) tv.data else null
     }
 
     /** Persist tag changes to the correct table via service */

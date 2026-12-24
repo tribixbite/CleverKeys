@@ -12,9 +12,11 @@ data class KeyboardViewThemeStamp(
     /** The EFFECTIVE theme name (`Config.themeName`, after per-layout bindings). */
     val themeName: String,
     /**
-     * Runtime (`custom_` / `decorative_`) themes only: the colours ThemeProvider holds for
-     * [themeName] — `null` when that theme no longer exists (the view falls back). Always null
-     * for XML themes, whose colours come from the style [styleId] names.
+     * Runtime (`custom_` / `decorative_`) and Monet themes: the colours ThemeProvider holds for
+     * [themeName] — `null` when that theme no longer exists (the view falls back). Monet styles
+     * read the system palette, which a new wallpaper changes under the same style id and name
+     * (audit 2026-12-24 M-42). Always null for the other XML themes, whose colours come from the
+     * style [styleId] names.
      */
     val runtimeColors: KeyboardColorScheme?,
     /**
@@ -27,7 +29,8 @@ data class KeyboardViewThemeStamp(
     companion object {
         /**
          * Stamp the theme a view inflated now would use. [runtimeColors] is consulted only for
-         * runtime theme names (`ThemeProvider.getColorScheme`, an in-memory lookup).
+         * runtime theme names (`ThemeProvider.getColorScheme`, an in-memory lookup) and the Monet
+         * ones (there it reads the system palette's colour resources).
          */
         fun of(
             styleId: Int,
@@ -39,7 +42,7 @@ data class KeyboardViewThemeStamp(
             return KeyboardViewThemeStamp(
                 styleId = styleId,
                 themeName = themeName,
-                runtimeColors = if (runtime) runtimeColors(themeName) else null,
+                runtimeColors = if (runtime || themeName in MonetSeedScheme.THEME_NAMES) runtimeColors(themeName) else null,
                 runtimeAppearance = if (runtime) runtimeAppearance(themeName) else null,
             )
         }

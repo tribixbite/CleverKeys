@@ -264,4 +264,35 @@ class ClipboardPaneThemePolicyTest {
         /** A step the devices' readers called clear; 24-35 (r40) read as no change. */
         const val CLEAR_STEP_ON_SCREEN = 40
     }
+
+    // ------------------------------------------------------------- tagPanelColors
+
+    /**
+     * Audit 2026-12-24 M-40: the tag panel read only `?attr` colours, which under a runtime theme
+     * are the dark base style's: near-white text on a light theme's background.
+     */
+    @Test
+    fun theTagPanelUsesARuntimeThemesColoursOverTheBaseStyles() {
+        val light = RuntimeColors(
+            keyboardBackground = 0xFFFFFFFF.toInt(), key = 0xFFE0E0E0.toInt(), label = 0xFF111111.toInt(),
+            subLabel = 0xFF555555.toInt(), activated = 0xFF0066CC.toInt(),
+        )
+        val dark = Triple(0xFFFFFFFF.toInt(), 0xFFCCCCCC.toInt(), 0xFF333333.toInt())
+        val c = ClipboardPaneThemePolicy.tagPanelColors(light, dark.first, dark.second, dark.third)
+        assertThat(c.label).isEqualTo(light.label)
+        assertThat(c.subLabel).isEqualTo(light.subLabel)
+        assertThat(c.key).isEqualTo(light.key)
+        assertWithMessage("the divider is a faint line in the text's colour, visible on a light pane")
+            .that(c.divider).isEqualTo(0x33111111)
+    }
+
+    @Test
+    fun theTagPanelKeepsAnXmlThemesColoursAndTheFallbacks() {
+        val xml = ClipboardPaneThemePolicy.tagPanelColors(null, 0xFFFFFFFF.toInt(), 0xFFCCCCCC.toInt(), 0xFF333333.toInt())
+        assertThat(xml).isEqualTo(ClipboardPaneThemePolicy.TagPanelColors(
+            0xFFFFFFFF.toInt(), 0xFFCCCCCC.toInt(), 0xFF333333.toInt(), 0x33FFFFFF))
+        val none = ClipboardPaneThemePolicy.tagPanelColors(null, null, null, null)
+        assertThat(none).isEqualTo(ClipboardPaneThemePolicy.TagPanelColors(
+            0xFFFFFFFF.toInt(), 0x99FFFFFF.toInt(), 0xFF3A3A3A.toInt(), 0x33FFFFFF))
+    }
 }

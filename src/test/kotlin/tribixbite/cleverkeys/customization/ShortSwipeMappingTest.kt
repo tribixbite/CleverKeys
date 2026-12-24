@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys.customization
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import tribixbite.cleverkeys.EnglishResourceText
 
@@ -305,5 +307,41 @@ class ShortSwipeMappingTest {
         // The two literal apostrophes in the SDF pattern are escaped to backslash-apostrophe
         // for the KeyValueParser quoted-string grammar.
         assertThat(xml).contains("\\'\\'")
+    }
+
+    // =========================================================================
+    // Damaged stored entries (audit 2026-12-24 M-43)
+    // =========================================================================
+
+    @Test
+    fun toMappingListSkipsSingleCorruptOrNullFieldEntryAndKeepsValidOnes() {
+        val good = """{"displayText":"@","actionType":"TEXT","actionValue":"@"}"""
+        val bad = mapOf(
+            "label too long" to """{"displayText":"12345","actionType":"TEXT","actionValue":"x"}""",
+            "invalid pattern" to """{"displayText":"T","actionType":"TIMESTAMP","actionValue":"yyyy 'oops"}""",
+            "invalid template" to """{"displayText":"T","actionType":"TEMPLATE","actionValue":"{nope}{cursor}{cursor}"}""",
+            "no label" to """{"actionType":"TEXT","actionValue":"x"}""",
+            "no value" to """{"displayText":"x","actionType":"COMMAND"}""",
+            "no type" to """{"displayText":"x","actionValue":"x"}""",
+            "null entry" to "null",
+        )
+        for ((what, entry) in bad) {
+            val stored = com.google.gson.Gson().fromJson(
+                """{"version":2,"mappings":{"a":{"N":$entry,"NE":$good},"b":{"S":$good}}}""",
+                ShortSwipeCustomizations::class.java,
+            )
+            assertWithMessage(what).that(stored.toMappingList().map { it.toStorageKey() }).containsExactly("a:NE", "b:S")
+        }
+    }
+
+    /** Audit 2026-12-24 M-47: a cut JSON no longer parses, so the swipe would do nothing. */
+    @Test
+    fun intentFactoryRejectsOversizedJsonInsteadOfTruncatingToCorruptJson() {
+        val json = IntentDefinition(name = "x", action = "a.b", extras = mapOf("k" to "v".repeat(5000))).toJson()
+        assertThrows(IllegalArgumentException::class.java) {
+            ShortSwipeMapping.intent("a", SwipeDirection.N, "INT", json)
+        }
+        val fits = IntentDefinition(name = "x", action = "a.b", extras = mapOf("k" to "v".repeat(3000)))
+        assertThat(ShortSwipeMapping.intent("a", SwipeDirection.N, "INT", fits.toJson()).getIntentDefinition()).isEqualTo(fits)
     }
 }

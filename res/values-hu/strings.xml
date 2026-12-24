@@ -310,7 +310,6 @@
     <string name="theme_delete_title">Téma törlése</string>
     <string name="theme_delete_confirm">Biztosan törli ezt az egyéni témát?</string>
     <string name="theme_edit_desc">Szerkesztés</string>
-    <string name="theme_selected_desc">Kiválasztva</string>
     <string name="theme_trail_label">Nyomvonal</string>
     <string name="theme_name_label">Téma neve</string>
     <string name="theme_section_preview">Előnézet</string>
@@ -330,6 +329,12 @@
     <string name="theme_color_hex">Hexa</string>
     <string name="theme_color_hex_desc">Hexadecimális színbevitel</string>
     <string name="theme_quick_colors">Gyors színek</string>
+    <string name="theme_color_name_red">Piros</string>
+    <string name="theme_color_name_green">Zöld</string>
+    <string name="theme_color_name_blue">Kék</string>
+    <string name="theme_color_name_yellow">Sárga</string>
+    <string name="theme_color_name_cyan">Cián</string>
+    <string name="theme_color_name_magenta">Bíbor</string>
 
     <!-- Beállítások / Settings -->
     <string name="settings_search_hint">Beállítások keresése…</string>
@@ -1000,6 +1005,7 @@
     <string name="intent_editor_extra_value_label">Érték</string>
     <string name="intent_editor_add_extra_desc">Extra hozzáadása</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Ez az intent túl hosszú a mentéshez (%1$d karakter, legfeljebb %2$d lehet). Rövidítsd le az adatot vagy az extrákat.</string>
     <string name="command_palette_title_select">Parancs kiválasztása</string>
     <string name="command_palette_title_custom_text">Egyéni szöveg megadása</string>
     <string name="command_palette_select_desc">Kiválasztás</string>

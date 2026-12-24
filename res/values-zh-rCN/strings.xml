@@ -307,7 +307,6 @@
     <string name="theme_delete_title">删除主题</string>
     <string name="theme_delete_confirm">确定要删除此自定义主题吗？</string>
     <string name="theme_edit_desc">编辑</string>
-    <string name="theme_selected_desc">已选择</string>
     <string name="theme_trail_label">轨迹</string>
     <string name="theme_name_label">主题名称</string>
     <string name="theme_section_preview">预览</string>
@@ -327,6 +326,12 @@
     <string name="theme_color_hex">十六进制</string>
     <string name="theme_color_hex_desc">十六进制颜色输入</string>
     <string name="theme_quick_colors">快速颜色</string>
+    <string name="theme_color_name_red">红色</string>
+    <string name="theme_color_name_green">绿色</string>
+    <string name="theme_color_name_blue">蓝色</string>
+    <string name="theme_color_name_yellow">黄色</string>
+    <string name="theme_color_name_cyan">青色</string>
+    <string name="theme_color_name_magenta">洋红色</string>
     <string name="settings_search_hint">搜索设置…</string>
     <string name="settings_swipe_data_title">滑动数据</string>
     <string name="settings_search_words_hint">搜索单词…</string>
@@ -1001,6 +1006,7 @@
     <string name="intent_editor_details_header">Intent 详情</string>
     <string name="intent_editor_extra_key_label">键</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">此 Intent 过长，无法保存（%1$d 个字符，最多 %2$d 个）。请缩短数据或 Extras。</string>
     <string name="intent_editor_extra_value_label">值</string>
     <string name="intent_editor_extras_header">Extras（键值字符串）</string>
     <string name="intent_editor_mime_label">MIME 类型（可选）</string>

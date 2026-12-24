@@ -28,6 +28,8 @@ Examples:
 
 */
 object KeyValueParser {
+    // Not set in init(): the `:kind attr:'…'` syntax reaches parseQuotedPayload without it.
+    private val QUOTED_PAYLOAD_PAT: Pattern = Pattern.compile("'((?:[^'\\\\]+|\\\\.)*)'")
     private lateinit var KEYDEF_TOKEN: Pattern
     private lateinit var QUOTED_PAT: Pattern
     private lateinit var WORD_PAT: Pattern
@@ -141,8 +143,7 @@ object KeyValueParser {
 
     /** Prefixed actions include their opening quote; ordinary string parsing already consumed it. */
     private fun parseQuotedPayload(m: Matcher): String {
-        val quoted = Pattern.compile("'((?:[^'\\\\]+|\\\\.)*)'")
-        if (!match(m, quoted)) parseError("Expected quoted action payload", m)
+        if (!match(m, QUOTED_PAYLOAD_PAT)) parseError("Expected quoted action payload", m)
         return unescapePayload(m.group(1))
     }
 

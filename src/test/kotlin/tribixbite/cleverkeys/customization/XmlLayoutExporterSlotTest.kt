@@ -44,7 +44,7 @@ class XmlLayoutExporterSlotTest {
             xml, listOf(ShortSwipeMapping("q", SwipeDirection.NW, "c", ActionType.COMMAND, "copy"))
         ).xml
         val parsed = KeyboardData.load_string_exn(out)
-        assertThat(parsed.rows[0].keys[0].keys[SwipeDirection.NW.subLabelIndex]).isEqualTo(KeyValue.getKeyByName("copy"))
+        assertThat(parsed.rows[0].keys[0].keys[SwipeDirection.NW.subLabelIndex]).isEqualTo(KeyValue.getKeyByName("copy").withSymbol("c"))
     }
 
     @Test

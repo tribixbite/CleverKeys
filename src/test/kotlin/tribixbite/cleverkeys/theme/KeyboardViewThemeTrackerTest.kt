@@ -198,13 +198,13 @@ class KeyboardViewThemeTrackerTest {
 
     @Test
     fun aSystemLightDarkFlipOfAnXmlThemeIsAStyleIdChange() {
-        val ime = Ime(DARK_STYLE, "monet")
+        val ime = Ime(DARK_STYLE, "")
         ime.startInputView()
         ime.finishInputView()
         ime.inflations = 0
 
         // onConfigurationChanged → refresh → the style id flips → onThemeChanged
-        ime.configThemeChanged(LIGHT_STYLE, "monet")
+        ime.configThemeChanged(LIGHT_STYLE, "")
         ime.startInputView()
         assertWithMessage("re-inflated once, by onThemeChanged").that(ime.inflations).isEqualTo(1)
 
@@ -215,6 +215,36 @@ class KeyboardViewThemeTrackerTest {
         assertWithMessage("a style-id change alone makes the view stale").that(ime.inflations).isEqualTo(2)
         assertWithMessage("XML themes take their colours from styles: no runtime-scheme lookup")
             .that(ime.schemeLookups).isEmpty()
+    }
+
+    /**
+     * Audit 2026-12-24 M-42: a new wallpaper changes the system palette the Monet themes draw,
+     * but neither the style id nor the theme name, so the hidden keyboard kept its old colours.
+     */
+    @Test
+    fun monetWallpaperChangeRebuildsViewEvenWhenStyleIdAndNameStaySame() {
+        for (name in MonetSeedScheme.THEME_NAMES) {
+            val ime = hiddenKeyboard(name)
+            ime.startInputView()
+            assertWithMessage("$name, same wallpaper: kept").that(ime.inflations).isEqualTo(0)
+            ime.finishInputView()
+            ime.store[name] = scheme(Color.Red)
+            ime.startInputView()
+            assertWithMessage("$name, new wallpaper: rebuilt once").that(ime.inflations).isEqualTo(1)
+            ime.finishInputView()
+            ime.startInputView()
+            assertWithMessage("$name: and only once").that(ime.inflations).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun nonMonetXmlThemeStillSkipsRuntimeSchemeLookup() {
+        for (name in listOf("", "dark", "rosepine", "cobalt")) {
+            val ime = Ime(DARK_STYLE, name)
+            ime.startInputView()
+            ime.themeBroadcast()
+            assertWithMessage("'$name'").that(ime.schemeLookups).isEmpty()
+        }
     }
 
     @Test

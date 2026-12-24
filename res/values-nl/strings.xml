@@ -311,7 +311,6 @@
     <string name="theme_delete_title">Thema verwijderen</string>
     <string name="theme_delete_confirm">Weet je zeker dat je dit aangepaste thema wilt verwijderen?</string>
     <string name="theme_edit_desc">Bewerken</string>
-    <string name="theme_selected_desc">Geselecteerd</string>
     <string name="theme_trail_label">Spoor</string>
     <string name="theme_name_label">Themanaam</string>
     <string name="theme_section_preview">Voorbeeld</string>
@@ -331,6 +330,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Hexadecimale kleurinvoer</string>
     <string name="theme_quick_colors">Snelkleuren</string>
+    <string name="theme_color_name_red">Rood</string>
+    <string name="theme_color_name_green">Groen</string>
+    <string name="theme_color_name_blue">Blauw</string>
+    <string name="theme_color_name_yellow">Geel</string>
+    <string name="theme_color_name_cyan">Cyaan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
     <string name="settings_search_hint">Instellingen zoeken…</string>
     <string name="settings_swipe_data_title">Veeggegevens</string>
     <string name="settings_search_words_hint">Woorden zoeken…</string>
@@ -994,6 +999,7 @@
     <string name="intent_editor_extra_value_label">Waarde</string>
     <string name="intent_editor_add_extra_desc">Extra toevoegen</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Deze intent is te lang om op te slaan (%1$d van maximaal %2$d tekens). Maak de data of de extra\'s korter.</string>
     <string name="command_palette_title_select">Opdracht selecteren</string>
     <string name="command_palette_title_custom_text">Aangepaste tekst invoeren</string>
     <string name="command_palette_select_desc">Selecteren</string>

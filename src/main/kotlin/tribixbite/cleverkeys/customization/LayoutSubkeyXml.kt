@@ -1,5 +1,7 @@
 package tribixbite.cleverkeys.customization
 
+import tribixbite.cleverkeys.LayoutXmlRoot
+
 /**
  * Edits one subkey of one key in a layout's XML text, addressed by position: the [keyIndex]-th
  * `<key>` of the [rowIndex]-th `<row>` of the root `<keyboard>` — the same order
@@ -64,8 +66,39 @@ object LayoutSubkeyXml {
 
     /** The decoded value of attribute [name] in start-tag [tag] text, or null. */
     private fun attributeValue(tag: String, name: String): String? {
-        val m = Regex("""\s${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)')""").find(tag) ?: return null
-        return unescape(m.groups[1]?.value ?: m.groups[2]?.value ?: "")
+        val attribute = attributes(tag).firstOrNull { it.name == name } ?: return null
+        return unescape(attribute.value)
+    }
+
+    /** One attribute of a tag's text: [range] with the whitespace before it, [value] still escaped. */
+    private class Attribute(val name: String, val value: String, val range: IntRange)
+
+    /**
+     * The attributes of start-tag [tag] text in order. Read one after the other, so text inside
+     * one's value (`c="x ne='1'"`) is never taken for another.
+     */
+    private fun attributes(tag: String): List<Attribute> {
+        val out = ArrayList<Attribute>()
+        fun pastSpace(from: Int): Int {
+            var i = from
+            while (i < tag.length && tag[i].isWhitespace()) i++
+            return i
+        }
+        var start = 1 + tagName(tag, 1).length
+        while (true) {
+            val nameStart = pastSpace(start)
+            var nameEnd = nameStart
+            while (nameEnd < tag.length && !tag[nameEnd].isWhitespace() && tag[nameEnd] !in "=/>") nameEnd++
+            val equals = pastSpace(nameEnd)
+            if (nameEnd == nameStart || tag.getOrNull(equals) != '=') return out // the end, or not well-formed
+            val open = pastSpace(equals + 1)
+            val quote = tag.getOrNull(open)
+            if (quote != '"' && quote != '\'') return out
+            val close = tag.indexOf(quote, open + 1)
+            if (close < 0) return out
+            out += Attribute(tag.substring(nameStart, nameEnd), tag.substring(open + 1, close), start..close)
+            start = close + 1
+        }
     }
 
     /** Decode the five predefined entities and numeric character references of an attribute. */
@@ -108,11 +141,9 @@ object LayoutSubkeyXml {
         while (true) {
             i = xml.indexOf('<', i)
             if (i < 0) break
+            val next = requireNotNull(LayoutXmlRoot.skipNonElement(xml, i)) { "Unterminated markup at $i" }
             when {
-                xml.startsWith("<!--", i) -> i = skipPast(xml, i, "-->")
-                xml.startsWith("<![CDATA[", i) -> i = skipPast(xml, i, "]]>")
-                xml.startsWith("<?", i) -> i = skipPast(xml, i, "?>")
-                xml.startsWith("<!", i) -> i = skipPast(xml, i, ">")
+                next > i -> i = next
                 xml.startsWith("</", i) -> {
                     i = tagEnd(xml, i)
                     if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
@@ -135,29 +166,9 @@ object LayoutSubkeyXml {
         return Structure(root, rows)
     }
 
-    private fun skipPast(xml: String, from: Int, terminator: String): Int {
-        val j = xml.indexOf(terminator, from)
-        require(j >= 0) { "Unterminated markup at $from" }
-        return j + terminator.length
-    }
-
     /** Index just past the `>` closing the tag that starts at [from] (quotes respected). */
-    private fun tagEnd(xml: String, from: Int): Int {
-        var quote: Char? = null
-        var i = from + 1
-        while (i < xml.length) {
-            val c = xml[i]
-            if (quote != null) {
-                if (c == quote) quote = null
-            } else if (c == '"' || c == '\'') {
-                quote = c
-            } else if (c == '>') {
-                return i + 1
-            }
-            i++
-        }
-        throw IllegalArgumentException("Unterminated tag at $from")
-    }
+    private fun tagEnd(xml: String, from: Int): Int =
+        requireNotNull(LayoutXmlRoot.tagEnd(xml, from + 1)) { "Unterminated tag at $from" }
 
     private fun tagName(xml: String, from: Int): String {
         var i = from
@@ -167,7 +178,7 @@ object LayoutSubkeyXml {
 
     /** [tag] text without attribute [name] (and the whitespace before it). */
     private fun withoutAttribute(tag: String, name: String): String =
-        Regex("""\s+${Regex.escape(name)}\s*=\s*("[^"]*"|'[^']*')""").replace(tag, "")
+        attributes(tag).filter { it.name == name }.asReversed().fold(tag) { text, it -> text.removeRange(it.range) }
 
     /** [tag] text with ` name="value"` added before its closing `>` or `/>`. */
     private fun withAttribute(tag: String, name: String, value: String): String {

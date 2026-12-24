@@ -317,7 +317,6 @@
     <string name="theme_delete_title">Dzēst tēmu</string>
     <string name="theme_delete_confirm">Vai tiešām dzēst šo pielāgoto tēmu?</string>
     <string name="theme_edit_desc">Rediģēt</string>
-    <string name="theme_selected_desc">Atlasīta</string>
     <string name="theme_trail_label">Pēda</string>
     <string name="theme_name_label">Tēmas nosaukums</string>
     <string name="theme_section_preview">Priekšskatījums</string>
@@ -337,6 +336,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Krāsas ievade HEX formātā</string>
     <string name="theme_quick_colors">Ātrās krāsas</string>
+    <string name="theme_color_name_red">Sarkana</string>
+    <string name="theme_color_name_green">Zaļa</string>
+    <string name="theme_color_name_blue">Zila</string>
+    <string name="theme_color_name_yellow">Dzeltena</string>
+    <string name="theme_color_name_cyan">Ciāna</string>
+    <string name="theme_color_name_magenta">Fuksīna</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Meklēt iestatījumus…</string>
@@ -1007,6 +1012,7 @@
     <string name="intent_editor_extra_value_label">Vērtība</string>
     <string name="intent_editor_add_extra_desc">Pievienot papildu datus</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Šis nolūks (intent) ir pārāk garš, lai to saglabātu (%1$d rakstzīmes, ne vairāk kā %2$d). Saīsiniet datus vai papildu datus.</string>
     <string name="command_palette_title_select">Atlasīt komandu</string>
     <string name="command_palette_title_custom_text">Ievadīt pielāgotu tekstu</string>
     <string name="command_palette_select_desc">Atlasīt</string>

@@ -8,7 +8,7 @@ subkey popover found in mainstream keyboards".
 1. **Open.** Holding a character key past `longpress_timeout` without moving (the same 15 px
    stillness rule that separates a hold from a swipe) opens a popover. It is a 3×3 grid centred
    on the finger (clamped inside the keyboard, see Architecture): the 8 subkey slots around a
-   neutral centre that shows the held key. Each cell is one key wide and one row tall, so the
+   neutral centre that shows the held key. Each cell is one key wide (at most a third of the view, for a space bar) and one row tall, so the
    finger reaches a slot by moving about one key.
 2. **Slots.** Each slot shows what a short swipe in that direction would do:
    - the user's custom mapping if there is one;

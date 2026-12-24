@@ -313,7 +313,6 @@
     <string name="theme_delete_title">Temayı Sil</string>
     <string name="theme_delete_confirm">Bu özel temayı silmek istediğinizden emin misiniz?</string>
     <string name="theme_edit_desc">Düzenle</string>
-    <string name="theme_selected_desc">Seçili</string>
     <string name="theme_trail_label">İz</string>
     <string name="theme_name_label">Tema Adı</string>
     <string name="theme_section_preview">Önizleme</string>
@@ -333,6 +332,12 @@
     <string name="theme_color_hex">Onaltılık</string>
     <string name="theme_color_hex_desc">Onaltılık renk girişi</string>
     <string name="theme_quick_colors">Hızlı Renkler</string>
+    <string name="theme_color_name_red">Kırmızı</string>
+    <string name="theme_color_name_green">Yeşil</string>
+    <string name="theme_color_name_blue">Mavi</string>
+    <string name="theme_color_name_yellow">Sarı</string>
+    <string name="theme_color_name_cyan">Camgöbeği</string>
+    <string name="theme_color_name_magenta">Macenta</string>
 
     <!-- Ayarlar / Settings -->
     <string name="settings_search_hint">Ayarlarda ara…</string>
@@ -1002,6 +1007,7 @@
     <string name="intent_editor_extra_value_label">Değer</string>
     <string name="intent_editor_add_extra_desc">Extra Ekle</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Bu Intent kaydedilemeyecek kadar uzun (%1$d karakter, en fazla %2$d). Veriyi veya extra\'ları kısaltın.</string>
     <string name="command_palette_title_select">Komut Seç</string>
     <string name="command_palette_title_custom_text">Özel Metin Girin</string>
     <string name="command_palette_select_desc">Seç</string>

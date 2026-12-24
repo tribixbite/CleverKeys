@@ -57,6 +57,24 @@ fun IntentEditorDialog(
 
     val scrollState = rememberScrollState()
 
+    // Trimmed on save: a pasted "com.example.app " reaches Intent / ComponentName / Uri.parse
+    // unchanged in CustomShortSwipeExecutor and resolves nothing. Extra values keep their spaces
+    // (they are payload); their keys are trimmed when added below.
+    fun String.orNull(): String? = trim().ifEmpty { null }
+    val draft = IntentDefinition(
+        name = name.trim(),
+        targetType = targetType,
+        action = action.orNull(),
+        data = data.orNull(),
+        type = type.orNull(),
+        packageName = packageName.orNull(),
+        className = className.orNull(),
+        extras = if (extrasList.isNotEmpty()) extrasList.toMap() else null
+    )
+    // The stored form's length when it is over the limit (audit 2026-12-24 M-47: it was cut to
+    // fit, and an intent cut short cannot be read back).
+    val tooLong = remember(draft) { if (draft.serializedJsonOrNull() == null) draft.toJson().length else null }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -87,30 +105,24 @@ fun IntentEditorDialog(
                     },
                     actions = {
                         TextButton(
-                            onClick = {
-                                // Trimmed on save: a pasted "com.example.app " reaches Intent /
-                                // ComponentName / Uri.parse unchanged in CustomShortSwipeExecutor
-                                // and resolves nothing. Extra values keep their spaces (they are
-                                // payload); their keys are trimmed when added below.
-                                fun String.orNull(): String? = trim().ifEmpty { null }
-                                val intentDef = IntentDefinition(
-                                    name = name.trim(),
-                                    targetType = targetType,
-                                    action = action.orNull(),
-                                    data = data.orNull(),
-                                    type = type.orNull(),
-                                    packageName = packageName.orNull(),
-                                    className = className.orNull(),
-                                    extras = if (extrasList.isNotEmpty()) extrasList.toMap() else null
-                                )
-                                onConfirm(intentDef)
-                            },
-                            enabled = name.isNotBlank() && (action.isNotBlank() || packageName.isNotBlank())
+                            onClick = { onConfirm(draft) },
+                            enabled = name.isNotBlank() && (action.isNotBlank() || packageName.isNotBlank()) &&
+                                tooLong == null
                         ) {
                             Text(stringResource(R.string.common_save))
                         }
                     }
                 )
+
+                // Above the scrolling fields, so the reason Save is off is always in view.
+                tooLong?.let { length ->
+                    Text(
+                        stringResource(R.string.intent_editor_too_long, length, ShortSwipeMapping.MAX_ACTION_LENGTH),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
 
                 Column(
                     modifier = Modifier

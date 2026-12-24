@@ -930,7 +930,9 @@ class ClipboardManager(
                 // Refresh the entry list in background so it's current when panel closes
                 clipboardHistoryView?.reloadInBackground()
             },
-            onClose = { hideTagPanel() }
+            onClose = { hideTagPanel() },
+            // The colours the open pane was painted in; null for an XML theme.
+            runtimeColors = appliedThemeSignature?.runtimeColors,
         )
 
         if (editText == null) {

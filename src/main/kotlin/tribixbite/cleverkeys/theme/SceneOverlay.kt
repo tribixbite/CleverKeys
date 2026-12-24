@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.hardware.DataSpace
 import android.hardware.HardwareBuffer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -403,6 +404,7 @@ internal class SceneOverlay private constructor(
         val t = SurfaceControl.Transaction()
         write(t, frame)
         if (!root.applyTransactionOnDraw(t)) t.apply()
+        closeQueued(t)
         host.invalidate()
     }
 
@@ -446,6 +448,7 @@ internal class SceneOverlay private constructor(
             root.applyTransactionOnDraw(t)
         }.getOrDefault(false)
         if (queued) {
+            closeQueued(t)
             pending.queued()
             host.invalidate()
         } else {
@@ -579,6 +582,7 @@ internal class SceneOverlay private constructor(
                 val origin = built.hostOrigin()
                 built.write(t, initial(origin[0], origin[1]))
                 if (!root.applyTransactionOnDraw(t)) t.apply()
+                closeQueued(t)
                 host.invalidate()
                 // The newest overlay on an anchor owns it: a predecessor whose release is still
                 // queued (rebuilt in one pass: size, painting or tuning change) must not remove it
@@ -596,6 +600,15 @@ internal class SceneOverlay private constructor(
                 for (part in parts) runCatching { part.free() }
                 throw e
             }
+        }
+
+        /**
+         * Frees [t]'s native half once `applyTransactionOnDraw` has taken it. Android 14 and later
+         * merge it into the window's own transaction before returning. Android 13 keeps [t] and
+         * merges it when the frame is drawn, so there it is left to the garbage collector.
+         */
+        private fun closeQueued(t: SurfaceControl.Transaction) {
+            if (Build.VERSION.SDK_INT >= 34) t.close()
         }
 
         /** One built layer: its hardware bitmap, that bitmap's buffer and its SurfaceControl. */

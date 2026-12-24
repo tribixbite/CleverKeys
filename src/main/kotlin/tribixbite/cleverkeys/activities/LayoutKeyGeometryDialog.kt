@@ -15,8 +15,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -69,7 +73,21 @@ object LayoutKeyGeometryEditor {
     /** Chip state: true when any field differs from the global setting for this layout. */
     fun hasOverrides(entry: Map<KeyGeometryField, LayoutKeyGeometry.Choice>?, declared: Map<KeyGeometryField, Float>): Boolean =
         LayoutKeyGeometry.effective(entry, declared).isNotEmpty()
+
+    /** [choices] for the saved screen state: field name, then its value ("" = use the global setting). */
+    fun encodeChoices(choices: Map<KeyGeometryField, Float?>): List<String> =
+        choices.flatMap { (field, value) -> listOf(field.name, value?.toString().orEmpty()) }
+
+    /** The choices [encodeChoices] wrote. */
+    fun decodeChoices(saved: List<String>): Map<KeyGeometryField, Float?> =
+        saved.chunked(2).associate { (field, value) -> KeyGeometryField.valueOf(field) to value.toFloatOrNull() }
 }
+
+/** The editor's unsaved choices, kept over a rotation (audit 2026-12-24 M-48). */
+private val KeyGeometryChoicesSaver = listSaver<Map<KeyGeometryField, Float?>, String>(
+    save = { LayoutKeyGeometryEditor.encodeChoices(it) },
+    restore = { LayoutKeyGeometryEditor.decodeChoices(it) },
+)
 
 /**
  * Each field's GLOBAL value in the preference's own unit, read as Settings → Appearance and
@@ -109,10 +127,8 @@ internal fun LayoutKeyGeometryDialog(
     onSave: (Map<KeyGeometryField, Float?>) -> Unit,
 ) {
     val declared = remember(layout) { declaredKeyGeometryOf(layout) }
-    val choices = remember(layout) {
-        mutableStateMapOf<KeyGeometryField, Float?>().apply {
-            putAll(LayoutKeyGeometryEditor.initialChoices(layout.keyGeometry, declared))
-        }
+    var choices by rememberSaveable(layout, stateSaver = KeyGeometryChoicesSaver) {
+        mutableStateOf(LayoutKeyGeometryEditor.initialChoices(layout.keyGeometry, declared))
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -146,7 +162,7 @@ internal fun LayoutKeyGeometryDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = inheriting,
-                            onCheckedChange = { follow -> choices[field] = if (follow) null else shown },
+                            onCheckedChange = { follow -> choices = choices + (field to if (follow) null else shown) },
                         )
                         Text(
                             text = stringResource(R.string.layout_key_geometry_use_global),
@@ -157,12 +173,12 @@ internal fun LayoutKeyGeometryDialog(
                         Switch(
                             checked = shown == 1f,
                             enabled = !inheriting,
-                            onCheckedChange = { on -> choices[field] = if (on) 1f else 0f },
+                            onCheckedChange = { on -> choices = choices + (field to if (on) 1f else 0f) },
                         )
                     } else {
                         Slider(
                             value = shown,
-                            onValueChange = { choices[field] = LayoutKeyGeometryEditor.snap(field, it) },
+                            onValueChange = { choices = choices + (field to LayoutKeyGeometryEditor.snap(field, it)) },
                             valueRange = field.sliderRange,
                             // CLAUDE.md "Compose slider steps": stops BETWEEN the ends.
                             steps = sliderSteps(field.sliderRange, field.increment),
@@ -173,7 +189,7 @@ internal fun LayoutKeyGeometryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(choices.toMap()) }) { Text(stringResource(R.string.common_save)) }
+            TextButton(onClick = { onSave(choices) }) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }

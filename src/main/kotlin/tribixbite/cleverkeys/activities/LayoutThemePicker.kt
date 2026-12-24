@@ -166,12 +166,30 @@ internal fun embeddedThemeOf(layout: LayoutsPreference.Layout): tribixbite.cleve
     (layout as? LayoutsPreference.CustomLayout)?.parsed?.embedded_theme
 
 /**
- * Whether the keyboard draws the layout's own `<theme>` for this entry: it has one, nothing binds
- * the layout (user choice or XML `theme=` id), and the entry does not follow the global theme.
+ * Whether the keyboard draws the layout's own `<theme>` for this entry: it has one, the entry does
+ * not follow the global theme, and no theme on this device is bound to the layout (user choice or
+ * XML `theme=` id). A bound theme that is missing falls through to the layout's own, as
+ * `LayoutThemeBinding.resolve` does; an exported custom theme carries both (audit 2026-12-24 M-41).
  */
-internal fun usesEmbeddedTheme(layout: LayoutsPreference.Layout): Boolean =
-    embeddedThemeOf(layout) != null && layoutThemeBindingOf(layout) == null &&
-        LayoutThemeBinding.normalizeEntry(layout.theme) != LayoutThemeBinding.UNBOUND
+internal fun usesEmbeddedTheme(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): Boolean =
+    embeddedThemeOf(layout) != null &&
+        LayoutThemeBinding.normalizeEntry(layout.theme) != LayoutThemeBinding.UNBOUND &&
+        layoutThemeBindingOf(layout).let { it == null || !isAvailable(it) }
+
+/**
+ * The bound theme that is not on this device, for the row's warning; null when there is none, or
+ * when the layout's own `<theme>` is drawn in its place.
+ */
+internal fun missingThemeOf(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): String? =
+    layoutThemeBindingOf(layout)?.takeIf { !isAvailable(it) && !usesEmbeddedTheme(layout, isAvailable) }
+
+/**
+ * Whether the picker offers "Layout's own theme": the layout has one, and an entry without a
+ * choice of its own would draw it (the XML names no theme that is on this device).
+ */
+internal fun offersOwnTheme(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): Boolean =
+    embeddedThemeOf(layout) != null &&
+        LayoutThemeBinding.normalizeId(declaredThemeOf(layout)).let { it == null || !isAvailable(it) }
 
 /** The effective theme binding of a layout entry, or null when it follows the global theme. */
 internal fun layoutThemeBindingOf(layout: LayoutsPreference.Layout): String? =
@@ -193,17 +211,18 @@ internal fun LayoutThemeDialog(
     isAvailable: (String) -> Boolean,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
-    /** "Layout's own theme" (its XML `<theme>`); offered only when the layout has one and no XML id. */
+    /** "Layout's own theme" (its XML `<theme>`); offered as [offersOwnTheme] says. */
     onSelectOwn: () -> Unit = {},
 ) {
     val declared = LayoutThemeBinding.normalizeId(declaredThemeOf(layout))
     val current = layoutThemeBindingOf(layout)
-    val offersOwn = embeddedThemeOf(layout) != null && declared == null
-    val ownSelected = usesEmbeddedTheme(layout)
+    val offersOwn = offersOwnTheme(layout, isAvailable)
+    val ownSelected = offersOwn && usesEmbeddedTheme(layout, isAvailable)
     var query by rememberSaveable { mutableStateOf("") }
     // A bound or declared theme missing from this device is still offered (it is the state the
-    // user needs to see and leave), labelled by its raw id.
-    val missing = listOfNotNull(current, declared).distinct()
+    // user needs to see and leave), labelled by its raw id. Not beside "Layout's own theme",
+    // which is what such a binding draws.
+    val missing = (if (offersOwn) emptyList() else listOfNotNull(current, declared)).distinct()
         .filter { id -> !isAvailable(id) && choices.none { it.id == id } }
     val filtered = remember(query, choices) {
         val q = query.trim()

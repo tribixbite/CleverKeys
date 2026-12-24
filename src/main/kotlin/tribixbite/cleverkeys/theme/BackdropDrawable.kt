@@ -247,6 +247,7 @@ class BackdropDrawable(
         releaseOverlay()
     }
 
+    /** Drops the particle groups and frees their display lists at once, not when they are collected. */
     private fun releaseParticleNodes() {
         val nodes = particleNodes ?: return
         particleNodes = null
@@ -385,7 +386,7 @@ class BackdropDrawable(
         // A rain field has no placed particles: its splashes come from RainSplashes each frame.
         stars = backdrop.stars?.takeIf { it.shape != ParticleShape.RAIN }
             ?.let { LookStars.place(it, bounds.width(), bounds.height(), density) }.orEmpty()
-        particleNodes = null
+        releaseParticleNodes()
     }
 
     /**
@@ -973,7 +974,7 @@ class BackdropDrawable(
         // The system frees the display lists of drawn nodes when the keyboard's window hides
         // (switching apps): a kept node then draws nothing, and the particles vanished after
         // the first app switch while the frames kept coming. Record again when that happened.
-        if (particleNodes?.any { !(it as RenderNode).hasDisplayList() } == true) particleNodes = null
+        if (particleNodes?.any { !(it as RenderNode).hasDisplayList() } == true) releaseParticleNodes()
         val nodes = particleNodes ?: Array<Any>(AuroraMotion.STAR_GROUPS) { g ->
             RenderNode("BackdropParticles$g").apply {
                 setPosition(b)
@@ -1052,7 +1053,7 @@ class BackdropDrawable(
         glowPaints.forEach { it.colorFilter = colorFilter }
         starPaint.colorFilter = colorFilter
         glintPaint.colorFilter = colorFilter
-        particleNodes = null
+        releaseParticleNodes()
         hasColorFilter = colorFilter != null
         syncOverlay()
         invalidateSelf()

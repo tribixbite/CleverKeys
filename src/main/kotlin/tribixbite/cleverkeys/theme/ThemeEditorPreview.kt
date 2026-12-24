@@ -57,6 +57,14 @@ object ThemeEditorPreview {
     fun trailColorFor(scheme: KeyboardColorScheme): Int = scheme.swipeTrail.toArgb()
 
     /**
+     * The trail colour the keyboard draws with [theme] applied, built from [scheme]: the theme's
+     * own (a version-2 theme's light / dark variant or dynamic colour), else the scheme's, as
+     * `Keyboard2View.initSwipeTrailPaint` chooses.
+     */
+    fun trailColorFor(theme: Theme, scheme: KeyboardColorScheme): Int =
+        theme.swipeTrailColor.takeIf { it != 0 } ?: trailColorFor(scheme)
+
+    /**
      * The layout the preview draws, from the user's enabled layouts ([Config.layouts], null =
      * the System layout) and [neutral] (the built-in QWERTY): the user's FIRST layout when it is a
      * plain one, so the preview keeps their script and arrangement; the neutral layout when that
@@ -139,7 +147,7 @@ class ThemeKeyboardPreviewView(context: Context) : ViewGroup(context) {
 
         val theme = ThemeEditorPreview.themeFor(context, colors, extension)
         currentTheme = theme
-        keyboardView.applyPreviewTheme(theme, ThemeEditorPreview.trailColorFor(colors))
+        keyboardView.applyPreviewTheme(theme, ThemeEditorPreview.trailColorFor(theme, colors))
 
         // SuggestionBar takes its theme at construction (as in the IME), so a colour edit
         // swaps in a fresh bar; it is a handful of TextViews.

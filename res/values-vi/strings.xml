@@ -337,7 +337,6 @@
     <string name="theme_delete_title">Xóa chủ đề</string>
     <string name="theme_delete_confirm">Bạn có chắc chắn muốn xóa chủ đề tùy chỉnh này không?</string>
     <string name="theme_edit_desc">Chỉnh sửa</string>
-    <string name="theme_selected_desc">Đã chọn</string>
     <string name="theme_trail_label">Vệt</string>
     <string name="theme_name_label">Tên chủ đề</string>
     <string name="theme_section_preview">Xem trước</string>
@@ -357,6 +356,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Nhập màu hex</string>
     <string name="theme_quick_colors">Màu nhanh</string>
+    <string name="theme_color_name_red">Đỏ</string>
+    <string name="theme_color_name_green">Xanh lá</string>
+    <string name="theme_color_name_blue">Xanh dương</string>
+    <string name="theme_color_name_yellow">Vàng</string>
+    <string name="theme_color_name_cyan">Xanh lơ</string>
+    <string name="theme_color_name_magenta">Đỏ tươi</string>
     <string name="settings_search_hint">Tìm kiếm cài đặt…</string>
     <string name="settings_swipe_data_title">Dữ liệu vuốt</string>
     <string name="settings_search_words_hint">Tìm kiếm từ…</string>
@@ -1031,6 +1036,7 @@
     <string name="intent_editor_details_header">Chi tiết intent</string>
     <string name="intent_editor_extra_key_label">Khóa</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Intent này quá dài để lưu (%1$d trên tối đa %2$d ký tự). Hãy rút gọn dữ liệu hoặc extras.</string>
     <string name="intent_editor_extra_value_label">Giá trị</string>
     <string name="intent_editor_extras_header">Extras (cặp khóa-giá trị dạng chuỗi)</string>
     <string name="intent_editor_mime_label">Kiểu MIME (tùy chọn)</string>

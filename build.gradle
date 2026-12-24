@@ -853,6 +853,7 @@ tasks.register('runPureTests', JavaExec) {
     // state kept across rotation, rows addressed by id, scroll_to on a singleTop relaunch, the
     // share import once per launch, prefs followed while paused, guarded browser launches.
     'tribixbite.cleverkeys.RotationSaveableStateDriftTest',
+    'tribixbite.cleverkeys.CalibrationColorsDriftTest',
     'tribixbite.cleverkeys.SettingsIntentHandlingDriftTest',
     'tribixbite.cleverkeys.SettingsPrefListenerLifecycleDriftTest',
     // 2026-11-26: a retired keyboard service stops listening to preference writes.

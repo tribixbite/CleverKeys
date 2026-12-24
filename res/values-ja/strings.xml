@@ -308,7 +308,6 @@
     <string name="theme_delete_title">テーマを削除</string>
     <string name="theme_delete_confirm">このカスタムテーマを削除してもよろしいですか？</string>
     <string name="theme_edit_desc">編集</string>
-    <string name="theme_selected_desc">選択中</string>
     <string name="theme_trail_label">トレイル</string>
     <string name="theme_name_label">テーマ名</string>
     <string name="theme_section_preview">プレビュー</string>
@@ -328,6 +327,12 @@
     <string name="theme_color_hex">16進数</string>
     <string name="theme_color_hex_desc">16進数カラー入力</string>
     <string name="theme_quick_colors">クイックカラー</string>
+    <string name="theme_color_name_red">レッド</string>
+    <string name="theme_color_name_green">グリーン</string>
+    <string name="theme_color_name_blue">ブルー</string>
+    <string name="theme_color_name_yellow">イエロー</string>
+    <string name="theme_color_name_cyan">シアン</string>
+    <string name="theme_color_name_magenta">マゼンタ</string>
     <string name="settings_search_hint">設定を検索…</string>
     <string name="settings_swipe_data_title">スワイプデータ</string>
     <string name="settings_search_words_hint">単語を検索…</string>
@@ -991,6 +996,7 @@
     <string name="intent_editor_extra_value_label">値</string>
     <string name="intent_editor_add_extra_desc">エクストラを追加</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">このインテントは長すぎて保存できません（%1$d 文字、上限 %2$d 文字）。データまたはエクストラを短くしてください。</string>
     <string name="command_palette_title_select">コマンドを選択</string>
     <string name="command_palette_title_custom_text">カスタムテキストを入力</string>
     <string name="command_palette_select_desc">選択</string>

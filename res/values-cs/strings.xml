@@ -315,7 +315,6 @@
     <string name="theme_delete_title">Smazat motiv</string>
     <string name="theme_delete_confirm">Opravdu chcete smazat tento vlastní motiv?</string>
     <string name="theme_edit_desc">Upravit</string>
-    <string name="theme_selected_desc">Vybráno</string>
     <string name="theme_trail_label">Stopa</string>
     <string name="theme_name_label">Název motivu</string>
     <string name="theme_section_preview">Náhled</string>
@@ -335,6 +334,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Hexadecimální zadání barvy</string>
     <string name="theme_quick_colors">Rychlé barvy</string>
+    <string name="theme_color_name_red">Červená</string>
+    <string name="theme_color_name_green">Zelená</string>
+    <string name="theme_color_name_blue">Modrá</string>
+    <string name="theme_color_name_yellow">Žlutá</string>
+    <string name="theme_color_name_cyan">Azurová</string>
+    <string name="theme_color_name_magenta">Purpurová</string>
     <string name="settings_search_hint">Hledat nastavení…</string>
     <string name="settings_swipe_data_title">Data tahů</string>
     <string name="settings_search_words_hint">Hledat slova…</string>
@@ -998,6 +1003,7 @@
     <string name="intent_editor_extra_value_label">Hodnota</string>
     <string name="intent_editor_add_extra_desc">Přidat extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Tento intent je příliš dlouhý na uložení (%1$d znaků, nejvýše %2$d). Zkraťte data nebo extras.</string>
     <string name="command_palette_title_select">Vybrat příkaz</string>
     <string name="command_palette_title_custom_text">Zadat vlastní text</string>
     <string name="command_palette_select_desc">Vybrat</string>

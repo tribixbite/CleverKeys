@@ -323,7 +323,6 @@
     <string name="theme_delete_title">Eliminar tema</string>
     <string name="theme_delete_confirm">¿Seguro que quieres eliminar este tema personalizado?</string>
     <string name="theme_edit_desc">Editar</string>
-    <string name="theme_selected_desc">Seleccionado</string>
     <string name="theme_trail_label">Trazo</string>
     <string name="theme_name_label">Nombre del tema</string>
     <string name="theme_section_preview">Vista previa</string>
@@ -343,6 +342,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Entrada de color hexadecimal</string>
     <string name="theme_quick_colors">Colores rápidos</string>
+    <string name="theme_color_name_red">Rojo</string>
+    <string name="theme_color_name_green">Verde</string>
+    <string name="theme_color_name_blue">Azul</string>
+    <string name="theme_color_name_yellow">Amarillo</string>
+    <string name="theme_color_name_cyan">Cian</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Búsqueda de ajustes y diálogos -->
     <string name="settings_search_hint">Buscar ajustes…</string>
@@ -1014,6 +1019,7 @@
     <string name="intent_editor_extra_value_label">Valor</string>
     <string name="intent_editor_add_extra_desc">Añadir extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Este intent es demasiado largo para guardarlo (%1$d de un máximo de %2$d caracteres). Acorta los datos o los extras.</string>
     <string name="command_palette_title_select">Seleccionar comando</string>
     <string name="command_palette_title_custom_text">Introducir texto personalizado</string>
     <string name="command_palette_select_desc">Seleccionar</string>

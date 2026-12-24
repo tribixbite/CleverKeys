@@ -120,4 +120,32 @@ class ClipboardTagPanelErrorTest {
             )
         }
     }
+
+    /**
+     * Audit 2026-12-24 M-40: under a light custom theme the pane's context is still the dark base
+     * style, and the panel drew its near-white text on the theme's light background.
+     */
+    @Test
+    fun populateUsesRuntimeColorsOnLightRuntimeThemeOverDarkXmlContext() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Dark)
+            val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val entry = ClipboardEntry(content = "tag panel colour test", timestamp = 1_700_000_000_000L, tags = listOf("work"))
+            val colors = ClipboardPaneThemePolicy.RuntimeColors(
+                keyboardBackground = 0xFFFFFFFF.toInt(), key = 0xFFE0E0E0.toInt(), label = 0xFF111111.toInt(),
+                subLabel = 0xFF555555.toInt(), activated = 0xFF0066CC.toInt(),
+            )
+            val field = ClipboardTagPanel.populate(
+                container, context, ClipboardHistoryService.get_service(context), ClipboardTab.PINNED, entry,
+                onTagsChanged = {}, onClose = {}, runtimeColors = colors,
+            )!!
+            assertEquals("typed text", colors.label, field.currentTextColor)
+            assertEquals("hint", colors.subLabel, field.currentHintTextColor)
+            val texts = views(container).filterIsInstance<TextView>()
+            val chip = texts.single { it !is EditText && it.text.toString().startsWith("work") }
+            assertEquals("chip text", colors.label, chip.currentTextColor)
+            val heading = texts.single { it.text.toString() == context.getString(R.string.clipboard_current_tags) }
+            assertEquals("section heading", colors.subLabel, heading.currentTextColor)
+        }
+    }
 }

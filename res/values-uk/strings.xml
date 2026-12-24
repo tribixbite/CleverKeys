@@ -319,7 +319,6 @@
     <string name="theme_delete_title">Видалити тему</string>
     <string name="theme_delete_confirm">Видалити цю власну тему?</string>
     <string name="theme_edit_desc">Змінити</string>
-    <string name="theme_selected_desc">Вибрано</string>
     <string name="theme_trail_label">Слід</string>
     <string name="theme_name_label">Назва теми</string>
     <string name="theme_section_preview">Попередній перегляд</string>
@@ -339,6 +338,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Введення кольору у форматі HEX</string>
     <string name="theme_quick_colors">Швидкі кольори</string>
+    <string name="theme_color_name_red">Червоний</string>
+    <string name="theme_color_name_green">Зелений</string>
+    <string name="theme_color_name_blue">Синій</string>
+    <string name="theme_color_name_yellow">Жовтий</string>
+    <string name="theme_color_name_cyan">Блакитний</string>
+    <string name="theme_color_name_magenta">Пурпуровий</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Пошук налаштувань…</string>
@@ -1020,6 +1025,7 @@
     <string name="intent_editor_details_header">Деталі intent</string>
     <string name="intent_editor_extra_key_label">Ключ</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Цей intent задовгий для збереження (символів: %1$d, максимум %2$d). Скоротіть дані або extras.</string>
     <string name="intent_editor_extra_value_label">Значення</string>
     <string name="intent_editor_extras_header">Extras (рядкові пари ключ-значення)</string>
     <string name="intent_editor_mime_label">Тип MIME (необов’язково)</string>

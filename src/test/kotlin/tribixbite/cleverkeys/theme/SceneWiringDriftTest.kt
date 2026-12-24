@@ -43,4 +43,29 @@ class SceneWiringDriftTest {
         assertWithMessage("with a staleness check").that(request).contains("isCurrent = { gen == generation }")
         assertWithMessage("and the half-scale retry").that(request).contains("smaller = ::halfScale")
     }
+
+    /** Audit 2026-12-24 L-23: dropped nodes kept their recorded display lists until collected. */
+    @Test
+    fun backdropDrawableNeverNullsParticleNodesWithoutDiscardingDisplayLists() {
+        val release = SourceScan.functionBody(backdrop, "private fun releaseParticleNodes(")
+        assertWithMessage("releaseParticleNodes discards").that(release).contains("discardDisplayList()")
+        assertWithMessage("and is the only place that forgets the nodes")
+            .that(Regex("""particleNodes = null""").findAll(backdrop.replace(release, "")).count()).isEqualTo(0)
+    }
+
+    /**
+     * Audit 2026-12-24 L-23: transactions made on every frame were left to the garbage collector.
+     * One handed to `applyTransactionOnDraw` may be closed only from Android 14: Android 13 keeps
+     * it and merges it on the next frame (`ViewRootImpl`), so closing it there loses the frame.
+     */
+    @Test
+    fun sceneOverlayClosesEverySurfaceControlTransaction() {
+        val made = Regex("""SurfaceControl\.Transaction\(\)""").findAll(overlay).map { it.range.last + 1 }.toList()
+        val open = made.filterNot { end ->
+            overlay.startsWith(".use {", end) || overlay.indexOf("closeQueued(", end) in end..end + 1500
+        }
+        assertWithMessage("transactions neither closed by use {} nor by closeQueued()").that(open).isEmpty()
+        val close = SourceScan.functionBody(overlay, "private fun closeQueued(")
+        assertWithMessage("not on Android 13").that(close).contains("Build.VERSION.SDK_INT >= 34")
+    }
 }

@@ -320,9 +320,28 @@ object ThemeSpecXml {
         }
     }
 
-    /** A `<theme>` start tag or empty element anywhere in a layout document. */
-    private val THEME_ELEMENT = Regex("<theme\\b([^>]*?)(/>|>[\\s\\S]*?</theme>)")
-    private val COMMENT = Regex("<!--[\\s\\S]*?-->")
+    /**
+     * The first `<theme>` element of a layout document (its children included), or null. Comments
+     * may mention `<theme>` or `<keyboard>` (the worked example does), and an attribute may hold
+     * a `>` (`name="a > b"`): neither counts as markup.
+     */
+    private fun themeElement(xml: String): IntRange? {
+        var i = 0
+        while (true) {
+            val lt = xml.indexOf('<', i)
+            if (lt < 0) return null
+            i = LayoutXmlRoot.skipNonElement(xml, lt) ?: return null
+            if (i > lt) continue
+            i = lt + 1
+            val after = lt + 1 + TAG.length
+            if (!xml.startsWith(TAG, lt + 1) || after >= xml.length) continue
+            if (!xml[after].isWhitespace() && xml[after] != '/' && xml[after] != '>') continue
+            val end = LayoutXmlRoot.tagEnd(xml, after) ?: return null
+            if (xml[end - 2] == '/') return lt until end
+            val close = xml.indexOf("</$TAG>", end)
+            return if (close < 0) null else lt until close + TAG.length + 3
+        }
+    }
 
     /**
      * The layout XML with its `<theme>` element replaced by [spec] (or removed when [spec] is
@@ -330,21 +349,17 @@ object ThemeSpecXml {
      * Manager's Export XML to embed the layout's effective custom theme.
      */
     fun replaceInLayout(xml: String, spec: ThemeSpec?): String {
-        // A layout's comments may mention "<theme>" or "<keyboard>" (the worked example does):
-        // only matches outside comments count.
-        val comments = COMMENT.findAll(xml).map { it.range }.toList()
-        fun outside(m: MatchResult) = comments.none { m.range.first in it }
-        val existing = THEME_ELEMENT.findAll(xml).firstOrNull(::outside)
+        val existing = themeElement(xml)
         val element = spec?.let { write(it) }
         if (existing != null) {
             if (element == null) {
                 // Drop the element and the whitespace-only remainder of its line.
-                val before = xml.substring(0, existing.range.first).trimEnd(' ', '\t')
-                val after = xml.substring(existing.range.last + 1).let { if (it.startsWith("\n")) it.substring(1) else it }
+                val before = xml.substring(0, existing.first).trimEnd(' ', '\t')
+                val after = xml.substring(existing.last + 1).let { if (it.startsWith("\n")) it.substring(1) else it }
                 return before + after
             }
-            val lineStart = xml.lastIndexOf('\n', existing.range.first).let { it + 1 }
-            return xml.substring(0, lineStart) + element + xml.substring(existing.range.last + 1)
+            val lineStart = xml.lastIndexOf('\n', existing.first).let { it + 1 }
+            return xml.substring(0, lineStart) + element + xml.substring(existing.last + 1)
         }
         if (element == null) return xml
         val root = LayoutXmlRoot.find(xml) ?: return xml

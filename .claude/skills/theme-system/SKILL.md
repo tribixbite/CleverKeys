@@ -63,7 +63,8 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
    the process restarted). A minimized keyboard survives this through `KeyboardMinimizer.resolve`.
    **Stale-view detection is `theme/KeyboardViewThemeTracker`** (Pixel 2026-10-25): every
    keyboard view is stamped in `inflate_view` with style id + effective theme name + (runtime
-   themes only) the `KeyboardColorScheme` ThemeProvider holds. An edit of the displayed custom
+   and Monet themes only) the `KeyboardColorScheme` ThemeProvider holds (a new wallpaper changes
+   Monet's colours under the same id and name). An edit of the displayed custom
    theme changes ONLY the colours — the old id/name check missed it, and the
    `ACTION_THEME_CHANGED` receiver rebuilt only `if (isInputViewShown)`, so a save made while
    the keyboard was hidden never reached it until a restart. Now the receiver rebuilds when

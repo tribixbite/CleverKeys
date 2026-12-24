@@ -79,4 +79,16 @@ class Issue93ThemeHexInputComposeTest {
         assertEquals("Key Default shows the last typed colour after Apply", greenBefore + 1, nodesShowing(green))
         assertEquals("the first typed colour was not applied", redBefore, nodesShowing(red))
     }
+
+    /** Audit 2026-12-24 M-48: a rotation recreates the activity; the colour being mixed was lost. */
+    @Test
+    fun themeSettings_colourBeingMixedSurvivesRecreation() {
+        openEditor()
+        openKeyDefaultPicker()
+        hexField().performScrollTo().performTextReplacement("#123456")
+        composeTestRule.waitForIdle()
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.waitForIdle()
+        hexField().performScrollTo().assertTextContains("#123456")
+    }
 }

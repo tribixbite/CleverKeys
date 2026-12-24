@@ -319,7 +319,6 @@
     <string name="theme_delete_title">Usuń motyw</string>
     <string name="theme_delete_confirm">Czy na pewno chcesz usunąć ten własny motyw?</string>
     <string name="theme_edit_desc">Edytuj</string>
-    <string name="theme_selected_desc">Wybrany</string>
     <string name="theme_trail_label">Ślad</string>
     <string name="theme_name_label">Nazwa motywu</string>
     <string name="theme_section_preview">Podgląd</string>
@@ -339,6 +338,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Wprowadzanie koloru w formacie HEX</string>
     <string name="theme_quick_colors">Szybkie kolory</string>
+    <string name="theme_color_name_red">Czerwony</string>
+    <string name="theme_color_name_green">Zielony</string>
+    <string name="theme_color_name_blue">Niebieski</string>
+    <string name="theme_color_name_yellow">Żółty</string>
+    <string name="theme_color_name_cyan">Cyjan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Szukaj ustawień…</string>
@@ -1008,6 +1013,7 @@
     <string name="intent_editor_extra_value_label">Wartość</string>
     <string name="intent_editor_add_extra_desc">Dodaj dodatek</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Ta intencja jest zbyt długa, aby ją zapisać (%1$d znaków, maksymalnie %2$d). Skróć dane lub dodatki.</string>
     <string name="command_palette_title_select">Wybierz polecenie</string>
     <string name="command_palette_title_custom_text">Wpisz własny tekst</string>
     <string name="command_palette_select_desc">Wybierz</string>

@@ -109,4 +109,38 @@ class Keyboard2ViewPopoverMetricsTest {
         assertTrue("before the first layout: the display's width",
             Keyboard2View.keyGeometryWidth(0, 2400) == 2400)
     }
+
+    /** Audit 2026-12-24 L-22: on a wide space bar three key-wide cells reached far past the screen. */
+    @Test
+    fun wideSpacebarPopoverCellWidthIsCappedSoGridFitsView() {
+        val keyboard = parseLayout(
+            "<keyboard bottom_row=\"false\"><row><key key0=\"a\"/><key key0=\"space\" key1=\"*\" width=\"5.0\"/></row></keyboard>"
+        )
+        val view = spyk(objenesis.newInstance(Keyboard2View::class.java))
+        every { view.width } returns VIEW_W
+        every { view.height } returns VIEW_H
+        view.setField("_keyboard", keyboard)
+        view.setField("_tc", objenesis.newInstance(Theme.Computed::class.java).apply { setField("row_height", ROW_H) })
+        view.setField("_keyWidth", 108f)
+
+        val (letter, space) = keyboard.rows.single().keys
+        val wide = requireNotNull(view.subkeyPopoverMetrics(space))
+        assertTrue("three ${wide.cellWidth} px cells fit in $VIEW_W px", wide.cellWidth * 3f <= VIEW_W)
+        assertTrue("an ordinary key keeps its own width", requireNotNull(view.subkeyPopoverMetrics(letter)).cellWidth == 108f)
+    }
+
+    /**
+     * Audit 2026-12-24 L-22, two drawing slips (source scans: neither is readable off a Canvas):
+     * a long label ran out of a look's key-press bubble, and under a look the dwell border was
+     * drawn with other corners than the panel it runs around.
+     */
+    @Test
+    fun previewLabelsAreFittedAndTheDwellBorderFollowsThePanel() {
+        val preview = SourceScan.functionBody(
+            SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt"), "private fun drawKeyPreview(")
+        assertTrue("the bubble's label is measured and shrunk", preview.contains("SubLabelSizing.fitToWidth("))
+        val renderer = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/popover/SubkeyPopoverRenderer.kt")
+        assertTrue("the dwell border takes the panel's radius",
+            renderer.contains("drawDwellBorder(canvas, state, pad, panelRadius,"))
+    }
 }

@@ -313,7 +313,6 @@
     <string name="theme_delete_title">I-delete ang Tema</string>
     <string name="theme_delete_confirm">Sigurado ka bang gusto mong i-delete ang custom na temang ito?</string>
     <string name="theme_edit_desc">I-edit</string>
-    <string name="theme_selected_desc">Napili</string>
     <string name="theme_trail_label">Trail</string>
     <string name="theme_name_label">Pangalan ng Tema</string>
     <string name="theme_section_preview">Preview</string>
@@ -333,6 +332,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Input ng kulay na hex</string>
     <string name="theme_quick_colors">Mga Mabilis na Kulay</string>
+    <string name="theme_color_name_red">Pula</string>
+    <string name="theme_color_name_green">Berde</string>
+    <string name="theme_color_name_blue">Asul</string>
+    <string name="theme_color_name_yellow">Dilaw</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Mga setting / Settings -->
     <string name="settings_search_hint">Maghanap ng mga setting…</string>
@@ -1003,6 +1008,7 @@
     <string name="intent_editor_extra_value_label">Value</string>
     <string name="intent_editor_add_extra_desc">Magdagdag ng Extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Masyadong mahaba ang Intent na ito para i-save (%1$d sa hanggang %2$d character). Paikliin ang data o ang mga extra.</string>
     <string name="command_palette_title_select">Pumili ng Command</string>
     <string name="command_palette_title_custom_text">Maglagay ng Custom na Teksto</string>
     <string name="command_palette_select_desc">Pumili</string>
