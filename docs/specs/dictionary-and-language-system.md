@@ -242,6 +242,15 @@ already dequeued before cancellation. Secondary disable invalidates its slot
 without cancelling primary loading. A synchronous primary reload invalidates the
 pending asynchronous primary request before replacing its maps.
 
+Published maps and prefix buckets are immutable by convention: the prediction worker
+reads them without a lock (2026-12-24). Every writer (the synchronous load, the
+observer's incremental update, `reloadCustomAndUserWords`) edits copies
+(`WordPredictor.LexiconEdit`: only the maps and buckets that really change) or loads
+fresh maps, and publishes under `synchronized(dictionary)`, a lock only writers take. A
+reload reads the stores outside the lock and reads them again if an edit was published
+meanwhile. `DictionaryManager.userWords` and `ContractionManager.tables` are replaced
+whole in the same way (`DictionaryConcurrencySnapshotTest`).
+
 Primary dictionary, prefix index, casing, custom-word, shadowed-frequency and
 contraction metadata build privately. The current request publishes them on main;
 obsolete work cannot modify the serving language's metadata. Secondary indexes

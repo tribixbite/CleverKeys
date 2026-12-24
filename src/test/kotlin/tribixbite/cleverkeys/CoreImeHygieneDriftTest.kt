@@ -732,8 +732,9 @@ class CoreImeHygieneDriftTest {
         }
 
         // The loader itself: the non-English branch must DROP whatever was loaded before
-        // (loadLanguageContractions is earlier-wins and never clears, and the adapters reuse
-        // ONE manager instance across language switches).
+        // (addLanguageContractions is earlier-wins and never clears, and the adapters reuse
+        // ONE manager instance across language switches). Since 2026-12-24 it does so by filling
+        // NEW tables, which hold every map, instead of clearing the served ones under a reader.
         val loader = source("tribixbite/cleverkeys/ContractionManager.kt")
             .substringAfter("fun loadSwipeDisplayMappings(")
             .substringBefore("fun loadLanguageContractions(")
@@ -741,13 +742,13 @@ class CoreImeHygieneDriftTest {
             "loadSwipeDisplayMappings must decide via SwipeContractionPolicy (one rule, " +
                 "shared with the pure tests), not an inline language literal."
         ).that(loader).contains("SwipeContractionPolicy.usesEnglishBase(")
-        for (map in listOf("nonPairedContractions", "pairedContractions", "knownContractions")) {
-            assertWithMessage(
-                "loadSwipeDisplayMappings' non-English branch must clear $map before loading " +
-                    "the active language's file, or the previous language's (English's) " +
-                    "mappings survive the switch."
-            ).that(loader).contains("$map.clear()")
-        }
+        assertWithMessage(
+            "loadSwipeDisplayMappings' non-English branch must load the active language's file " +
+                "into empty tables, or the previous language's (English's) mappings survive the switch."
+        ).that(loader).contains("Tables().apply { addLanguageContractions(langCode) }")
+        assertWithMessage(
+            "loadSwipeDisplayMappings must not add to (a copy of) the tables being served."
+        ).that(loader).doesNotContain("tables.copy()")
     }
 
     /**

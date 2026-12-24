@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.content.res.AssetManager
 import android.util.Log
+import com.google.gson.stream.JsonReader
 import org.json.JSONObject
 import tribixbite.cleverkeys.langpack.LanguagePackManager
 import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
@@ -25,47 +26,69 @@ import java.io.InputStreamReader
  * and testability (v1.32.341).
  */
 class ContractionManager(private val context: Context) : ContractionDemotions {
-    // Non-paired contractions: apostrophe-free form -> contraction with apostrophe
-    // Example: "dont" -> "don't", "wholl" -> "who'll"
-    private val nonPairedContractions: MutableMap<String, String> = mutableMapOf()
-
-    // Paired contractions: base word (valid English word) -> contraction variants
-    // Example: "its" -> ["it's"], "well" -> ["we'll"]
-    // These are words where the base form IS a valid word, so both forms should appear
-    private val pairedContractions: MutableMap<String, MutableList<String>> = mutableMapOf()
-
-    // Pairing frequency, BASE-scoped: base → (variant → frequency), from the `frequency` field of
-    // contraction_pairings.json (English only — the fr/it pairs files carry no frequency, and the
-    // binary store carries none). Base-scoped storage: the value that matters to the swipe
-    // overlay is the one listed for the surface the engine actually decoded. Since 2026-09-26
-    // every non-possessive variant carries ONE measured value file-wide (wordfreq zipf mapped
-    // onto en_enhanced.json's byte scale by `scripts/extract_apostrophe_words.py
-    // --en-pairing-frequencies`); before, the same contraction disagreed across bases ("she'd"
-    // 200 under "shed" but 211 under "she"; "we'll" 252 under "we"), which is why a
-    // variant-keyed lookup was never safe. Possessive values are still the upstream ones.
-    // Read by [tribixbite.cleverkeys.swipe.ContractionOverlay] (learning-system audit RC3).
-    private val pairedFrequencies: MutableMap<String, MutableMap<String, Int>> = mutableMapOf()
-
-    // Set of all known contractions (both non-paired and paired) for quick lookup
-    // Used to identify contractions in predictions and prevent unwanted autocorrect
-    private val knownContractions: MutableSet<String> = mutableSetOf()
 
     /**
-     * The REPLACE keys [loadTypingMappings] demoted to PAIRED because they are words of another
-     * ACTIVE language ([ContractionCollisionDemotion]). Published as one immutable set per load:
-     * the tap autocorrect reads it from the prediction worker ([isDemoted]).
+     * Everything one load produces. The loading thread alone fills it ([loadEnglishBase] and the
+     * other `Tables.` loaders); once assigned to [tables] nothing writes to it again, because the
+     * prediction worker reads it without a lock while the main thread loads the next one.
      */
-    @Volatile
-    private var crossLanguageDemotedKeys: Set<String> = emptySet()
+    private class Tables {
+        // Non-paired contractions: apostrophe-free form -> contraction with apostrophe
+        // Example: "dont" -> "don't", "wholl" -> "who'll"
+        val nonPairedContractions: MutableMap<String, String> = mutableMapOf()
 
-    /**
-     * [apostropheForms]: the ATTESTED REPLACE entries of every active language as loaded, taken
-     * BEFORE the cross-language demotion, so a demoted key keeps its display form here (`dont` →
-     * `don't` for en + fr). Built only when two languages are active (empty otherwise); one HashMap
-     * (≤ 5,487 entries for en + fr) sharing the loaded Strings, published once per load.
-     */
+        // Paired contractions: base word (valid English word) -> contraction variants
+        // Example: "its" -> ["it's"], "well" -> ["we'll"]
+        // These are words where the base form IS a valid word, so both forms should appear
+        val pairedContractions: MutableMap<String, MutableList<String>> = mutableMapOf()
+
+        // Pairing frequency, BASE-scoped: base → (variant → frequency), from the `frequency` field of
+        // contraction_pairings.json (English only — the fr/it pairs files carry no frequency, and the
+        // binary store carries none). Base-scoped storage: the value that matters to the swipe
+        // overlay is the one listed for the surface the engine actually decoded. Since 2026-09-26
+        // every non-possessive variant carries ONE measured value file-wide (wordfreq zipf mapped
+        // onto en_enhanced.json's byte scale by `scripts/extract_apostrophe_words.py
+        // --en-pairing-frequencies`); before, the same contraction disagreed across bases ("she'd"
+        // 200 under "shed" but 211 under "she"; "we'll" 252 under "we"), which is why a
+        // variant-keyed lookup was never safe. Possessive values are still the upstream ones.
+        // Read by [tribixbite.cleverkeys.swipe.ContractionOverlay] (learning-system audit RC3).
+        val pairedFrequencies: MutableMap<String, MutableMap<String, Int>> = mutableMapOf()
+
+        // Set of all known contractions (both non-paired and paired) for quick lookup
+        // Used to identify contractions in predictions and prevent unwanted autocorrect
+        val knownContractions: MutableSet<String> = mutableSetOf()
+
+        /**
+         * The REPLACE keys [loadTypingMappings] demoted to PAIRED because they are words of another
+         * ACTIVE language ([ContractionCollisionDemotion]). The tap autocorrect reads it ([isDemoted]).
+         */
+        var crossLanguageDemotedKeys: Set<String> = emptySet()
+
+        /**
+         * [apostropheForms]: the ATTESTED REPLACE entries of every active language as loaded, taken
+         * BEFORE the cross-language demotion, so a demoted key keeps its display form here (`dont` →
+         * `don't` for en + fr). Built only when two languages are active (empty otherwise); one HashMap
+         * (≤ 5,487 entries for en + fr) sharing the loaded Strings.
+         */
+        var crossLanguageApostropheForms: Map<String, String> = emptyMap()
+
+        /** A deep copy, for the additive [loadLanguageContractions]. */
+        fun copy(): Tables {
+            val from = this
+            return Tables().apply {
+                nonPairedContractions.putAll(from.nonPairedContractions)
+                from.pairedContractions.mapValuesTo(pairedContractions) { it.value.toMutableList() }
+                from.pairedFrequencies.mapValuesTo(pairedFrequencies) { it.value.toMutableMap() }
+                knownContractions.addAll(from.knownContractions)
+                crossLanguageDemotedKeys = from.crossLanguageDemotedKeys
+                crossLanguageApostropheForms = from.crossLanguageApostropheForms
+            }
+        }
+    }
+
+    /** The tables being served: replaced whole by each load, never changed. */
     @Volatile
-    private var crossLanguageApostropheForms: Map<String, String> = emptyMap()
+    private var tables: Tables = Tables()
 
     private val assetManager: AssetManager = context.assets
 
@@ -83,13 +106,9 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * Must be called before using isKnownContraction() or getNonPairedMapping().
      */
     fun loadMappings() {
-        // v1.2.1: Clear existing mappings before loading to prevent stale data on reload
+        // v1.2.1: Start from empty tables to prevent stale data on reload
         // Without this, language toggle could leave old contractions mixed with new
-        nonPairedContractions.clear()
-        pairedContractions.clear()
-        pairedFrequencies.clear()
-        knownContractions.clear()
-        loadEnglishBase()
+        tables = Tables().apply { loadEnglishBase() }
     }
 
     /**
@@ -101,7 +120,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * English `I'm` — which is only achievable if the primary language can be loaded BEFORE the
      * English base. See [loadTypingMappings].
      */
-    private fun loadEnglishBase() {
+    private fun Tables.loadEnglishBase() {
         try {
             // The primary (and secondary) language's REPLACE entries already loaded. The English
             // base must neither overwrite their display forms (fr `detre → d'être` became
@@ -229,22 +248,19 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
         val wantsEnglish = SwipeContractionPolicy.usesEnglishBase(primaryLang) ||
             (secondary != null && SwipeContractionPolicy.usesEnglishBase(secondary))
 
-        val dropped = nonPairedContractions.size + pairedContractions.size
-        nonPairedContractions.clear()
-        pairedContractions.clear()
-        pairedFrequencies.clear()
-        knownContractions.clear()
+        val dropped = tables.run { nonPairedContractions.size + pairedContractions.size }
+        val next = Tables()
 
         // Precedence order — see the KDoc. Primary first, always.
         if (!SwipeContractionPolicy.usesEnglishBase(primaryLang)) {
-            loadLanguageContractions(primaryLang)
+            next.addLanguageContractions(primaryLang)
         }
         if (secondary != null && !SwipeContractionPolicy.usesEnglishBase(secondary)) {
-            loadLanguageContractions(secondary)
+            next.addLanguageContractions(secondary)
         }
         if (wantsEnglish) {
-            loadEnglishBase()
-            loadLanguageContractions(SwipeContractionPolicy.ENGLISH)
+            next.loadEnglishBase()
+            next.addLanguageContractions(SwipeContractionPolicy.ENGLISH)
         }
 
         // Demote REPLACE keys that are real words of the OTHER active language. This is the
@@ -263,24 +279,25 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
             if (wantsEnglish) add(SwipeContractionPolicy.ENGLISH)
         }
         // Snapshot before the demotion removes the colliding keys from the REPLACE map.
-        crossLanguageApostropheForms =
-            if (activeLanguages.size >= 2) attestedApostropheForms(activeLanguages) else emptyMap()
+        next.crossLanguageApostropheForms =
+            if (activeLanguages.size >= 2) next.attestedApostropheForms(activeLanguages) else emptyMap()
         val demotedKeys = HashSet<String>()
         val demoted = ContractionCollisionDemotion.demote(
-            nonPaired = nonPairedContractions,
-            paired = pairedContractions,
+            nonPaired = next.nonPairedContractions,
+            paired = next.pairedContractions,
             collisionsByKey = loadCollisionTables(activeLanguages),
             activeLanguages = activeLanguages,
             demotedOut = demotedKeys,
         )
-        crossLanguageDemotedKeys = demotedKeys
+        next.crossLanguageDemotedKeys = demotedKeys
+        tables = next
 
         Log.d(
             TAG,
             "Typing contractions primary='" + primaryLang + "' secondary='" +
                 (secondary ?: "none") + "' english=" + wantsEnglish + ": dropped " + dropped +
-                ", loaded " + nonPairedContractions.size + " non-paired + " +
-                pairedContractions.size + " paired, demoted " + demoted + " cross-language"
+                ", loaded " + next.nonPairedContractions.size + " non-paired + " +
+                next.pairedContractions.size + " paired, demoted " + demoted + " cross-language"
         )
     }
 
@@ -289,16 +306,11 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * keyboard service can stay reachable through a framework root until system_server collects a
      * binder proxy, and these maps were the bulk of what one held: 0.50 of its 0.56 MiB on the API 34
      * emulator (dominator tree of `build/ew-memory-fixed`'s dump, tools/hprof_retention.py,
-     * 2026-12-11). Same in-place clears as [loadTypingMappings]; afterwards every lookup misses,
+     * 2026-12-11). Afterwards every lookup misses,
      * which is what a destroyed service should see. The next service builds its own manager.
      */
     fun release() {
-        nonPairedContractions.clear()
-        pairedContractions.clear()
-        pairedFrequencies.clear()
-        knownContractions.clear()
-        crossLanguageDemotedKeys = emptySet()
-        crossLanguageApostropheForms = emptyMap()
+        tables = Tables()
     }
 
     /**
@@ -365,23 +377,22 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
 
     fun loadSwipeDisplayMappings(langCode: String) {
         if (SwipeContractionPolicy.usesEnglishBase(langCode)) {
-            loadMappings()
-            loadLanguageContractions(SwipeContractionPolicy.ENGLISH)
+            tables = Tables().apply {
+                loadEnglishBase()
+                addLanguageContractions(SwipeContractionPolicy.ENGLISH)
+            }
             return
         }
-        val dropped = nonPairedContractions.size + pairedContractions.size
-        // The drop is the fix: loadLanguageContractions is EARLIER-WINS and never clears,
-        // so anything still resident here would shadow — and outlive — the active language.
-        nonPairedContractions.clear()
-        pairedContractions.clear()
-        pairedFrequencies.clear()
-        knownContractions.clear()
-        loadLanguageContractions(langCode)
+        val dropped = tables.run { nonPairedContractions.size + pairedContractions.size }
+        // Starting from empty tables is the fix: addLanguageContractions is EARLIER-WINS and never
+        // clears, so anything still resident here would shadow — and outlive — the active language.
+        val next = Tables().apply { addLanguageContractions(langCode) }
+        tables = next
         Log.d(
             TAG,
             "Swipe contractions for '$langCode': dropped $dropped English/previous-language " +
-                "mappings, loaded ${nonPairedContractions.size} non-paired + " +
-                "${pairedContractions.size} paired"
+                "mappings, loaded ${next.nonPairedContractions.size} non-paired + " +
+                "${next.pairedContractions.size} paired"
         )
     }
 
@@ -414,6 +425,11 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * @param langCode Language code (e.g., "fr", "it", "de", "es", "pt", "nl")
      */
     fun loadLanguageContractions(langCode: String) {
+        tables = tables.copy().apply { addLanguageContractions(langCode) }
+    }
+
+    /** [loadLanguageContractions] into tables under construction: earlier-wins, clears nothing. */
+    private fun Tables.addLanguageContractions(langCode: String) {
         // First try loading from installed language pack
         val langPackManager = LanguagePackManager.getInstance(context)
         val packContractionsFile = langPackManager.getContractionsPath(langCode)
@@ -457,7 +473,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      *
      * @return the number of variants added.
      */
-    private fun loadLanguagePairedContractions(langCode: String): Int {
+    private fun Tables.loadLanguagePairedContractions(langCode: String): Int {
         val filename = "dictionaries/contraction_pairs_$langCode.json"
         return try {
             val jsonObj = JSONObject(readStream(assetManager.open(filename)))
@@ -492,23 +508,28 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     /**
      * Load contractions from a File (used for imported language packs).
      */
-    private fun loadContractionsFromFile(file: File): Int {
+    private fun Tables.loadContractionsFromFile(file: File): Int {
         return loadContractionsFromStream(file.inputStream())
     }
 
     /**
      * Load contractions from an InputStream.
      */
-    private fun loadContractionsFromStream(inputStream: InputStream): Int {
-        val jsonString = readStream(inputStream)
-        val jsonObj = JSONObject(jsonString)
-        val keys = jsonObj.keys()
+    private fun Tables.loadContractionsFromStream(inputStream: InputStream): Int {
+        // Parsed as a stream: the French file is ~790 KB, and reading it into a String and a
+        // JSONObject took several times that for a moment. All of it is parsed before the tables
+        // change, so a damaged language pack throws here and the bundled file loads instead
+        // ([ContractionJsonReader] would keep the half it read).
+        val entries = LinkedHashMap<String, String>()
+        JsonReader(InputStreamReader(inputStream)).use { reader ->
+            reader.isLenient = true // as org.json was
+            reader.beginObject()
+            while (reader.hasNext()) entries[reader.nextName()] = reader.nextString()
+            reader.endObject()
+        }
         var count = 0
 
-        while (keys.hasNext()) {
-            val withoutApostrophe = keys.next()
-            val withApostrophe = jsonObj.getString(withoutApostrophe)
-
+        for ((withoutApostrophe, withApostrophe) in entries) {
             val key = withoutApostrophe.lowercase()
             // Don't overwrite existing mappings (first language loaded takes precedence).
             //
@@ -542,7 +563,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      *
      * @return true if loaded successfully, false if binary doesn't exist or failed
      */
-    private fun loadBinaryContractions(): Boolean {
+    private fun Tables.loadBinaryContractions(): Boolean {
         return try {
             // Parsed once per process ([EnglishContractionBase]); this manager copies the tables.
             val data = EnglishContractionBase.binary(context) ?: return false
@@ -583,7 +604,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * - isKnownContraction("hello") -> false
      */
     fun isKnownContraction(word: String): Boolean {
-        return knownContractions.contains(word.lowercase())
+        return tables.knownContractions.contains(word.lowercase())
     }
 
     /**
@@ -594,7 +615,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     // Null-tolerant: an Objenesis-allocated test double never ran the field initializer.
     @Suppress("UNNECESSARY_SAFE_CALL")
     override fun isDemoted(aliasKey: String): Boolean =
-        crossLanguageDemotedKeys?.contains(aliasKey.lowercase()) == true
+        tables?.crossLanguageDemotedKeys?.contains(aliasKey.lowercase()) == true
 
     /**
      * The REPLACE entries (as loaded now) whose key one of [activeLanguages] ATTESTS:
@@ -603,7 +624,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * productive elisions with no evidence of use, and some are junk (Italian `lhome` → `l'home`):
      * unfiltered, en + it French `l'homme` became `l'home`. Read once per language change.
      */
-    private fun attestedApostropheForms(activeLanguages: Set<String>): Map<String, String> {
+    private fun Tables.attestedApostropheForms(activeLanguages: Set<String>): Map<String, String> {
         val attested = HashSet<String>()
         for (lang in activeLanguages) {
             try {
@@ -622,7 +643,8 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
 
     /** See [ContractionDemotions.apostropheForms]; null-tolerant for an Objenesis double. */
     @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
-    override fun apostropheForms(): Map<String, String> = crossLanguageApostropheForms ?: emptyMap()
+    override fun apostropheForms(): Map<String, String> =
+        tables?.crossLanguageApostropheForms ?: emptyMap()
 
     /**
      * Checks if a word is a contraction key (apostrophe-free form that maps to contraction).
@@ -637,7 +659,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * - isContractionKey("hello") -> false
      */
     fun isContractionKey(word: String): Boolean {
-        return nonPairedContractions.containsKey(word.lowercase())
+        return tables.nonPairedContractions.containsKey(word.lowercase())
     }
 
     /**
@@ -655,7 +677,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * - getNonPairedMapping("well") -> null (paired contraction)
      */
     fun getNonPairedMapping(withoutApostrophe: String): String? {
-        return nonPairedContractions[withoutApostrophe.lowercase()]
+        return tables.nonPairedContractions[withoutApostrophe.lowercase()]
     }
 
     /**
@@ -670,7 +692,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * - getPairedContractions("hello") -> null
      */
     fun getPairedContractions(baseWord: String): List<String>? {
-        return pairedContractions[baseWord.lowercase()]
+        return tables.pairedContractions[baseWord.lowercase()]
     }
 
     /**
@@ -682,10 +704,10 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * overlay compares the two directly. See [pairedFrequencies] for why it is base-scoped.
      */
     fun getPairedVariantFrequency(baseWord: String, variant: String): Int? =
-        pairedFrequencies[baseWord.lowercase()]?.get(variant.lowercase())
+        tables.pairedFrequencies[baseWord.lowercase()]?.get(variant.lowercase())
 
     /** Every base that has at least one variant with a known pairing frequency. */
-    fun getPairedFrequencyBases(): Set<String> = pairedFrequencies.keys
+    fun getPairedFrequencyBases(): Set<String> = tables.pairedFrequencies.keys
 
     /**
      * Every alias KEY currently loaded — the apostrophe-free surfaces the overlay can
@@ -698,9 +720,10 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * the variants carry apostrophes and are never decoder output.
      */
     fun getAliasKeys(): Set<String> {
-        val keys = HashSet<String>(nonPairedContractions.size + pairedContractions.size)
-        keys.addAll(nonPairedContractions.keys)
-        keys.addAll(pairedContractions.keys)
+        val current = tables
+        val keys = HashSet<String>(current.nonPairedContractions.size + current.pairedContractions.size)
+        keys.addAll(current.nonPairedContractions.keys)
+        keys.addAll(current.pairedContractions.keys)
         return keys
     }
 
@@ -708,13 +731,13 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * Gets the number of non-paired contractions loaded.
      * Useful for testing and diagnostics.
      */
-    fun getNonPairedCount(): Int = nonPairedContractions.size
+    fun getNonPairedCount(): Int = tables.nonPairedContractions.size
 
     /**
      * Gets the total number of known contractions (non-paired + paired).
      * Useful for testing and diagnostics.
      */
-    fun getTotalKnownCount(): Int = knownContractions.size
+    fun getTotalKnownCount(): Int = tables.knownContractions.size
 
     /**
      * Generates a possessive form for a given word.
@@ -779,7 +802,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * These are apostrophe-free forms that are NOT valid English words.
      * The decoder predicts "dont", we replace with "don't".
      */
-    private fun loadNonPairedContractions() {
+    private fun Tables.loadNonPairedContractions() {
         // Parsed once per process ([EnglishContractionBase]); keys and values come lowercased.
         for ((withoutApostrophe, withApostrophe) in EnglishContractionBase.nonPaired(context)) {
             nonPairedContractions[withoutApostrophe] = withApostrophe
@@ -811,7 +834,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      * The swipe path was already immune — `ContractionOverlay.apply` dedups on emit — so this
      * only ever surfaced on the tap path.
      */
-    private fun loadPairedContractions() {
+    private fun Tables.loadPairedContractions() {
         var pairedCount = 0
 
         // Parsed once per process ([EnglishContractionBase]); the lists are copied below.

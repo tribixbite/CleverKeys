@@ -92,7 +92,10 @@ rows, §6c rules 7–8); `non_paired` alone holds `etoo` and `high-falutin`.
 |---|---|---|
 | `loadTypingMappings(primary, secondary)` | **merges** primary → secondary → English base | tap typing (bar, space commit, prompt) |
 | `loadSwipeDisplayMappings(lang)` | **exactly one** language, per adapter instance | swipe (CTC + geometric) |
-| `WordPredictor.loadPrimaryContractionKeys` / `loadContractionKeysIntoMaps` | the primary's `contractions_<lang>.json` only | the tap autocorrect's alias map (step 0, the sweep's re-route, the alias bonus) |
+| `WordPredictor.loadContractionKeysIntoMaps` (async and synchronous load) | the primary's `contractions_<lang>.json` only | the tap autocorrect's alias map (step 0, the sweep's re-route, the alias bonus) |
+
+Each load fills a new `ContractionManager.Tables` and assigns it once: the prediction worker reads
+the served one without a lock, so a loader (a `Tables.` extension) must never write to `tables`.
 
 **One contraction authority on the tap path (audit A.1, 2026-11-30).** The third loader still reads
 the primary file raw (it also feeds the prefix index and the dictionary frequencies of the keys),
