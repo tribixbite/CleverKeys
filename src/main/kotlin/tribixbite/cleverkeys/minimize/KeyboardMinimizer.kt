@@ -65,5 +65,9 @@ class KeyboardMinimizer<V : Any>(
     fun reset() = expand()
 
     /** The service was destroyed: forget both views and the style without showing anything. */
-    fun release() {}
+    fun release() {
+        style = null
+        fullView = null
+        minimizedView = null
+    }
 }

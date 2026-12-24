@@ -388,6 +388,9 @@ class InputCoordinator(
         // Schedule new sync with debounce delay
         pendingSyncRunnable = Runnable {
             if (closed) return@Runnable
+            // The field may have changed within the debounce: the captured connection then reads
+            // the OLD field's word into the new field's typed word.
+            if (!isReplayInputStillCurrent(ic, editorInfo)) return@Runnable
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
 
             // Trigger predictions for the synced word
@@ -456,6 +459,8 @@ class InputCoordinator(
         closed = true
         cancelPendingCursorSync()
         currentSwipeData = null
+        // The framework can keep a retired service, and so this object, reachable.
+        suggestionBar = null
         detachSwipeEngines()
         // No swipe of a closed coordinator commits; none may hold a later one back.
         _commitOrder?.clear()

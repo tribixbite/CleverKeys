@@ -1058,6 +1058,8 @@ class SuggestionHandler(
         // and this handler reachable; the memo must not keep the retired predictor, and a bar fill
         // still in flight on the worker must not store one again.
         autocorrectMemo.close()
+        // Nor the bar this handler, nor this handler the bar's view tree.
+        setSuggestionBar(null)
     }
 
     /** True once the prediction executor has been shut down (test/diagnostic hook). */
@@ -1071,6 +1073,8 @@ class SuggestionHandler(
      * @param suggestionBar Suggestion bar for displaying predictions
      */
     fun setSuggestionBar(suggestionBar: SuggestionBar?) {
+        val previous = this.suggestionBar
+        if (previous !== suggestionBar) previous?.setOnSuggestionInspectedListener(null)
         this.suggestionBar = suggestionBar
         suggestionBar?.setOnSuggestionInspectedListener { index, word, meta ->
             inspectSuggestion(index, word, meta)
