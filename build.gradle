@@ -1734,6 +1734,7 @@ tasks.register('runMockTests', JavaExec) {
     // learning aggression falls back to the default.
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
+    'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
     'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
