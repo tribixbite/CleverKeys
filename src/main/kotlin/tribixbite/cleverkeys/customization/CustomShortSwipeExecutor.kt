@@ -14,6 +14,7 @@ import java.util.Date
 import java.util.Locale
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ClipboardDatabase
+import tribixbite.cleverkeys.DirectBootManager
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.LargeTextCommit
 import tribixbite.cleverkeys.R
@@ -496,13 +497,21 @@ class CustomShortSwipeExecutor(private val context: Context) {
      * Insert the Nth pinned clipboard entry (1-indexed).
      * Reads from ClipboardDatabase.getPinnedEntries() which returns entries ordered
      * by timestamp ASC (oldest pin first). If the entry doesn't exist
-     * (fewer pinned items than requested), shows a toast notification.
+     * (fewer pinned items than requested), shows a toast notification. Does nothing on a locked
+     * device: a gesture on the lock screen's password field pasted private entries (M-52).
      */
     private fun executePastePinned(commandName: String, inputConnection: InputConnection): Boolean {
         // Extract the 1-based index from command name (e.g., "paste_pinned_3" -> 3)
         val index = commandName.removePrefix("paste_pinned_").toIntOrNull()
         if (index == null || index < 1) {
             Log.w(TAG, "Invalid paste_pinned command: $commandName")
+            return false
+        }
+
+        // The clipboard pane is closed on a locked screen; a gesture must not read out of it either.
+        val directBoot = DirectBootManager.getInstance(context)
+        if (directBoot.isDeviceLocked || !directBoot.isUserUnlocked) {
+            Log.w(TAG, "paste_pinned_$index refused: the device is locked")
             return false
         }
 

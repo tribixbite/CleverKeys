@@ -62,7 +62,11 @@ object DirectBootAwarePreferences {
     @JvmStatic
     fun copy_preferences_to_protected_storage(context: Context, src: SharedPreferences) {
         if (Build.VERSION.SDK_INT >= 24) {
-            copySharedPreferences(src, getProtectedPrefs(context))
+            val protectedPrefs = getProtectedPrefs(context)
+            // Settings edits the protected file itself, so there is usually nothing to copy;
+            // copying it onto itself rewrote every key and told every listener each one changed.
+            if (src === protectedPrefs) return
+            copySharedPreferences(src, protectedPrefs)
         }
     }
 

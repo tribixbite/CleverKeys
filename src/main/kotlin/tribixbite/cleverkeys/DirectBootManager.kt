@@ -65,6 +65,8 @@ class DirectBootManager private constructor(private val context: Context) {
 
     private val unlockCallbacks = mutableListOf<() -> Unit>()
     private var unlockReceiver: BroadcastReceiver? = null
+    /** Read from the IME, broadcast and worker threads. */
+    @Volatile
     private var _isUserUnlocked: Boolean = false
 
     init {
@@ -150,44 +152,44 @@ class DirectBootManager private constructor(private val context: Context) {
 
         synchronized(unlockCallbacks) {
             unlockCallbacks.add(callback)
+            if (unlockReceiver == null) registerUnlockReceiver()
         }
 
-        // Register receiver if not already registered
-        if (unlockReceiver == null) {
-            registerUnlockReceiver()
+        // The unlock may have happened between the check above and the registration: its broadcast
+        // then went to nobody and will not be sent again.
+        if (checkUserUnlocked()) onUnlocked()
+    }
+
+    /**
+     * The user unlocked: run each waiting callback once and drop the receiver. The broadcast and
+     * [registerUnlockCallback]'s own check may both arrive here; whichever takes the callbacks
+     * runs them.
+     */
+    private fun onUnlocked() {
+        _isUserUnlocked = true
+        val callbacks = synchronized(unlockCallbacks) {
+            unregisterUnlockReceiver()
+            unlockCallbacks.toList().also { unlockCallbacks.clear() }
+        }
+        Log.i(TAG, "User unlocked, invoking ${callbacks.size} callbacks")
+        callbacks.forEach { callback ->
+            try {
+                callback()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error in unlock callback", e)
+            }
         }
     }
 
     /**
-     * Register broadcast receiver for user unlock event.
+     * Register broadcast receiver for user unlock event. Call with [unlockCallbacks] locked.
      */
     private fun registerUnlockReceiver() {
         if (Build.VERSION.SDK_INT < 24) return
 
         unlockReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_USER_UNLOCKED) {
-                    Log.i(TAG, "User unlocked, invoking ${unlockCallbacks.size} callbacks")
-                    _isUserUnlocked = true
-
-                    // Invoke all callbacks
-                    val callbacks: List<() -> Unit>
-                    synchronized(unlockCallbacks) {
-                        callbacks = unlockCallbacks.toList()
-                        unlockCallbacks.clear()
-                    }
-
-                    callbacks.forEach { callback ->
-                        try {
-                            callback()
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error in unlock callback", e)
-                        }
-                    }
-
-                    // Unregister receiver
-                    unregisterUnlockReceiver()
-                }
+                if (intent.action == Intent.ACTION_USER_UNLOCKED) onUnlocked()
             }
         }
 
@@ -202,7 +204,7 @@ class DirectBootManager private constructor(private val context: Context) {
     }
 
     /**
-     * Unregister the unlock broadcast receiver.
+     * Unregister the unlock broadcast receiver. Call with [unlockCallbacks] locked.
      */
     private fun unregisterUnlockReceiver() {
         unlockReceiver?.let {
@@ -220,8 +222,8 @@ class DirectBootManager private constructor(private val context: Context) {
      * Clean up resources. Call from InputMethodService.onDestroy().
      */
     fun cleanup() {
-        unregisterUnlockReceiver()
         synchronized(unlockCallbacks) {
+            unregisterUnlockReceiver()
             unlockCallbacks.clear()
         }
     }
