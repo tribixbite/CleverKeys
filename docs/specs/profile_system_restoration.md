@@ -81,7 +81,7 @@ through kxml2) pin that for every action type.
 
 | ActionType | Written as | Read back as |
 |------------|------------|--------------|
-| COMMAND | the key name (`copy`); a legacy AvailableCommand spelling as the editing key it runs (`SELECT_ALL` → `selectAll`, `CommandRouting.legacyEditingName`) | that key |
+| COMMAND | the key name (`copy`); a legacy AvailableCommand spelling as the editing key it runs (`SELECT_ALL` → `selectAll`, `CommandRouting.legacyEditingName`); `label:copy` when the user gave the mapping a label of its own | that key, with the label |
 | TEXT | `label:'text'` | a key typing the text (a Char key for one character) |
 | KEY_EVENT | `label:keyevent:66` | the key event |
 | TEMPLATE | `label:template:'…'` | the template key |

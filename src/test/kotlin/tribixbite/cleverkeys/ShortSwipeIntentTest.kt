@@ -565,8 +565,10 @@ class ShortSwipeIntentTest {
             command = AvailableCommand.COPY
         )
 
-        // "COPY" is not a layout key name; the custom swipe runs the `copy` editing key.
-        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("copy")
+        // "COPY" is not a layout key name; the custom swipe runs the `copy` editing key. Its own
+        // label goes along (L-22, 2026-12-24).
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("CPY:copy")
+        assertThat(XmlAttributeMapper.layoutValue(mapping.copy(displayText = ""))).isEqualTo("copy")
     }
 
     @Test

@@ -1283,7 +1283,9 @@ class Keyboard2View @JvmOverloads constructor(
         val keyboard = _keyboard ?: return null
         val tc = _tc ?: return null
         val row = keyboard.rows.firstOrNull { r -> r.keys.any { it === key } } ?: return null
-        val cellW = key.width * _keyWidth
+        // Three cells side by side fit the view: a space bar's own width made a grid three space
+        // bars wide (audit 2026-12-24 L-22).
+        val cellW = minOf(key.width * _keyWidth, width / 3f)
         val cellH = row.height * tc.row_height
         if (cellW <= 0f || cellH <= 0f || width == 0 || height == 0) return null
         // The grid stays above the navigation bar: the view reaches under it (`_insets_bottom`),
@@ -2735,6 +2737,8 @@ class Keyboard2View @JvmOverloads constructor(
         canvas.drawRoundRect(_tmpRect, f.headRadius, f.headRadius, fill)
         val p = tc.key.label_paint(modifiedKv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), colors.label, f.labelSize)
         val label = modifiedKv.getString()
+        // A string key's whole text is its label: it stays inside the bubble.
+        p.textSize = SubLabelSizing.fitToWidth(p.textSize, p.measureText(label), (f.headRight - f.headLeft) * 0.9f)
         canvas.drawText(label, f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
     }
 

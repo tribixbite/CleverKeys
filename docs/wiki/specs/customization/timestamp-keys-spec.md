@@ -134,7 +134,7 @@ private fun handleTimestampKey(key: KeyValue) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // API 26+: Use java.time
             val formatter = DateTimeFormatter.ofPattern(format.pattern)
-            LocalDateTime.now().format(formatter)
+            ZonedDateTime.now().format(formatter)
         } else {
             // API < 26: Use SimpleDateFormat
             val formatter = SimpleDateFormat(format.pattern, Locale.getDefault())
@@ -164,7 +164,7 @@ fun parseTimestampKeydef(keydef: String): KeyValue? {
 
 ### API Compatibility
 
-- **API 26+ (Android 8.0+)**: Uses `java.time.LocalDateTime` and `DateTimeFormatter`
+- **API 26+ (Android 8.0+)**: Uses `java.time.ZonedDateTime` and `DateTimeFormatter`, so zone letters (`z`, `Z`, `XXX`) work; a pattern only `SimpleDateFormat` accepts (a custom short swipe saved into a layout) is formatted with that, and one neither accepts is typed as written
 - **API < 26**: Falls back to `java.text.SimpleDateFormat` with `java.util.Date`
 
 ### Error Handling

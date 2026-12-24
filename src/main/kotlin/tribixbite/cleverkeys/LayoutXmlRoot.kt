@@ -30,14 +30,35 @@ object LayoutXmlRoot {
         while (true) {
             val lt = xml.indexOf('<', i)
             if (lt < 0) return null
-            i = when {
-                xml.startsWith("<!--", lt) -> skipPast(xml, lt + 4, "-->") ?: return null
-                xml.startsWith("<![CDATA[", lt) -> skipPast(xml, lt + 9, "]]>") ?: return null
-                xml.startsWith("<?", lt) -> skipPast(xml, lt + 2, "?>") ?: return null
-                xml.startsWith("<!", lt) -> skipDeclaration(xml, lt + 2) ?: return null
-                else -> return rootTag(xml, lt)
+            i = skipNonElement(xml, lt) ?: return null
+            if (i == lt) return rootTag(xml, lt)
+        }
+    }
+
+    /**
+     * Index just past the comment, CDATA section, processing instruction or declaration that
+     * starts at [lt]; [lt] itself when a tag starts there; null when the markup never ends.
+     */
+    internal fun skipNonElement(xml: String, lt: Int): Int? = when {
+        xml.startsWith("<!--", lt) -> skipPast(xml, lt + 4, "-->")
+        xml.startsWith("<![CDATA[", lt) -> skipPast(xml, lt + 9, "]]>")
+        xml.startsWith("<?", lt) -> skipPast(xml, lt + 2, "?>")
+        xml.startsWith("<!", lt) -> skipDeclaration(xml, lt + 2)
+        else -> lt
+    }
+
+    /** Index just past the `>` ending the tag whose text goes on at [from], quotes respected; null when it never ends. */
+    internal fun tagEnd(xml: String, from: Int): Int? {
+        var quote: Char? = null
+        for (j in from until xml.length) {
+            val c = xml[j]
+            when {
+                quote != null -> if (c == quote) quote = null
+                c == '"' || c == '\'' -> quote = c
+                c == '>' -> return j + 1
             }
         }
+        return null
     }
 
     /** The first element starts at [lt]: the tag when it is `<keyboard`, else null. */
@@ -48,35 +69,35 @@ object LayoutXmlRoot {
         if (nameEnd < xml.length && !(xml[nameEnd].isWhitespace() || xml[nameEnd] == '>' || xml[nameEnd] == '/')) {
             return null
         }
-        var quote: Char? = null
-        var j = nameEnd
-        while (j < xml.length) {
-            val c = xml[j]
-            when {
-                quote != null -> if (c == quote) quote = null
-                c == '"' || c == '\'' -> quote = c
-                c == '>' -> return Tag(lt..j, xml.substring(nameEnd, j))
-            }
-            j++
-        }
-        return null // unterminated start tag
+        val end = tagEnd(xml, nameEnd) ?: return null // unterminated start tag
+        return Tag(lt until end, xml.substring(nameEnd, end - 1))
     }
 
     /** Index just past [end], searching from [from]; null when it never occurs. */
     private fun skipPast(xml: String, from: Int, end: String): Int? =
         xml.indexOf(end, from).takeIf { it >= 0 }?.let { it + end.length }
 
-    /** Past a `<!DOCTYPE …>` declaration, allowing one level of `[ … ]` internal subset. */
+    /**
+     * Past a `<!DOCTYPE …>` declaration with its `[ … ]` internal subset, whose own declarations,
+     * quoted values and comments may hold any of `]`, `>` and `<`.
+     */
     private fun skipDeclaration(xml: String, from: Int): Int? {
         var depth = 0
         var j = from
         while (j < xml.length) {
-            when (xml[j]) {
-                '[' -> depth++
-                ']' -> if (depth > 0) depth--
-                '>' -> if (depth == 0) return j + 1
+            j = when (val c = xml[j]) {
+                '"', '\'' -> skipPast(xml, j + 1, c.toString()) ?: return null
+                '<' -> when {
+                    xml.startsWith("<!--", j) -> skipPast(xml, j + 4, "-->") ?: return null
+                    xml.startsWith("<?", j) -> skipPast(xml, j + 2, "?>") ?: return null
+                    else -> j + 1
+                }
+                '>' -> if (depth == 0) return j + 1 else j + 1
+                else -> {
+                    if (c == '[') depth++ else if (c == ']' && depth > 0) depth--
+                    j + 1
+                }
             }
-            j++
         }
         return null
     }

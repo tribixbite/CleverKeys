@@ -104,7 +104,7 @@ class SubkeyPopoverRenderer {
             val scale = 1f + (ACTIVE_SCALE - 1f) * selectInterp.getInterpolation(selectT)
             drawSlot(canvas, state, activeSlot, scale, true, open, theme, keyPaints)
             if (SubkeyPopoverSlots.isEditable(activeSlot) && state.keyCode != null) {
-                animating = drawDwellBorder(canvas, state, pad, radius * 1.4f, now, theme) || animating
+                animating = drawDwellBorder(canvas, state, pad, panelRadius, now, theme) || animating
             }
         }
         canvas.restore()

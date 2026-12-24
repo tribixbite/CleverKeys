@@ -161,8 +161,8 @@ class LayoutManager(
      */
     fun incrTextLayout(delta: Int): KeyboardData {
         val s = config.layouts.size
-        val newIndex = (config.get_current_layout() + delta + s) % s
-        return setTextLayout(newIndex)
+        if (s == 0) return clearSpecialLayout() // nothing to cycle through: show the current layout
+        return setTextLayout(Math.floorMod(config.get_current_layout() + delta, s))
     }
 
     /**

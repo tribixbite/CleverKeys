@@ -32,7 +32,8 @@ object XmlAttributeMapper {
      *   character other than tab and line breaks, an unpaired surrogate).
      *
      * Commands are written as their key name (`copy`; a legacy AvailableCommand spelling such as
-     * `SELECT_ALL` as its layout keyword `selectAll`). Everything else takes the `label:action`
+     * `SELECT_ALL` as its layout keyword `selectAll`), after the user's own label when the mapping
+     * has one (`CP:copy`). Everything else takes the `label:action`
      * form — `label:'text'`, `label:keyevent:66`, `label:template:'…'`, `label:timestamp:'…'`,
      * `label:intent:'{json}'` — because the parser reads an action only after a label: a bare
      * `'hello'` is a key typing `'hello'` with its quotes, which is what Export XML wrote before
@@ -43,7 +44,7 @@ object XmlAttributeMapper {
         val value = mapping.actionValue
         if (!xmlCanCarry(value)) return null
         return when (mapping.actionType) {
-            ActionType.COMMAND -> layoutCommandName(mapping)
+            ActionType.COMMAND -> layoutCommand(mapping)
             ActionType.TEXT ->
                 if (value.isEmpty()) null
                 else "${layoutLabel(mapping, labelPrefix(value, ShortSwipeMapping.MAX_DISPLAY_LENGTH))}:${quotedPayload(value)}"
@@ -58,6 +59,21 @@ object XmlAttributeMapper {
                 "${layoutLabel(mapping, named ?: INTENT_LABEL)}:intent:${quotedPayload(value)}"
             }
         }
+    }
+
+    /** A COMMAND mapping's value: its key name, with the user's own label when a layout can hold it. */
+    private fun layoutCommand(mapping: ShortSwipeMapping): String? {
+        val name = layoutCommandName(mapping) ?: return null
+        val key = KeyValue.getSpecialKeyByName(name) ?: return null
+        val label = mapping.displayText
+        val isDefault = label == key.getString() || label == CommandRegistry.getDisplayInfo(name).displayText ||
+            label == CommandRegistry.getDisplayInfo(mapping.actionValue).displayText
+        if (mapping.useKeyFont || isDefault || !usableLabel(label)) return name
+        // Only when it reads back as the same key with that label. A key of another kind would
+        // become a macro around the key, which is not the same action to every caller.
+        val labelled = key.withSymbol(label)
+        val value = "$label:$name"
+        return if (labelled.getKind() == key.getKind() && KeyValue.getKeyByName(value) == labelled) value else name
     }
 
     /**
