@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.core.util.Consumer
 import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter
 import androidx.window.layout.FoldingFeature
@@ -12,13 +13,16 @@ import androidx.window.layout.WindowLayoutInfo
 class FoldStateTracker(context: Context) {
     private val windowInfoTracker: WindowInfoTrackerCallbackAdapter
     private val innerListener: Consumer<WindowLayoutInfo>
-    private var foldingFeature: FoldingFeature? = null
+
+    /** Written on the main thread; [isUnfolded] may be asked from another one. */
+    @Volatile private var foldingFeature: FoldingFeature? = null
     private var changedCallback: Runnable? = null
 
     init {
         windowInfoTracker = WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(context))
         innerListener = LayoutStateChangeCallback()
-        windowInfoTracker.addWindowLayoutInfoListener(context, Runnable::run, innerListener)
+        // The callback re-reads the Config and lays the keyboard out again: main thread only.
+        windowInfoTracker.addWindowLayoutInfoListener(context, ContextCompat.getMainExecutor(context), innerListener)
     }
 
     fun isUnfolded(): Boolean {
@@ -41,12 +45,8 @@ class FoldStateTracker(context: Context) {
     inner class LayoutStateChangeCallback : Consumer<WindowLayoutInfo> {
         override fun accept(newLayoutInfo: WindowLayoutInfo) {
             val old = foldingFeature
-            foldingFeature = null
-            for (feature in newLayoutInfo.displayFeatures) {
-                if (feature is FoldingFeature) {
-                    foldingFeature = feature
-                }
-            }
+            // One write: a reader on another thread must not see "folded" between two postures.
+            foldingFeature = newLayoutInfo.displayFeatures.filterIsInstance<FoldingFeature>().lastOrNull()
 
             if (old != foldingFeature && changedCallback != null) {
                 changedCallback?.run()
