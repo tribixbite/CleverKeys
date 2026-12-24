@@ -5,6 +5,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.annotation.StringRes
 import tribixbite.cleverkeys.ClipboardHistoryService
+import tribixbite.cleverkeys.ClipboardHistoryService.StoreOutcome
 import tribixbite.cleverkeys.R
 
 /**
@@ -16,10 +17,10 @@ import tribixbite.cleverkeys.R
  *
  * Behavior (unchanged from both originals): read the current selection via
  * [InputConnection.getSelectedText]; on empty/no selection report [Outcome.NO_SELECTION]; otherwise store
- * the selection PRIVATELY via [ClipboardHistoryService.privateCopy] with the target editor's package
+ * the selection PRIVATELY via [ClipboardHistoryService.privateCopyOutcome] with the target editor's package
  * as provenance and report [Outcome.STORED] / [Outcome.UNAVAILABLE].
  *
- * SECURITY: delegates only to [ClipboardHistoryService.privateCopy] (the no-setPrimaryClip path) — it
+ * SECURITY: delegates only to [ClipboardHistoryService.privateCopyOutcome] (the no-setPrimaryClip path) — it
  * NEVER touches the OS clipboard. Feedback is delivered via the [feedback] callback so each caller can
  * route it to the suggestion bar (Toasts are IME-suppressed on Android 13+).
  */
@@ -37,7 +38,7 @@ object PrivateCopyDispatch {
         /** The selection was stored privately. */
         STORED(R.string.private_copy_stored),
 
-        /** The selection could not be stored (service unavailable / context missing). */
+        /** The selection could not be stored (service unavailable, or the database refused it). */
         UNAVAILABLE(R.string.private_copy_unavailable)
     }
 
@@ -48,7 +49,8 @@ object PrivateCopyDispatch {
      * @param ic          the active input connection to read the selection from.
      * @param editorInfo  the target editor's [EditorInfo]; its `packageName` is recorded as the
      *                    private entry's provenance (`source_package`). May be null.
-     * @param feedback    invoked with the localized user-facing status message (routed to the suggestion bar).
+     * @param feedback    invoked with the localized user-facing status message (routed to the suggestion
+     *                    bar). Not invoked for a selection over the size limit: the service reports that itself.
      */
     fun execute(
         ctx: Context,
@@ -63,8 +65,13 @@ object PrivateCopyDispatch {
         }
         // Provenance = the target editor's package (EditorInfo.packageName).
         val sourcePackage = editorInfo?.packageName
-        val stored = ClipboardHistoryService.privateCopy(ctx, text, sourcePackage)
-        val outcome = if (stored) Outcome.STORED else Outcome.UNAVAILABLE
+        val outcome = when (ClipboardHistoryService.privateCopyOutcome(ctx, text, sourcePackage)) {
+            StoreOutcome.STORED -> Outcome.STORED
+            // The service has said "too large" on this same bar; another message would replace it.
+            StoreOutcome.TOO_LARGE -> return
+            StoreOutcome.BLANK -> Outcome.NO_SELECTION
+            StoreOutcome.OWN_EDIT, StoreOutcome.FAILED -> Outcome.UNAVAILABLE
+        }
         feedback(ctx.getString(outcome.messageRes))
     }
 }

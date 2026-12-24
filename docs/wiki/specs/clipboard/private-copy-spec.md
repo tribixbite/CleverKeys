@@ -65,6 +65,14 @@ KeyEventHandler.handleEditingKey          PrivateCopyProcessTextActivity.onCreat
                  copyEntryToSystemClipboard() confirms before any OS-clipboard push.
 ```
 
+"Copied privately" is shown only for a stored text. `storeClip` returns a `StoreOutcome`
+(`STORED`, `TOO_LARGE`, `BLANK`, `OWN_EDIT`, `FAILED`); `privateCopyOutcome` passes it on and
+`privateCopy` is true for `STORED` only. The key shows "No text selected" for a blank selection and
+"Private copy unavailable" when the database refused it, and nothing of its own for an oversized
+one, which the service has reported on the same bar. The toolbar activity (which checks the size
+itself) shows "Private copy unavailable" as a toast; that toast is not gated by the confirmation
+setting.
+
 ## Key Code Patterns
 
 ### The single load-bearing difference: the private path never rewrites the OS clipboard

@@ -129,11 +129,11 @@ class ClipboardCaptureExclusionTest {
     }
 
     /** A plain-text clip, optionally carrying the platform IS_SENSITIVE extra. */
-    private fun primaryClip(text: String, sensitive: Boolean? = null) {
+    private fun primaryClip(text: String, sensitive: Boolean? = null, setAt: Long = 0L) {
         val description = mockk<ClipDescription>()
         // The capture path reads the set time to mark the clip observed (keyboard-shown
         // catch-up, 2026-10-08); 0 = no timestamp, so the identity falls back to content.
-        every { description.timestamp } returns 0L
+        every { description.timestamp } returns setAt
         every { description.extras } returns when (sensitive) {
             null -> null
             else -> mockk<PersistableBundle>().also {
@@ -338,6 +338,77 @@ class ClipboardCaptureExclusionTest {
         service().captureCurrentClip()
 
         verify(exactly = 1) { extras.getBoolean(isSensitiveKey, false) }
+    }
+
+    /** The clip's DESCRIPTION alone, as `getPrimaryClipDescription` returns it without the content. */
+    private fun describedClip(sensitive: Boolean, setAt: Long) {
+        val extras = mockk<PersistableBundle>()
+        every { extras.getBoolean(isSensitiveKey, false) } returns sensitive
+        val description = mockk<ClipDescription>()
+        every { description.timestamp } returns setAt
+        every { description.extras } returns extras
+        every { clipboard.primaryClipDescription } returns description
+    }
+
+    @Test
+    fun aClipDescribedAsSensitiveIsRefusedWithoutReadingItsContent() {
+        primaryClip("one-time-code-123456", sensitive = true)
+        describedClip(sensitive = true, setAt = 1_000L)
+
+        val svc = service()
+        svc.captureCurrentClip()
+
+        verify(exactly = 0) { svc.addClip(any()) }
+        verify(exactly = 0) { clipboard.primaryClip }
+
+        // The set event is observed: a later look at the same clip stays refused even once the
+        // flag is no longer respected, as when the content used to be read and dropped.
+        settings.values["clipboard_respect_sensitive_flag"] = false
+        svc.captureCurrentClip()
+        verify(exactly = 0) { svc.addClip(any()) }
+    }
+
+    @Test
+    fun aClipThatTurnsSensitiveBetweenItsDescriptionAndItsContentIsNotStored() {
+        describedClip(sensitive = false, setAt = 1_000L)
+        primaryClip("one-time-code-123456", sensitive = true)
+
+        val svc = service()
+        svc.captureCurrentClip()
+
+        verify(exactly = 0) { svc.addClip(any()) }
+    }
+
+    @Test
+    fun withTheFlagIgnoredADescribedSensitiveClipIsStored() {
+        settings.values["clipboard_respect_sensitive_flag"] = false
+        primaryClip("one-time-code-123456", sensitive = true)
+        describedClip(sensitive = true, setAt = 1_000L)
+
+        val svc = service()
+        svc.captureCurrentClip()
+
+        verify(exactly = 1) { svc.addClip("one-time-code-123456") }
+    }
+
+    @Test
+    fun aSensitiveClipSetAgainAtOnceWithoutTheFlagIsStillOneCopy() {
+        // One copy can reach the listener as two set events milliseconds apart (REPEAT_WINDOW_MS);
+        // the second must not be recorded because the first one's content was never read.
+        primaryClip("one-time-code-123456", sensitive = true, setAt = 1_000L)
+        describedClip(sensitive = true, setAt = 1_000L)
+        val svc = service()
+        svc.captureCurrentClip()
+
+        primaryClip("one-time-code-123456", sensitive = false, setAt = 1_036L)
+        describedClip(sensitive = false, setAt = 1_036L)
+        svc.captureCurrentClip()
+        verify(exactly = 0) { svc.addClip(any()) }
+
+        primaryClip("shopping list", sensitive = false, setAt = 5_000L)
+        describedClip(sensitive = false, setAt = 5_000L)
+        svc.captureCurrentClip()
+        verify(exactly = 1) { svc.addClip("shopping list") }
     }
 
     // ------------------------------------------------------------------ reflection

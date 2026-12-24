@@ -831,6 +831,8 @@ while the device is locked.
    content hash on API 24–25). Every read — listener, registration, catch-up — marks the clip
    observed **before** any filter, so a skipped clip stays skipped. The password-manager skip
    marks the clip from its description only, so the secret is never read into the IME process.
+   An `IS_SENSITIVE` clip is refused the same way, from its description; the flag is checked again
+   on the clip that was read, in case it was replaced in between.
 
 **Cost (2026-10-08).** On API 26+ the catch-up first reads only `primaryClipDescription`
 and returns when its set timestamp equals the last observed one; the clip's content is

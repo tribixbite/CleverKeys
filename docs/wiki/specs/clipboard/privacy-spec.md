@@ -185,20 +185,16 @@ private fun addCurrentClip() {
             }
         }
 
+        // #86: Android 13+ (API 33): the IS_SENSITIVE flag is in the DESCRIPTION, so a sensitive
+        // clip is refused before its content is read into the keyboard's process.
+        val respectSensitive = Config.globalConfig().clipboard_respect_sensitive_flag &&
+            VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (respectSensitive && isSensitive(_cm.primaryClipDescription)) return
+
         val clip = _cm.primaryClip ?: return
 
-        // #86: Android 13+ (API 33): Respect IS_SENSITIVE flag set by password managers
-        // This is a more robust detection than package blocklisting
-        if (Config.globalConfig().clipboard_respect_sensitive_flag &&
-            VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val extras = clip.description?.extras
-            if (extras != null) {
-                val isSensitive = extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
-                if (isSensitive) {
-                    return // Don't store sensitive content
-                }
-            }
-        }
+        // Checked again on what was read: the clip may have been replaced in between.
+        if (respectSensitive && isSensitive(clip.description)) return
         // ... proceed with text or URI handling
     }
 }
