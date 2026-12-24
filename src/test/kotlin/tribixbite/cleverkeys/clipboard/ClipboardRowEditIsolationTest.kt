@@ -335,9 +335,8 @@ class ClipboardRowEditIsolationTest {
 
     @Test
     fun `two images with the same name can both be pinned and added to To-dos`() {
-        for (table in listOf("pinned_entries", "todo_entries")) {
-            rows(table) += Row(nextId++, "image.png", imageA, contentHash = hashA)
-        }
+        rows("pinned_entries") += Row(nextId++, "image.png", imageA)  // copied by an older build: hash of the name
+        rows("todo_entries") += Row(nextId++, "image.png", imageA, contentHash = hashA)
 
         assertWithMessage("pin the other image").that(pinImage(imageB)).isTrue()
         assertWithMessage("add the other image").that(todoImage(imageB)).isTrue()

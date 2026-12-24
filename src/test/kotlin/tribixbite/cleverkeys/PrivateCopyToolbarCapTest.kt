@@ -154,8 +154,8 @@ class PrivateCopyToolbarCapTest {
     /** v2.0 audit L-18: the size message came before the rate limit, so a flood showed every one. */
     @Test
     fun floodingOverCapLaunchesIsRateLimitedBeforeShowingToasts() {
-        prefs.edit().putInt("clipboard_max_item_size_kb", 1).commit()
-        val selection = "a".repeat(2 * 1024)
+        prefs.edit().putInt("clipboard_max_item_size_kb", 64).commit()
+        val selection = "a".repeat(100 * 1024)
 
         repeat(PrivateCopyRateLimiter.PER_KEY_LIMIT + 10) { launchWith(selection) }
 
