@@ -157,4 +157,56 @@ class KeyboardMinimizerTest {
         assertThat(CommandRegistry.getByName("hide_keyboard")).isNotNull()
         assertThat(KeyValue.getKeyByName("hide_keyboard").getEvent()).isEqualTo(KeyValue.Event.HIDE_KEYBOARD)
     }
+
+    // ------------------------------------------ side insets (audit 2026-12-24, M-3)
+
+    private fun fabX(left: Int, right: Int, rtl: Boolean, width: Int = 2000) =
+        MinimizedFabLayout.fabCenterX(width, left, right, diameter = 100f, margin = 20f, rtl = rtl)
+
+    /** Three-button navigation and a cutout sit at the side in landscape; the button stays clear of them. */
+    @Test
+    fun theButtonKeepsItsMarginFromASideNavigationBarOrCutout() {
+        assertThat(fabX(0, 0, rtl = false)).isEqualTo(1930f)
+        assertThat(fabX(0, 0, rtl = true)).isEqualTo(70f)
+        assertThat(fabX(left = 80, right = 130, rtl = false)).isEqualTo(1800f)
+        assertThat(fabX(left = 80, right = 130, rtl = true)).isEqualTo(150f)
+    }
+
+    @Test
+    fun aWindowTooNarrowForTheMarginsCentresTheButtonBetweenTheInsets() {
+        assertThat(fabX(left = 40, right = 0, rtl = false, width = 160)).isEqualTo(100f)
+        assertThat(fabX(left = 40, right = 0, rtl = true, width = 160)).isEqualTo(100f)
+    }
+
+    @Test
+    fun theBarsChevronIsCentredInTheVisibleWidth() {
+        assertThat(MinimizedFabLayout.contentCenterX(2000, 0, 0)).isEqualTo(1000f)
+        assertThat(MinimizedFabLayout.contentCenterX(2000, insetLeft = 0, insetRight = 200)).isEqualTo(900f)
+    }
+
+    /** The view feeds those insets from the same reader as the key view (system bars and cutout). */
+    @Test
+    fun theMinimizedViewReadsTheInsetsTheKeysUse() {
+        val source = java.io.File("src/main/kotlin/tribixbite/cleverkeys/minimize/MinimizedKeyboardView.kt").readText()
+        assertThat(source).contains("WindowLayoutUtils.readSystemBarInsets(")
+        assertThat(source).doesNotContain("Type.navigationBars()")
+    }
+
+    // ------------------------------------------ service teardown (audit 2026-12-24, M-4)
+
+    @Test
+    fun releaseForgetsBothViewsAndTheStyle_andShowsNothing() {
+        minimizer.resolve("full")
+        minimizer.minimize(MinimizedStyle.BAR) {}
+        shown.clear()
+
+        minimizer.release()
+
+        assertThat(minimizer.style).isNull()
+        assertThat(minimizer.minimized).isNull()
+        assertThat(shown).isEmpty()
+        // The full view went too: with nothing to come back to, minimizing is ignored.
+        minimizer.minimize(MinimizedStyle.FAB) {}
+        assertThat(minimizer.style).isNull()
+    }
 }

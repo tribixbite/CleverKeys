@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys
 
 import android.content.BroadcastReceiver
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputConnection
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
@@ -16,6 +18,8 @@ import org.junit.After
 import org.junit.AfterClass
 import org.junit.BeforeClass
 import org.junit.Test
+import tribixbite.cleverkeys.minimize.KeyboardMinimizer
+import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.stt.VoiceInputController
 import tribixbite.cleverkeys.testsupport.FrameworkStubBodies
 
@@ -151,6 +155,29 @@ class ServiceFieldLeaveTest {
         assertWithMessage("receivers unregistered by onDestroy").that(unregistered).containsExactly(theme, packs)
         assertWithMessage("theme receiver forgotten").that(harness.get<BroadcastReceiver?>("_themeChangeReceiver")).isNull()
         assertWithMessage("packs receiver forgotten").that(harness.get<BroadcastReceiver?>("_languagePacksReceiver")).isNull()
+    }
+
+    /** Audit 2026-12-24, M-4: what a retired service still led to after [CleverKeysService.onDestroy]. */
+    @Test
+    fun onDestroyClosesOpenContentPaneClearsBridgeAndReleasesMinimizer() {
+        val frame = mockk<ViewGroup>(relaxed = true)
+        val button = mockk<View>(relaxed = true)
+        every { button.parent } returns frame
+        val minimizer = KeyboardMinimizer<View>(show = {}, createMinimized = { button })
+        minimizer.resolve(mockk(relaxed = true))
+        minimizer.minimize(MinimizedStyle.FAB) {}
+        harness.set("_minimizer", minimizer)
+        val bridge = mockk<KeyEventReceiverBridge>(relaxed = true)
+        harness.set("_receiverBridge", bridge)
+        stubTeardownHelpers()
+
+        service.onDestroy()
+
+        verify(exactly = 1) { harness.receiver.resetContentPaneState() }
+        verify(exactly = 1) { bridge.clearReceiver() }
+        verify(exactly = 1) { frame.removeView(button) }
+        assertWithMessage("minimized style").that(minimizer.style).isNull()
+        assertWithMessage("minimized view").that(minimizer.minimized).isNull()
     }
 
     // ------------------------------------------------------------ fullscreen (row 35)

@@ -363,6 +363,29 @@ class CursorSyncEchoSkipTest {
         assertWithMessage("the bar shows the word's candidates again").that(barWords).containsExactly("catx", "caty").inOrder()
     }
 
+    /**
+     * Audit 2026-12-24, L-1: the caret moved in one field and the user reached another within the
+     * debounce. The sync read the old field's text into the new field's typed word.
+     */
+    @Test
+    fun debouncedCursorSyncDropsWhenFocusedFieldChangedBeforeTimerFires() {
+        val info = field()
+        var live: Pair<InputConnection?, EditorInfo?> = ic to info
+        coordinator.setCurrentInputProvider { live }
+        type("hello world", info)
+        predicted.clear()
+        caret = "hel".length
+        selectionUpdate(info)
+        assertWithMessage("one sync pending").that(delayed).hasSize(1)
+
+        live = mockk<InputConnection>(relaxed = true) to field("com.example.other")
+        tracker.clearAll()
+        elapseDebounce()
+
+        assertWithMessage("the old field's word").that(tracker.getCurrentWord()).isEmpty()
+        assertWithMessage("predictions for the old field").that(predicted).isEmpty()
+    }
+
     // ------------------------------------------------------------------ debounce and blind fields
 
     /** InputCoordinator's debounce: two moves inside 100 ms run one sync, for the last caret. */

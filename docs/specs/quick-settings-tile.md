@@ -26,7 +26,7 @@ itself. The tile's subtitle (Android 10+) names the action the next tap will tak
 | same | `TileWindowSnapshot`, `EditorRef` | what the service reports about its window and editor |
 | same | `TileShowSession` | pure state machine: last hide (time, editor, whose) and the deferred show (every 250 ms for up to 8 s) |
 | `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | `tileSnapshot()`, `hideFromTile()`, `showFromTile()`, `logTileDecision(…)` | the service side |
-| `AndroidManifest.xml` | `<service android:name="tribixbite.cleverkeys.KeyboardTileService" … BIND_QUICK_SETTINGS_TILE …>` | tile registration (`tools:targetApi="24"`) |
+| `AndroidManifest.xml` | `<service android:name="tribixbite.cleverkeys.KeyboardTileService" … BIND_QUICK_SETTINGS_TILE …>` | tile registration (`tools:targetApi="24"`); `directBootAware`, like the keyboard service, so the tile works before the first unlock (it reads only system settings and the running service) |
 
 ## Decision table
 

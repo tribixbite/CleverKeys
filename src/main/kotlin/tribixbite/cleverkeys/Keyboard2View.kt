@@ -143,6 +143,9 @@ class Keyboard2View @JvmOverloads constructor(
     /** Trail segment endpoints (x0, y0, x1, y1 per segment), grown as swipes get longer. */
     private var _trailSegments = FloatArray(256)
 
+    /** The rainbow trail's hue / saturation / value, reused by every frame; made on first use. */
+    private var _rainbowHsv: FloatArray? = null
+
     private var _keyboard2: CleverKeysService? = null
 
     // Custom short swipe executor for user-defined gesture mappings
@@ -1154,89 +1157,6 @@ class Keyboard2View @JvmOverloads constructor(
         invalidate() // Clear the trail
     }
 
-    override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean {
-        return isPointWithinKeyWithTolerance(x, y, key, 0.0f)
-    }
-
-    override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean {
-        if (_keyboard == null) {
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: key or keyboard is null")
-            }
-            return false
-        }
-
-        // Find the row containing this key
-        var targetRow: KeyboardData.Row? = null
-        for (row in _keyboard!!.rows) {
-            for (k in row.keys) {
-                if (k == key) {
-                    targetRow = row
-                    break
-                }
-            }
-            if (targetRow != null) break
-        }
-
-        if (targetRow == null) {
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: targetRow not found")
-            }
-            return false
-        }
-
-        // Calculate key bounds
-        var keyX = _marginLeft
-        for (k in targetRow.keys) {
-            if (k == key) {
-                val xLeft = keyX + key.shift * _keyWidth
-                val xRight = xLeft + key.width * _keyWidth
-
-                // Calculate row bounds - MUST use _tc.row_height to scale like rendering does
-                val tc = _tc
-                if (tc == null) {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                        android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: _tc is null")
-                    }
-                    return false
-                }
-
-                var rowTop = _config.snapshot.marginTop
-                for (row in _keyboard!!.rows) {
-                    if (row == targetRow) break
-                    rowTop += (row.height + row.shift) * tc.row_height
-                }
-                val rowBottom = rowTop + targetRow.height * tc.row_height
-
-                // FIXED: Use radial (circular) tolerance instead of rectangular
-                val keyWidth = key.width * _keyWidth
-                val keyHeight = targetRow.height * tc.row_height
-
-                // Calculate key center
-                val keyCenterX = (xLeft + xRight) / 2
-                val keyCenterY = (rowTop + rowBottom) / 2
-
-                // Calculate distance from touch point to key center
-                val dx = x - keyCenterX
-                val dy = y - keyCenterY
-                val distanceFromCenter = kotlin.math.sqrt(dx * dx + dy * dy)
-
-                // Calculate max allowed distance
-                val maxHorizontal = keyWidth * (0.5f + tolerance)
-                val maxVertical = keyHeight * (0.5f + tolerance)
-                val maxDistance = kotlin.math.sqrt(maxHorizontal * maxHorizontal + maxVertical * maxVertical)
-
-                return distanceFromCenter <= maxDistance
-            }
-            keyX += k.width * _keyWidth
-        }
-
-        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-            android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: key not found in targetRow")
-        }
-        return false
-    }
-
     override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
         val keyboard = _keyboard ?: return 0f
         val tc = _tc ?: return 0f  // Need theme computed for actual pixel scaling
@@ -1350,7 +1270,10 @@ class Keyboard2View @JvmOverloads constructor(
      * Execute a custom short swipe mapping defined by the user.
      * This is called from Pointers when a custom mapping is found for a short swipe gesture.
      */
-    override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {
+    override fun onCustomShortSwipe(mapping: ShortSwipeMapping): Unit = onCustomShortSwipe(mapping, Pointers.Modifiers.EMPTY)
+
+    /** [onCustomShortSwipe] with the user's modifiers: a mapping that presses a key applies [mods]. */
+    override fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Pointers.Modifiers) {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Keyboard2View", "Executing custom short swipe: ${mapping.keyCode}:${mapping.direction} -> ${mapping.actionType}")
 
         val service = _keyboard2
@@ -1374,12 +1297,12 @@ class Keyboard2View @JvmOverloads constructor(
         val typedHandler = if (typedValue != null) _config.handler else null
         if (mapping.actionType == ActionType.COMMAND && mapping.actionValue in setOf("append_possessive", "append_apostrophe")) {
             val suffix = if (mapping.actionValue == "append_possessive") "'s" else "'"
-            if (_config.handler?.execute_suffix(suffix) == true) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (_config.handler?.execute_suffix(suffix) == true) vibrate(HapticEvent.KEY_PRESS)
             return
         }
         if (mapping.actionType == ActionType.TEMPLATE) {
             val executed = _config.handler?.execute_template(mapping.actionValue) == true
-            if (executed) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (executed) vibrate(HapticEvent.KEY_PRESS)
             return // A rejected template must never fall back to typing its payload.
         }
         // Editing commands (copy, paste, undo, clear, text assist, private copy, clear clipboard
@@ -1399,8 +1322,8 @@ class Keyboard2View @JvmOverloads constructor(
                 Log.w("Keyboard2View", "Cannot execute command ${mapping.actionValue}: no key handler")
                 return
             }
-            handler.key_up(pressedValue, Pointers.Modifiers.EMPTY)
-            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            handler.key_up(pressedValue, mods)
+            vibrate(HapticEvent.KEY_PRESS)
             return
         }
         // A multi-character TEXT macro or a TIMESTAMP behind an open inline field goes to that field,
@@ -1413,11 +1336,11 @@ class Keyboard2View @JvmOverloads constructor(
             else -> null
         }
         if (inlineText != null && _config.handler?.insert_inline_text(inlineText) == true) {
-            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            vibrate(HapticEvent.KEY_PRESS)
             return
         }
         val executed = if (typedHandler != null && typedValue != null) {
-            typedHandler.key_up(typedValue, Pointers.Modifiers.EMPTY)
+            typedHandler.key_up(typedValue, mods)
             true
         } else {
             _customSwipeExecutor.execute(mapping, inputConnection, editorInfo)
@@ -1462,7 +1385,7 @@ class Keyboard2View @JvmOverloads constructor(
                             // The IME action is pressed like the action key: the key handler keeps
                             // it inside an open inline field and ends the typed word first
                             // (pre-tag audit 2026-12-02; the service dispatch submitted the app).
-                            handler.key_up(keyValue, Pointers.Modifiers.EMPTY)
+                            handler.key_up(keyValue, mods)
                         } else {
                             service.triggerKeyboardEvent(event)
                         }
@@ -1527,7 +1450,7 @@ class Keyboard2View @JvmOverloads constructor(
         }
 
         // Provide haptic feedback for successful gesture
-        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(HapticEvent.KEY_PRESS)
     }
 
     /**
@@ -2448,7 +2371,7 @@ class Keyboard2View @JvmOverloads constructor(
         if (previewTrail != null) {
             drawSwipeTrail(canvas, snap, previewTrail)
         } else if (snap.swipe_typing_enabled && _swipeRecognizer != null && _swipeRecognizer!!.isSwipeTyping()) {
-            if (snap.swipe_trail_enabled) drawSwipeTrail(canvas, snap, _swipeRecognizer!!.getSwipePath())
+            if (snap.swipe_trail_enabled) drawSwipeTrail(canvas, snap, _swipeRecognizer!!.getSwipePathView())
         }
 
         // Subkey popover on top of everything; keep frames coming while it animates.
@@ -2474,7 +2397,9 @@ class Keyboard2View @JvmOverloads constructor(
         // Handle rainbow effect with cycling colors
         if (effect == "rainbow") {
             val hue = (System.currentTimeMillis() % 3600) / 10f // 0-360 cycling
-            paint.color = android.graphics.Color.HSVToColor(200, floatArrayOf(hue, 0.8f, 1.0f))
+            val hsv = _rainbowHsv ?: floatArrayOf(0f, 0.8f, 1.0f).also { _rainbowHsv = it }
+            hsv[0] = hue
+            paint.color = android.graphics.Color.HSVToColor(200, hsv)
         }
         if (paint.alpha == 0) return // "none"
 

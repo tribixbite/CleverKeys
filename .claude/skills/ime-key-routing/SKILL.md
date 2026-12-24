@@ -566,6 +566,19 @@ keys passing and the no-field control), `Keyboard2ViewCustomSwipeDispatchTest`
 (`multiCharacterMacroGoesToTheOpenInlineFieldNotTheApp`, `timestampGoesToTheOpenClipboardEditorNotTheApp`,
 `actionMappingNeverSubmitsTheAppBehindAnInlineField`).
 
+## Modifiers with macros, custom swipes and inline chords (2026-12-24)
+
+- **Inline chords:** only Ctrl (with or without Shift) runs a shortcut in an inline field. Any chord
+  with Alt or Meta is swallowed (`handleInlineShortcut`).
+- **Custom short swipes** press their key with the user's modifiers, as a layout subkey does
+  (`IPointerEventHandler.onCustomShortSwipe(mapping, mods)`): locked Shift + a custom Home selects.
+  Auto-capitalisation's Shift is left out (`Pointers.userModifiers`).
+- **Macros** (`KeyEventHandler.MacroSession`): steps are 33 ms apart. Until the last running macro
+  ends, the user's modifiers stay up (`mods_changed` only remembers them) and auto-capitalisation is
+  paused once for all of them. The macro stops when another APP's field starts (unless a step was an
+  intent). Another field of the same app does not stop it: a Tab step, one-time-code boxes and apps
+  that restart their own field all change it on purpose. Tests: `ModifierKeyEventMetaStateTest`.
+
 ## Editor commands: case, share, process text, word/line (2026-10-17)
 
 From docs/research/2026-10-15-ime-editor-actions.md §4.2, all in `handleEditingKey`:

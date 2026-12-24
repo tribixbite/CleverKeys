@@ -45,6 +45,7 @@ class VibratorCompatTest {
         mockConfig = mockk(relaxed = true)
 
         every { mockView.context } returns mockContext
+        every { mockContext.applicationContext } returns mockContext
 
         // Config uses @JvmField var — MockK can't intercept field access, so we set them directly.
         // Objenesis (used by MockK) creates the instance without calling the constructor,
@@ -255,6 +256,26 @@ class VibratorCompatTest {
         // KEY_PRESS uses KEYBOARD_TAP or VIRTUAL_KEY depending on SDK
         // They should be different
         assertThat(capturedConstants[0]).isNotEqualTo(capturedConstants[1])
+    }
+
+    /**
+     * Audit 2026-12-24, L-6: the vibrator is cached for the process. Fetched through the view's
+     * context it kept the keyboard service that showed the first view, for good.
+     */
+    @Test
+    fun getVibratorUsesApplicationContextNotServiceContext() {
+        val app = mockk<Context>(relaxed = true)
+        every { mockContext.applicationContext } returns app
+        every { app.getSystemService(Context.VIBRATOR_SERVICE) } returns mockVibrator
+        every { mockContext.getSystemService(any<String>()) } returns mockVibrator
+        every { mockVibrator.hasVibrator() } returns false
+        mockConfig.vibrate_custom = true
+        mockConfig.vibrate_duration = 20L
+
+        VibratorCompat.vibrate(mockView, mockConfig, HapticEvent.KEY_PRESS)
+
+        verify(exactly = 1) { app.getSystemService(Context.VIBRATOR_SERVICE) }
+        verify(exactly = 0) { mockContext.getSystemService(any<String>()) }
     }
 
     // =========================================================================

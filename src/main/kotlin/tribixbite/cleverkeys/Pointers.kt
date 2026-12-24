@@ -1068,8 +1068,9 @@ class Pointers(
             } else { // Otherwise, unlatch
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Unlatching")
                 // A tap on auto-capitalisation's Shift releases it, and may be the first of a
-                // double tap for caps lock (completed in the branch below).
-                autocapShiftRelease = if ((latched.flags and FLAG_P_FAKE) != 0 && ptr_value != null &&
+                // double tap for caps lock (completed in the branch below). A lock (the caps_lock
+                // key, Ctrl lock) is a fake pointer too: a tap that releases one starts nothing.
+                autocapShiftRelease = if ((latched.flags and (FLAG_P_FAKE or FLAG_P_LOCKED)) == FLAG_P_FAKE && ptr_value != null &&
                     ptr.hasFlagsAny(FLAG_P_DOUBLE_TAP_LOCK)
                 ) ptr_value to now() else null
                 removePtr(latched)
@@ -1454,11 +1455,26 @@ class Pointers(
         }
         // The swipe spends the one-shot modifiers BEFORE its action, as a tap does ([onTouchUp]):
         // an action may latch Shift itself (a layout switch asks auto-capitalisation again), and
-        // clearing afterwards took that Shift away. The executor reads no latched modifier.
-        clearLatched()
-        _handler.onCustomShortSwipe(mapping)
+        // clearing afterwards took that Shift away. The action still gets the user's modifiers
+        // through [mods], and spending them is not announced, as for a subkey ([emitSubkeyValue]):
+        // announced, the app saw a latched Shift or Ctrl released before the key it applies to.
+        // Auto-capitalisation's Shift is not the user's: it is released first and never turns a
+        // custom Home into a selection or a custom Enter into Shift+Enter.
+        val mods = userModifiers(ptr)
+        clearLatched(notify = mods !== ptr.modifiers || _ptrs.any { isAutocapShift(it) })
+        _handler.onCustomShortSwipe(mapping, mods)
         resetSwipePathFor(ptr)
         retireSwipedPointer(ptr)
+    }
+
+    /** [ptr]'s modifiers without a Shift that only auto-capitalisation holds. */
+    private fun userModifiers(ptr: Pointer): Modifiers {
+        if (!ptr.modifiers.has(KeyValue.Modifier.SHIFT)) return ptr.modifiers
+        val fromUser = _ptrs.any {
+            it !== ptr && !isAutocapShift(it) && it.value?.getKind() == KeyValue.Kind.Modifier &&
+                it.value?.getModifier() == KeyValue.Modifier.SHIFT
+        }
+        return if (fromUser) ptr.modifiers else ptr.modifiers.without(KeyValue.Modifier.SHIFT)
     }
 
     /**
@@ -3041,6 +3057,12 @@ class Pointers(
             return ofArray(newmods, newmods.size)
         }
 
+        /** Return a copy of this object without the modifier [m]. */
+        fun without(m: KeyValue.Modifier): Modifiers {
+            val kept = _mods.copyOf(_size).filterNot { it?.getKind() == KeyValue.Kind.Modifier && it.getModifier() == m }
+            return ofArray(kept.toTypedArray(), kept.size)
+        }
+
         /** Returns the activated modifiers that are not in [m2]. */
         fun diff(m2: Modifiers): Iterator<KeyValue> {
             return ModifiersDiffIterator(this, m2)
@@ -3173,17 +3195,6 @@ class Pointers(
         /** v1.2.8: Check if shift is currently locked (caps lock mode) */
         fun isShiftLocked(): Boolean
 
-        /** Check if a point is within a key's bounding box. */
-        fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean
-
-        /** Check if point is within key bounds with tolerance (as fraction of key size) */
-        fun isPointWithinKeyWithTolerance(
-            x: Float,
-            y: Float,
-            key: KeyboardData.Key,
-            tolerance: Float
-        ): Boolean
-
         /** Get the hypotenuse (diagonal length) of a key in pixels. */
         fun getKeyHypotenuse(key: KeyboardData.Key): Float
 
@@ -3192,6 +3203,12 @@ class Pointers(
 
         /** Execute a custom short swipe mapping defined by the user. */
         fun onCustomShortSwipe(mapping: ShortSwipeMapping)
+
+        /**
+         * [onCustomShortSwipe] with the modifiers the user holds, latched or locked, which a
+         * mapping that presses a key applies as the layout's own key does.
+         */
+        fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Modifiers): Unit = onCustomShortSwipe(mapping)
 
         // ---- Recorded gesture sessions (Swipe Debug screen). Defaults: never recording. ----
 

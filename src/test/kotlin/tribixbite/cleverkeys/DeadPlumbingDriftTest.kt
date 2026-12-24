@@ -449,4 +449,11 @@ class DeadPlumbingDriftTest {
         assertWithMessage("its invalidateSettingsCache hook must stay deleted")
             .that(vibrator).doesNotContain("invalidateSettingsCache")
     }
+
+    /** Audit 2026-12-24, L-6: two hit tests no gesture code called (one with 80 lines of geometry). */
+    @Test
+    fun isPointWithinKeyStaysDeleted() {
+        val hits = occurrences(Regex("""\bisPointWithinKey(WithTolerance)?\b"""))
+        assertWithMessage("isPointWithinKey must stay deleted.\nFound:\n" + hits.joinToString("\n")).that(hits).isEmpty()
+    }
 }

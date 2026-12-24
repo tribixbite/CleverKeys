@@ -735,6 +735,10 @@ class CleverKeysService : InputMethodService(),
             _languagePacksReceiver = null
         }
 
+        // A content pane still open (a destroy that did not finish the input view first) closes the
+        // way a hide closes it, while the managers it reaches are still alive.
+        _receiver?.resetContentPaneState()
+
         // Cleanup all managers (v1.32.404: extracted to CleanupHandler)
         CleanupHandler.create(
             this,
@@ -778,6 +782,9 @@ class CleverKeysService : InputMethodService(),
         _windowRefitDecor = null
         RetiredViews.detach(_shownInputView, _inputViewContainer, _contentPaneContainer, _topPane, _scrollView, _emojiPane, _suggestionBar)
         if (::_keyboardView.isInitialized) RetiredViews.detach(_keyboardView)
+        RetiredViews.detach(_minimizer.minimized)
+        _minimizer.release()
+        if (::_receiverBridge.isInitialized) _receiverBridge.clearReceiver()
         _shownInputView = null
         _inputViewContainer = null
         _contentPaneContainer = null
@@ -1084,6 +1091,8 @@ class CleverKeysService : InputMethodService(),
         // Voice input belongs to the field it started in: a new field ends it (FR-8) without a
         // write — the connection is already the new field's (a clear would delete its selection).
         _voiceInput?.onFieldChanged()
+        // A caret sync still waiting out its debounce read the field, or the connection, before this one.
+        _inputCoordinator.cancelPendingCursorSync()
         _viewEditor = editorRefOf(info)
         _keyboardView.cancelContinuousSwipe()
         _suggestionHandler.onEditorSessionChanged()

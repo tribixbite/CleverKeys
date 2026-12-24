@@ -513,6 +513,12 @@ open class ImprovedSwipeGestureRecognizer(
     }
 
     /**
+     * The live swipe path itself, not a copy: for drawing one frame on the main thread, where the
+     * path is also written. Never keep it; anything that outlives the call takes [getSwipePath].
+     */
+    internal fun getSwipePathView(): List<PointF> = _smoothedPath
+
+    /**
      * Records the finger-lift sample (ACTION_UP position, lift time on [clock], or [timeMs]: the
      * up event's time mapped like [addPoint]'s `pathTimeMs`, never before the last sample). Called by
      * [Pointers] immediately before it ends a word swipe. A later call replaces an earlier

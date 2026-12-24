@@ -51,6 +51,15 @@ class KeyEventReceiverBridge(
         this.contextTracker = tracker
     }
 
+    /**
+     * The service was destroyed: let go of the receiver (and through it the panes and views) and
+     * the tracker. A late call answers as before the receiver was set.
+     */
+    fun clearReceiver() {
+        receiver = null
+        contextTracker = null
+    }
+
     override fun handle_event_key(ev: KeyValue.Event) {
         receiver?.handle_event_key(ev)
     }

@@ -155,7 +155,7 @@ class EditingCommandParityTest {
 
         view = spyk(objenesis.newInstance(Keyboard2View::class.java))
         every { view.context } returns context
-        every { view.performHapticFeedback(any()) } returns true
+        every { view.performHapticFeedback(any(), any()) } returns true
         view.setField("_keyboard2", service)
         view.setField("_config", config)
         view.setField("_customSwipeExecutor", CustomShortSwipeExecutor(context))

@@ -193,12 +193,15 @@ object VibratorCompat {
 
     private fun getVibrator(v: View): Vibrator {
         return vibratorService ?: run {
+            // Cached for the process: a vibrator made from the view's context keeps that keyboard
+            // service. Null only before the application exists, which a shown view never sees.
+            val context = v.context.applicationContext ?: v.context
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vibratorManager = v.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
                 vibratorManager.defaultVibrator
             } else {
                 @Suppress("DEPRECATION")
-                v.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
             vibratorService = vibrator
             vibrator
