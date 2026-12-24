@@ -37,9 +37,16 @@ then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediat
 done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items
 (Phase A) are on `main`, with the third translation read and the nightly API 37.2 run; the 85 of
 Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.4:
-- **device**: word delete with Ctrl in a terminal and other shortcut keys (H-10), back gesture at the
-  keyboard's edges (H-9), sliding off a repeating key (M-1), the pack import question (H-1), the layout
-  editor's intent question (H-2), dictation stop and field change (H-24, H-25), smoke test.
+- **device**, release build of `main` `0ea078e9a`, 2026-12-24, Pixel 8 Pro and rooted Saga: smoke, private
+  field with learned next words (C-1), word delete and shortcuts (H-10, Termux too), back gesture (H-9),
+  pack question (H-1), layout intent question (H-2) and rotation passed; a held Backspace repeats until
+  lifted, as the gesture spec says (M-1). NOT done: dictation stop and field change (H-24, H-25), neither
+  phone has granted the microphone.
+- **open, seen once** (rooted Saga, first show after an install and a turn back to portrait): the keyboard
+  drawn 126 px low, bottom row under the gesture bar; hiding and showing it fixed it, 6 more tries did
+  not bring it back. Same picture as the show-animation race in `WindowHeightRefit.kt` (Saga r35), by a path
+  its corrections do not cover. Cause not established.
+- **open, minor**: in landscape the emoji pane's one row is cut off at the bottom (both phones).
 - **maintainer**: may a test phone be rebooted for the check before the first unlock (H-6)? Go for the
   rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
   2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
