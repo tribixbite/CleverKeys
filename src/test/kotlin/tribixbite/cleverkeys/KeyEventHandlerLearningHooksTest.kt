@@ -207,6 +207,29 @@ class KeyEventHandlerLearningHooksTest {
         verify(exactly = 0) { hooks.dismissBarPrompt() }
     }
 
+    /**
+     * A dictation keeps its underlined words before a key replaces them (audit 2026-12-24), so the
+     * report comes before the text; keys that change no text report nothing.
+     */
+    @Test
+    fun aUserEditIsReportedBeforeItReachesTheEditor() {
+        val order = mutableListOf<String>()
+        handler.onUserEdit = { order += "edit" }
+        every { recv.handle_text_typed(any()) } answers { order += "typed"; Unit }
+        handler.key_up(KeyValue.getKeyByName("x"), Pointers.Modifiers.EMPTY, false)
+        org.junit.Assert.assertEquals(listOf("edit", "typed"), order)
+
+        order.clear()
+        for (name in listOf("shift", "switch_numeric", "switch_emoji", "voice_input")) {
+            runCatching { handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false) }
+        }
+        org.junit.Assert.assertEquals(emptyList<String>(), order)
+
+        every { recv.getCurrentInputConnection() } returns null
+        handler.paste_from_clipboard_pane("pasted")
+        org.junit.Assert.assertEquals("edit", order.firstOrNull())
+    }
+
     // ================================================================ W5
 
     @Test

@@ -483,6 +483,7 @@ class KeyboardReceiver(
                         handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
                     }
                 }
+                keyboard2.onInlineSearchOpened()
             }
 
             KeyValue.Event.SWITCH_CLIPBOARD -> {
@@ -609,6 +610,7 @@ class KeyboardReceiver(
                 val searchInput = gifPaneView.findViewById<EditText>(R.id.gif_search_input)
                 gifSearchInput = searchInput
                 gifSearchActive = true
+                keyboard2.onInlineSearchOpened()
                 searchInput?.requestFocus()
                 val searchClear = gifPaneView.findViewById<ImageButton>(R.id.gif_search_clear)
                 val noResults = gifPaneView.findViewById<TextView>(R.id.gif_no_results)

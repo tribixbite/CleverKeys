@@ -486,6 +486,7 @@ class MoonshineV2StreamingEngineTest {
                 is VoiceTextOp.Commit -> { editor.append(op.text); composing = "" }
                 is VoiceTextOp.SetComposing -> composing = op.text
                 VoiceTextOp.ClearComposing -> composing = ""
+                VoiceTextOp.FinishComposing -> { editor.append(composing); composing = "" }
             }
         }
         val stats = ArrayList<SegmentStats>()

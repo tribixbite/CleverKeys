@@ -8,6 +8,8 @@ import android.os.Looper
 import android.util.Log
 import tribixbite.cleverkeys.R
 import java.io.File
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 
 /**
  * What the voice controller needs from the keyboard service. Implemented by
@@ -32,7 +34,14 @@ interface VoiceHost {
     /** "Auto space after a suggestion" — the trailing-space convention. */
     fun trailingSpace(): Boolean
 
-    /** Apply [ops] to the field of [kind]. Returns false when the field is gone. */
+    /**
+     * Identifies the field a write of [kind] would reach now: equal tokens mean the same field,
+     * null means there is none. Taken when a period starts and compared before every write and
+     * before the microphone opens, so dictation only ever reaches the field it started in.
+     */
+    fun fieldToken(kind: VoiceFieldKind): Any?
+
+    /** Apply [ops] to the field of [kind]. Returns false when the field is gone or must not take text. */
     fun apply(kind: VoiceFieldKind, ops: List<VoiceTextOp>): Boolean
 
     /** Show the listening indicator ([loading] while the model loads) with the current tail. */
@@ -72,10 +81,13 @@ interface VoiceHost {
  * (one engine session per segment, each segment's final committed as it ends), so it may run
  * up to [VoicePeriodLimits.MAX_SESSION_SECONDS] and stops by itself after
  * [VoicePeriodLimits.IDLE_STOP_SECONDS] without speech
- * (spec FR-10). Threads: the state machine, UI and editor writes run on the main thread; the
- * model loads on [worker]; each listening period has its own capture thread that reads the
- * microphone and runs recognition passes. Late results from an abandoned period are dropped by
- * a generation counter, and the machine ignores events that no longer fit its state.
+ * (spec FR-10). Threads (spec "Threads and the microphone"): the state machine, UI and editor
+ * writes run on the main thread; the model loads on [worker]; each listening period has its own
+ * capture thread, which waits for the process's one microphone slot ([MIC_SLOT]), opens the
+ * microphone and runs recognition passes. Whatever ends the period closes its microphone at once
+ * from a thread of its own, so a pass still running or a read that never returns cannot keep it
+ * open. Late results from an abandoned period are dropped by a generation counter, and the
+ * machine ignores events that no longer fit its state.
  *
  * Privacy: audio lives only in the capture thread's buffers for the duration of a period; it is
  * never written, logged or sent (the app has no network permission).
@@ -105,11 +117,21 @@ class VoiceInputController(
     private var engine: SpeechEngine? = null
     private var enginePack: File? = null
 
-    @Volatile
-    private var recognizer: SegmentedRecognizer? = null
+    /**
+     * One listening period's capture: its own recogniser, microphone and stop flag, so ending one
+     * period can never stop (or fail to stop) another's. Handed to its capture thread; the main
+     * thread keeps it in [activePeriod] only until the period ends.
+     */
+    private class CapturePeriod(val generation: Int, val recognizer: SegmentedRecognizer, val source: PcmSource) {
+        /** No more audio wanted: decode what was heard, or nothing after a cancel. */
+        @Volatile
+        var stopRequested = false
+    }
 
-    @Volatile
-    private var stopRequested = false
+    private var activePeriod: CapturePeriod? = null
+
+    /** The field this period writes to ([VoiceHost.fieldToken]); null = none, nothing is written. */
+    private var fieldToken: Any? = null
 
     private val releaseIdleEngine = Runnable { worker.post { releaseEngine() } }
 
@@ -176,6 +198,43 @@ class VoiceInputController(
     }
 
     /**
+     * The user is about to edit the field by hand (a key, a paste, a swiped word). The editor
+     * replaces a composing span with whatever is committed next, so the underlined words are made
+     * ordinary text first; the dictation goes on after the edit.
+     */
+    fun onManualEdit() {
+        val ops = planner?.onManualEdit() ?: return
+        if (ops.isEmpty() || !write(ops)) return
+        if (machine.state == VoiceState.LISTENING) showPending("")
+    }
+
+    /**
+     * The editor reported a selection. One made in the middle of a spoken phrase, with no composing
+     * span left to write into ([composingStart] < 0), would be replaced by the phrase's next words
+     * (or deleted by a cancel's clear), so the period ends without a write. A caret, or a span the
+     * editor still underlines, changes nothing.
+     */
+    fun onSelectionChanged(selStart: Int, selEnd: Int, composingStart: Int) {
+        if (selStart == selEnd || composingStart >= 0) return
+        if (kind == VoiceFieldKind.TEXT && planner?.phraseOpen == true) onFieldChanged()
+    }
+
+    /**
+     * A clipboard, emoji or GIF pane's field took typing over or gave it back. A dictation into
+     * the app ends when one takes over (its underlined words are kept as text, or the next emoji
+     * would replace them), and a dictation into such a field ends when that field is gone.
+     */
+    fun onInlineFieldsChanged() {
+        if (!machine.isActive) return
+        if (kind == VoiceFieldKind.INLINE) {
+            if (!inOwnField()) onFieldChanged()
+        } else if (host.fieldKind() == VoiceFieldKind.INLINE) {
+            planner?.onManualEdit()?.let { if (it.isNotEmpty() && inOwnField()) host.apply(kind, it) }
+            onFieldChanged()
+        }
+    }
+
+    /**
      * Memory pressure (`CleverKeysService.onTrimMemory`, `TrimRelease.VOICE_ENGINE`): free the
      * loaded model now instead of [ENGINE_IDLE_MILLIS] after the last period (Android 17 memory
      * plan §5 P2). The shipped engine holds 130-220 MB of native memory (its inference sessions,
@@ -215,14 +274,14 @@ class VoiceInputController(
         when (action) {
             VoiceAction.Prepare -> prepare()
             VoiceAction.StartStreaming -> startStreaming()
-            // The capture thread sees the flag, closes the recorder and decodes the rest; the bar
-            // keeps showing the last partial until the final result replaces it.
-            VoiceAction.Finish -> stopRequested = true
+            // The recorder closes now and the capture thread decodes the rest; the bar keeps
+            // showing the last partial until the final result replaces it.
+            VoiceAction.Finish -> activePeriod?.let(::closeMicrophone)
             is VoiceAction.Apply -> applyHypothesis(action.hypothesis)
             is VoiceAction.ApplySegment -> applySegment(action.hypothesis)
             VoiceAction.Abort -> {
                 abortCapture()
-                planner?.let { host.apply(kind, it.onCancel()) }
+                dropTail()
                 endPeriod()
                 host.announce(text(R.string.voice_announce_cancelled))
             }
@@ -237,7 +296,7 @@ class VoiceInputController(
             }
             is VoiceAction.Report -> {
                 abortCapture()
-                planner?.let { host.apply(kind, it.onCancel()) }
+                dropTail()
                 endPeriod()
                 val msg = text(failureMessage(action.reason))
                 host.message(msg)
@@ -248,7 +307,7 @@ class VoiceInputController(
 
     private fun prepare() {
         val gen = ++generation
-        stopRequested = false
+        fieldToken = host.fieldToken(kind)
         planner = VoiceTextPlanner(kind, host.textBefore(kind), matchSentenceCase = true, trailingSpace = host.trailingSpace())
         host.showListening(loading = true, pendingText = "", onStop = ::onKeyPressed, onCancel = ::cancel)
         main.removeCallbacks(releaseIdleEngine)
@@ -296,61 +355,46 @@ class VoiceInputController(
             dispatch(VoiceEvent.Failed(VoiceFailure.PACK_UNREADABLE))
             return
         }
-        host.showListening(loading = false, pendingText = "", onStop = ::onKeyPressed, onCancel = ::cancel)
+        // The field may have changed while the model loaded: never listen for another one.
+        if (!inOwnField()) {
+            dispatch(VoiceEvent.FieldChanged)
+            return
+        }
+        val period = CapturePeriod(gen, SegmentedRecognizer(eng), capture(eng.sampleRate))
+        activePeriod = period
+        Thread({ captureLoop(period, eng.sampleRate) }, "voice-capture").start()
+    }
+
+    /** The microphone is open: only now does the bar (and TalkBack) say it is listening. */
+    private fun onMicrophoneOpen() {
+        if (machine.state != VoiceState.LISTENING) return
+        showPending("")
         host.announce(text(R.string.voice_announce_listening))
-        val r = SegmentedRecognizer(eng).also { recognizer = it }
-        val source = capture(eng.sampleRate)
-        Thread({ captureLoop(gen, r, source, eng.sampleRate) }, "voice-capture").start()
     }
 
     /**
      * Capture thread: microphone → segmenter → one engine session per segment; results posted
      * to the main thread in order (a segment's final before anything of the next segment).
      */
-    private fun captureLoop(gen: Int, r: SegmentedRecognizer, source: PcmSource, sampleRate: Int) {
-        // Large enough to take a whole backlog in one read: one accept = one decode, so a
-        // recogniser that fell behind catches up (BufferedPcmSource returns what is queued).
-        val buffer = FloatArray(sampleRate * READ_MAX_SECONDS)
+    private fun captureLoop(period: CapturePeriod, sampleRate: Int) {
+        val gen = period.generation
+        val r = period.recognizer
+        val source = period.source
         val started = System.nanoTime()
+        var ownsSlot = false
         try {
-            try {
-                source.start()
-            } catch (e: MicUnavailableException) {
-                Log.w(TAG, "Microphone unavailable: ${e.message}")
-                post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
-                return
-            } catch (e: SecurityException) {
-                post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.PERMISSION_MISSING)) }
-                return
-            }
-            var autoStopped = false
-            while (!stopRequested && !r.isCancelled) {
-                val n = source.read(buffer)
-                if (n < 0) {
+            ownsSlot = awaitMicrophoneSlot(period)
+            if (r.isCancelled) return
+            if (!period.stopRequested) {
+                if (!ownsSlot) {
+                    Log.w(TAG, "Microphone unavailable: an earlier period still holds it")
                     post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
                     return
                 }
-                if (n == 0) break
-                postUpdates(gen, r.accept(buffer.copyOf(n)))
-                val stop = if (autoStopped) null else VoicePeriodLimits.autoStop((System.nanoTime() - started) / 1e9, r.inSegment, r.secondsSinceSpeech)
-                if (stop != null) {
-                    autoStopped = true
-                    Log.i(TAG, "Voice period stops by itself: $stop")
-                    post(gen) { if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle) }
-                }
+                if (!listen(period, sampleRate, started)) return
             }
-            source.close()
+            val final = if (ownsSlot) r.finish() else NOTHING_HEARD
             if (r.isCancelled) return
-            // Stop pressed: the recorder is closed. Audio spoken before stop that the recogniser
-            // had not reached yet is still queued — decode it (segments may still end in it),
-            // then the final pass of the open segment.
-            while (!r.isCancelled) {
-                val n = source.read(buffer)
-                if (n <= 0) break
-                postUpdates(gen, r.accept(buffer.copyOf(n)))
-            }
-            if (r.isCancelled) return
-            val final = r.finish()
             Log.i(TAG, "Voice period: ${r.segmentsFinished + 1} segment(s), ${(System.nanoTime() - started) / 1_000_000} ms")
             // The source can also end by itself with the period still LISTENING: BufferedPcmSource
             // ends the stream at its backlog or length bound, and a device stream may end. Stop
@@ -364,9 +408,76 @@ class VoiceInputController(
             Log.e(TAG, "Voice recognition failed", e)
             post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.ENGINE_ERROR)) }
         } finally {
+            // Returns only once the recorder is released, so the next period's cannot overlap it.
             runCatching { source.close() }
-            r.close()
+            runCatching { r.close() }
+            if (ownsSlot) MIC_SLOT.release()
         }
+    }
+
+    /**
+     * Take [MIC_SLOT], waiting for an abandoned period to finish the pass it is in. False when
+     * [period] was stopped meanwhile, or when the slot stayed taken for [SLOT_WAIT_MILLIS].
+     */
+    private fun awaitMicrophoneSlot(period: CapturePeriod): Boolean {
+        val deadline = System.nanoTime() + SLOT_WAIT_MILLIS * 1_000_000
+        while (!period.stopRequested) {
+            if (MIC_SLOT.tryAcquire(SLOT_POLL_MILLIS, TimeUnit.MILLISECONDS)) return true
+            if (System.nanoTime() > deadline) return false
+        }
+        return false
+    }
+
+    /**
+     * Open the microphone and recognise until the period stops, then recognise what was spoken
+     * before the stop. False when the period ended another way (a failure was posted, or it was
+     * cancelled): there is no final result then.
+     */
+    private fun listen(period: CapturePeriod, sampleRate: Int, started: Long): Boolean {
+        val gen = period.generation
+        val r = period.recognizer
+        val source = period.source
+        // Large enough to take a whole backlog in one read: one accept = one decode, so a
+        // recogniser that fell behind catches up (BufferedPcmSource returns what is queued).
+        val buffer = FloatArray(sampleRate * READ_MAX_SECONDS)
+        try {
+            source.start()
+        } catch (e: MicUnavailableException) {
+            Log.w(TAG, "Microphone unavailable: ${e.message}")
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
+            return false
+        } catch (e: SecurityException) {
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.PERMISSION_MISSING)) }
+            return false
+        }
+        post(gen, ::onMicrophoneOpen)
+        var autoStopped = false
+        while (!period.stopRequested && !r.isCancelled) {
+            val n = source.read(buffer)
+            if (n < 0) {
+                if (period.stopRequested) break // closed under the read: the end, not a failure
+                post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
+                return false
+            }
+            if (n == 0) break
+            postUpdates(gen, r.accept(buffer.copyOf(n)))
+            val stop = if (autoStopped) null else VoicePeriodLimits.autoStop((System.nanoTime() - started) / 1e9, r.inSegment, r.secondsSinceSpeech)
+            if (stop != null) {
+                autoStopped = true
+                Log.i(TAG, "Voice period stops by itself: $stop")
+                post(gen) { if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle) }
+            }
+        }
+        source.close()
+        // Stop pressed: the recorder is closed. Audio spoken before stop that the recogniser had
+        // not reached yet is still queued — decode it (segments may still end in it); the caller
+        // runs the final pass of the open segment.
+        while (!r.isCancelled) {
+            val n = source.read(buffer)
+            if (n <= 0) break
+            postUpdates(gen, r.accept(buffer.copyOf(n)))
+        }
+        return !r.isCancelled
     }
 
     private fun postUpdates(gen: Int, updates: List<SegmentedRecognizer.Update>) {
@@ -383,20 +494,48 @@ class VoiceInputController(
         main.post { if (gen == generation) block() }
     }
 
+    /** The field a write reaches now is the one this period started in. */
+    private fun inOwnField(): Boolean = fieldToken.let { it != null && host.fieldToken(kind) == it }
+
+    /**
+     * Write [ops] to the period's own field. False when nothing was written and the period ended:
+     * another field has the input ([VoiceEvent.FieldChanged], no write), or the field refused.
+     */
+    private fun write(ops: List<VoiceTextOp>): Boolean {
+        if (!inOwnField()) {
+            dispatch(VoiceEvent.FieldChanged)
+            return false
+        }
+        if (!host.apply(kind, ops)) {
+            // The field went away under us: stop listening.
+            dispatch(VoiceEvent.Cancel)
+            return false
+        }
+        return true
+    }
+
+    /** Cancelled or failed: the underlined words go, if the field is still theirs. */
+    private fun dropTail() {
+        val ops = planner?.onCancel() ?: return
+        if (inOwnField()) host.apply(kind, ops)
+    }
+
+    private fun showPending(pendingText: String) =
+        host.showListening(loading = false, pendingText = pendingText, onStop = ::onKeyPressed, onCancel = ::cancel)
+
+    /** The user edited the field since the last words: continue from the text as it is now. */
+    private fun currentPlanner(): VoiceTextPlanner? = planner?.also {
+        if (it.contextStale && inOwnField()) it.refreshContext(host.textBefore(kind))
+    }
+
     private fun applyHypothesis(h: SpeechHypothesis) {
-        val p = planner ?: return
+        val p = currentPlanner() ?: return
         val ops = p.onHypothesis(h)
         if (ops.isNotEmpty()) {
-            if (!host.apply(kind, ops)) {
-                // The field went away under us: stop listening.
-                dispatch(VoiceEvent.Cancel)
-                return
-            }
+            if (!write(ops)) return
             host.onFieldEditedExternally()
         }
-        if (!h.isFinal && machine.state == VoiceState.LISTENING) {
-            host.showListening(loading = false, pendingText = h.pendingWords.joinToString(" "), onStop = ::onKeyPressed, onCancel = ::cancel)
-        }
+        if (!h.isFinal && machine.state == VoiceState.LISTENING) showPending(h.pendingWords.joinToString(" "))
     }
 
     /**
@@ -404,28 +543,42 @@ class VoiceInputController(
      * empty until the next segment speaks.
      */
     private fun applySegment(h: SpeechHypothesis) {
-        val p = planner ?: return
+        val p = currentPlanner() ?: return
         val ops = p.onSegmentEnd(h)
         if (ops.isNotEmpty()) {
-            if (!host.apply(kind, ops)) {
-                dispatch(VoiceEvent.Cancel)
-                return
-            }
+            if (!write(ops)) return
             host.onFieldEditedExternally()
         }
-        if (machine.state == VoiceState.LISTENING) {
-            host.showListening(loading = false, pendingText = "", onStop = ::onKeyPressed, onCancel = ::cancel)
-        }
+        if (machine.state == VoiceState.LISTENING) showPending("")
     }
 
     private fun abortCapture() {
-        recognizer?.cancel()
-        stopRequested = true
+        val period = activePeriod ?: return
+        period.recognizer.cancel()
+        closeMicrophone(period)
+    }
+
+    /**
+     * Close [period]'s microphone now, whatever its capture thread is doing. On a thread of its
+     * own because a close may wait for the recorder's reader (the main thread must not), and the
+     * capture thread may be inside a pass or a read that never returns.
+     */
+    private fun closeMicrophone(period: CapturePeriod) {
+        if (period.stopRequested) return
+        period.stopRequested = true
+        Thread({
+            try {
+                period.source.close()
+            } catch (e: Exception) {
+                Log.w(TAG, "Closing the microphone failed: ${e.message}")
+            }
+        }, "voice-mic-close").start()
     }
 
     private fun endPeriod() {
         generation++
-        recognizer = null
+        activePeriod = null
+        fieldToken = null
         planner = null
         host.hideListening()
         main.removeCallbacks(releaseIdleEngine)
@@ -447,6 +600,22 @@ class VoiceInputController(
 
     companion object {
         private const val TAG = "VoiceInput"
+
+        /**
+         * The process's one microphone (and recognition) slot. Held by a capture thread from before
+         * it opens the microphone until its recorder and session are released, so periods never
+         * overlap, not even across a recreated keyboard service.
+         */
+        private val MIC_SLOT = Semaphore(1)
+
+        /** How often a waiting period checks whether it was stopped. */
+        private const val SLOT_POLL_MILLIS = 50L
+
+        /** Longer than any recognition pass; past it the recorder before is stuck in the system. */
+        private const val SLOT_WAIT_MILLIS = 10_000L
+
+        /** The result of a period stopped before its microphone opened. */
+        private val NOTHING_HEARD = SpeechHypothesis("", 0, isFinal = true)
 
         /** Largest single read from the buffered microphone (a backlog decoded in one pass). */
         private const val READ_MAX_SECONDS = 8

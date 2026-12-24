@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -210,5 +211,82 @@ class VoiceInputBridgeTest {
             .that(bridge(editor(text), inline = null).apply(VoiceFieldKind.INLINE, listOf(VoiceTextOp.Commit("a"))))
             .isFalse()
         confirmVerified(ic)
+    }
+
+    // ---------------------------------------------- the field it started in (2026-12-24)
+
+    /** A bridge whose editor, connection and inline field can change under a running dictation. */
+    private inner class Live(var editor: EditorInfo?, var conn: InputConnection? = ic, var inline: InlineTextTarget? = null) {
+        val bridge = VoiceInputBridge(
+            context = mockk<Context>(relaxed = true),
+            prefsProvider = { mockk(relaxed = true) },
+            editorInfo = { editor },
+            inputConnection = { conn },
+            inlineTarget = { inline },
+            suggestionBar = { bar },
+            announcer = { null },
+            config = { config },
+            onExternalEdit = {},
+        )
+    }
+
+    private class NamedInline(override val field: InlineField, private val session: Long) : InlineTextTarget {
+        val written = StringBuilder()
+        override fun state() = InlineFieldState(written.toString(), written.length, written.length, session)
+        override fun replace(start: Int, end: Int, text: String): Boolean { written.append(text); return true }
+    }
+
+    @Test
+    fun aFieldThatBecameAPasswordFieldGetsNoDictatedText() {
+        val live = Live(editor(text))
+        live.editor = editor(password)
+        for (kind in listOf(VoiceFieldKind.TEXT, VoiceFieldKind.BLIND)) {
+            assertWithMessage("$kind applied").that(live.bridge.apply(kind, listOf(VoiceTextOp.Commit("secret")))).isFalse()
+        }
+        confirmVerified(ic)
+    }
+
+    @Test
+    fun theAppGetsNoDictatedTextWhileAnInlineFieldOwnsTyping() {
+        val live = Live(editor(text), inline = NamedInline(InlineField.EMOJI_SEARCH, 1))
+        assertThat(live.bridge.apply(VoiceFieldKind.TEXT, listOf(VoiceTextOp.Commit("cat")))).isFalse()
+        confirmVerified(ic)
+        // Only the underline may still go: it adds and removes nothing.
+        assertThat(live.bridge.apply(VoiceFieldKind.TEXT, listOf(VoiceTextOp.FinishComposing))).isTrue()
+        verify(exactly = 1) { ic.finishComposingText() }
+        verify(exactly = 0) { ic.setComposingText(any(), any()) }
+    }
+
+    @Test
+    fun theFieldTokenChangesWithTheEditorAndItsConnection() {
+        val live = Live(editor(text))
+        val started = live.bridge.fieldToken(VoiceFieldKind.TEXT)
+        assertThat(started).isNotNull()
+        assertWithMessage("same field").that(live.bridge.fieldToken(VoiceFieldKind.TEXT)).isEqualTo(started)
+
+        live.conn = mockk(relaxed = true)
+        assertWithMessage("another connection").that(live.bridge.fieldToken(VoiceFieldKind.TEXT)).isNotEqualTo(started)
+        live.conn = ic
+        live.editor = editor(password)
+        assertWithMessage("another input type").that(live.bridge.fieldToken(VoiceFieldKind.TEXT)).isNotEqualTo(started)
+        live.editor = editor(text, "com.example.other")
+        assertWithMessage("another app").that(live.bridge.fieldToken(VoiceFieldKind.TEXT)).isNotEqualTo(started)
+        live.conn = null
+        assertWithMessage("no connection").that(live.bridge.fieldToken(VoiceFieldKind.TEXT)).isNull()
+    }
+
+    @Test
+    fun theInlineTokenNamesTheFieldAndItsView() {
+        val live = Live(editor(text), inline = NamedInline(InlineField.EMOJI_SEARCH, 1))
+        val started = live.bridge.fieldToken(VoiceFieldKind.INLINE)
+        assertThat(started).isNotNull()
+        live.inline!!.replace(0, 0, "typing in it changes nothing")
+        assertWithMessage("same inline field").that(live.bridge.fieldToken(VoiceFieldKind.INLINE)).isEqualTo(started)
+        live.inline = NamedInline(InlineField.CLIPBOARD_EDIT, 1)
+        assertWithMessage("another field").that(live.bridge.fieldToken(VoiceFieldKind.INLINE)).isNotEqualTo(started)
+        live.inline = NamedInline(InlineField.EMOJI_SEARCH, 2)
+        assertWithMessage("another view of it").that(live.bridge.fieldToken(VoiceFieldKind.INLINE)).isNotEqualTo(started)
+        live.inline = null
+        assertWithMessage("closed").that(live.bridge.fieldToken(VoiceFieldKind.INLINE)).isNull()
     }
 }
