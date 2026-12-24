@@ -7,8 +7,9 @@ name: Instrumented (full suite)
 #  - push to main touching app, test or emulator code: API 34 only (4 shards, ~25 min). A
 #    post-push check, not a blocking gate (pushes go straight to main): a red run is the next
 #    task. Rapid pushes cancel the older push run.
-#  - 03:30 UTC nightly: API 34 / 35 / 36. Skipped when main has not moved since the last green
-#    nightly (the `changes` job), so an idle repo spends no runner time.
+#  - 03:30 UTC nightly: API 34 / 35 / 36 / 37.2 (Android 17; quoted, because
+#    its images are named with the minor version). Skipped when main has not moved since the last
+#    green nightly (the `changes` job), so an idle repo spends no runner time.
 #  - workflow_dispatch: any API list, optionally one class filter, for a targeted run.
 #
 # The test APK carries the tiny voice pack (downloaded from the `langpacks` release by
@@ -40,7 +41,7 @@ on:
       api-levels:
         description: 'JSON list of API levels'
         required: false
-        default: '[34, 35, 36]'
+        default: '[34, 35, 36, "37.2"]'
       test-class:
         description: 'Optional `-e class` filter (Class or Class#method, comma-separated) for a quick targeted run'
         required: false
@@ -160,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: ${{ fromJSON(github.event.inputs.api-levels || (github.event_name == 'push' && '[34]' || '[34, 35, 36]')) }}
+        api-level: ${{ fromJSON(github.event.inputs.api-levels || (github.event_name == 'push' && '[34]' || '[34, 35, 36, "37.2"]')) }}
         shard: [0, 1, 2, 3]
     steps:
     - name: Checkout code
