@@ -8,6 +8,9 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # Concurrency: cancel in-progress runs for same branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,16 +35,6 @@ jobs:
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-
-    - name: Cache Gradle packages
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-        restore-keys: |
-          ${{ runner.os }}-gradle-
 
     - name: Build debug APK
       id: build
@@ -74,14 +67,6 @@ jobs:
         path: build/outputs/apk/androidTest/debug/*.apk
         retention-days: 1
         if-no-files-found: error
-
-    - name: Upload universal APK as fallback
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-      with:
-        name: apks-universal
-        path: build/outputs/apk/debug/*universal*.apk
-        retention-days: 1
-        if-no-files-found: warn
 
   ui-tests:
     name: UI Tests (API ${{ matrix.api-level }})

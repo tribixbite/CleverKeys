@@ -15,8 +15,9 @@ jobs:
   dry-run:
     name: Release dry run
     uses: ./.github/workflows/release.yml
-    # The pipeline's workflow-level permissions ask for contents: write; a caller must grant at
-    # least that or the call is rejected. A dry run never reaches `publish`, the only writer.
+    # The pipeline's `publish` job asks for contents: write; a caller must grant at least what
+    # every job asks for or the call is rejected. A dry run never reaches `publish`, and its
+    # build job asks for contents: read.
     permissions:
       contents: write
     with:

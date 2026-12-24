@@ -34,8 +34,10 @@ on:
         required: false
         default: 0
 
+# Read-only for every job but `publish`, which creates the release (audit 2026-12-24, M-62): the
+# build runs plugins, dependencies and scripts, and needs no write access to the repository.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.mode || 'tag' }}
@@ -625,6 +627,8 @@ jobs:
     needs: build
     if: github.event_name == 'push' || inputs.mode == 'release-candidate'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     # The signing job runs in the `release` environment (audit H19). GitHub creates it
     # on first use with no rules; the maintainer then adds a required reviewer and moves
     # SIGNING_KEY, KEY_STORE_PASSWORD, KEY_PASSWORD and ALIAS into it as environment
@@ -665,8 +669,7 @@ jobs:
         path: .
 
     # The artifact keeps its paths: build/outputs/apk/release/*.apk and CHANGELOG.md.
-    # Sign the APKs with our release key after fixes
-    # inplace-fix.py already did zipalign with -P 16
+    # Sign the APKs with our release key, as Gradle built (and zipaligned) them.
     # The keystore exists only inside this step (repo health audit H19, 2026-12-02): it
     # used to be decoded before the Gradle build, where any plugin, dependency or build
     # script could read it. RELEASE_KEYSTORE stays unset so build.gradle builds unsigned
@@ -687,7 +690,7 @@ jobs:
         cd build/outputs/apk/release
         for apk in *.apk; do
           echo "Signing $apk..."
-          # Sign with apksigner (APK already zipaligned by inplace-fix.py)
+          # Sign with apksigner (AGP already zipaligned the APK)
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks "$KS" \
             --ks-pass env:KS_PASS \

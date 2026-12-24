@@ -31,7 +31,7 @@ jobs:
       with:
         script: |
           const issue = context.payload.issue;
-          const body = issue.body.toLowerCase();
+          const body = (issue.body || '').toLowerCase();
 
           const labels = [];
 
