@@ -133,7 +133,10 @@ class EmojiGridInitAndEmptyRecentsInstrumentedTest {
             tab.performClick()
             assertTrue("tab $i (${tab.contentDescription}) opens an empty grid", grid(pane).adapter.count > 0)
             val symbol = tab.text.toString()
-            assertTrue("tab $i shows a missing glyph", EmojiCompatGlyphs.supports(symbol) || tab.paint.hasGlyph(symbol))
+            // A text face is drawn character by character: no font has one glyph for all of `:)`.
+            val isFace = tab.contentDescription == pane.context.getString(R.string.emoji_tab_emoticons)
+            assertTrue("tab $i (${tab.contentDescription}) shows a missing glyph: $symbol",
+                EmojiGlyphSupport.hasDisplayGlyph(symbol, isFace) { EmojiCompatGlyphs.supports(it) || tab.paint.hasGlyph(it) })
         }
     }
 
