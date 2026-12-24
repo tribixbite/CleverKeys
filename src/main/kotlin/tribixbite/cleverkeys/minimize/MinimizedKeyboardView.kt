@@ -8,15 +8,16 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import kotlin.math.hypot
 import kotlin.math.min
+import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.HapticEvent
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.Theme
+import tribixbite.cleverkeys.VibratorCompat
+import tribixbite.cleverkeys.WindowLayoutUtils
 
 /**
  * Which side the floating button sits on (gh #175). Neither the view's resolved direction nor
@@ -91,12 +92,17 @@ internal object MinimizedInsets {
 /** Where the minimized views draw across the input window, in view pixels. */
 internal object MinimizedFabLayout {
     /** The centre of the width left between the two side insets (the BAR's chevron). */
-    fun contentCenterX(width: Int, insetLeft: Int, insetRight: Int): Float = width / 2f
+    fun contentCenterX(width: Int, insetLeft: Int, insetRight: Int): Float = (insetLeft + width - insetRight) / 2f
 
-    /** The button's centre: [margin] from the end edge (right in LTR, left in RTL). */
+    /**
+     * The button's centre: [margin] from the end edge (right in LTR, left in RTL) of the width the
+     * side insets leave, so a landscape navigation bar or a cutout never covers it. Where that
+     * width cannot hold the button and both margins, its middle.
+     */
     fun fabCenterX(width: Int, insetLeft: Int, insetRight: Int, diameter: Float, margin: Float, rtl: Boolean): Float {
+        if (width - insetLeft - insetRight < diameter + 2 * margin) return contentCenterX(width, insetLeft, insetRight)
         val r = diameter / 2f
-        return if (rtl) margin + r else width - margin - r
+        return if (rtl) insetLeft + margin + r else width - insetRight - margin - r
     }
 }
 
@@ -114,7 +120,7 @@ enum class MinimizedStyle {
  * a [MinimizedStyle.FAB] button, each with an up chevron. Tapping it expands the keyboard.
  *
  * Drawn directly (no child views, nothing allocated per frame) in the keyboard theme's colours.
- * It pads itself for the navigation bar, like the key view does under edge-to-edge.
+ * It pads itself for the navigation bar and the cutout, like the key view does under edge-to-edge.
  */
 class MinimizedKeyboardView(context: Context) : View(context) {
 
@@ -151,20 +157,26 @@ class MinimizedKeyboardView(context: Context) : View(context) {
     private var labelColour = Color.WHITE
     private var accentColour = Color.WHITE
     private var navInset = 0
+    private var sideInsetLeft = 0
+    private var sideInsetRight = 0
     private var pressed = false
 
     init {
         isClickable = true
         isFocusable = true
         contentDescription = context.getString(R.string.short_swipe_show_keyboard)
-        // Under edge-to-edge the input window reaches behind the navigation bar: sit above it.
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            if (bottom != navInset) {
-                navInset = bottom
+        // Under edge-to-edge the input window reaches behind the navigation bar and the cutout,
+        // which in landscape can be at the side: the same insets as the key view keeps clear of.
+        setOnApplyWindowInsetsListener { _, windowInsets ->
+            val insets = WindowLayoutUtils.readSystemBarInsets(windowInsets)
+            if (insets.bottom != navInset || insets.left != sideInsetLeft || insets.right != sideInsetRight) {
+                navInset = insets.bottom
+                sideInsetLeft = insets.left
+                sideInsetRight = insets.right
                 requestLayout()
+                invalidate() // the bar's chevron moves without a change of size
             }
-            insets
+            windowInsets
         }
     }
 
@@ -196,7 +208,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
         // The button sits at the end (right in LTR, left in RTL), centred in the content height.
         val r = fabDiameter / 2f
         val cy = (height - navInset) / 2f
-        val cx = MinimizedFabLayout.fabCenterX(width, 0, 0, fabDiameter, fabMargin, isRtl())
+        val cx = MinimizedFabLayout.fabCenterX(width, sideInsetLeft, sideInsetRight, fabDiameter, fabMargin, isRtl())
         fabBounds.set(cx - r, cy - r, cx + r, cy + r)
     }
 
@@ -205,7 +217,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
             MinimizedStyle.BAR -> {
                 fillPaint.color = if (pressed) pressedColour else backgroundColour
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
-                drawChevron(canvas, MinimizedFabLayout.contentCenterX(width, 0, 0), (height - navInset) / 2f, barHeight * 0.32f, labelColour)
+                drawChevron(canvas, MinimizedFabLayout.contentCenterX(width, sideInsetLeft, sideInsetRight), (height - navInset) / 2f, barHeight * 0.32f, labelColour)
             }
             MinimizedStyle.FAB -> {
                 // The rest of the strip stays transparent: the app shows (and is touchable) there.
@@ -267,7 +279,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
 
     override fun performClick(): Boolean {
         super.performClick()
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        Config.globalConfigOrNull()?.let { VibratorCompat.vibrate(this, it, HapticEvent.KEY_PRESS) }
         onExpand?.invoke()
         return true
     }

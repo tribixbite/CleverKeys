@@ -13,9 +13,9 @@ Two catalogue commands (Events category), assignable to any short swipe, popover
 | `minimize_fab` | `Event.MINIMIZE_FAB` | The input view becomes a 52 dp round button with an up chevron at the end side (right in LTR, left in RTL), 12 dp from the edges. The app gets the whole screen. Touches anywhere except the button pass through to the app. |
 | `hide_keyboard` | `Event.HIDE_KEYBOARD` | gh #175's explicit dismiss ("⌄"): hides the keyboard (`requestHideSelf(0)`). Not a minimized state; the next show is the full keyboard. |
 
-- Tapping the bar or button restores the full keyboard (haptic tick).
+- Tapping the bar or button restores the full keyboard, with the key-press haptic if the user has it on (`VibratorCompat`, `HapticEvent.KEY_PRESS`).
 - Minimizing lasts while the keyboard stays shown. When the keyboard is hidden (`onFinishInputView`), the full view is put back in the input window at once, so its next appearance is full size. (Until 2026-10-08 `reset()` only cleared the style: the bar or button stayed the live view with nothing to expand, and a tap on it did nothing until the next `onStartInputView`.)
-- Both pad themselves for the navigation bar under edge-to-edge.
+- Both keep clear of the navigation bar and the display cutout under edge-to-edge, at the bottom and, in landscape, at the side (`WindowLayoutUtils.readSystemBarInsets`, the insets the keys use). The button keeps its 12 dp from the inset edge; the bar's chevron is centred between the insets.
 - The talkback label is "Show keyboard" (`short_swipe_show_keyboard`).
 - Out of scope for the minimized button: it lives in the input window, so it is gone once the keyboard is hidden. The Quick Settings tile below brings a hidden keyboard back with `requestShowSelf`, which needs no extra permission (checked 2026-10-22, "Overlay permission check"). Only a button that stays on screen after the input window is hidden needs an overlay (`SYSTEM_ALERT_WINDOW`; roadmap 4.3).
 
@@ -185,6 +185,8 @@ closed). Diagnosis recipe and log lines: `.claude/skills/keyboard-tile-and-minim
   - `reset()`, called on hide: `expand()` (shows the full view when minimized, no-op otherwise).
 - `CleverKeysService.setInputView` routes through `resolve`, so `onStartInputView` re-showing the prediction container, or a theme change re-inflating the key view, cannot un-minimize behind the user's back; the newest full view is what `expand()` restores.
 - `minimize/MinimizedKeyboardView`: drawn directly from `Theme` colours, with no per-frame allocation. `touchableArea()` reports the bar's or the button's bounds in window coordinates.
+- `MinimizedFabLayout` (pure) places the button and the bar's chevron from the width, the side insets and the side.
+- `KeyboardMinimizer.release()` forgets both views when the service is destroyed.
 - `FabSide.isRtl(context)` gathers the three sources; the decision itself is `FabSidePolicy.isRtl` (pure, lazy sources).
 - `CleverKeysService.onComputeInsets` applies `MinimizedInsets.plan(style, attached, windowHeight)` (pure), FAB only:
   - `contentTopInsets` and `visibleTopInsets` are set to the window height (the app is not resized);
@@ -202,7 +204,9 @@ closed). Diagnosis recipe and log lines: `.claude/skills/keyboard-tile-and-minim
   - the catalogue entries resolve to the events;
   - a reset while minimized shows the full view again;
   - `FabSidePolicy`: any of the three sources RTL puts the button left, read lazily in order;
-  - `MinimizedInsets`: only an attached FAB changes the insets.
+  - `MinimizedInsets`: only an attached FAB changes the insets;
+  - `MinimizedFabLayout`: side insets in LTR and RTL, a window too narrow for the margins, the chevron;
+  - `release()` forgets the views and shows nothing.
 - `CommandRoutingTest` covers that both commands have an execution path.
 - Device check owed:
   - assign `minimize_fab` to a slot in Chrome;
