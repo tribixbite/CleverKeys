@@ -3746,8 +3746,8 @@ class WordPredictor : Predictor {
     /**
      * How well a secondary-lexicon entry completes [typed], 0 when it does not. The index matches
      * its accent-free keys, so the typed letters are compared the same way: scored against the
-     * accented spelling, `cafe` was no prefix of `café` and the completion was dropped (audit
-     * M-9). An accent that was TYPED still counts, as in autocorrect: `él` is not completed to
+     * accented spelling, `ec` was no prefix of `école` and the completion was dropped (audit M-9;
+     * from three letters the typo search sometimes brought it back, penalised). An accent that was TYPED still counts, as in autocorrect: `él` is not completed to
      * `elefante`. [normalizedTyped] is the index's key for [typed].
      */
     private fun secondaryPrefixScore(

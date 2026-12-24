@@ -184,6 +184,9 @@ class SecondaryLanguagePredictionTest {
         installPack("fr", DictionaryTestFiles.v2Pack("fr", listOf("école" to 0, "économie" to 5, "écorce" to 30)))
         loadSecondary("fr")
 
+        // Two letters: from three on, the typo search brought some of them back, below the typos'
+        // penalty and only while the bar had room, which hid the loss.
+        assertThat(bar("ec")).containsAtLeast("école", "économie", "écorce")
         assertThat(bar("eco")).containsAtLeast("école", "économie", "écorce")
         assertWithMessage("the whole word typed without its accent").that(bar("ecole")).contains("école")
         assertWithMessage("the accent typed").that(bar("éco")).containsAtLeast("école", "économie")
