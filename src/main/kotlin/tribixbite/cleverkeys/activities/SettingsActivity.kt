@@ -435,10 +435,10 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var keyBorderOpacity by mutableIntStateOf(Defaults.KEY_BORDER_OPACITY)
 
     // Spacing and sizing settings
-    internal var characterSize by mutableIntStateOf((Defaults.CHARACTER_SIZE * 100).toInt())
-    internal var secondaryLabelSizeScale by mutableIntStateOf((Defaults.SECONDARY_LABEL_SIZE_SCALE * 100).toInt()) // #133: percent; 100 = unchanged
-    internal var keyVerticalMargin by mutableIntStateOf((Defaults.KEY_VERTICAL_MARGIN * 100).toInt())
-    internal var keyHorizontalMargin by mutableIntStateOf((Defaults.KEY_HORIZONTAL_MARGIN * 100).toInt())
+    internal var characterSize by mutableIntStateOf(floatScaleToPercent(Defaults.CHARACTER_SIZE, Defaults.CHARACTER_SIZE))
+    internal var secondaryLabelSizeScale by mutableIntStateOf(floatScaleToPercent(Defaults.SECONDARY_LABEL_SIZE_SCALE, Defaults.SECONDARY_LABEL_SIZE_SCALE)) // #133: percent; 100 = unchanged
+    internal var keyVerticalMargin by mutableIntStateOf(floatScaleToPercent(Defaults.KEY_VERTICAL_MARGIN, Defaults.KEY_VERTICAL_MARGIN))
+    internal var keyHorizontalMargin by mutableIntStateOf(floatScaleToPercent(Defaults.KEY_HORIZONTAL_MARGIN, Defaults.KEY_HORIZONTAL_MARGIN))
 
     // Border customization settings
     internal var borderConfigEnabled by mutableStateOf(Defaults.BORDER_CONFIG)

@@ -159,13 +159,15 @@ internal fun SettingsActivity.ClipboardSection() {
                         title = stringResource(R.string.clipboard_size_limit_title),
                         description = stringResource(R.string.clipboard_size_limit_desc),
                         value = clipboardSizeLimitMb.toFloat(),
-                        valueRange = 1f..100f,
+                        valueRange = SettingsRanges.CLIPBOARD_SIZE_LIMIT_MB.toSliderRange(),
                         increment = 1f,
                         onValueChange = {
                             clipboardSizeLimitMb = it.roundToInt()
                             saveSetting("clipboard_size_limit_mb", clipboardSizeLimitMb)
                         },
-                        displayValue = "$clipboardSizeLimitMb MB"
+                        displayValue = if (clipboardSizeLimitMb == 0) {
+                            stringResource(R.string.clipboard_history_limit_unlimited)
+                        } else "$clipboardSizeLimitMb MB"
                     )
                 }
 

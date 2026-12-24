@@ -439,6 +439,10 @@ object SettingsImportPlanBuilder {
 
     /** [value] clamped into today's range when it lies in [LEGACY_WIDER_INT_RANGES]' older range. */
     private fun coerceLegacyWiderRange(key: String, value: PrefValue): PrefValue {
+        // Every 1.x slider went down to 0, which the reader has always applied as 1 (F-3).
+        if (key == "slider_sensitivity" && value is PrefValue.Str && value.v.toIntOrNull() == 0) {
+            return PrefValue.Str(SettingsRanges.SLIDER_SENSITIVITY_PERCENT.first.toString())
+        }
         val legacy = LEGACY_WIDER_INT_RANGES[key] ?: return value
         val range = SettingsValidation.intRangeFor(key) ?: return value
         val n = when (value) {

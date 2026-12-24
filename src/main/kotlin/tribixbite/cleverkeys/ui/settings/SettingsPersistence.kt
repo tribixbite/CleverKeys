@@ -19,6 +19,8 @@ import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
 import tribixbite.cleverkeys.SwipeMinDistance
+import tribixbite.cleverkeys.floatScaleToPercent
+import tribixbite.cleverkeys.coerceInFinite
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.ui.settings.sections.setPrivateCopyToolbarComponentEnabled
 import tribixbite.cleverkeys.ui.settings.io.detectAvailableV2Dictionaries
@@ -137,16 +139,16 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             }
             // Spacing and sizing settings
             "character_size" -> {
-                characterSize = (prefs.getSafeFloat(key, Defaults.CHARACTER_SIZE) * 100).toInt()
+                characterSize = floatScaleToPercent(prefs.getSafeFloat(key, Defaults.CHARACTER_SIZE), Defaults.CHARACTER_SIZE)
             }
             "secondary_label_size_scale" -> {
-                secondaryLabelSizeScale = (prefs.getSafeFloat(key, Defaults.SECONDARY_LABEL_SIZE_SCALE) * 100).toInt()
+                secondaryLabelSizeScale = floatScaleToPercent(prefs.getSafeFloat(key, Defaults.SECONDARY_LABEL_SIZE_SCALE), Defaults.SECONDARY_LABEL_SIZE_SCALE)
             }
             "key_vertical_margin" -> {
-                keyVerticalMargin = (prefs.getSafeFloat(key, Defaults.KEY_VERTICAL_MARGIN) * 100).toInt()
+                keyVerticalMargin = floatScaleToPercent(prefs.getSafeFloat(key, Defaults.KEY_VERTICAL_MARGIN), Defaults.KEY_VERTICAL_MARGIN)
             }
             "key_horizontal_margin" -> {
-                keyHorizontalMargin = (prefs.getSafeFloat(key, Defaults.KEY_HORIZONTAL_MARGIN) * 100).toInt()
+                keyHorizontalMargin = floatScaleToPercent(prefs.getSafeFloat(key, Defaults.KEY_HORIZONTAL_MARGIN), Defaults.KEY_HORIZONTAL_MARGIN)
             }
             // Border customization settings
             "border_config" -> {
@@ -314,10 +316,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
         keyBorderOpacity = prefs.getSafeInt("key_border_opacity", Defaults.KEY_BORDER_OPACITY)
 
         // Spacing and sizing settings
-        characterSize = (prefs.getSafeFloat("character_size", Defaults.CHARACTER_SIZE) * 100).toInt()
-        secondaryLabelSizeScale = (prefs.getSafeFloat("secondary_label_size_scale", Defaults.SECONDARY_LABEL_SIZE_SCALE) * 100).toInt()
-        keyVerticalMargin = (prefs.getSafeFloat("key_vertical_margin", Defaults.KEY_VERTICAL_MARGIN) * 100).toInt()
-        keyHorizontalMargin = (prefs.getSafeFloat("key_horizontal_margin", Defaults.KEY_HORIZONTAL_MARGIN) * 100).toInt()
+        characterSize = floatScaleToPercent(prefs.getSafeFloat("character_size", Defaults.CHARACTER_SIZE), Defaults.CHARACTER_SIZE)
+        secondaryLabelSizeScale = floatScaleToPercent(prefs.getSafeFloat("secondary_label_size_scale", Defaults.SECONDARY_LABEL_SIZE_SCALE), Defaults.SECONDARY_LABEL_SIZE_SCALE)
+        keyVerticalMargin = floatScaleToPercent(prefs.getSafeFloat("key_vertical_margin", Defaults.KEY_VERTICAL_MARGIN), Defaults.KEY_VERTICAL_MARGIN)
+        keyHorizontalMargin = floatScaleToPercent(prefs.getSafeFloat("key_horizontal_margin", Defaults.KEY_HORIZONTAL_MARGIN), Defaults.KEY_HORIZONTAL_MARGIN)
 
         // Border customization settings
         borderConfigEnabled = prefs.getSafeBoolean("border_config", Defaults.BORDER_CONFIG)
@@ -364,6 +366,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         }
         clipboardLimitType = prefs.getSafeString("clipboard_limit_type", Defaults.CLIPBOARD_LIMIT_TYPE)
         clipboardSizeLimitMb = prefs.getSafeInt("clipboard_size_limit_mb", Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK)
+            .coerceIn(SettingsRanges.CLIPBOARD_SIZE_LIMIT_MB)
         clipboardExcludePasswordManagers = prefs.getSafeBoolean("clipboard_exclude_password_managers", Defaults.CLIPBOARD_EXCLUDE_PASSWORD_MANAGERS)
         clipboardRespectSensitiveFlag = prefs.getSafeBoolean("clipboard_respect_sensitive_flag", Defaults.CLIPBOARD_RESPECT_SENSITIVE_FLAG)
         clipboardTextOnly = prefs.getSafeBoolean("clipboard_text_only", Defaults.CLIPBOARD_TEXT_ONLY)
@@ -493,11 +496,14 @@ internal fun SettingsActivity.loadCurrentSettings() {
         nextWordPredictionEnabled = prefs.getSafeBoolean("next_word_prediction_enabled", Defaults.NEXT_WORD_PREDICTION_ENABLED)
         contextSource = prefs.getSafeString("context_source", Defaults.CONTEXT_SOURCE)
         personalizationWeight = Config.safeGetFloat(prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
+            .coerceInFinite(SettingsRanges.PERSONALIZATION_WEIGHT, Defaults.PERSONALIZATION_WEIGHT)
         personalizationMaxWords = Config.safeGetIntIn(prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS,
             SettingsRanges.PERSONALIZATION_MAX_WORDS)
         learningAggression = prefs.getSafeString("learning_aggression", Defaults.LEARNING_AGGRESSION)
         predictionContextBoost = Config.safeGetFloat(prefs, "prediction_context_boost", Defaults.PREDICTION_CONTEXT_BOOST)
+            .coerceInFinite(SettingsRanges.PREDICTION_CONTEXT_BOOST, Defaults.PREDICTION_CONTEXT_BOOST)
         predictionFrequencyScale = Config.safeGetFloat(prefs, "prediction_frequency_scale", Defaults.PREDICTION_FREQUENCY_SCALE)
+            .coerceInFinite(SettingsRanges.PREDICTION_FREQUENCY_SCALE, Defaults.PREDICTION_FREQUENCY_SCALE)
 
         // Auto-correction advanced settings
         autocorrectMinWordLength = Config.safeGetInt(prefs, "autocorrect_min_word_length", Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
@@ -510,7 +516,9 @@ internal fun SettingsActivity.loadCurrentSettings() {
         secondaryLanguage = prefs.getSafeString(LanguagePrefs.SECONDARY, Defaults.SECONDARY_LANGUAGE)
         autoDetectLanguage = prefs.getSafeBoolean("pref_auto_detect_language", Defaults.AUTO_DETECT_LANGUAGE)
         languageDetectionSensitivity = Config.safeGetFloat(prefs, "pref_language_detection_sensitivity", Defaults.LANGUAGE_DETECTION_SENSITIVITY)
+            .coerceInFinite(SettingsRanges.LANGUAGE_DETECTION_SENSITIVITY, Defaults.LANGUAGE_DETECTION_SENSITIVITY)
         secondaryPredictionWeight = Config.safeGetFloat(prefs, "pref_secondary_prediction_weight", Defaults.SECONDARY_PREDICTION_WEIGHT)
+            .coerceInFinite(SettingsRanges.SECONDARY_PREDICTION_WEIGHT, Defaults.SECONDARY_PREDICTION_WEIGHT)
         primaryLanguageAlt = prefs.getSafeString(LanguagePrefs.PRIMARY_ALT, Defaults.PRIMARY_LANGUAGE_ALT)
         secondaryLanguageAlt = prefs.getSafeString(LanguagePrefs.SECONDARY_ALT, Defaults.SECONDARY_LANGUAGE_ALT)
 

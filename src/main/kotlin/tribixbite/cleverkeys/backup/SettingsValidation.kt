@@ -557,7 +557,7 @@ object SettingsValidation {
             "character_size" -> value in SettingsRanges.CHARACTER_SIZE
 
             // #133: Secondary (flick) label size multiplier (0.5-2.0)
-            "secondary_label_size_scale" -> value in 0.5f..2.0f
+            "secondary_label_size_scale" -> value in SettingsRanges.SECONDARY_LABEL_SIZE_SCALE
 
             // Margins (0-5%)
             "key_vertical_margin", "key_horizontal_margin" -> value in 0f..5f
@@ -566,8 +566,15 @@ object SettingsValidation {
             "custom_border_line_width" -> value in SettingsRanges.CUSTOM_BORDER_LINE_WIDTH
 
             // Prediction weights
-            "prediction_context_boost" -> value in 0.5f..5.0f
-            "prediction_frequency_scale" -> value in 100.0f..5000.0f
+            "prediction_context_boost" -> value in SettingsRanges.PREDICTION_CONTEXT_BOOST
+            "prediction_frequency_scale" -> value in SettingsRanges.PREDICTION_FREQUENCY_SCALE
+            "personalization_weight" -> value in SettingsRanges.PERSONALIZATION_WEIGHT
+            "pref_language_detection_sensitivity" -> value in SettingsRanges.LANGUAGE_DETECTION_SENSITIVITY
+            "pref_secondary_prediction_weight" -> value in SettingsRanges.SECONDARY_PREDICTION_WEIGHT
+
+            // Geometric engine knobs (NaN is in no range)
+            "geo_frequency_weight" -> value in GeoKnobRanges.FREQUENCY_WEIGHT
+            "geo_endpoint_inset_kw" -> value in GeoKnobRanges.ENDPOINT_INSET_KW
 
             // Auto-correction threshold
             "autocorrect_char_match_threshold" -> value in 0.5f..0.9f
@@ -632,7 +639,7 @@ object SettingsValidation {
             "number_entry_layout" -> value.matches(Regex("pin|number"))
 
             // Slider sensitivity (string representation)
-            "slider_sensitivity" -> value.matches(Regex("[0-9]+"))
+            "slider_sensitivity" -> value.toIntOrNull()?.let { it in SettingsRanges.SLIDER_SENSITIVITY_PERCENT } == true
 
             // G-5: the clipboard limits are EXPORTED in their text form (see
             // [EXPORTED_AS_TEXT_NUMERIC]), which used to fall through to `else -> true`,
