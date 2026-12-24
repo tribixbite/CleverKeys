@@ -46,6 +46,13 @@ Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.
 - **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
   until the field is left (H-8); importing a backup does not ask about layout intents (H-2); GIF category
   names are English in every language (H-28); the new strings had no second read.
+  With predictions and swipe typing both off and no pane open, the bar has no height, so messages and
+  the voice indicator stay invisible.
+- **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
+- **device** (develop, before 2.0.1): the minimized button beside a side navigation bar (M-3), a custom
+  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22), dictation while music plays
+  (L-15), both published voice packs still load under the new limits (M-23), animated scenes (L-23),
+  pinned paste on a phone with a secure lock (M-52).
 
 **Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
@@ -788,6 +795,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
+Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
+`.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
+
 EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.196` (2026-12-16; GrapheneOS since 2026-12-08, Android 17,
 sandboxed Play; `.105`, `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08;
 paired with this box, NO :5555: wireless-debugging port only, `37595` on 2026-12-11, `38423` on 2026-12-16, rotates; `adb -P 5038 connect`), Galaxy Note10+ `192.168.0.55`, Sagas
