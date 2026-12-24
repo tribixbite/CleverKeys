@@ -90,7 +90,7 @@
     <string name="key_descr_switch_numeric">Toetsenbord met cijfers en symbolen</string>
     <string name="key_descr_switch_emoji">Emoji-toetsenbord</string>
     <string name="key_descr_switch_gif">GIF-toetsenbord</string>
-    <string name="clipboard_remove_confirm">Dit klembord-item verwijderen?</string>
+    <string name="clipboard_remove_confirm">Dit klemborditem verwijderen?</string>
     <string name="clipboard_remove_confirmed">Ja</string>
     <string name="toast_no_voice_input">Geen app voor spraakgestuurd typen geïnstalleerd</string>
 
@@ -276,7 +276,7 @@
     <string name="extra_keys_reset_title">Extra toetsen herstellen?</string>
     <string name="extra_keys_reset_message">Elke extra toets gaat terug naar zijn standaardinstelling, aan of uit. Toetsen die veranderen: %1$d</string>
     <string name="extra_keys_reset_done">Extra toetsen hersteld naar standaard</string>
-    <string name="short_swipe_title">Korte veegaanpassing</string>
+    <string name="short_swipe_title">Korte-veegaanpassing</string>
     <string name="short_swipe_show_keyboard">Toetsenbord tonen</string>
     <string name="short_swipe_reset_all">Alles resetten</string>
     <string name="short_swipe_reset_all_title">Alle korte veegbewegingen resetten?</string>
@@ -334,7 +334,7 @@
     <string name="activities_extra_keys_desc">Systeemtoetsen, symbolen &amp; snelkoppelingen toevoegen</string>
     <string name="activities_layout_title">Lay-outbeheer</string>
     <string name="activities_layout_desc">QWERTY, Dvorak, Colemak &amp; meer</string>
-    <string name="activities_calibration_title">Korte veegkalibratie</string>
+    <string name="activities_calibration_title">Kalibratie korte veeg</string>
     <string name="activities_calibration_desc">Oefen en stel de gebaargevoeligheid af</string>
     <string name="activities_whats_new_title">Wat is er nieuw</string>
     <string name="activities_whats_new_desc">Bekijk de nieuwste functies en het wijzigingslogboek</string>
@@ -483,11 +483,11 @@
     <string name="clipboard_max_item_size_title">Maximale itemgrootte</string>
     <string name="clipboard_max_item_size_desc">Maximale grootte per klembordinvoer (Android Binder-limiet: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Wachtwoordbeheerders uitsluiten</string>
-    <string name="clipboard_exclude_password_managers_desc">Best effort: een kopie wordt alleen overgeslagen wanneer Android onthult dat een bekende wachtwoordmanager op de voorgrond staat — zelden mogelijk zonder gebruikstoegang (nooit gevraagd). Gebruik voor betrouwbare bescherming de instelling voor gevoelige inhoud hieronder.</string>
+    <string name="clipboard_exclude_password_managers_desc">Naar beste vermogen: een kopie wordt alleen overgeslagen wanneer Android onthult dat een bekende wachtwoordmanager op de voorgrond staat — zelden mogelijk zonder gebruikstoegang (nooit gevraagd). Gebruik voor betrouwbare bescherming de instelling voor gevoelige inhoud hieronder.</string>
     <string name="clipboard_respect_sensitive_title">Gevoelige markering respecteren</string>
     <string name="clipboard_respect_sensitive_desc">Klembord dat als gevoelig is gemarkeerd door wachtwoordbeheerders overslaan (Android 13+)</string>
     <string name="clipboard_text_only_title">Alleen tekst</string>
-    <string name="clipboard_text_only_desc">Media-invoeren verbergen en mediaopname uitschakelen</string>
+    <string name="clipboard_text_only_desc">Media-items verbergen en mediaopname uitschakelen</string>
     <string name="clipboard_media_enabled_title">Media-items opslaan</string>
     <string name="clipboard_media_enabled_desc">Gekopieerde afbeeldingen en andere media in de klembordgeschiedenis bewaren (wanneer alleen-tekstweergave uit staat)</string>
     <string name="clipboard_max_media_size_title">Max. mediagrootte</string>
@@ -521,7 +521,7 @@
     <string name="gesture_min_distance_title">Minimumafstand</string>
     <string name="gesture_min_distance_desc" formatted="false">Kortste beweging die als korte veeg telt (% van toetsdiagonaal); kortere bewegingen zijn tikken. Met korte gebaren uit bepaalt dit hoe ver een veeg moet bewegen voordat het een woord kan zijn, en het onderscheidt nog steeds een tik van een veeg op backspace en de navigatietoets.</string>
     <string name="gesture_max_distance_title">Maximumafstand</string>
-    <string name="gesture_max_distance_desc" formatted="false">De grens kort/lang voor vegen die op een letter beginnen (% van toetsdiagonaal, gemeten vanaf waar de vinger neerkwam): hieronder of gelijk = korte veeg, daarboven = veeggetypt woord. Lage waarden maken kleine overschrijdingen woorden; hoge waarden vereisen langere vegen voordat het woord typen begint. Toetsen die nooit een woord beginnen (backspace, Enter, Shift) houden de standaardgrens, ongeacht deze waarde.</string>
+    <string name="gesture_max_distance_desc" formatted="false">De grens kort/lang voor vegen die op een letter beginnen (% van toetsdiagonaal, gemeten vanaf waar de vinger neerkwam): hieronder of gelijk = korte veeg, daarboven = veeggetypt woord. Lage waarden maken van kleine overschrijdingen woorden; hoge waarden vereisen langere vegen voordat het typen van woorden begint. Toetsen die nooit een woord beginnen (backspace, Enter, Shift) houden de standaardgrens, ongeacht deze waarde.</string>
     <string name="gesture_short_swipes_only_title">Alleen korte vegen</string>
     <string name="gesture_short_swipes_only_desc">Elke veeg van minstens de minimumafstand typt de subtoets in zijn richting, hoe lang hij ook is; een veeg naar een richting zonder subtoets typt niets. Veegtypen staat uit zolang dit aan staat. Vereist korte gebaren.</string>
     <string name="swipe_enable_desc_short_swipes_only">Uit zolang Alleen korte vegen aan staat (Gebaren afstellen).</string>
@@ -552,7 +552,7 @@
     <string name="gesture_min_key_dwell_desc">Tijd om een toets te registreren tijdens het vegen (ms). Lager maakt sneller vegen mogelijk.</string>
     <string name="gesture_noise_filter_title">Bewegingsruisfilter</string>
     <string name="gesture_noise_filter_desc">Minimale beweging om te registreren (px). Hoger filtert jitter maar kan gegevens missen.</string>
-    <string name="gesture_high_velocity_title">Hoge-snelheidsdrempelwaarde</string>
+    <string name="gesture_high_velocity_title">Hogesnelheidsdrempelwaarde</string>
     <string name="gesture_high_velocity_desc">Snelheid voor snelle veegdetectie (px/sec). Hoger maakt snellere vegen mogelijk.</string>
     <string name="gesture_speed_smoothing_title">Snelheidsafvlakking</string>
     <string name="gesture_speed_smoothing_desc">Hoe snel de cursorsnelheid de vinger volgt bij het schuiven over de spatiebalk. Hoger reageert sneller; lager is vloeiender.</string>
@@ -569,9 +569,9 @@
     <string name="input_suggestion_bar_opacity_title">Dekking suggestiebalk</string>
     <string name="input_suggestion_bar_opacity_desc">Transparantie van de suggestiebalk</string>
     <string name="input_auto_space_after_title">Automatische spatie na suggestie</string>
-    <string name="input_auto_space_after_desc">Achterliggende spatie toevoegen bij het selecteren van een suggestie</string>
+    <string name="input_auto_space_after_desc">Afsluitende spatie toevoegen bij het selecteren van een suggestie</string>
     <string name="input_auto_space_before_title">Automatische spatie voor suggestie</string>
-    <string name="input_auto_space_before_desc">Spatie invoegen vóór een getikt voorstel (vegen voegt altijd een spatie toe)</string>
+    <string name="input_auto_space_before_desc">Spatie invoegen vóór een aangetikte suggestie (vegen voegt altijd een spatie toe)</string>
     <string name="input_backspace_undo_swipe_title">Backspace maakt veegwoord ongedaan</string>
     <string name="input_backspace_undo_swipe_desc">Backspace direct na een veegwoord verwijdert het volledige woord</string>
     <string name="input_delete_word_url_pairs_title">Eén sleutel=waarde-paar per keer verwijderen</string>
@@ -841,7 +841,7 @@
     <string name="backup_section_plaintext_dialog_title">Exporteren zonder versleuteling?</string>
     <string name="backup_section_plaintext_dialog_body">De volgende export die je start wordt als PLATTE TEKST geschreven — iedereen die het bestand bemachtigt kan je instellingen, woordenboek of klembordinhoud lezen. Doe dit alleen als je het bestand zelf gaat nabewerken. Doorgaan?</string>
     <string name="backup_section_plaintext_dialog_confirm">Ik begrijp het — onversleutelde export activeren</string>
-    <string name="backup_section_preview_note">Bij het importeren van instellingen + woordenboek zie je een voorbeeld zodat je items kunt uitvinken voordat je toepast. Klembordimports worden niet-destructief samengevoegd (duplicaten worden overgeslagen).</string>
+    <string name="backup_section_preview_note">Bij het importeren van instellingen + woordenboek zie je een voorbeeld zodat je items kunt uitvinken voordat je ze toepast. Klembordimports worden niet-destructief samengevoegd (duplicaten worden overgeslagen).</string>
     <string name="common_remove">Verwijderen</string>
     <string name="common_view">Bekijken</string>
     <string name="common_export">Exporteren</string>
@@ -1156,7 +1156,7 @@
     <string name="privacy_learned_source_swipe_corrections">Veegcorrecties</string>
     <string name="privacy_learned_source_selections">Gekozen suggesties</string>
     <string name="privacy_learned_manage">Leerbronnen</string>
-    <string name="privacy_learned_forget">Geleerde wissen</string>
+    <string name="privacy_learned_forget">Geleerde gegevens wissen</string>
     <string name="privacy_learned_forget_body">Verwijdert alle geleerde woordparen en -tripletten, de tellers voor woordgebruik, de geschiedenis van gekozen suggesties en de geregistreerde veegcorrecties. Woordenboeken en instellingen blijven ongemoeid.</string>
     <string name="privacy_delete_data_title">Verzamelde gegevens verwijderen</string>
     <string name="privacy_delete_data_body">Hiermee worden alle verzamelde veeggegevens definitief verwijderd.\n\nDeze actie kan niet ongedaan worden gemaakt.</string>
@@ -1813,7 +1813,7 @@
     <string name="short_swipe_pinned_read_failed">Kon vastgezet item niet lezen</string>
     <string name="intent_preset_open_browser">Browser openen</string>
     <string name="intent_preset_share_text">Tekst delen</string>
-    <string name="intent_preset_dial_phone">Telefoon bellen</string>
+    <string name="intent_preset_dial_phone">Nummer bellen</string>
     <string name="intent_preset_send_email">E-mail sturen</string>
     <string name="intent_preset_open_settings">Instellingen openen</string>
     <string name="intent_preset_wifi_settings">Wifi-instellingen</string>
@@ -1953,11 +1953,11 @@
     <string name="clipboard_search_hint_tap">Tik om te zoeken…</string>
     <string name="clipboard_search_hint_typing">Typ op het toetsenbord…</string>
     <string name="clipboard_filter_dialog_title">Filters</string>
-    <string name="clipboard_filter_match_all">Match: alle</string>
-    <string name="clipboard_filter_match_any">Match: minstens één</string>
+    <string name="clipboard_filter_match_all">Voldoet aan: alle</string>
+    <string name="clipboard_filter_match_any">Voldoet aan: minstens één</string>
     <string name="clipboard_paste_media_unsupported">Kan hier geen media plakken</string>
     <string name="clipboard_paste_incomplete">Plakken onvolledig: de app heeft niet het hele fragment geaccepteerd.</string>
-    <string name="clipboard_paste_media_private_refused">Deze app accepteert geen media direct – privé-items worden nooit op het systeemklembord gezet</string>
+    <string name="clipboard_paste_media_private_refused">Deze app accepteert media niet rechtstreeks – privé-items worden nooit op het systeemklembord gezet</string>
     <string name="clipboard_time_just_now">Zojuist</string>
     <string name="clipboard_time_yesterday">Gisteren</string>
     <string name="clipboard_todo_prefix_done">[klaar]</string>
@@ -2605,7 +2605,7 @@
     <string name="dynamic_action_unavailable">Actie niet beschikbaar in deze editor of dit paneel</string>
     <string name="dynamic_template_invalid">Ongeldig sjabloon: controleer tokens, accolades en cursormarkeringen.</string>
     <string name="continuous_swipe_title">Continu vegen</string>
-    <string name="continuous_swipe_desc">Houd tussen woorden kort het midden van de spatiebalk vast zonder op te tillen. Een snelle oversteek behoudt één woord.</string>
+    <string name="continuous_swipe_desc">Houd tussen woorden kort het midden van de spatiebalk vast zonder je vinger op te tillen. Een snelle oversteek behoudt één woord.</string>
     <string name="continuous_swipe_stopped">Continu vegen gestopt; controleer de tekst voordat je doorgaat.</string>
     <string name="cmd_append_possessive">\'s toevoegen</string>
     <string name="cmd_append_possessive_desc">\'s aan het laatst geverifieerde woord koppelen; één backspace verwijdert alleen het achtervoegsel</string>
@@ -2633,7 +2633,7 @@
 
     <!-- Layouts that style themselves: embedded <theme>, save as custom theme, Theme Creator "Keyboard look" (2026-10-28) -->
     <string name="layout_theme_own">Eigen thema van de lay-out</string>
-    <string name="layout_theme_own_desc">Het thema in de XML van deze lay-out; wat het open laat, volgt %1$s</string>
+    <string name="layout_theme_own_desc">Het thema in de XML van deze lay-out; wat het openlaat, volgt %1$s</string>
     <string name="layout_theme_save_custom">Thema opslaan als aangepast thema</string>
     <string name="layout_theme_saved_custom">Opgeslagen als aangepast thema ‘%1$s’</string>
     <string name="layout_theme_save_full">Opslaan niet mogelijk: de limiet van %1$d aangepaste thema\'s is bereikt</string>

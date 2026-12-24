@@ -408,7 +408,7 @@
     <string name="appearance_character_size_title">Tamanho dos caracteres</string>
     <string name="appearance_character_size_desc">Multiplicador de tamanho para etiquetas das teclas</string>
     <string name="appearance_secondary_label_size_title">Tamanho da etiqueta secundária</string>
-    <string name="appearance_secondary_label_size_desc">Tamanho das pequenas etiquetas de canto (flick), independente do Tamanho dos caracteres</string>
+    <string name="appearance_secondary_label_size_desc">Tamanho das pequenas etiquetas de canto (deslize rápido), independente do Tamanho dos caracteres</string>
     <string name="appearance_key_vertical_margin_title">Margem vertical das teclas</string>
     <string name="appearance_key_vertical_margin_desc">Espaçamento vertical entre teclas</string>
     <string name="appearance_key_horizontal_margin_title">Margem horizontal das teclas</string>
@@ -483,7 +483,7 @@
     <string name="clipboard_pane_height_desc">Altura do painel da área de transferência como percentagem do teclado</string>
     <string name="clipboard_max_item_size_title">Tamanho máximo do item</string>
     <string name="clipboard_max_item_size_desc">Tamanho máximo por entrada na área de transferência (limite do Binder Android: ~1 MB)</string>
-    <string name="clipboard_exclude_password_managers_title">Excluir gerenciadores de senhas</string>
+    <string name="clipboard_exclude_password_managers_title">Ignorar gerenciadores de senhas</string>
     <string name="clipboard_exclude_password_managers_desc">Melhor esforço: uma cópia só é ignorada quando o Android revela que um gerenciador de senhas conhecido está em primeiro plano — raramente possível sem acesso de uso (nunca solicitado). Para uma proteção confiável, use a configuração de conteúdo sensível abaixo.</string>
     <string name="clipboard_respect_sensitive_title">Respeitar flag sensível</string>
     <string name="clipboard_respect_sensitive_desc">Ignorar área de transferência marcada como sensível por gerenciadores de senhas (Android 13+)</string>
@@ -494,9 +494,9 @@
     <string name="clipboard_max_media_size_title">Tamanho máx. de mídia</string>
     <string name="clipboard_max_media_size_desc">Ignorar mídia copiada maior do que este tamanho</string>
     <string name="clipboard_pinned_tab_title">Aba fixada</string>
-    <string name="clipboard_pinned_tab_desc">Mostrar aba fixada para salvar clipes importantes</string>
+    <string name="clipboard_pinned_tab_desc">Mostrar aba fixada para salvar itens importantes</string>
     <string name="clipboard_todo_tab_title">Aba de tarefas</string>
-    <string name="clipboard_todo_tab_desc">Mostrar aba de tarefas para marcar clipes como tarefas</string>
+    <string name="clipboard_todo_tab_desc">Mostrar aba de tarefas para marcar itens como tarefas</string>
     <string name="clipboard_swipe_delete_title">Deslizar para excluir entradas da área de transferência</string>
     <string name="clipboard_swipe_delete_desc">Deslize uma entrada para a esquerda ou para a direita para excluí-la da aba atual. É possível desfazer por %1$d segundos.</string>
     <string name="clipboard_swipe_deleted">Excluído</string>
@@ -578,7 +578,7 @@
     <string name="input_delete_word_url_pairs_title">Apagar um par chave=valor de cada vez</string>
     <string name="input_delete_word_url_pairs_desc">Em um link ou outro texto com pares chave=valor unidos por &amp; (?a=1&amp;b=2), Apagar uma palavra remove um par por toque</string>
     <string name="input_show_exact_typed_title">Mostrar palavra exata digitada</string>
-    <string name="input_show_exact_typed_desc">Oferece as letras que realmente digitou como sugestão; toque para a adicionar ao dicionário</string>
+    <string name="input_show_exact_typed_desc">Oferece as letras que realmente digitou como sugestão; toque para adicioná-la ao dicionário</string>
     <string name="input_context_aware_title">Previsões contextuais</string>
     <string name="input_context_aware_desc">Aprender com padrões de digitação (modelo N-gram)</string>
     <string name="input_personalized_learning_title">Aprendizado personalizado</string>
@@ -596,7 +596,7 @@
     <string name="input_space_before_opening_punctuation_title">Espaço antes da pontuação de abertura</string>
     <string name="input_space_before_opening_punctuation_desc">Depois de uma palavra deslizada, coloca um espaço antes de ( \" \' $ @ e semelhantes; os sinais de fechamento continuam colados</string>
     <string name="input_swipe_distance_threshold_title">Limiar de distância de deslize</string>
-    <string name="input_swipe_distance_threshold_desc">Distância (unidades dimensionadas pelo dispositivo) para ativar controle deslizante/subteclas de evento durante o deslize (ex.: controle deslizante do cursor da barra de espaço). Também limita o mínimo de deslize curto em teclas largas como Backspace para manter os flicks fáceis.</string>
+    <string name="input_swipe_distance_threshold_desc">Distância (unidades dimensionadas pelo dispositivo) para ativar controle deslizante/subteclas de evento durante o deslize (ex.: controle deslizante do cursor da barra de espaço). Também limita o mínimo de deslize curto em teclas largas como Backspace para manter os deslizes rápidos fáceis.</string>
     <string name="input_space_slider_title">Passo do deslizador da barra de espaço</string>
     <string name="input_space_slider_desc">Percurso do dedo por passo do cursor ao deslizar na barra de espaço. Um valor maior move o cursor mais devagar e com precisão; um menor, mais rápido.</string>
     <string name="input_long_press_timeout_title">Tempo limite de pressão longa</string>
@@ -665,7 +665,7 @@
     <string name="theme_color_key_border">Borda da tecla</string>
     <string name="theme_color_border_activated">Borda ativada</string>
     <string name="theme_color_swipe_trail">Cor do rastro de deslize</string>
-    <string name="theme_color_ripple">Efeito ripple</string>
+    <string name="theme_color_ripple">Efeito de ondulação</string>
     <string name="theme_color_suggestion_text">Texto de sugestão</string>
     <string name="theme_color_suggestion_background">Fundo de sugestão</string>
     <string name="theme_color_high_confidence">Alta confiança</string>
@@ -678,7 +678,7 @@
     <!-- END auto-generated translations (wp8b) -->
     <!-- Context-LM / next-word / swipe-engine settings -->
     <string name="swipe_engine_mode_title">Motor de previsão</string>
-    <string name="swipe_engine_mode_desc">CTC: usa CTC no dispositivo quando o idioma e a disposição selecionados são compatíveis; consulte abaixo o estado desta configuração. Geométrico: disponível para todas as disposições.</string>
+    <string name="swipe_engine_mode_desc">CTC: usa CTC no dispositivo quando o idioma e o layout selecionados são compatíveis; consulte abaixo o estado desta configuração. Geométrico: disponível para todos os layouts.</string>
     <string name="advanced_provenance_markers_title">Marcadores de origem das sugestões</string>
     <string name="advanced_provenance_markers_desc">Mostrar em cada sugestão um ponto colorido indicando qual motor a produziu (toque longo numa sugestão para ver todos os detalhes)</string>
     <string name="input_next_word_title">Previsão da próxima palavra</string>
@@ -695,13 +695,13 @@
     <string name="privacy_use_learned_desc">Aprender com a minha digitação decide o que é registrado. Estes interruptores decidem onde os dados já aprendidos são usados, mesmo com a aprendizagem desligada. Os campos de senha nunca os usam e nada é aprendido em campos privados (anônimos).</string>
     <string name="privacy_next_word_use_learned_title">Sugestões aprendidas da próxima palavra</string>
     <string name="privacy_next_word_use_learned_desc">Sugerir as suas frases aprendidas antes de digitar uma letra. Desligado: apenas as frases comuns incorporadas.</string>
-    <string name="privacy_completions_use_learned_title">Ordem aprendida das conclusões</string>
-    <string name="privacy_completions_use_learned_desc">Reordenar as conclusões e correções do dicionário pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. As palavras sempre vêm do dicionário; o aprendizado só muda a ordem delas. Desligado: apenas a ordem do dicionário.</string>
+    <string name="privacy_completions_use_learned_title">Ordem aprendida dos preenchimentos</string>
+    <string name="privacy_completions_use_learned_desc">Reordenar os preenchimentos e correções do dicionário pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. As palavras sempre vêm do dicionário; o aprendizado só muda a ordem delas. Desligado: apenas a ordem do dicionário.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Próxima palavra aprendida em campos privados</string>
-    <string name="privacy_completions_use_learned_incognito_title">Ordem aprendida das conclusões em campos privados</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordem aprendida dos preenchimentos em campos privados</string>
     <string name="privacy_use_learned_incognito_desc">Também em campos privados (anônimos), como a aba privada de um navegador. Desligado: as palavras aprendidas não aparecem em uma tela que outros possam ver.</string>
     <!-- v1.6 swipe diagnostics and controls -->
-    <string name="dict_word_too_long_for_swipe_title">Adicionada, mas demasiado longa para deslizar</string>
+    <string name="dict_word_too_long_for_swipe_title">Adicionada, mas longa demais para deslizar</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passo. A digitação por deslize não a oferecerá.</item><item quantity="many">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item><item quantity="other">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item></plurals>
     <string name="gesture_finger_occlusion_title">Correção do desvio do toque</string>
     <string name="gesture_finger_occlusion_desc">Desloca a leitura do deslize em relação à ponta do dedo, como porcentagem de uma linha de teclas. Use positivo se os deslizes ficam acima das teclas desejadas e negativo se ficam abaixo. Desativado por padrão.</string>
@@ -712,7 +712,7 @@
     <string name="collision_warning_title">Foram encontrados conflitos de contrações</string>
     <plurals name="collision_warning_body"><item quantity="one">%1$d atalho de um pacote de idioma importado teria substituído uma palavra real no outro idioma ativo (%2$s). Agora é uma sugestão opcional, então as duas grafias continuam disponíveis.</item><item quantity="many">%1$d atalhos de um pacote de idioma importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais, então as duas grafias continuam disponíveis.</item><item quantity="other">%1$d atalhos de um pacote de idioma importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais, então as duas grafias continuam disponíveis.</item></plurals>
     <string name="collision_warning_examples">Atalhos afetados:</string>
-    <string name="swipe_context_rescoring_title">Usar contexto para ordenar gestos</string>
+    <string name="swipe_context_rescoring_title">Usar contexto para ordenar deslizes</string>
     <string name="swipe_context_rescoring_desc">Reordena as sugestões de deslize usando os pares de palavras que você já digitou neste dispositivo. Só desempata resultados muito próximos — um deslize decodificado com clareza nunca é substituído. Não faz nada até que o teclado tenha aprendido com a sua digitação, o que exige o aprendizado no dispositivo ativado.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">O pacote de idioma %1$s que você importou não pode ser decodificado pelo CTC: apenas %2$d%% das palavras podem ser escritas com as teclas a–z. Letras como ı, ł e đ não têm forma a–z, então essas palavras não poderiam ser digitadas por deslize. O motor geométrico as decodifica em vez disso.</string>
@@ -1158,7 +1158,7 @@
     <string name="privacy_learned_source_swipe_corrections">Correções de deslize</string>
     <string name="privacy_learned_source_selections">Sugestões escolhidas</string>
     <string name="privacy_learned_manage">Fontes de aprendizado</string>
-    <string name="privacy_learned_forget">Esquecer aprendido</string>
+    <string name="privacy_learned_forget">Esquecer dados aprendidos</string>
     <string name="privacy_learned_forget_body">Exclui todos os pares e trios de palavras aprendidos, as contagens de uso de palavras, o histórico de seleção de sugestões e o registro de correções de deslize. Dicionários e configurações não são afetados.</string>
     <string name="privacy_delete_data_title">Excluir dados coletados</string>
     <string name="privacy_delete_data_body">Isso excluirá permanentemente todos os dados de deslize coletados.\n\nEsta ação não pode ser desfeita.</string>
@@ -1305,7 +1305,7 @@
     <string name="autocorrect_channel_completion_cost_title">Custo de palavra incompleta</string>
     <string name="autocorrect_channel_completion_cost_desc">Uma palavra que você não terminou de digitar (tomorr) fica como digitada em vez de virar outra palavra (timor) quando uma palavra comum começa assim. Menor mantém mais palavras incompletas; Desativado nunca as mantém.</string>
     <string name="autocorrect_unfinished_word_mode_title">Palavras inacabadas</string>
-    <string name="autocorrect_unfinished_word_mode_desc">O que a barra de espaço faz depois de uma palavra que não terminou de digitar, como tomorr.</string>
+    <string name="autocorrect_unfinished_word_mode_desc">O que a barra de espaço faz depois de uma palavra que você não terminou de digitar, como tomorr.</string>
     <string name="autocorrect_unfinished_word_mode_keep">Manter o que digitei</string>
     <string name="autocorrect_unfinished_word_mode_keep_desc">A barra de espaço deixa tomorr como foi digitado em vez de mudá-lo para outra palavra (timor). A barra continua oferecendo tomorrow.</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">A barra de espaço trata tomorr como qualquer erro de digitação e pode mudá-lo para outra palavra (timor).</string>
@@ -1456,8 +1456,8 @@
     <string name="backup_result_oversized_excluded">• Itens da área de transferência grandes demais para ler, fora deste backup: %1$d</string>
     <string name="backup_result_source_oversized">• Itens da área de transferência que este backup deixou de fora por serem grandes demais para ler: %1$d</string>
     <string name="backup_headless_private_target_refused">Recusado: esse local fica no armazenamento privado do CleverKeys. Use uma pasta compartilhada como /sdcard/Download.</string>
-    <string name="backup_result_full_clipboard_imported">• Área de transferência importada: %1$d</string>
-    <string name="backup_result_full_clipboard_skipped">• Área de transferência ignorada: %1$d (duplicados)</string>
+    <string name="backup_result_full_clipboard_imported">• Itens da área de transferência importados: %1$d</string>
+    <string name="backup_result_full_clipboard_skipped">• Itens da área de transferência ignorados: %1$d (duplicados)</string>
     <string name="backup_result_media_restored">• Arquivos de mídia restaurados: %1$d</string>
     <string name="backup_result_full_import_failed_title">Falha ao importar o backup completo</string>
     <string name="backup_result_full_import_failed">Falha ao importar o backup completo:\n\n%1$s</string>
@@ -1518,7 +1518,7 @@
     <string name="backup_headless_reason_invalid_input">entrada inválida</string>
     <string name="backup_headless_reason_see_logcat">veja o logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
-    <string name="backup_headless_dict_exported">Dicionários exportados: %1$d personalizadas + %2$d desativadas</string>
+    <string name="backup_headless_dict_exported">Dicionários exportados: %1$d palavras personalizadas + %2$d desativadas</string>
     <string name="backup_headless_dict_export_failed">Falha ao exportar o dicionário: %1$s</string>
     <string name="backup_headless_dict_import_failed">Falha ao importar o dicionário: %1$s</string>
     <string name="backup_headless_clipboard_exported">Área de transferência exportada</string>

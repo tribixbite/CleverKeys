@@ -236,7 +236,7 @@
     <string name="clipboard_entry_pin_descr">Закріпити запис</string>
     <string name="clipboard_entry_unpin_descr">Відкріпити запис</string>
     <string name="clipboard_entry_todo_descr">Додати до завдань</string>
-    <string name="clipboard_entry_done_descr">Перемкнути виконано</string>
+    <string name="clipboard_entry_done_descr">Перемкнути статус виконання</string>
     <string name="clipboard_entry_status_descr">Змінити статус завдання</string>
     <string name="clipboard_entry_tags_descr">Редагувати теги</string>
 
@@ -411,18 +411,18 @@
     <string name="appearance_right_margin_landscape_desc" formatted="false">Правий відступ у % від ширини екрана</string>
     <string name="appearance_label_brightness_title">Яскравість написів</string>
     <string name="appearance_label_brightness_desc" formatted="false">Яскравість написів на клавішах (0–100%)</string>
-    <string name="appearance_keyboard_opacity_title">Прозорість клавіатури</string>
+    <string name="appearance_keyboard_opacity_title">Непрозорість клавіатури</string>
     <string name="appearance_keyboard_opacity_desc">Непрозорість фону клавіатури</string>
     <string name="appearance_key_opacity_title">Непрозорість фону клавіш</string>
     <string name="appearance_key_opacity_desc">Непрозорість заливки кожної клавіші</string>
     <string name="appearance_key_border_opacity_title">Непрозорість рамки клавіш</string>
     <string name="appearance_key_border_opacity_desc">Непрозорість контуру кожної клавіші</string>
-    <string name="appearance_activated_key_opacity_title">Прозорість натиснутої клавіші</string>
+    <string name="appearance_activated_key_opacity_title">Непрозорість натиснутої клавіші</string>
     <string name="appearance_activated_key_opacity_desc">Непрозорість під час натискання клавіші</string>
     <string name="appearance_character_size_title">Розмір символів</string>
     <string name="appearance_character_size_desc">Множник розміру написів клавіш</string>
     <string name="appearance_secondary_label_size_title">Розмір вторинних написів</string>
-    <string name="appearance_secondary_label_size_desc">Розмір малих кутових (flick) написів незалежно від основного розміру символів</string>
+    <string name="appearance_secondary_label_size_desc">Розмір малих кутових написів (для коротких свайпів) незалежно від основного розміру символів</string>
     <string name="appearance_key_vertical_margin_title">Вертикальний відступ клавіш</string>
     <string name="appearance_key_vertical_margin_desc">Вертикальний проміжок між клавішами</string>
     <string name="appearance_key_horizontal_margin_title">Горизонтальний відступ клавіш</string>
@@ -527,7 +527,7 @@
     <string name="clipboard_sanitize_links_desc">Видаляти utm_*, fbclid тощо зі скопійованих URL. Базується на ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Також очищати системний буфер обміну</string>
     <string name="clipboard_sanitize_system_desc">При очищенні скопійованого URL перезаписувати системний буфер обміну, щоб вставки в будь-якому застосунку були очищені, а не лише на панелі CleverKeys.</string>
-    <string name="clipboard_embed_enrich_title">Збагачувати вставки для публікації</string>
+    <string name="clipboard_embed_enrich_title">Покращувати вбудований вміст для поширення</string>
     <string name="clipboard_embed_enrich_desc">Замінювати x.com → fxtwitter.com, reddit.com → rxddit.com тощо.</string>
     <string name="clipboard_custom_rules_title">Використовувати власні правила</string>
     <string name="clipboard_custom_rules_desc">Застосовувати власний JSON у форматі ClearURLs.</string>
@@ -725,7 +725,7 @@
     <string name="collision_warning_title">Знайдено конфлікти скорочень</string>
     <plurals name="collision_warning_body"><item quantity="one">%1$d скорочення з імпортованого пакета замінило б справжнє слово іншої активної мови (%2$s). Тепер це необов’язкова підказка, тож обидва написання залишаються доступними.</item><item quantity="few">%1$d скорочення з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові підказки, тож обидва написання залишаються доступними.</item><item quantity="many">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові підказки, тож обидва написання залишаються доступними.</item><item quantity="other">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові пропозиції.</item></plurals>
     <string name="collision_warning_examples">Зачеплені скорочення:</string>
-    <string name="swipe_context_rescoring_title">Ураховувати контекст для ранжування</string>
+    <string name="swipe_context_rescoring_title">Ураховувати контекст для ранжування свайпів</string>
     <string name="swipe_context_rescoring_desc">Змінює порядок пропозицій для свайпу за парами слів, уже введеними на цьому пристрої. Розв’язує лише майже рівні випадки — чітко розпізнаний свайп ніколи не замінюється. Нічого не робить, доки клавіатура не навчиться з вашого набору, а для цього має бути ввімкнене навчання на пристрої.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="autocorrect_about_body">Автовиправлення порівнює введені слова зі словником за алгоритмом відстані Левенштейна. Слова виправляються, якщо вони достатньо схожі (поріг збігу символів) і трапляються у словнику достатньо часто (мінімальна частота).</string>
@@ -877,7 +877,7 @@
     <string name="geo_settings_freq_weight_desc">Зсув до поширених слів проти точної відповідності формі. Більше = поширені слова перемагають частіше; 0 = лише збіг форми.</string>
     <string name="geo_settings_freq_weight_title">Вага частоти</string>
     <string name="geo_settings_intro">Налаштування геометричного (за формою) рушія свайпів, який використовується на не-QWERTY макетах у гібридному режимі або на всіх макетах у геометричному режимі. Інші параметри рушія відкалібровані за виміряною точністю і не налаштовуються.</string>
-    <string name="geo_settings_max_suggestions_desc">Кількість ранжованих кандидатів на свайп (панель пропозицій показує кілька перших).</string>
+    <string name="geo_settings_max_suggestions_desc">Кількість ранжованих кандидатів на свайп (панель підказок показує кілька перших).</string>
     <string name="geo_settings_max_suggestions_title">Макс. пропозицій</string>
     <string name="geo_settings_reset">Скинути до відкаліброваних типових</string>
     <string name="geo_settings_title">Налаштування геометричного рушія</string>
@@ -1283,7 +1283,7 @@
     <string name="autocorrect_band_gap_title">Ширина смуги оцінки</string>
     <string name="autocorrect_band_gap_desc">Слова, оцінки яких різняться менше ніж на це значення, вважаються рівними, і перемагає поширеніше слово. Більше значення дає частоті переважити більше помилок.</string>
     <string name="autocorrect_transposition_penalty_title">Штраф за переставлені літери</string>
-    <string name="autocorrect_transposition_penalty_desc">Скільки оцінки втрачає слово, отримане перестановкою двох сусідніх літер (teh → the), поділене на довжину слова</string>
+    <string name="autocorrect_transposition_penalty_desc">Втрата оцінки для слова, отриманого перестановкою двох сусідніх літер (teh → the), поділена на довжину слова</string>
     <string name="autocorrect_dropped_double_title">Відновлювати подвоєну літеру</string>
     <string name="autocorrect_dropped_double_desc">Виправляти подвоєну літеру, набрану один раз (helo → hello), навіть якщо інше виправлення — частіше слово</string>
     <string name="autocorrect_dropped_double_margin_title">Запас частоти для подвоєних літер</string>
@@ -1325,7 +1325,7 @@
     <string name="autocorrect_unfinished_word_mode_off_desc">Пробіл вважає tomorr звичайною друкарською помилкою і може замінити його іншим словом (timor).</string>
     <string name="autocorrect_max_correction_cost_off">Вимк.</string>
     <string name="autocorrect_short_deletion_scope_title">Ціна видалення застосовується до</string>
-    <string name="autocorrect_short_deletion_scope_desc">Однолітерні префікси івриту роблять цю ціну корисною там; в англійській зайва літера поруч із дволітерним словом (tpo → to) — справжня помилка, тому для інших письменностей вона за замовчуванням вимкнена.</string>
+    <string name="autocorrect_short_deletion_scope_desc">Однолітерні префікси івриту роблять цю ціну корисною там; в англійській зайва літера поруч із дволітерним словом (tpo → to) — справжня помилка, тому для інших писемностей вона за замовчуванням вимкнена.</string>
     <string name="autocorrect_short_deletion_scope_hebrew">Лише іврит</string>
     <string name="autocorrect_short_deletion_scope_all">Усі мови</string>
     <string name="autocorrect_frequency_ignored">Частота не враховується; вирішують лише правки.</string>
@@ -1477,7 +1477,7 @@
     <string name="backup_section_label_clipboard">історія буфера обміну</string>
     <string name="backup_section_label_clipboard_media">медіафайли буфера обміну</string>
     <string name="backup_section_label_learned_data">вивчені мовні дані</string>
-    <string name="backup_result_oversized_excluded">• Записи буфера обміну, завеликі для читання, немає в цій копії: %1$d</string>
+    <string name="backup_result_oversized_excluded">• Записи буфера обміну, завеликі для читання, відсутні в цій копії: %1$d</string>
     <string name="backup_result_source_oversized">• Записи буфера обміну, пропущені цією копією як завеликі для читання: %1$d</string>
     <string name="backup_headless_private_target_refused">Відхилено: це розташування в приватному сховищі CleverKeys. Використайте спільну теку, наприклад /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Імпортовано записів буфера обміну: %1$d</string>

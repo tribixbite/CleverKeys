@@ -237,7 +237,7 @@
     <string name="clipboard_entry_pin_descr">Fijar entrada</string>
     <string name="clipboard_entry_unpin_descr">Desfijar entrada</string>
     <string name="clipboard_entry_todo_descr">Añadir a tareas</string>
-    <string name="clipboard_entry_done_descr">Alternar completada</string>
+    <string name="clipboard_entry_done_descr">Marcar o desmarcar como completada</string>
     <string name="clipboard_entry_status_descr">Cambiar estado de la tarea</string>
     <string name="clipboard_entry_tags_descr">Editar etiquetas</string>
 
@@ -502,7 +502,7 @@
     <string name="clipboard_max_item_size_title">Tamaño máximo de elemento</string>
     <string name="clipboard_max_item_size_desc">Tamaño máximo por entrada del portapapeles (límite Android Binder: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Excluir gestores de contraseñas</string>
-    <string name="clipboard_exclude_password_managers_desc">Mejor esfuerzo: solo omite una copia cuando Android revela que un gestor de contraseñas conocido está en primer plano, algo raramente posible sin acceso de uso (nunca solicitado). Para una protección fiable usa el ajuste de contenido sensible de abajo.</string>
+    <string name="clipboard_exclude_password_managers_desc">En la medida de lo posible: solo omite una copia cuando Android revela que un gestor de contraseñas conocido está en primer plano, algo raramente posible sin acceso de uso (nunca solicitado). Para una protección fiable usa el ajuste de contenido sensible de abajo.</string>
     <string name="clipboard_respect_sensitive_title">Respetar marca de sensible</string>
     <string name="clipboard_respect_sensitive_desc">Omitir el portapapeles marcado como sensible por los gestores de contraseñas (Android 13+)</string>
     <string name="clipboard_text_only_title">Solo texto</string>
@@ -546,7 +546,7 @@
     <string name="swipe_enable_desc_short_swipes_only">Desactivado mientras «Solo deslizamientos cortos» esté activo (Ajuste de gestos).</string>
     <string name="gesture_max_distance_desc_short_swipes_only">No se usa mientras «Solo deslizamientos cortos» esté activo: todo deslizamiento a partir de la distancia mínima es un deslizamiento corto.</string>
     <string name="gesture_vertical_threshold_title">Umbral vertical</string>
-    <string name="gesture_vertical_threshold_desc" formatted="false">% de la altura de tecla que el dedo debe mover para activar la selección de línea. Mayor = más difícil seleccionar líneas accidentalmente.</string>
+    <string name="gesture_vertical_threshold_desc" formatted="false">% de la altura de tecla que el dedo debe moverse para activar la selección de línea. Mayor = más difícil seleccionar líneas accidentalmente.</string>
     <string name="gesture_vertical_speed_title">Velocidad vertical</string>
     <string name="gesture_vertical_speed_desc">Multiplicador de velocidad para la selección de línea (menor = más lento). La selección de caracteres permanece a velocidad máxima.</string>
     <string name="gesture_selection_delete_mode_title">Movimiento de selección</string>
@@ -620,9 +620,9 @@
     <string name="input_long_press_timeout_title">Tiempo de espera de pulsación larga</string>
     <string name="input_long_press_timeout_desc">Duración para activar la pulsación larga (milisegundos)</string>
     <string name="input_long_press_interval_title">Intervalo de pulsación larga</string>
-    <string name="input_long_press_interval_desc">Intervalo de repetición de tecla al mantener pulsada (milisegundos)</string>
+    <string name="input_long_press_interval_desc">Intervalo de repetición de tecla al mantenerla pulsada (milisegundos)</string>
     <string name="input_key_repeat_title">Repetición de tecla activada</string>
-    <string name="input_key_repeat_desc">Permite que las teclas se repitan al mantener pulsadas. También es necesario para mover el cursor manteniendo pulsada la tecla de navegación (TrackPoint), para seleccionar texto deslizando y manteniendo sobre retroceso y para la breve espera en esas teclas que distingue un toque de un deslizamiento.</string>
+    <string name="input_key_repeat_desc">Permite que las teclas se repitan al mantenerlas pulsadas. También es necesario para mover el cursor manteniendo pulsada la tecla de navegación (TrackPoint), para seleccionar texto deslizando y manteniendo sobre retroceso y para la breve espera en esas teclas que distingue un toque de un deslizamiento.</string>
     <string name="input_backspace_only_repeat_title">Solo repetir retroceso</string>
     <string name="input_backspace_only_repeat_desc">Solo repite las teclas de retroceso/navegación, no las teclas de caracteres</string>
     <string name="input_double_tap_shift_title">Doble toque para bloquear Mayús, Ctrl y Fn</string>
@@ -1120,7 +1120,7 @@
     <string name="ctc_settings_threads_desc">Hilos de CPU para la inferencia XNNPACK en la sesión de ONNX Runtime que ejecuta el codificador CTC. Se aplica cuando se reconstruya la sesión (reinicia el teclado).</string>
     <string name="ctc_settings_reset">Restablecer al valor validado</string>
     <string name="geo_settings_title">Ajustes del motor geométrico</string>
-    <string name="geo_settings_intro">Ajusta el motor de deslizamiento geométrico (comparación de formas) usado en diseños no QWERTY en modo híbrido, o en todos los diseños en modo geométrico. Los demás parámetros del motor están calibrados con precisión medida y no son ajustables.</string>
+    <string name="geo_settings_intro">Ajusta el motor de deslizamiento geométrico (comparación de formas) usado en diseños no QWERTY en modo híbrido, o en todos los diseños en modo geométrico. Los demás parámetros del motor están calibrados según la precisión medida y no son ajustables.</string>
     <string name="geo_settings_decoding_section">Decodificación</string>
     <string name="geo_settings_max_suggestions_title">Máx. de sugerencias</string>
     <string name="geo_settings_max_suggestions_desc">Candidatas ordenadas emitidas por gesto (la barra de sugerencias muestra las primeras).</string>
@@ -2352,8 +2352,8 @@
     <string name="cmd_combining_grave_desc">Añadir acento grave al carácter anterior</string>
     <string name="cmd_combining_circonflexe">Circunflejo combinante</string>
     <string name="cmd_combining_circonflexe_desc">Añadir circunflejo al carácter anterior</string>
-    <string name="cmd_combining_tilde">Tilde combinante</string>
-    <string name="cmd_combining_tilde_desc">Añadir tilde al carácter anterior</string>
+    <string name="cmd_combining_tilde">Virgulilla combinante</string>
+    <string name="cmd_combining_tilde_desc">Añadir virgulilla al carácter anterior</string>
     <string name="cmd_combining_trema">Diéresis combinante</string>
     <string name="cmd_combining_trema_desc">Añadir diéresis al carácter anterior</string>
     <string name="cmd_combining_cedille">Cedilla combinante</string>

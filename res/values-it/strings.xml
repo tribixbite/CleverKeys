@@ -259,7 +259,7 @@
     <string name="clipboard_entry_pin_descr">Fissa voce</string>
     <string name="clipboard_entry_unpin_descr">Rimuovi dagli elementi fissati</string>
     <string name="clipboard_entry_todo_descr">Aggiungi alle attività</string>
-    <string name="clipboard_entry_done_descr">Attiva/disattiva completata</string>
+    <string name="clipboard_entry_done_descr">Attiva/disattiva stato completato</string>
     <string name="clipboard_entry_status_descr">Cambia stato attività</string>
     <string name="clipboard_entry_tags_descr">Modifica tag</string>
 
@@ -491,7 +491,7 @@
     <string name="autocorrect_enable_title">Abilita correzione automatica</string>
     <string name="autocorrect_enable_desc">Correggi automaticamente le parole errate</string>
     <string name="autocorrect_backspace_undo_title">Annulla autocorrezione con Backspace</string>
-    <string name="autocorrect_backspace_undo_desc">Premendo Backspace subito dopo un\'autocorrezione ripristina la parola originale</string>
+    <string name="autocorrect_backspace_undo_desc">Premere Backspace subito dopo un\'autocorrezione ripristina la parola originale</string>
     <string name="autocorrect_min_word_length_title">Lunghezza minima parola</string>
     <string name="autocorrect_min_word_length_desc">Non correggere le parole più corte di questa lunghezza (2–5 lettere)</string>
     <string name="autocorrect_char_match_threshold_title">Soglia corrispondenza caratteri</string>
@@ -551,7 +551,7 @@
     <string name="clipboard_sanitize_links_title">Sanifica parametri di tracciamento</string>
     <string name="clipboard_sanitize_links_desc">Rimuovi utm_*, fbclid, ecc. dagli URL copiati. Basato su ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Pulisci anche gli appunti di sistema</string>
-    <string name="clipboard_sanitize_system_desc">Quando un URL copiato viene pulito, sovrascrive anche gli appunti di sistema, così le incollate in qualsiasi app risultano sanificate, non solo nel pannello CleverKeys.</string>
+    <string name="clipboard_sanitize_system_desc">Quando un URL copiato viene pulito, sovrascrive anche gli appunti di sistema, così il testo incollato in qualsiasi app risulta sanificato, non solo nel pannello CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">Arricchisci embed per la condivisione</string>
     <string name="clipboard_embed_enrich_desc">Riscrive x.com → fxtwitter.com, reddit.com → rxddit.com, ecc.</string>
     <string name="clipboard_custom_rules_title">Usa regole personalizzate</string>
@@ -743,7 +743,7 @@
     <string name="dict_word_too_long_for_swipe_title">Aggiunta, ma troppo lunga per lo scorrimento</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="many">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="other">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item></plurals>
     <string name="gesture_finger_occlusion_title">Correzione offset tocco</string>
-    <string name="gesture_finger_occlusion_desc">Sposta la lettura del gesto rispetto al polpastrello, in percentuale di una fila di tasti. Positivo se i gesti risultano sopra i tasti, negativo se sotto. Disattivato per impostazione predefinita.</string>
+    <string name="gesture_finger_occlusion_desc">Sposta la lettura dello scorrimento rispetto al polpastrello, in percentuale di una fila di tasti. Positivo se gli scorrimenti risultano sopra i tasti a cui miri, negativo se sotto. Disattivato per impostazione predefinita.</string>
     <string name="gesture_touch_smoothing_title">Smussamento del tocco</string>
     <string name="gesture_touch_smoothing_desc">Punti usati per la media mobile del percorso. 1 = input grezzo, 3 = consigliato. Usato dal motore geometrico e dalla scia di scorrimento; il motore CTC predefinito legge il percorso grezzo.</string>
     <string name="swipe_engine_fallback_title">Verrà usato il motore geometrico</string>
@@ -751,7 +751,7 @@
     <string name="collision_warning_title">Trovati conflitti nelle contrazioni</string>
     <plurals name="collision_warning_body"><item quantity="one">%1$d scorciatoia di un pacchetto lingua importato avrebbe sostituito una parola reale nell’altra lingua attiva (%2$s). Ora è un suggerimento facoltativo, quindi entrambe le grafie restano disponibili.</item><item quantity="many">%1$d scorciatoie di un pacchetto lingua importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi, quindi entrambe le grafie restano disponibili.</item><item quantity="other">%1$d scorciatoie di un pacchetto lingua importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi, quindi entrambe le grafie restano disponibili.</item></plurals>
     <string name="collision_warning_examples">Scorciatoie interessate:</string>
-    <string name="swipe_context_rescoring_title">Usa il contesto per ordinare</string>
+    <string name="swipe_context_rescoring_title">Usa il contesto per ordinare gli scorrimenti</string>
     <string name="swipe_context_rescoring_desc">Riordina i suggerimenti di scorrimento usando le coppie di parole che hai già digitato su questo dispositivo. Interviene solo sui risultati quasi alla pari: un gesto riconosciuto con chiarezza non viene mai scavalcato. Non ha effetto finché la tastiera non ha imparato dalla tua digitazione, il che richiede l’apprendimento sul dispositivo attivo.</string>
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
@@ -1198,7 +1198,7 @@
     <string name="privacy_learned_source_swipe_corrections">Correzioni dello scorrimento</string>
     <string name="privacy_learned_source_selections">Suggerimenti scelti</string>
     <string name="privacy_learned_manage">Fonti di apprendimento</string>
-    <string name="privacy_learned_forget">Dimentica appreso</string>
+    <string name="privacy_learned_forget">Dimentica dati appresi</string>
     <string name="privacy_learned_forget_body">Elimina tutte le coppie e le terne di parole apprese, i conteggi d\'uso delle parole, la cronologia di selezione dei suggerimenti e le correzioni dello scorrimento. Dizionari e impostazioni non vengono toccati.</string>
     <string name="privacy_delete_data_title">Elimina dati raccolti</string>
     <string name="privacy_delete_data_body">Tutti i dati di scorrimento raccolti verranno eliminati definitivamente.\n\nL\'azione non può essere annullata.</string>
@@ -1268,7 +1268,7 @@
     <string name="settings_sensitivity_preset_low">Bassa</string>
     <string name="settings_sensitivity_preset_medium">Media</string>
     <string name="settings_sensitivity_preset_high">Alta</string>
-    <string name="settings_sensitivity_preset_custom">Personalizzato</string>
+    <string name="settings_sensitivity_preset_custom">Personalizzata</string>
     <string name="settings_swipe_data_refresh">Aggiorna</string>
     <string name="settings_swipe_data_no_results">Nessun risultato per \"%1$s\"</string>
     <string name="settings_swipe_data_empty">Nessun dato ancora raccolto.</string>
@@ -1307,7 +1307,7 @@
     <string name="autocorrect_ranking_band">Fascia di punteggio, poi frequenza</string>
     <string name="autocorrect_ranking_channel">Costo delle modifiche più frequenza</string>
     <string name="autocorrect_band_gap_title">Ampiezza della fascia di punteggio</string>
-    <string name="autocorrect_band_gap_desc">Le parole i cui punteggi differiscono meno di questo valore sono a pari merito e vince la più comune. Un valore più alto lascia prevalere la frequenza su più errori.</string>
+    <string name="autocorrect_band_gap_desc">Le parole i cui punteggi differiscono per meno di questo valore sono a pari merito e vince la più comune. Un valore più alto lascia prevalere la frequenza su più errori.</string>
     <string name="autocorrect_transposition_penalty_title">Penalità per lettere scambiate</string>
     <string name="autocorrect_transposition_penalty_desc">Punteggio perso da una parola ottenuta scambiando due lettere vicine (teh → the), diviso per la lunghezza della parola</string>
     <string name="autocorrect_dropped_double_title">Ripristina doppia mancante</string>

@@ -234,7 +234,7 @@
     <string name="clipboard_entry_pin_descr">Piespraust ierakstu</string>
     <string name="clipboard_entry_unpin_descr">Atspraust ierakstu</string>
     <string name="clipboard_entry_todo_descr">Pievienot darāmajiem darbiem</string>
-    <string name="clipboard_entry_done_descr">Pārslēgt pabeigtu</string>
+    <string name="clipboard_entry_done_descr">Pārslēgt pabeigšanas statusu</string>
     <string name="clipboard_entry_status_descr">Mainīt darba statusu</string>
     <string name="clipboard_entry_tags_descr">Rediģēt birkas</string>
 
@@ -496,7 +496,7 @@
     <string name="clipboard_max_item_size_title">Maks. vienuma izmērs</string>
     <string name="clipboard_max_item_size_desc">Maksimālais viena starpliktuves ieraksta izmērs (Android Binder ierobežojums: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Izslēgt paroļu pārvaldniekus</string>
-    <string name="clipboard_exclude_password_managers_desc">Labākais mēģinājums: kopija tiek izlaista tikai tad, ja Android atklāj, ka priekšplānā ir zināms paroļu pārvaldnieks — bez lietojuma piekļuves (nekad netiek pieprasīta) tas reti ir iespējams. Uzticamai aizsardzībai izmantojiet sensitīvā satura iestatījumu zemāk.</string>
+    <string name="clipboard_exclude_password_managers_desc">Pēc iespējas: kopija tiek izlaista tikai tad, ja Android atklāj, ka priekšplānā ir zināms paroļu pārvaldnieks — bez lietojuma piekļuves (nekad netiek pieprasīta) tas reti ir iespējams. Uzticamai aizsardzībai izmantojiet sensitīvā satura iestatījumu zemāk.</string>
     <string name="clipboard_respect_sensitive_title">Ievērot sensitīvo karodziņu</string>
     <string name="clipboard_respect_sensitive_desc">Izlaist starpliktuvē ierakstus, ko paroļu pārvaldnieki atzīmējuši kā sensitīvus (Android 13+)</string>
     <string name="clipboard_text_only_title">Tikai teksts</string>
@@ -558,7 +558,7 @@
     <string name="gesture_sensitivity_preset_title">Jutīguma priekšiestatījums</string>
     <string name="gesture_sensitivity_preset_desc">Ātrie vilkuma atpazīšanas priekšiestatījumi. “Pielāgota” parādās, kad vērtības atšķiras no priekšiestatījumiem.</string>
     <string name="gesture_min_swipe_distance_title">Minimālais vilkuma attālums</string>
-    <string name="gesture_min_swipe_distance_desc">Minimālais izsektais ceļš, lai žests varētu kvalificēties kā vārds ar vilkumu, izteikts kā daļa no taustiņa platuma, tāpēc tas mainās līdz ar tastatūras izmēru. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas. (Īsu un garu vilkumu nošķir augstāk esošais Maksimālais attālums.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimālais izsekotais ceļš, lai žests varētu kvalificēties kā vārds ar vilkumu, izteikts kā daļa no taustiņa platuma, tāpēc tas mainās līdz ar tastatūras izmēru. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas. (Īsu un garu vilkumu nošķir augstāk esošais Maksimālais attālums.)</string>
     <string name="gesture_min_key_distance_title">Minimālais attālums starp taustiņiem</string>
     <string name="gesture_min_key_distance_desc">Pārvietojums (px) kopš pēdējā reģistrētā taustiņa, pirms vilkuma laikā var reģistrēties nākamais taustiņš. Zemāk tver vairāk taustiņu, bet var pievienot troksni.</string>
     <string name="gesture_min_key_dwell_title">Minimālais uzturēšanās laiks uz taustiņa</string>
@@ -584,7 +584,7 @@
     <string name="input_auto_space_after_title">Automātiskā atstarpe pēc ieteikuma</string>
     <string name="input_auto_space_after_desc">Pievienot sekojošu atstarpi, izvēloties ieteikumu</string>
     <string name="input_auto_space_before_title">Automātiskā atstarpe pirms ieteikuma</string>
-    <string name="input_auto_space_before_desc">Ievietot priekšējo atstarpi pirms piesista ieteikuma (vilkums vienmēr pievieno atstarpi)</string>
+    <string name="input_auto_space_before_desc">Ievietot priekšējo atstarpi pirms ar pieskārienu izvēlēta ieteikuma (vilkums vienmēr pievieno atstarpi)</string>
     <string name="input_backspace_undo_swipe_title">Backspace atsauc vilkumu</string>
     <string name="input_backspace_undo_swipe_desc">Nospiežot Backspace uzreiz pēc vilkuma vārda, tiek dzēsts viss vārds</string>
     <string name="input_delete_word_url_pairs_title">Dzēst pa vienam atslēgas=vērtības pārim</string>
@@ -713,7 +713,7 @@
     <string name="privacy_use_learned_incognito_desc">Arī privātajos (inkognito) laukos, piemēram, pārlūka privātajā cilnē. Izslēgts: apgūtie vārdi neparādās ekrānā, ko var redzēt citi.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Pievienots, bet pārāk garš vilkšanai</string>
-    <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soli. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="zero">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļu. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="other">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļus. Rakstot ar vilkšanu, tas netiks piedāvāts.</item></plurals>
+    <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un tas var atkodēt tikai %3$d soli. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="zero">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un tas var atkodēt tikai %3$d soļu. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="other">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un tas var atkodēt tikai %3$d soļus. Rakstot ar vilkšanu, tas netiks piedāvāts.</item></plurals>
     <string name="gesture_finger_occlusion_title">Pieskāriena nobīdes korekcija</string>
     <string name="gesture_finger_occlusion_desc">Nobīda vilkšanas nolasīšanu attiecībā pret pirksta galu, procentos no vienas taustiņu rindas. Pozitīva vērtība, ja trajektorija ir virs taustiņiem, negatīva, ja zem. Pēc noklusējuma izslēgts.</string>
     <string name="gesture_touch_smoothing_title">Pieskāriena izlīdzināšana</string>
@@ -1104,7 +1104,7 @@
     <string name="import_preview_skipped_collapse">▼ Nav importējami — iekšēji/atvasināti (%1$d) — pieskarieties, lai sakļautu</string>
     <string name="import_preview_skipped_expand">▶ Nav importējami — iekšēji/atvasināti (%1$d) — pieskarieties, lai izvērstu</string>
     <string name="ctc_settings_title">CTC dzinēja iestatījumi</string>
-    <string name="ctc_settings_intro">CTC vilkumu dzinēja pielāgošana (latīņu, kirilicas, grieķu un ivrita izkārtojumi ar CTC prognozēšanas dzini). Vērtēšanas konstantes ir kalibrētas bezsaistē un nav lietotāja maināmas.</string>
+    <string name="ctc_settings_intro">CTC vilkumu dzinēja pielāgošana (latīņu, kirilicas, grieķu un ivrita izkārtojumi ar CTC prognozēšanas dzinēju). Vērtēšanas konstantes ir kalibrētas bezsaistē un nav lietotāja maināmas.</string>
     <string name="ctc_settings_beam_section">Staru meklēšana</string>
     <string name="ctc_settings_beam_width_title">Stara platums</string>
     <string name="ctc_settings_beam_width_desc">Hipotēžu skaits, ko trie staru meklēšana patur katrā kadrā. 100 ir pārbaudītais noklusējums; lielāka vērtība tērē vairāk CPU katram vilkumam ar niecīgu precizitātes ieguvumu.</string>
@@ -1356,7 +1356,7 @@
     <string name="clipboard_limit_type_by_count">Pēc skaita</string>
     <string name="clipboard_limit_type_by_size">Pēc izmēra</string>
     <string name="clipboard_history_limit_unlimited">Neierobežots</string>
-    <string name="clipboard_entry_duration_desc_unlimited_count">Brīdinājums: skaits nav ierobežots, taču ieraksti beidzas pēc šī laika</string>
+    <string name="clipboard_entry_duration_desc_unlimited_count">Brīdinājums: skaits nav ierobežots, taču ierakstu derīguma termiņš beidzas pēc šī laika</string>
     <string name="clipboard_entry_duration_desc_default">Cik ilgi ieraksti tiek glabāti pirms automātiskas dzēšanas (-1 = nekad)</string>
     <string name="clipboard_entry_duration_never">Nekad nebeidzas</string>
     <string name="clipboard_private_copy_header">🔒 Privāta kopēšana</string>
@@ -1403,9 +1403,9 @@
         <item quantity="other">%1$d vienumi</item>
     </plurals>
     <plurals name="clipboard_entry_duration_desc_never_capped">
-        <item quantity="zero">Ieraksti nekad nebeidzas, bet tiek glabāti ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
-        <item quantity="one">Ieraksti nekad nebeidzas, bet tiek glabāti ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
-        <item quantity="other">Ieraksti nekad nebeidzas, bet tiek glabāti ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
+        <item quantity="zero">Ierakstiem nekad nebeidzas termiņš, bet tiek glabāti ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
+        <item quantity="one">Ierakstiem nekad nebeidzas termiņš, bet tiek glabāts ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
+        <item quantity="other">Ierakstiem nekad nebeidzas termiņš, bet tiek glabāti ne vairāk kā %1$d (skaita ierobežojums joprojām ir spēkā)</item>
     </plurals>
     <plurals name="settings_value_hours">
         <item quantity="zero">%1$d stundu</item>
@@ -1579,7 +1579,7 @@
         <item quantity="other">• Izlaisti: %1$d dublikāti</item>
     </plurals>
     <plurals name="clipboard_backup_skipped_too_large">
-        <item quantity="zero">• Izlaists: %1$d ierakstu (pārāk liels)</item>
+        <item quantity="zero">• Izlaists: %1$d ierakstu (pārāk lieli)</item>
         <item quantity="one">• Izlaists: %1$d ieraksts (pārāk liels)</item>
         <item quantity="other">• Izlaisti: %1$d ieraksti (pārāk lieli)</item>
     </plurals>
@@ -1944,7 +1944,7 @@
     <string name="extra_key_accent_dot_above">Punkts augšā</string>
     <string name="extra_key_accent_circumflex">Cirkumflekss</string>
     <string name="extra_key_accent_tilde">Tilde</string>
-    <string name="extra_key_accent_cedilla">Sedijs</string>
+    <string name="extra_key_accent_cedilla">Sediļa</string>
     <string name="extra_key_accent_umlaut">Umlauts</string>
     <string name="extra_key_accent_ring">Aplītis</string>
     <string name="extra_key_accent_caron">Jumtiņš</string>
@@ -2066,7 +2066,7 @@
     <string name="import_preview_skip_separate_import">Tiek atjaunots ar vārdnīcas importēšanu</string>
     <string name="import_preview_skip_unreadable">Nenolasāma vērtība</string>
     <string name="import_preview_skip_invalid_value">Nederīga vērtība vai vērtība ārpus diapazona</string>
-    <string name="import_preview_skip_superseded">Pārveidots jaunākos iestatījumos</string>
+    <string name="import_preview_skip_superseded">Pārveidots par jaunākiem iestatījumiem</string>
     <!-- 2026-09-30 i18n: command palette catalog (CommandRegistry), keyed by stable command id (model translation, reviewer=model) -->
     <string name="command_category_clipboard">Starpliktuve</string>
     <string name="command_category_editing">Rediģēšana</string>
@@ -2295,8 +2295,8 @@
     <string name="cmd_accent_tilde_desc">Klusais taustiņš tildei (ñ)</string>
     <string name="cmd_accent_trema">Umlauts</string>
     <string name="cmd_accent_trema_desc">Klusais taustiņš umlautam/trēmai (ë)</string>
-    <string name="cmd_accent_cedille">Sedijs</string>
-    <string name="cmd_accent_cedille_desc">Klusais taustiņš sedijam (ç)</string>
+    <string name="cmd_accent_cedille">Sediļa</string>
+    <string name="cmd_accent_cedille_desc">Klusais taustiņš sediļai (ç)</string>
     <string name="cmd_accent_caron">Jumtiņš</string>
     <string name="cmd_accent_caron_desc">Klusais taustiņš jumtiņam (č)</string>
     <string name="cmd_accent_macron">Garumzīme</string>
@@ -2349,8 +2349,8 @@
     <string name="cmd_combining_tilde_desc">Pievienot tildi iepriekšējai rakstzīmei</string>
     <string name="cmd_combining_trema">Apvienojošs umlauts</string>
     <string name="cmd_combining_trema_desc">Pievienot umlautu iepriekšējai rakstzīmei</string>
-    <string name="cmd_combining_cedille">Apvienojošs sedijs</string>
-    <string name="cmd_combining_cedille_desc">Pievienot sediju iepriekšējai rakstzīmei</string>
+    <string name="cmd_combining_cedille">Apvienojoša sediļa</string>
+    <string name="cmd_combining_cedille_desc">Pievienot sediļu iepriekšējai rakstzīmei</string>
     <string name="cmd_combining_caron">Apvienojošs jumtiņš</string>
     <string name="cmd_combining_caron_desc">Pievienot jumtiņu iepriekšējai rakstzīmei</string>
     <string name="cmd_combining_macron">Apvienojoša garumzīme</string>
@@ -2614,7 +2614,7 @@
     <string name="clipboard_edit_page_last">Pēdējā lappuse</string>
     <string name="clipboard_edit_changed">Klips tika mainīts vai noņemts pēc rediģēšanas sākuma, tāpēc izmaiņas netika saglabātas.</string>
     <plurals name="clipboard_delete_selected_title"><item quantity="zero">Vai dzēst %1$d atlasīto klipu?</item><item quantity="one">Vai dzēst %1$d atlasīto klipu?</item><item quantity="other">Vai dzēst %1$d atlasītos klipus?</item></plurals>
-    <string name="clipboard_delete_selected_message">Tiek dzēstas tikai kopijas no %1$s; kopijas citās cilnēs paliek. Kopējais klipu lielums: %2$s. Klipi, kas mainīti vai noņemti pēc to atlasīšanas, tiek izlaisti. Šo darbību nevar atsaukt.</string>
+    <string name="clipboard_delete_selected_message">Tiek dzēstas tikai kopijas cilnē %1$s; kopijas citās cilnēs paliek. Kopējais klipu lielums: %2$s. Klipi, kas mainīti vai noņemti pēc to atlasīšanas, tiek izlaisti. Šo darbību nevar atsaukt.</string>
     <plurals name="clipboard_delete_selected_result"><item quantity="zero">Izdzēsti: %1$d no %2$d atlasītajiem klipiem.</item><item quantity="one">Izdzēsti: %1$d no %2$d atlasītā klipa.</item><item quantity="other">Izdzēsti: %1$d no %2$d atlasītajiem klipiem.</item></plurals>
     <string name="clipboard_selection_actions">Citas darbības</string>
     <string name="clipboard_action_add_to_pinned">Pievienot piespraustajiem</string>
@@ -2629,7 +2629,7 @@
     <string name="clipboard_merge_action">Apvienot</string>
     <string name="clipboard_merge_too_few">Lai apvienotu, atlasiet vismaz divus teksta klipus.</string>
     <string name="clipboard_merge_too_large">Apvienotais klips būtu %1$s; ierobežojums ir %2$s. Atlasiet mazāk klipu.</string>
-    <string name="clipboard_clean_message">Noņem liekās atstarpes un tukšās rindiņas un savieno rindiņas, kas pārtrauktas teikuma vidū; vārds, kas rindiņas beigās pārnests ar defisi, tiek savienots. Rindkopu robežas, saraksti, saites un kods saglabā rindiņu pārtraukumus. Mainās tikai kopijas no %1$s; to nevar atsaukt.</string>
+    <string name="clipboard_clean_message">Noņem liekās atstarpes un tukšās rindiņas un savieno rindiņas, kas pārtrauktas teikuma vidū; vārds, kas rindiņas beigās pārnests ar defisi, tiek savienots. Rindkopu robežas, saraksti, saites un kods saglabā rindiņu pārtraukumus. Mainās tikai kopijas cilnē %1$s; to nevar atsaukt.</string>
     <string name="clipboard_clean_action">Notīrīt</string>
     <string name="clipboard_clean_nothing">Nav ko notīrīt.</string>
     <plurals name="clipboard_added_to_pinned_result"><item quantity="zero">Piespraustajiem pievienoti %1$d klipi.</item><item quantity="one">Piespraustajiem pievienots %1$d klips.</item><item quantity="other">Piespraustajiem pievienoti %1$d klipi.</item></plurals>

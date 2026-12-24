@@ -363,13 +363,13 @@
     <string name="accessibility_system_vibration_desc">Ginagamit ang built-in na haptic pattern ng iyong phone (pinakamababang latency). I-off para magtakda ng custom na tagal.</string>
     <string name="accessibility_custom_duration_title">Custom na Tagal (opsyonal)</string>
     <string name="accessibility_custom_duration_desc">Haba ng vibration kapag naka-off ang Vibration ng System.</string>
-    <string name="accessibility_key_press_title">Pindutin ang Key</string>
+    <string name="accessibility_key_press_title">Pagpindot sa Key</string>
     <string name="accessibility_key_press_desc">Mag-vibrate kapag pinindot ang key</string>
-    <string name="accessibility_suggestion_tap_title">Tapikin ang Suhestiyon</string>
+    <string name="accessibility_suggestion_tap_title">Pag-tap sa Suhestiyon</string>
     <string name="accessibility_suggestion_tap_desc">Mag-vibrate kapag pumili ng suhestiyon</string>
     <string name="accessibility_trackpoint_title">TrackPoint Mode</string>
     <string name="accessibility_trackpoint_desc">Mag-vibrate kapag pumasok sa cursor mode sa mga navigation key</string>
-    <string name="accessibility_long_press_title">Matagal na Pindutin</string>
+    <string name="accessibility_long_press_title">Matagal na Pagpindot</string>
     <string name="accessibility_long_press_desc">Mag-vibrate kapag na-lock ang modifier key</string>
     <string name="accessibility_swipe_complete_title">Natapos ang Swipe</string>
     <string name="accessibility_swipe_complete_desc">Mag-vibrate kapag natapos ang swipe gesture</string>
@@ -396,13 +396,13 @@
     <string name="appearance_bottom_margin_landscape_title">Margin sa Ibaba (Landscape)</string>
     <string name="appearance_bottom_margin_landscape_desc" formatted="false">Vertical na margin bilang % ng taas ng screen</string>
     <string name="appearance_left_margin_portrait_title">Margin sa Kaliwa (Portrait)</string>
-    <string name="appearance_left_margin_portrait_desc" formatted="false">Left na margin bilang % ng lapad ng screen</string>
+    <string name="appearance_left_margin_portrait_desc" formatted="false">Margin sa kaliwa bilang % ng lapad ng screen</string>
     <string name="appearance_right_margin_portrait_title">Margin sa Kanan (Portrait)</string>
-    <string name="appearance_right_margin_portrait_desc" formatted="false">Right na margin bilang % ng lapad ng screen</string>
+    <string name="appearance_right_margin_portrait_desc" formatted="false">Margin sa kanan bilang % ng lapad ng screen</string>
     <string name="appearance_left_margin_landscape_title">Margin sa Kaliwa (Landscape)</string>
-    <string name="appearance_left_margin_landscape_desc" formatted="false">Left na margin bilang % ng lapad ng screen</string>
+    <string name="appearance_left_margin_landscape_desc" formatted="false">Margin sa kaliwa bilang % ng lapad ng screen</string>
     <string name="appearance_right_margin_landscape_title">Margin sa Kanan (Landscape)</string>
-    <string name="appearance_right_margin_landscape_desc" formatted="false">Right na margin bilang % ng lapad ng screen</string>
+    <string name="appearance_right_margin_landscape_desc" formatted="false">Margin sa kanan bilang % ng lapad ng screen</string>
     <string name="appearance_label_brightness_title">Liwanag ng Label</string>
     <string name="appearance_label_brightness_desc" formatted="false">Liwanag ng mga label ng key (0–100%)</string>
     <string name="appearance_keyboard_opacity_title">Opacity ng Keyboard</string>
@@ -530,13 +530,13 @@
     <string name="gesture_min_distance_title">Minimum na Distansya</string>
     <string name="gesture_min_distance_desc" formatted="false">Pinakamaikling galaw na itinuturing na maikling swipe (% ng diagonal ng key); tap ang mas maiikling galaw. Kapag naka-off ang mga maikling gesture, ito ang layo na kailangang igalaw ng swipe bago ito maging salita, at pinaghihiwalay pa rin nito ang tap at swipe sa backspace at sa navigation key.</string>
     <string name="gesture_max_distance_title">Maximum na Distansya</string>
-    <string name="gesture_max_distance_desc" formatted="false">Hangganan ng maikli/mahaba para sa mga swipe na nagsisimula sa isang titik (% ng diagonal ng key, sinusukat mula sa kung saan lumapat ang daliri): sa o mas mababa = maikling swipe, higit pa = salitang na-swipe. Ang mababang halaga ay nagpapalit ng maliit na labis sa mga salita; ang mataas na halaga ay nangangailangan ng mas mahabang swipe bago magsimula ang pag-type ng salita. Ang mga key na hindi kailanman nagsisimula ng salita (backspace, Enter, Shift) ay nananatili sa default na hangganan anuman ang halagang ito.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Hangganan ng maikli/mahaba para sa mga swipe na nagsisimula sa isang titik (% ng diagonal ng key, sinusukat mula sa kung saan lumapat ang daliri): sa o mas mababa = maikling swipe, higit pa = salitang na-swipe. Ginagawang salita ng mababang halaga ang bahagyang lagpas na swipe; ang mataas na halaga ay nangangailangan ng mas mahabang swipe bago magsimula ang pag-type ng salita. Ang mga key na hindi kailanman nagsisimula ng salita (backspace, Enter, Shift) ay nananatili sa default na hangganan anuman ang halagang ito.</string>
     <string name="gesture_short_swipes_only_title">Maikling Swipe Lang</string>
     <string name="gesture_short_swipes_only_desc">Ang bawat swipe na hindi bababa sa minimum na distansya ay nagta-type ng subkey sa direksyon nito, gaano man kahaba; walang tina-type ang swipe papunta sa direksyong walang subkey. Naka-off ang swipe typing habang naka-on ito. Kailangan ang mga maikling gesture.</string>
     <string name="swipe_enable_desc_short_swipes_only">Naka-off habang naka-on ang Maikling Swipe Lang (Gesture Tuning).</string>
     <string name="gesture_max_distance_desc_short_swipes_only">Hindi ginagamit habang naka-on ang Maikling Swipe Lang: maikling swipe ang bawat swipe mula sa minimum na distansya.</string>
     <string name="gesture_vertical_threshold_title">Vertical na Threshold</string>
-    <string name="gesture_vertical_threshold_desc" formatted="false">% ng taas ng key na dapat galaw ng daliri para mag-trigger ng line selection. Mas mataas = mas mahirap na aksidenteng pumili ng linya.</string>
+    <string name="gesture_vertical_threshold_desc" formatted="false">% ng taas ng key na dapat igalaw ng daliri para mag-trigger ng line selection. Mas mataas = mas mahirap na aksidenteng pumili ng linya.</string>
     <string name="gesture_vertical_speed_title">Vertical na Bilis</string>
     <string name="gesture_vertical_speed_desc">Speed multiplier para sa line selection (mas mababa = mas mabagal). Ang character selection ay nananatili sa buong bilis.</string>
     <string name="gesture_selection_delete_mode_title">Galaw ng Pagpili</string>
@@ -559,10 +559,10 @@
     <string name="gesture_min_key_distance_desc">Layo ng galaw (px) mula sa huling nairehistrong key bago mairehistro ang susunod na key habang nag-swipe. Ang mas mababa ay kumukuha ng mas maraming key ngunit maaaring magdagdag ng ingay.</string>
     <string name="gesture_min_key_dwell_title">Minimum na Oras ng Dwell sa Key</string>
     <string name="gesture_min_key_dwell_desc">Oras para irehistro ang isang key sa panahon ng swipe (ms). Ang mas mababa ay nagpapahintulot ng mas mabilis na pag-swipe.</string>
-    <string name="gesture_noise_filter_title">Filter ng Ingay ng Kilusan</string>
-    <string name="gesture_noise_filter_desc">Minimum na kilusan para mairehistro (px). Mas mataas ang nag-filter ng jitter ngunit maaaring mawala ang data.</string>
+    <string name="gesture_noise_filter_title">Filter ng Noise sa Galaw</string>
+    <string name="gesture_noise_filter_desc">Minimum na galaw para mairehistro (px). Ang mas mataas ay nagfi-filter ng jitter ngunit maaaring mawala ang data.</string>
     <string name="gesture_high_velocity_title">Threshold ng Mataas na Bilis</string>
-    <string name="gesture_high_velocity_desc">Bilis para sa mabilis na pagtukoy ng swipe (px/sec). Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-swipe.</string>
+    <string name="gesture_high_velocity_desc">Bilis para sa pagtukoy ng mabilis na swipe (px/sec). Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-swipe.</string>
     <string name="gesture_speed_smoothing_title">Smoothing ng Bilis</string>
     <string name="gesture_speed_smoothing_desc">Kung gaano kabilis sinusundan ng bilis ng cursor ang daliri kapag nag-slide sa spacebar. Mas mataas ay mas mabilis tumugon; mas mababa ay mas maayos.</string>
     <string name="gesture_max_speed_multiplier_title">Maximum na Speed Multiplier</string>
@@ -590,7 +590,7 @@
     <string name="input_context_aware_title">Context-Aware na Prediction</string>
     <string name="input_context_aware_desc">Matuto mula sa mga pattern ng pagtatype (N-gram model)</string>
     <string name="input_personalized_learning_title">Personalized na Pagkatuto</string>
-    <string name="input_personalized_learning_desc">Alamin kung aling mga salita ang madalas mong i-type</string>
+    <string name="input_personalized_learning_desc">Matutunan kung aling mga salita ang madalas mong i-type</string>
     <string name="input_learning_aggression_title">Pagka-agresibo ng Pagkatuto</string>
     <string name="input_learning_aggression_desc">Gaano kalakas ang mga gawi na nakakaapekto sa mga prediction</string>
     <string name="input_context_boost_title">Multiplier ng Context Boost</string>
@@ -699,7 +699,7 @@
     <string name="privacy_on_device_learning_title">Matuto mula sa aking pag-type</string>
     <string name="privacy_on_device_learning_desc">Bumubuo sa mismong device ng pribadong modelo ng mga parirala at paggamit ng salita mula sa tino-type mo. I-off para itigil ang lahat ng awtomatikong pagtatala ng gawi sa pag-type — habang naka-off, walang bagong iniimbak. Hiwalay ang datos na sadya mong ginagawa: ang istatistika ng performance ng hula at ang natutunang datos na ibinalik mula sa backup.</string>
     <string name="privacy_use_learned_header">Gamitin ang natutunang data</string>
-    <string name="privacy_use_learned_desc">Ang Matuto mula sa aking pag-type ang nagpapasya kung ano ang itinatala. Ang mga switch na ito ang nagpapasya kung saan ginagamit ang natutunan na, kahit naka-off ang pag-aaral. Hindi ito ginagamit kailanman sa mga password field, at walang natututunan sa mga private (incognito) field.</string>
+    <string name="privacy_use_learned_desc">Ang Matuto mula sa aking pag-type ang nagpapasya kung ano ang itinatala. Ang mga switch na ito ang nagpapasya kung saan ginagamit ang natutunan na, kahit naka-off ang pagkatuto. Hindi ito ginagamit kailanman sa mga password field, at walang natututunan sa mga private (incognito) field.</string>
     <string name="privacy_next_word_use_learned_title">Natutunang mungkahi sa susunod na salita</string>
     <string name="privacy_next_word_use_learned_desc">Imungkahi ang iyong natutunang parirala bago ka mag-type ng titik. Naka-off: ang mga built-in na karaniwang parirala lang.</string>
     <string name="privacy_completions_use_learned_title">Natutunang pagkakasunod ng pagkumpleto</string>
@@ -790,7 +790,7 @@
     <string name="learning_data_forget_phrases">Kalimutan ang mga parirala</string>
     <string name="learning_data_forget_words">Kalimutan ang mga salita</string>
     <string name="learning_data_forget_phrases_title">Kalimutan ang mga pattern ng parirala?</string>
-    <plurals name="learning_data_forget_phrases_body"><item quantity="one">Tanggalin ang %1$d natutunang pares at triple ng salita sa lahat ng wika? Muling matututo ang mga context-aware na mungkahi mula sa iyong pag-type.</item><item quantity="other">Tanggalin ang %1$d natutunang pares at triple ng salita sa lahat ng wika? Muling matututo ang mga context-aware na mungkahi mula sa iyong pag-type.</item></plurals>
+    <plurals name="learning_data_forget_phrases_body"><item quantity="one">Tanggalin ang %1$d natutunang pares o triple ng salita sa lahat ng wika? Muling matututo ang mga context-aware na mungkahi mula sa iyong pag-type.</item><item quantity="other">Tanggalin ang %1$d natutunang pares at triple ng salita sa lahat ng wika? Muling matututo ang mga context-aware na mungkahi mula sa iyong pag-type.</item></plurals>
     <string name="learning_data_forget_words_title">Kalimutan ang paggamit ng salita?</string>
     <plurals name="learning_data_forget_words_body"><item quantity="one">Tanggalin ang %1$d natutunang salita? Muling matututo ang personalized na boosting mula sa iyong pag-type.</item><item quantity="other">Tanggalin ang %1$d natutunang salita? Muling matututo ang personalized na boosting mula sa iyong pag-type.</item></plurals>
     <string name="learning_data_phrases_dialog_title">Mga natutunang parirala</string>
@@ -814,7 +814,7 @@
     <string name="backup_password_set_dialog_title">Itakda ang Password ng Backup</string>
     <string name="backup_password_change_dialog_title">Palitan ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_title">Tanggalin ang Password ng Backup</string>
-    <string name="backup_password_remove_dialog_body">Hihinto ang automation backup/restore, at ang mga bagong export ay hindi na maie-encrypt maliban sa pamamagitan ng manual na opt-out. Ilagay ang kasalukuyang password para kumpirmahin.</string>
+    <string name="backup_password_remove_dialog_body">Hihinto ang automation backup/restore, at ang mga bagong export ay magiging hindi naka-encrypt sa pamamagitan lamang ng manual na opt-out. Ilagay ang kasalukuyang password para kumpirmahin.</string>
     <string name="backup_password_current_label">Kasalukuyang password</string>
     <string name="backup_password_new_label">Bagong password</string>
     <string name="backup_password_confirm_label">Kumpirmahin ang password</string>
@@ -2047,7 +2047,7 @@
     <string name="cmd_copy">I-copy</string>
     <string name="cmd_copy_desc">I-copy ang napiling text sa clipboard</string>
     <string name="cmd_copy_private">Private na Copy</string>
-    <string name="cmd_copy_private_desc">I-copy sa CleverKeys lang, hindi kailanman sa system clipboard</string>
+    <string name="cmd_copy_private_desc">I-copy ang napili sa CleverKeys lang, hindi kailanman sa system clipboard</string>
     <string name="cmd_paste">I-paste</string>
     <string name="cmd_paste_desc">I-paste mula sa clipboard</string>
     <string name="cmd_cut">I-cut</string>

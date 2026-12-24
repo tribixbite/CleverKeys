@@ -3,11 +3,11 @@
     <!-- <string name="pref_portrait_unfolded">In portrait mode unfolded</string> -->
     <!-- <string name="pref_landscape_unfolded">In landscape mode unfolded</string> -->
     <string name="pref_layout_e_system">Hệ thống</string>
-    <string name="pref_layout_e_custom">Tùy chỉnh bố cục</string>
+    <string name="pref_layout_e_custom">Bố cục tùy chỉnh</string>
     <string name="pref_layouts_add">Thêm bố cục thay thế</string>
     <string name="pref_layouts_item">Bố cục %1$d: %2$s</string>
     <string name="pref_layouts_remove_custom">Xóa bố cục</string>
-    <string name="pref_custom_layout_title">Tùy chỉnh bố cục</string>
+    <string name="pref_custom_layout_title">Bố cục tùy chỉnh</string>
     <!-- <string name="pref_show_number_row_no_number_row">No number row</string> -->
     <!-- <string name="pref_show_number_row_no_symbols">Number row without symbols</string> -->
     <!-- <string name="pref_show_number_row_symbols">Number row with symbols</string> -->
@@ -433,7 +433,7 @@
     <string name="appearance_character_size_title">Cỡ ký tự</string>
     <string name="appearance_character_size_desc">Hệ số kích thước cho nhãn phím</string>
     <string name="appearance_secondary_label_size_title">Cỡ nhãn phụ</string>
-    <string name="appearance_secondary_label_size_desc">Kích thước của nhãn góc nhỏ (flick), độc lập với Cỡ ký tự</string>
+    <string name="appearance_secondary_label_size_desc">Kích thước của nhãn góc nhỏ (vuốt ngắn), độc lập với Cỡ ký tự</string>
     <string name="appearance_key_vertical_margin_title">Lề dọc phím</string>
     <string name="appearance_key_vertical_margin_desc">Khoảng cách dọc giữa các phím</string>
     <string name="appearance_key_horizontal_margin_title">Lề ngang phím</string>
@@ -515,11 +515,11 @@
     <string name="clipboard_text_only_title">Chỉ văn bản</string>
     <string name="clipboard_text_only_desc">Ẩn mục đa phương tiện và tắt lưu đa phương tiện</string>
     <string name="clipboard_media_enabled_title">Lưu mục phương tiện</string>
-    <string name="clipboard_media_enabled_desc">Giữ hình ảnh và phương tiện khác đã sao chép trong lịch sử bộ nhớ tạm (khi chế độ chỉ-văn-bản tắt)</string>
+    <string name="clipboard_media_enabled_desc">Giữ hình ảnh và phương tiện khác đã sao chép trong lịch sử bộ nhớ tạm (khi chế độ chỉ văn bản tắt)</string>
     <string name="clipboard_max_media_size_title">Kích thước phương tiện tối đa</string>
     <string name="clipboard_max_media_size_desc">Bỏ qua phương tiện đã sao chép lớn hơn kích thước này</string>
     <string name="clipboard_pinned_tab_title">Tab đã ghim</string>
-    <string name="clipboard_pinned_tab_desc">Hiển thị tab ghim để lưu các đoạn clip quan trọng</string>
+    <string name="clipboard_pinned_tab_desc">Hiển thị tab ghim để lưu các đoạn cắt quan trọng</string>
     <string name="clipboard_todo_tab_title">Tab việc cần làm</string>
     <string name="clipboard_todo_tab_desc">Hiển thị tab việc cần làm để đánh dấu clip là nhiệm vụ</string>
     <string name="clipboard_swipe_delete_title">Vuốt để xóa mục bộ nhớ tạm</string>
@@ -1140,7 +1140,7 @@
     <string name="provenance_note_typo_correction_of">Sửa cho “%1$s” đã gõ</string>
     <string name="provenance_note_next_built_in">Sau “%1$s”: từ tiếp nối phổ biến (tích hợp, không phải đã học)</string>
     <string name="provenance_note_next_learned">Sau “%1$s”: đã thấy %2$d×, %3$d%%</string>
-    <string name="provenance_note_promoted_learned">Được đề cao nhờ ngữ cảnh đã học</string>
+    <string name="provenance_note_promoted_learned">Được đẩy lên nhờ ngữ cảnh đã học</string>
     <string name="provenance_note_typed_undo">Từ bạn đã gõ (chạm để hoàn tác)</string>
     <string name="provenance_origin_autocorrect">Đề xuất tự sửa lỗi</string>
     <string name="provenance_origin_typo_correction">Sửa lỗi gõ</string>
@@ -1291,7 +1291,7 @@
     <string name="autocorrect_band_gap_title">Độ rộng dải điểm</string>
     <string name="autocorrect_band_gap_desc">Các từ có điểm chênh nhau ít hơn giá trị này được xem là ngang nhau, và từ phổ biến hơn sẽ thắng. Giá trị lớn hơn cho phép tần suất lấn át nhiều lỗi hơn.</string>
     <string name="autocorrect_transposition_penalty_title">Điểm trừ khi đảo chữ</string>
-    <string name="autocorrect_transposition_penalty_desc">Số điểm mà từ có được bằng cách đảo hai chữ cạnh nhau bị mất (teh → the), chia cho độ dài từ</string>
+    <string name="autocorrect_transposition_penalty_desc">Số điểm bị trừ của một từ có được bằng cách đảo hai chữ cạnh nhau (teh → the), chia cho độ dài từ</string>
     <string name="autocorrect_dropped_double_title">Khôi phục chữ đôi bị thiếu</string>
     <string name="autocorrect_dropped_double_desc">Sửa chữ đôi chỉ gõ một lần (helo → hello), kể cả khi một cách sửa khác là từ phổ biến hơn</string>
     <string name="autocorrect_dropped_double_margin_title">Biên tần suất cho chữ đôi</string>
@@ -1332,7 +1332,7 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">Phím cách giữ tomorr như đã gõ thay vì đổi thành một từ khác (timor). Thanh gợi ý vẫn đề xuất tomorrow.</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">Phím cách coi tomorr như mọi lỗi gõ khác và có thể đổi nó thành một từ khác (timor).</string>
     <string name="autocorrect_max_correction_cost_off">Tắt</string>
-    <string name="autocorrect_short_deletion_scope_title">Phạm vi chi phí xóa</string>
+    <string name="autocorrect_short_deletion_scope_title">Phạm vi chi phí xóa thành từ ngắn</string>
     <string name="autocorrect_short_deletion_scope_desc">Các tiền tố một chữ cái của tiếng Do Thái khiến chi phí này hữu ích ở đó; trong tiếng Anh, một chữ cái thừa cạnh một từ hai chữ cái (tpo → to) là lỗi gõ thật, nên mặc định tắt cho các hệ chữ khác.</string>
     <string name="autocorrect_short_deletion_scope_hebrew">Chỉ chữ Do Thái</string>
     <string name="autocorrect_short_deletion_scope_all">Mọi ngôn ngữ</string>
@@ -1771,7 +1771,7 @@
         <item quantity="other">Đã xóa %1$d vệt vuốt</item>
     </plurals>
     <plurals name="swipe_debug_trace_count">
-        <item quantity="other">%1$d sân thử / %2$d tổng số vệt vuốt</item>
+        <item quantity="other">%1$d sân thử / tổng %2$d vệt vuốt</item>
     </plurals>
 
     <!-- 2026-09-29 hardcoded-UI sweep (custom): short-swipe actions, intents, themes, extra keys (reviewer=model) -->
@@ -2137,7 +2137,7 @@
     <string name="cmd_toggle_scene_motion_desc">Bật hoặc tắt nền cảnh chuyển động</string>
     <string name="scene_motion_on_message">Đã bật cảnh chuyển động</string>
     <string name="scene_motion_off_message">Đã tắt cảnh chuyển động</string>
-    <string name="cmd_toggle_true_black">Đen tuyền bật/tắt</string>
+    <string name="cmd_toggle_true_black">Bật/tắt đen tuyền</string>
     <string name="cmd_toggle_true_black_desc">Bật hoặc tắt cảnh nền đen tuyền</string>
     <string name="scene_true_black_on_message">Đã bật đen tuyền</string>
     <string name="scene_true_black_off_message">Đã tắt đen tuyền</string>
@@ -2478,9 +2478,9 @@
     <!-- 2026-10-17: editor commands (docs/research/2026-10-15-ime-editor-actions.md §4.2) -->
     <string name="cmd_case_cycle">Chuyển chữ hoa/thường</string>
     <string name="cmd_case_cycle_desc">Đổi chữ hoa/thường của vùng chọn hoặc của từ tại con trỏ: thường → Hoa đầu từ → HOA</string>
-    <string name="cmd_word_left">Từ sang trái</string>
+    <string name="cmd_word_left">Sang trái một từ</string>
     <string name="cmd_word_left_desc">Di chuyển con trỏ đến đầu từ trước</string>
-    <string name="cmd_word_right">Từ sang phải</string>
+    <string name="cmd_word_right">Sang phải một từ</string>
     <string name="cmd_word_right_desc">Di chuyển con trỏ đến cuối từ tiếp theo</string>
     <string name="cmd_select_word_left">Chọn từ sang trái</string>
     <string name="cmd_select_word_left_desc">Mở rộng vùng chọn đến đầu từ trước</string>
@@ -2517,7 +2517,7 @@
     <string name="clipboard_filter_size_min">Kích thước tối thiểu</string>
     <string name="clipboard_filter_size_max">Kích thước tối đa</string>
     <string name="clipboard_filter_size_any">Kích thước bất kỳ</string>
-    <string name="clipboard_filter_size_unlimited">Không có tối đa</string>
+    <string name="clipboard_filter_size_unlimited">Không giới hạn tối đa</string>
     <string name="clipboard_filter_size_invalid">Kích thước tối đa phải lớn hơn hoặc bằng kích thước tối thiểu.</string>
     <string name="clipboard_results_summary">Kết quả: %1$d · %2$s</string>
     <string name="clipboard_results_loading">Đang tải kết quả…</string>

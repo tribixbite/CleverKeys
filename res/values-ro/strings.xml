@@ -2,7 +2,7 @@
 <resources>
     <!-- <string name="pref_portrait_unfolded">In portrait mode unfolded</string> -->
     <!-- <string name="pref_landscape_unfolded">In landscape mode unfolded</string> -->
-    <string name="pref_layout_e_system">Setări de Sistem</string>
+    <string name="pref_layout_e_system">Setări de sistem</string>
     <string name="pref_layout_e_custom">Aranjament personalizat</string>
     <string name="pref_layouts_add">Adaugă un aranjament alternativ</string>
     <string name="pref_layouts_item">Aranjament %1$d: %2$s</string>
@@ -348,7 +348,7 @@
     <string name="settings_search_words_hint">Caută cuvinte…</string>
     <string name="settings_perf_stats_title">Statistici de performanță</string>
     <string name="settings_copy_version_desc">Copiază informațiile despre versiune</string>
-    <string name="settings_version_long_click_label">copia informațiile despre versiune</string>
+    <string name="settings_version_long_click_label">a copia informațiile despre versiune</string>
     <string name="activities_section_title">📱 Activități</string>
     <string name="activities_dictionary_title">Manager dicționar</string>
     <string name="activities_dictionary_desc">Cuvinte personalizate, cuvinte dezactivate &amp; vocabular</string>
@@ -431,7 +431,7 @@
     <string name="appearance_character_size_title">Dimensiune caractere</string>
     <string name="appearance_character_size_desc">Multiplicator de dimensiune pentru etichetele tastelor</string>
     <string name="appearance_secondary_label_size_title">Dimensiune etichetă secundară</string>
-    <string name="appearance_secondary_label_size_desc">Dimensiunea etichetelor mici de colț (flick), independent de Dimensiunea caracterelor</string>
+    <string name="appearance_secondary_label_size_desc">Dimensiunea etichetelor mici de colț (glisare scurtă), independent de Dimensiunea caracterelor</string>
     <string name="appearance_key_vertical_margin_title">Margine verticală taste</string>
     <string name="appearance_key_vertical_margin_desc">Spațiere verticală între taste</string>
     <string name="appearance_key_horizontal_margin_title">Margine orizontală taste</string>
@@ -507,8 +507,8 @@
     <string name="clipboard_max_item_size_title">Dimensiune maximă element</string>
     <string name="clipboard_max_item_size_desc">Dimensiunea maximă per intrare în clipboard (limita Binder Android: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Excludere managere de parole</string>
-    <string name="clipboard_exclude_password_managers_desc">Cel mai bun efort: o copie este omisă doar când Android dezvăluie că un manager de parole cunoscut este în prim-plan — rar posibil fără acces la utilizare (niciodată solicitat). Pentru protecție fiabilă folosiți setarea de conținut sensibil de mai jos.</string>
-    <string name="clipboard_respect_sensitive_title">Respectă indicatorul sensibil</string>
+    <string name="clipboard_exclude_password_managers_desc">În măsura posibilului: o copie este omisă doar când Android dezvăluie că un manager de parole cunoscut este în prim-plan — rar posibil fără acces la utilizare (niciodată solicitat). Pentru protecție fiabilă folosiți setarea de conținut sensibil de mai jos.</string>
+    <string name="clipboard_respect_sensitive_title">Respectă indicatorul de conținut sensibil</string>
     <string name="clipboard_respect_sensitive_desc">Sare peste clipboard-ul marcat ca sensibil de managerii de parole (Android 13+)</string>
     <string name="clipboard_text_only_title">Doar text</string>
     <string name="clipboard_text_only_desc">Ascunde intrările media și dezactivează capturarea media</string>
@@ -519,7 +519,7 @@
     <string name="clipboard_pinned_tab_title">Filă fixată</string>
     <string name="clipboard_pinned_tab_desc">Afișează fila fixată pentru salvarea clipurilor importante</string>
     <string name="clipboard_todo_tab_title">Filă To-do</string>
-    <string name="clipboard_todo_tab_desc">Afișează fila todo pentru marcarea clipurilor ca sarcini</string>
+    <string name="clipboard_todo_tab_desc">Afișează fila De făcut pentru marcarea decupajelor ca sarcini</string>
     <string name="clipboard_swipe_delete_title">Glisare pentru ștergerea intrărilor din clipboard</string>
     <string name="clipboard_swipe_delete_desc">Glisați o intrare spre stânga sau spre dreapta pentru a o șterge din fila curentă. Puteți anula timp de %1$d secunde.</string>
     <string name="clipboard_swipe_deleted">Șters</string>
@@ -533,7 +533,7 @@
     <string name="clipboard_private_copy_other_apps_title">Copiere privată în alte aplicații</string>
     <string name="clipboard_private_copy_other_apps_desc">Adaugă „Copie privată” la meniurile de selecție a textului ale altor aplicații. Copiază textul selectat doar în CleverKeys — niciodată în clipboard-ul sistemului. Activarea adaugă o intrare de aplicație pe care alte aplicații o pot vedea.</string>
     <string name="clipboard_sanitize_links_title">Sanitizează parametrii de urmărire</string>
-    <string name="clipboard_sanitize_links_desc">Elimină utm_*, fbclid etc. din URL-urile copiate. Alimentat de ClearURLs.</string>
+    <string name="clipboard_sanitize_links_desc">Elimină utm_*, fbclid etc. din URL-urile copiate. Bazat pe ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Curăță și clipboard-ul sistemului</string>
     <string name="clipboard_sanitize_system_desc">Când un URL copiat este curățat, suprascrie și clipboard-ul sistemului, astfel încât lipirile în orice aplicație să fie sanitizate — nu doar în panoul CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">Îmbogățește embed-urile pentru partajare</string>
@@ -619,7 +619,7 @@
     <string name="input_space_before_opening_punctuation_title">Spațiu înainte de punctuația de deschidere</string>
     <string name="input_space_before_opening_punctuation_desc">După un cuvânt glisat, pune un spațiu înainte de ( \" \' $ @ și altele asemenea; semnele de închidere rămân lipite</string>
     <string name="input_swipe_distance_threshold_title">Prag distanță glisare</string>
-    <string name="input_swipe_distance_threshold_desc">Distanța (unități scalate pe dispozitiv) pentru a activa cursorul/subtastele de eveniment în mijlocul glisării (ex. cursorul barei de spațiu). Limitează și minimul de glisare scurtă pe taste late precum Backspace pentru a păstra flick-urile ușoare.</string>
+    <string name="input_swipe_distance_threshold_desc">Distanța (unități scalate pe dispozitiv) pentru a activa cursorul/subtastele de eveniment în mijlocul glisării (ex. cursorul barei de spațiu). Limitează și minimul de glisare scurtă pe taste late precum Backspace pentru ca glisările scurte să rămână ușoare.</string>
     <string name="input_space_slider_title">Pasul cursorului barei de spațiu</string>
     <string name="input_space_slider_desc">Deplasarea degetului pentru fiecare pas al cursorului la glisarea pe bara de spațiu. Mai mare mută cursorul mai lent și mai fin; mai mic îl mută mai repede.</string>
     <string name="input_long_press_timeout_title">Timp expirare apăsare lungă</string>
@@ -683,12 +683,12 @@
     <string name="theme_color_key_modifier">Tastă modificator</string>
     <string name="theme_color_key_special">Tastă specială</string>
     <string name="theme_color_key_label">Etichetă tastă</string>
-    <string name="theme_color_sub_label">Sub-etichetă</string>
+    <string name="theme_color_sub_label">Subetichetă</string>
     <string name="theme_color_secondary_label">Etichetă secundară</string>
     <string name="theme_color_key_border">Chenar tastă</string>
     <string name="theme_color_border_activated">Chenar activat</string>
     <string name="theme_color_swipe_trail">Culoare urmă glisare</string>
-    <string name="theme_color_ripple">Efect ripple</string>
+    <string name="theme_color_ripple">Efect de undă</string>
     <string name="theme_color_suggestion_text">Text sugestie</string>
     <string name="theme_color_suggestion_background">Fundal sugestie</string>
     <string name="theme_color_high_confidence">Încredere ridicată</string>
@@ -941,7 +941,7 @@
     <!-- Subkey popover (hold-then-select), docs/specs/subkey-popover.md -->
     <string name="gesture_subkey_popover_header">Menținere pentru subtaste</string>
     <string name="gesture_subkey_popover_title">Fereastră subtaste la menținere</string>
-    <string name="gesture_subkey_popover_desc">Mențineți apăsată o tastă pentru a afișa subtastele sale în jurul degetului. Mutați degetul pe una dintre ele și eliberați pentru a o tasta sau eliberați în mijloc pentru a anula. Alegeți un loc gol pentru a-l atribui; țineți degetul 3 secunde pe o subtastă pentru a o edita. Înlocuiește repetarea tastei pe tastele cu litere. Când blocarea prin atingere dublă este activată, menținerea Shift, Ctrl, Fn, Alt sau Meta afișează și subtastele lor în loc să le blocheze.</string>
+    <string name="gesture_subkey_popover_desc">Mențineți apăsată o tastă pentru a afișa subtastele sale în jurul degetului. Mutați degetul pe una dintre ele și eliberați pentru a o tasta sau eliberați în mijloc pentru a anula. Alegeți un loc gol pentru a-l atribui; țineți degetul 3 secunde pe o subtastă pentru a o edita. Înlocuiește repetarea tastei pe tastele cu litere. Când blocarea prin atingere dublă este activată, menținerea tastelor Shift, Ctrl, Fn, Alt sau Meta afișează și subtastele lor în loc să le blocheze.</string>
     <string name="gesture_popover_neutral_width_title">Lățimea zonei neutre</string>
     <string name="gesture_popover_neutral_width_desc" formatted="false">Lățimea zonei din mijloc unde eliberarea nu face nimic, ca % din lățimea tastei</string>
     <string name="gesture_popover_neutral_height_title">Înălțimea zonei neutre</string>
@@ -953,7 +953,7 @@
     <string name="subkey_edit_layout_default">Subtastă încorporată din aranjamentul tastaturii</string>
     <string name="subkey_edit_reassign">Reatribuire</string>
     <string name="subkey_assign_choose">Alegeți o acțiune</string>
-    <string name="subkey_edit_restore">Restaurare implicită</string>
+    <string name="subkey_edit_restore">Restaurare valoare implicită</string>
     <string name="subkey_edit_remove">Elimină</string>
     <string name="subkey_toast_removed">Subtasta %1$s a fost eliminată de pe tasta %2$s</string>
     <string name="subkey_toast_restored">Subtasta implicită %1$s a fost restaurată pe tasta %2$s</string>
@@ -1273,7 +1273,7 @@
     <string name="settings_faq_emoji_q">Cum accesez emoji-urile?</string>
     <string name="settings_faq_emoji_a">Glisați spre SUD-VEST pe tasta Fn pentru a deschide selectorul de emoji. Căutarea se completează automat cu textul din apropiere. Selectorul include categorii, recente, căutare și 119 emoticoane text (kaomoji). Puteți căuta după cuvânt-cheie sau după numele emoji-ului.</string>
     <string name="settings_faq_clipboard_q">Cum folosesc clipboardul?</string>
-    <string name="settings_faq_clipboard_a">Glisați spre SUD-VEST pe tasta Ctrl pentru a deschide istoricul clipboardului. Panoul are file pentru Istoric, Fixate și De făcut. Atingeți conținutul unui element pentru a-l extinde; folosiți butoanele cu pictograme pentru a lipi, a fixa (ca o copie: rămâne și în Istoric) sau a copia ca sarcină de făcut. Copierea unui text aflat deja în Istoric mută acea intrare în partea de sus, în loc să adauge un duplicat. Clipurile din managerele de parole și cele marcate ca „sensibile” sunt excluse implicit.</string>
+    <string name="settings_faq_clipboard_a">Glisați spre SUD-VEST pe tasta Ctrl pentru a deschide istoricul clipboardului. Panoul are file pentru Istoric, Fixate și De făcut. Atingeți conținutul unui element pentru a-l extinde; folosiți butoanele cu pictograme pentru a lipi, a fixa (ca o copie: rămâne și în Istoric) sau a copia ca sarcină de făcut. Copierea unui text aflat deja în Istoric mută acea intrare în partea de sus, în loc să adauge un duplicat. Decupajele din managerele de parole și cele marcate ca „sensibile” sunt excluse implicit.</string>
     <string name="settings_faq_swipe_typing_q">Cum funcționează tastarea prin glisare?</string>
     <string name="settings_faq_swipe_typing_a">Atingeți prima literă a cuvântului, glisați degetul prin fiecare literă fără a-l ridica, apoi ridicați-l pe ultima literă. O viteză mai mare poate da rezultate mai bune. Pentru a alege decodorul, accesați Setări → Tastare prin glisare → Motor de predicție: CTC pentru limbile și aranjamentele pe care le acceptă sau Geometric, care funcționează cu orice aranjament.</string>
     <string name="settings_faq_other_languages_q">Pot glisa în alte limbi?</string>
@@ -1380,7 +1380,7 @@
     <string name="clipboard_url_handling_header">Gestionarea URL-urilor</string>
     <string name="clipboard_custom_rules_browse">Alegeți custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">Înlocuiește regulile personalizate</string>
-    <string name="clipboard_url_handling_note">Notă: curățarea are loc când CleverKeys salvează un clip în istoric, deci lipirile din panoul CleverKeys sunt întotdeauna curățate. Cu „Curăță și clipboard-ul sistemului” activat, clipboardul de sistem Android este suprascris și el cu URL-ul curățat, astfel că și lipirile din alte aplicații sunt curățate (în măsura posibilului – doar cât timp tastatura are acces la clipboard). Cu opțiunea dezactivată, celelalte aplicații văd în continuare URL-ul original.</string>
+    <string name="clipboard_url_handling_note">Notă: curățarea are loc când CleverKeys salvează un decupaj în istoric, deci lipirile din panoul CleverKeys sunt întotdeauna curățate. Cu „Curăță și clipboard-ul sistemului” activat, clipboardul de sistem Android este suprascris și el cu URL-ul curățat, astfel că și lipirile din alte aplicații sunt curățate (în măsura posibilului – doar cât timp tastatura are acces la clipboard). Cu opțiunea dezactivată, celelalte aplicații văd în continuare URL-ul original.</string>
     <string name="input_context_source_both">Integrate + învățate</string>
     <string name="input_context_source_learned_only">Doar învățate</string>
     <string name="input_context_source_static_only">Doar integrate</string>
@@ -1481,7 +1481,7 @@
     <string name="backup_section_label_clipboard_media">fișierele media din clipboard</string>
     <string name="backup_section_label_learned_data">datele lingvistice învățate</string>
     <string name="backup_result_oversized_excluded">• Intrări din clipboard prea mari pentru a fi citite, nu sunt în această copie: %1$d</string>
-    <string name="backup_result_source_oversized">• Intrări din clipboard omise de această copie ca prea mari pentru a fi citite: %1$d</string>
+    <string name="backup_result_source_oversized">• Intrări din clipboard omise din această copie ca fiind prea mari pentru a fi citite: %1$d</string>
     <string name="backup_headless_private_target_refused">Refuzat: acea locație se află în spațiul de stocare privat al CleverKeys. Folosiți un dosar partajat, de exemplu /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard importat: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard omis: %1$d (duplicate)</string>
@@ -2649,7 +2649,7 @@
     <string name="clipboard_clean_action">Curăță</string>
     <string name="clipboard_clean_nothing">Nimic de curățat.</string>
     <plurals name="clipboard_added_to_pinned_result"><item quantity="one">S-a adăugat %1$d decupaj la fixate.</item><item quantity="few">S-au adăugat %1$d decupaje la fixate.</item><item quantity="other">S-au adăugat %1$d de decupaje la fixate.</item></plurals>
-    <plurals name="clipboard_added_to_todos_result"><item quantity="one">S-a adăugat %1$d decupaj la de făcut.</item><item quantity="few">S-au adăugat %1$d decupaje la de făcut.</item><item quantity="other">S-au adăugat %1$d de decupaje la de făcut.</item></plurals>
+    <plurals name="clipboard_added_to_todos_result"><item quantity="one">S-a adăugat %1$d decupaj la De făcut.</item><item quantity="few">S-au adăugat %1$d decupaje la De făcut.</item><item quantity="other">S-au adăugat %1$d de decupaje la De făcut.</item></plurals>
     <plurals name="clipboard_bulk_already_present"><item quantity="one">%1$d era deja acolo.</item><item quantity="few">%1$d erau deja acolo.</item><item quantity="other">%1$d erau deja acolo.</item></plurals>
     <plurals name="clipboard_bulk_failed"><item quantity="one">%1$d nu a putut fi salvat.</item><item quantity="few">%1$d nu au putut fi salvate.</item><item quantity="other">%1$d nu au putut fi salvate.</item></plurals>
     <plurals name="clipboard_bulk_media_skipped"><item quantity="one">S-a omis %1$d decupaj media.</item><item quantity="few">S-au omis %1$d decupaje media.</item><item quantity="other">S-au omis %1$d de decupaje media.</item></plurals>
@@ -2763,7 +2763,7 @@
     <string name="theme_pill_enter">Enter în formă de pastilă</string>
     <string name="theme_pill_action">Tasta de acțiune în formă de pastilă</string>
     <string name="theme_pill_numbers">Tasta 123 în formă de pastilă</string>
-    <string name="theme_letter_emoji">Tasta emoji desenată ca o literă</string>
+    <string name="theme_letter_emoji">Tasta emoji desenată ca o tastă de literă</string>
     <string name="theme_function_chars">Caractere desenate ca taste funcționale</string>
     <string name="theme_dynamic_color">Urmează culorile imaginii de fundal (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Dimensiunea textului tastelor funcționale</string>
