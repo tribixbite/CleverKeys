@@ -52,6 +52,13 @@ A red CI result is the next task. It never waits until the end of the session.
 Mock-tier memory: the whole mock tier in one JVM overflows the heap here. Run one shard,
 `-PmockShard=<i>/3`, or the touched classes; CI runs all three shards.
 
+Several agents at once (2026-12-24): the build lock here serves one build at a time, and six groups
+queueing on it cost hours. Commit on your `agent/<name>` branch, push that commit to a throwaway
+`verify/<name>` branch (`git push origin HEAD:refs/heads/verify/<name>`), and `ci.yml` runs the full
+JVM suites, lint and scans on it. A red run works the same way: push the commit with only the tests
+first. Instrumented classes: `gh workflow run instrumented-full.yml --ref verify/<name> -f
+test-class=… -f api-levels='[34]'`. Delete the remote `verify/` branch when the work has landed.
+
 ## 3. emulator.wtf: when, and how frugally
 
 Use it when one of these holds:
