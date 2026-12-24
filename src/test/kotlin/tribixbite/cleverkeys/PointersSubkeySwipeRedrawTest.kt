@@ -292,8 +292,6 @@ class PointersSubkeySwipeRedrawTest {
         override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {}
         override fun onSwipeEnd(recognizer: ImprovedSwipeGestureRecognizer) {}
         override fun isShiftLocked(): Boolean = false
-        override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean = true
-        override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float) = true
         override fun getKeyHypotenuse(key: KeyboardData.Key): Float = 200f
         override fun getKeyWidth(key: KeyboardData.Key): Float = 120f
         override fun onCustomShortSwipe(mapping: ShortSwipeMapping) { onCustom(mapping); drawn += mods() }

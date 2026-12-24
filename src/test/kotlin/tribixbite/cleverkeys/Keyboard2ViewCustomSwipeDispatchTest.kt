@@ -2,7 +2,6 @@ package tribixbite.cleverkeys
 
 import android.content.Context
 import android.util.Log
-import android.view.HapticFeedbackConstants
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import io.mockk.every
@@ -96,13 +95,14 @@ class Keyboard2ViewCustomSwipeDispatchTest {
 
         view = spyk(objenesis.newInstance(Keyboard2View::class.java))
         every { view.context } returns mockk<Context>(relaxed = true)
-        every { view.performHapticFeedback(any()) } returns true
+        every { view.performHapticFeedback(any(), any()) } returns true
         view.setField("_keyboard2", service)
         view.setField("_customSwipeExecutor", executor)
         // Editing commands (textAssist …) are pressed into the key handler (todo 12); a relaxed
         // handler stands in unless a test installs the real KeyEventHandler (apostropheEditor).
         view.setField("_config", mockk<Config>(relaxed = true).apply {
             setField("handler", mockk<Config.IKeyEventHandler>(relaxed = true))
+            keyHapticsOn()
         })
     }
 
@@ -154,7 +154,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         view.onCustomShortSwipe(commandMapping("textAssist"))
 
         verify(exactly = 1) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(any(), any())
         }
     }
 
@@ -163,7 +163,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         view.onCustomShortSwipe(commandMapping("primaryLangToggle"))
 
         verify(exactly = 1) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(any(), any())
         }
     }
 
@@ -173,7 +173,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         view.onCustomShortSwipe(commandMapping("switch_forward"))
 
         verify(exactly = 1) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(any(), any())
         }
     }
 
@@ -188,7 +188,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         assertEquals("Bowie'", text.editor.toString())
         verify(exactly = 1) { text.receiver.handle_text_typed("'") }
         verify(exactly = 1) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(any(), any())
         }
     }
 
@@ -285,7 +285,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         assertEquals("Bowie ", text.editor.toString())
         verify(exactly = 1) { text.receiver.appendToClipboardSearch("'s") }
         verify(exactly = 0) { inputConnection.commitText(any(), any()) }
-        verify(exactly = 1) { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        verify(exactly = 1) { view.performHapticFeedback(any(), any()) }
     }
 
     @Test
@@ -467,6 +467,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         }
         val config = mockk<Config>(relaxed = true).apply {
             smart_punctuation = smartPunctuation
+            keyHapticsOn()
             double_space_to_period = false
             setField("handler", handler)
         }
@@ -488,7 +489,10 @@ class Keyboard2ViewCustomSwipeDispatchTest {
 
     private fun explicitActionHandler(): Config.IKeyEventHandler {
         val handler = mockk<Config.IKeyEventHandler>(relaxed = true)
-        view.setField("_config", mockk<Config>(relaxed = true).apply { setField("handler", handler) })
+        view.setField("_config", mockk<Config>(relaxed = true).apply {
+            setField("handler", handler)
+            keyHapticsOn()
+        })
         return handler
     }
     private fun assertTemplateDispatch(accepted: Boolean) {
@@ -496,7 +500,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         every { handler.execute_template("[{selection}]{cursor}") } returns accepted
         view.onCustomShortSwipe(ShortSwipeMapping("a", SwipeDirection.N, "wrap", ActionType.TEMPLATE, "[{selection}]{cursor}"))
         verify(exactly = 1) { handler.execute_template("[{selection}]{cursor}") }
-        verify(exactly = if (accepted) 1 else 0) { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        verify(exactly = if (accepted) 1 else 0) { view.performHapticFeedback(any(), any()) }
         verify(exactly = 0) { executor.execute(any(), any(), any()) }
         verify(exactly = 0) { inputConnection.commitText(any(), any()) }
         verify(exactly = 0) { service.triggerKeyboardEvent(any()) }
@@ -510,7 +514,7 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         view.onCustomShortSwipe(commandMapping("append_apostrophe"))
         verify(exactly = 1) { handler.execute_suffix("'s") }
         verify(exactly = 1) { handler.execute_suffix("'") }
-        verify(exactly = if (accepted) 2 else 0) { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        verify(exactly = if (accepted) 2 else 0) { view.performHapticFeedback(any(), any()) }
         verify(exactly = 0) { executor.execute(any(), any(), any()) }
         verify(exactly = 0) { inputConnection.commitText(any(), any()) }
     }
@@ -522,7 +526,6 @@ class Keyboard2ViewCustomSwipeDispatchTest {
     /** M-8: a custom swipe ticked although the user had turned key haptics off in the settings. */
     @Test
     fun customShortSwipeHonoursDisabledHaptics() {
-        every { view.performHapticFeedback(any(), any()) } returns true
         for ((all, keyPress) in listOf(false to true, true to false)) {
             view.setField("_config", mockk<Config>(relaxed = true).apply {
                 setField("handler", mockk<Config.IKeyEventHandler>(relaxed = true))
@@ -555,6 +558,12 @@ class Keyboard2ViewCustomSwipeDispatchTest {
     }
 
     // ----------------------------------------------------------------- helpers
+
+    /** The shipped defaults; the tick goes through [VibratorCompat], which reads them (M-8). */
+    private fun Config.keyHapticsOn() {
+        haptic_enabled = true
+        haptic_key_press = true
+    }
 
     private fun Any.setField(name: String, value: Any?) {
         var cls: Class<*>? = javaClass

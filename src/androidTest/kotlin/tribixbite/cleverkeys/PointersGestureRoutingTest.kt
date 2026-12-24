@@ -87,9 +87,6 @@ class PointersGestureRoutingTest {
         }
         override fun onSwipeEnd(recognizer: ImprovedSwipeGestureRecognizer) { swipeEndCount++ }
         override fun isShiftLocked(): Boolean = false
-        override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean = keyAt(x, y) == key
-        override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean =
-            keyAt(x, y) == key
         override fun getKeyHypotenuse(key: KeyboardData.Key): Float = 200f
         override fun getKeyWidth(key: KeyboardData.Key): Float = 120f
         override fun onCustomShortSwipe(mapping: ShortSwipeMapping) { customCount++ }

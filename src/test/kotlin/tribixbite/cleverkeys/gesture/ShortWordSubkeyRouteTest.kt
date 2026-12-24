@@ -877,9 +877,6 @@ class ShortWordSubkeyRouteTest {
         }
 
         override fun isShiftLocked(): Boolean = false
-        override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean = keyAt(x, y) === key
-        override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean =
-            keyAt(x, y) === key
 
         /** Keyboard2View.getKeyHypotenuse: the key's own cell diagonal in px. */
         override fun getKeyHypotenuse(key: KeyboardData.Key): Float {

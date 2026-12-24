@@ -993,9 +993,6 @@ class SwipeRobustnessTest {
         }
 
         override fun isShiftLocked(): Boolean = false
-        override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean = keyAt(x, y) === key
-        override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean =
-            keyAt(x, y) === key
 
         override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
             val row = rows.first { r -> r.keys.any { it === key } }
