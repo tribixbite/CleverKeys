@@ -320,4 +320,29 @@ class SuggestionBarMessageTeardownJvmTest {
         field.isAccessible = true
         field.set(this, value)
     }
+
+    // ── the bar tells the keyboard when a pane must make room for it (M-22) ─────────────
+
+    @Test
+    fun aMessageAsksForRoomUntilItIsOver() {
+        val told = mutableListOf<Boolean>()
+        bar.onOverlayActiveChanged = { told += it }
+        showMessageOverTheBar("first")
+        showMessageOverTheBar("second")
+        assertWithMessage("told once for two messages in a row").that(told).containsExactly(true)
+        bar.dismissTemporaryMessage()
+        assertWithMessage("after the message").that(told).containsExactly(true, false).inOrder()
+        assertWithMessage("asks for room").that(bar.isShowingOverlayContent()).isFalse()
+    }
+
+    @Test
+    fun theVoiceIndicatorAsksForRoomUntilItIsCleared() {
+        val told = mutableListOf<Boolean>()
+        bar.onOverlayActiveChanged = { told += it }
+        // As in [showMessageOverTheBar], only the TextView stub stops it.
+        runCatching { bar.showVoiceStatus("Listening", "", "stop", "cancel", {}, {}) }
+        assertWithMessage("while listening").that(told).containsExactly(true)
+        bar.clearVoiceStatus()
+        assertWithMessage("afterwards").that(told).containsExactly(true, false).inOrder()
+    }
 }

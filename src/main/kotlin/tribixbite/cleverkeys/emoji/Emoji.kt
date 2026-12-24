@@ -666,7 +666,7 @@ class Emoji protected constructor(bytecode: String) {
          * Text emoticons contain ASCII punctuation/letters.
          */
         private fun isEmoticon(str: String): Boolean {
-            if (str.length <= 2) return false
+            if (str.length <= 2) return EmojiGlyphSupport.isShortTextFace(str)
             var asciiCount = 0
             var emojiCount = 0
             for (char in str) {

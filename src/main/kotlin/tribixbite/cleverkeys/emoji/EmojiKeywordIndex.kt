@@ -37,7 +37,7 @@ object EmojiKeywordIndex {
     @Volatile private var loadJob: Job? = null
     @Volatile private var isLoaded = false
 
-    /** Bumped by [release]; a load started under an older value must not publish. */
+    /** Bumped by [release] and [cancel]; a load started under an older value must not publish. */
     private var generation = 0
 
     /**
@@ -140,7 +140,7 @@ object EmojiKeywordIndex {
      */
     @Synchronized
     fun prewarm(context: Context) {
-        if (isLoaded || loadJob?.isActive == true) return
+        if (isLoaded || loadJob?.isActive == true) return // a cancelled load is not active
         val appContext = context.applicationContext ?: context
         val startedIn = generation
 
@@ -177,7 +177,7 @@ object EmojiKeywordIndex {
         }
     }
 
-    /** Publishes [built] unless [release] ran since the load started; true when published. */
+    /** Publishes [built] unless [release] or [cancel] ran since the load started; true when published. */
     @Synchronized
     private fun publish(built: Table, startedIn: Int): Boolean {
         if (generation != startedIn) return false
@@ -245,8 +245,13 @@ object EmojiKeywordIndex {
      * or the load already completed. Callers of [awaitReady] must tolerate the join
      * completing early via cancellation (the only production consumer, [search], gates
      * on [isReady] and returns empty until the index is populated). See R-6.
+     *
+     * The load has no suspension point, so it runs on after the cancel: the bumped generation is
+     * what stops it from publishing.
      */
+    @Synchronized
     fun cancel() {
+        generation++
         loadJob?.cancel()
     }
 

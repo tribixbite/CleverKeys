@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.os.Handler
 import android.util.TypedValue
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -590,6 +591,35 @@ object SuggestionBarPane {
 
         topPane.requestLayout()
         android.util.Log.i("SuggestionBarInit", "switchToContentPaneMode complete: topPane.childCount=${topPane.childCount}")
+    }
+
+    /**
+     * With a content pane open, show the suggestion bar as the first [barHeight] px of its
+     * [paneHeight] px, the pane below it; 0 gives the pane all of it again. topPane keeps its
+     * height, so the keyboard does not move. Returns the height left to the pane.
+     */
+    @JvmStatic
+    fun setContentPaneBarOverlay(
+        topPane: FrameLayout,
+        contentPane: FrameLayout,
+        scrollView: HorizontalScrollView,
+        paneHeight: Int,
+        barHeight: Int,
+    ): Int {
+        val contentHeight = (paneHeight - barHeight).coerceAtLeast(1)
+        contentPane.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, contentHeight)
+            .apply { topMargin = barHeight }
+        if (barHeight > 0) {
+            scrollView.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, barHeight, Gravity.TOP)
+            if (scrollView.parent != topPane) {
+                (scrollView.parent as? android.view.ViewGroup)?.removeView(scrollView)
+                topPane.addView(scrollView)
+            }
+        } else if (scrollView.parent == topPane) {
+            topPane.removeView(scrollView)
+        }
+        topPane.requestLayout()
+        return contentHeight
     }
 
     /**

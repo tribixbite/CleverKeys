@@ -58,6 +58,19 @@ The category tabs act through `setOnClickListener` (TalkBack and Switch Access c
 named by `EmojiGroupButtonsBar.GROUP_LABELS`, in the order of the groups in `res/raw/emojis.txt`:
 regrouping the emoji means updating that list (`PaneAccessibilityJvmTest`).
 
+A group whose emoji the phone cannot draw at all has no tab, so tab index and group id differ
+(2026-12-24); labels go by group id. Both tab bars take a runtime theme's colours through
+`applyRuntimeTheme` (`PaneRuntimeTheme.paint`): the tabs paint over the bar's own background.
+
+### Grid state
+- `EmojiGridView.showDefaultGroup()` is what a pane opens on and a cleared search returns to: the
+  recents, or the first category while there are none.
+- One `EmojiViewAdapter` lives as long as the grid. At the top of the list new content is a
+  `notifyDataSetChanged`; scrolled down, the adapter is set again, because a data change alone keeps
+  the old scroll position.
+- `EmojiGlyphCache` answers "can this phone draw it" once per process.
+- Recents are written 500 ms after a tap, and at once when the grid leaves the window.
+
 ### Long-Press Tooltip
 The tooltip uses programmatic view creation (not XML) to avoid resource lookup issues in IME context:
 ```kotlin

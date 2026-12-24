@@ -624,4 +624,49 @@ class KeyboardReceiverPaneHostTest {
         receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
         verify(exactly = 1) { container.removeAllViews() }
     }
+
+    /** The GIF's long-press menu is a window of its own: it stayed over the keyboard. */
+    @Test
+    fun closingThePaneDismissesTheGifMenu() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+        val popup = mockk<android.widget.PopupWindow>(relaxed = true)
+        receiver.setField("gifPopup", popup)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
+        verify(exactly = 1) { popup.dismiss() }
+    }
+
+    // ── 8. The bar over an open pane (audit 2026-12-24, M-22) ─────────────────────
+
+    private fun stubBarOverlay() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 40
+        every { SuggestionBarPane.setContentPaneBarOverlay(any(), any(), any(), any(), any()) } answers {
+            arg<Int>(3) - arg<Int>(4)
+        }
+    }
+
+    @Test
+    fun aMessageOrTheVoiceIndicatorGetsARowOfAnOpenPane() {
+        stubBarOverlay()
+        val (_, container, topPane) = wireContainer()
+        every { container.childCount } returns 1
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+
+        receiver.setBarOverlayActive(true)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 40) }
+        verify(exactly = 1) { KeyboardReceiver.paneLayoutParams(360) }
+
+        receiver.setBarOverlayActive(false)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 0) }
+    }
+
+    @Test
+    fun aPaneOpenedWhileTheBarHasSomethingToSayLeavesItItsRow() {
+        stubBarOverlay()
+        val (_, container, topPane) = wireContainer()
+        receiver.setBarOverlayActive(true)
+        verify(exactly = 0) { SuggestionBarPane.setContentPaneBarOverlay(any(), any(), any(), any(), any()) }
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 40) }
+    }
 }

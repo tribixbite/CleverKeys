@@ -116,6 +116,27 @@ class SuggestionBar : LinearLayout {
     private var isShowingTemporaryMessage = false
 
     /**
+     * Told when the bar starts or stops showing something the user must see or act on even while a
+     * content pane covers the bar ([isShowingOverlayContent]); the keyboard then makes room for it
+     * ([KeyboardReceiver.setBarOverlayActive]).
+     */
+    var onOverlayActiveChanged: ((Boolean) -> Unit)? = null
+    private var overlayReported = false
+
+    /** [showPasswordModeNotice]'s text is up. */
+    private var isShowingPasswordNotice = false
+
+    /** True while a message, the voice indicator or a password-field notice is on the bar. */
+    fun isShowingOverlayContent(): Boolean = isInVoiceMode || isShowingTemporaryMessage || isShowingPasswordNotice
+
+    private fun notifyOverlay() {
+        val active = isShowingOverlayContent()
+        if (active == overlayReported) return
+        overlayReported = active
+        onOverlayActiveChanged?.invoke(active)
+    }
+
+    /**
      * True while the bar's children are something other than the pooled suggestion views: a
      * [showMessage] text, the voice indicator, the emoji-search status. Those views live outside
      * the pools, so only [rebindSuggestionViews] removes them; the identical-content skip in
@@ -140,6 +161,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable?.finish()
         activeUndoable = null
         isShowingTemporaryMessage = false
+        notifyOverlay()
         setSuggestionsWithScores(savedSuggestions, savedScores, savedMetas, savedHighlightIndex, savedTypedWord)
     }
 
@@ -996,6 +1018,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable?.finish()
         activeUndoable = null
         isShowingTemporaryMessage = false
+        notifyOverlay()
         return true
     }
 
@@ -1014,6 +1037,7 @@ class SuggestionBar : LinearLayout {
                 mainHandler.removeCallbacks(restoreRunnable)
                 activeUndoable = null
                 isShowingTemporaryMessage = false
+                notifyOverlay()
                 setSuggestionsWithScores(emptyList(), emptyList())
                 undoable.undo()
             }
@@ -1056,6 +1080,7 @@ class SuggestionBar : LinearLayout {
             clearSavedSuggestions()
         }
         isShowingTemporaryMessage = true
+        notifyOverlay()
         // The message replaces an emoji-search status; clearEmojiSearchStatus must not wipe it.
         isInEmojiSearchMode = false
         barShowsNonSuggestionContent = true
@@ -1151,6 +1176,7 @@ class SuggestionBar : LinearLayout {
         dismissProvenancePopup()
         contentGeneration++
         isInVoiceMode = true
+        notifyOverlay()
         barShowsNonSuggestionContent = true
 
         removeAllViews()
@@ -1203,6 +1229,7 @@ class SuggestionBar : LinearLayout {
     fun clearVoiceStatus() {
         if (!isInVoiceMode) return
         isInVoiceMode = false
+        notifyOverlay()
         removeAllViews()
         barShowsNonSuggestionContent = false
         suggestionViews.clear()
@@ -1234,6 +1261,8 @@ class SuggestionBar : LinearLayout {
         isShowingTemporaryMessage = false
         activeUndoable?.finish()
         activeUndoable = null
+
+        notifyOverlay()
 
         // Enter emoji search display mode
         isInEmojiSearchMode = true
@@ -1570,10 +1599,14 @@ class SuggestionBar : LinearLayout {
         view.letterSpacing = 0f
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, PASSWORD_NOTICE_TEXT_SP)
         view.text = message
+        isShowingPasswordNotice = true
+        notifyOverlay()
         mainHandler.postDelayed(passwordNoticeRestore, durationMs)
     }
 
     private val passwordNoticeRestore = Runnable {
+        isShowingPasswordNotice = false
+        notifyOverlay()
         passwordTextView?.apply {
             typeface = Typeface.MONOSPACE
             letterSpacing = PASSWORD_LETTER_SPACING

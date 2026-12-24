@@ -114,7 +114,7 @@ class EmojiSearchManager {
         if (query.isBlank()) {
             // Empty query - show last used emojis
             showGrid()
-            emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+            emojiGrid?.showDefaultGroup()
         } else {
             // Perform search
             val results = emojiGrid?.searchEmojis(query)
@@ -126,6 +126,11 @@ class EmojiSearchManager {
                 showGrid()
             }
         }
+    }
+
+    /** Empty the search field. Every change re-filters the grid, so an empty one is left alone. */
+    private fun clearQuery() {
+        if (searchInput?.text?.isNotEmpty() == true) searchInput?.setText("")
     }
 
     /**
@@ -153,7 +158,7 @@ class EmojiSearchManager {
         searchInput?.clearFocus()
         clearButton?.visibility = View.GONE
         showGrid()
-        emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+        emojiGrid?.showDefaultGroup()
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Search cleared")
     }
 
@@ -186,9 +191,9 @@ class EmojiSearchManager {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Pane opened with initial query: '$initialQuery'")
         } else {
             // No initial query - show last used emojis
-            searchInput?.setText("")
+            clearQuery()
             clearButton?.visibility = View.GONE
-            emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+            emojiGrid?.showDefaultGroup()
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Pane opened (no initial query)")
         }
     }
@@ -203,7 +208,7 @@ class EmojiSearchManager {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Search active = false")
 
         // Clear search state when pane closes
-        searchInput?.setText("")
+        clearQuery()
         searchInput?.clearFocus()
         clearButton?.visibility = View.GONE
         showGrid()
@@ -349,7 +354,8 @@ class EmojiSearchManager {
     }
 
     /**
-     * Clean up resources.
+     * Let go of the pane's views. The receiver calls it when the pane closes: this object lives as
+     * long as the keyboard, and [initialize] takes the next pane's views.
      */
     fun cleanup() {
         textWatcher?.let { searchInput?.removeTextChangedListener(it) }
@@ -362,6 +368,7 @@ class EmojiSearchManager {
         groupButtonsBar = null
         onCloseCallback = null
         isInitialized = false
+        searchActive = false
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "EmojiSearchManager cleaned up")
     }
 

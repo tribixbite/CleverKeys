@@ -57,7 +57,11 @@ class PaneAccessibilityTest {
     @Test
     fun theEmojiTabsAreNamedAndActOnAClick() = withPane(R.layout.emoji_pane) { pane ->
         val tabs = children(pane.findViewById<EmojiGroupButtonsBar>(R.id.emoji_group_buttons))
-        assertEquals("Recent and one tab per group", Emoji.getNumGroups() + 1, tabs.size)
+        // A group this system cannot draw at all (the newest emoji on an older one) has no tab.
+        val paint = EmojiGlyphCache.cellPaint(pane.context)
+        val drawable = (0 until Emoji.getNumGroups()).count { g -> Emoji.getEmojisByGroup(g).any { EmojiGlyphCache.isRenderable(it, paint) } }
+        assertTrue("groups drawn: $drawable", drawable >= Emoji.getNumGroups() - 1)
+        assertEquals("Recent and one tab per group", drawable + 1, tabs.size)
         assertNamedAndClickable(tabs)
         val grid = pane.findViewById<EmojiGridView>(R.id.emoji_grid)
         tabs[3].performClick()
