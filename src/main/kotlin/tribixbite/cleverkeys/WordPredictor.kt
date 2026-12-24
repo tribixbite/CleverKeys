@@ -1661,11 +1661,9 @@ class WordPredictor : Predictor {
         // Supersede the previous identity BEFORE any sink can throw or be interrupted.
         exactLearningCommit = null
         val contextOwner = contextModel.takeIf { gates.master && gates.context && fieldAllowed }
-        // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It still
-        // joins the learn window, so no pair forms across it (its own pairs fail the n-gram gate).
-        val vocabularyOwner = personalizationEngine.takeIf {
-            gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)
-        }
+        // The store this commit may write to, by the same rule [matchingLearningCommit] checks it
+        // with; whether this WORD is counted is decided at the write below.
+        val vocabularyOwner = personalizationEngine.takeIf { gates.master && gates.vocabulary && fieldAllowed }
         var contextReceipt: ContextModel.CommitReceipt? = null
         var vocabularyReceipt: tribixbite.cleverkeys.personalization.UserVocabulary.IncrementReceipt? = null
         LearningGate.learnCommittedWord(
@@ -1678,8 +1676,13 @@ class WordPredictor : Predictor {
                 contextReceipt = contextOwner?.recordCommitWithReceipt(sequence, learnableWordPolicy::isLearnable)
             },
             recordWordUsage = { committed ->
-                vocabularyOwner?.recordWordTyped(committed)
-                vocabularyReceipt = vocabularyOwner?.latestIncrementReceipt()
+                // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It
+                // still joins the learn window, so no pair forms across it (its own pairs fail the
+                // n-gram gate). Its commit has no receipt, so a rollback takes no count back.
+                if (vocabularyOwner != null && learnableWordPolicy.isLearnable(committed)) {
+                    vocabularyOwner.recordWordTyped(committed)
+                    vocabularyReceipt = vocabularyOwner.latestIncrementReceipt()
+                }
             },
             fieldAllowsPersonalizedLearning = fieldAllowed
         )
