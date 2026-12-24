@@ -82,4 +82,24 @@ class LayoutSubkeyXmlTest {
         )
         for ((dir, attr) in expected) assertThat(LayoutSubkeyXml.numberedAttribute(dir)).isEqualTo(attr)
     }
+
+    /** Audit 2026-12-24 L-22: text that looks like an attribute, inside another one's value. */
+    @Test
+    fun withoutAttributeDoesNotCorruptMatchingTextInsideAnotherAttributeValue() {
+        val tricky = "<keyboard><row><key c=\"x ne='1'\" ne = 'old'\n/><key s=\"a key0='z' \" c=\"q\"/></row></keyboard>"
+        val out = LayoutSubkeyXml.setSubkey(tricky, 0, 0, SwipeDirection.NE, "new")
+        assertThat(out).contains("c=\"x ne='1'\"")
+        assertThat(out).contains("ne=\"new\"")
+        assertThat(out).doesNotContain("old")
+        assertThat(LayoutSubkeyXml.mainValues(tricky).single()).containsExactly("x ne='1'", "q").inOrder()
+    }
+
+    @Test
+    fun aDoctypeWithAnInternalSubsetIsSkippedWhole() {
+        val doctype = "<!DOCTYPE keyboard [ <!ENTITY k \"<row><key c='no'/></row>\"> <!-- ]> it's --> ]>\n"
+        val doc = doctype + xml.substringAfter("?>\n")
+        assertThat(LayoutSubkeyXml.keyCounts(doc)).containsExactly(2, 1).inOrder()
+        assertThat(LayoutSubkeyXml.setSubkey(doc, 0, 0, SwipeDirection.E, "x")).contains("nw=\"@\" e=\"x\"")
+        assertThat(LayoutSubkeyXml.rename(doc, "N")).startsWith("$doctype<keyboard script=")
+    }
 }

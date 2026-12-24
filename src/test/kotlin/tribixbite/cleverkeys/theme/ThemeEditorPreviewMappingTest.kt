@@ -248,4 +248,36 @@ class ThemeEditorPreviewMappingTest {
         assertThat(tribixbite.cleverkeys.SuggestionBarPalette.contrastRatio(locked, modifier))
             .isAtLeast(tribixbite.cleverkeys.ToggledKeyPalette.MIN_FILL_CONTRAST)
     }
+
+    /**
+     * Audit 2026-12-24 M-46: the keyboard draws a version-2 theme's own trail (its dark variant
+     * here); the preview showed the scheme's base colour instead.
+     */
+    @Test
+    fun version2VariantAndDynamicTrailOverrideReachesPreviewTrailColor() {
+        every { Log.i(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        every { Log.e(any(), any<String>(), any()) } returns 0
+        val configuration = ObjenesisStd().newInstance(android.content.res.Configuration::class.java)
+        configuration.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val metrics = ObjenesisStd().newInstance(android.util.DisplayMetrics::class.java).apply { density = 2f }
+        val resources = mockk<android.content.res.Resources>(relaxed = true)
+        every { resources.configuration } returns configuration
+        every { resources.displayMetrics } returns metrics
+        every { context.resources } returns resources
+        every { context.applicationContext } returns context
+        every { context.createDeviceProtectedStorageContext() } returns context
+        every { context.getSharedPreferences(any(), any()) } returns tribixbite.cleverkeys.MockSharedPreferences()
+
+        val scheme = sentinelScheme().copy(swipeTrail = ComposeColor(0xFF9B59B6))
+        val extension = ThemeSpec(dark = mapOf(ThemeColorRole.SWIPE_TRAIL to 0xFF12AB34.toInt()))
+        val theme = ThemeProvider(context, CustomThemeManager(context))
+            .themeForCustom(CustomTheme(id = "preview", name = "", colors = scheme, extension = extension))
+        assertWithMessage("what the keyboard draws").that(theme.swipeTrailColor).isEqualTo(0xFF12AB34.toInt())
+        assertThat(ThemeEditorPreview.trailColorFor(theme, scheme)).isEqualTo(theme.swipeTrailColor)
+
+        val plain = ThemeEditorPreview.themeFor(context, scheme)
+        assertWithMessage("a theme without a trail of its own: the scheme's")
+            .that(ThemeEditorPreview.trailColorFor(plain, scheme)).isEqualTo(scheme.swipeTrail.toArgb())
+    }
 }

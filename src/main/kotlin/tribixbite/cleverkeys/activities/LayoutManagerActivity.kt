@@ -340,9 +340,8 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
                                 ?.takeIf { it !in availableLanguages }
                                 ?.let(::languageName),
                             onLanguage = { showLanguagePickerFor = layoutWithId.id },
-                            themeLabel = layoutThemeLabel(layoutWithId.layout, ::themeName),
-                            missingTheme = layoutThemeBindingOf(layoutWithId.layout)
-                                ?.takeIf { !themeProvider.isAvailable(it) },
+                            themeLabel = layoutThemeLabel(layoutWithId.layout, themeProvider::isAvailable, ::themeName),
+                            missingTheme = missingThemeOf(layoutWithId.layout, themeProvider::isAvailable),
                             onTheme = { showThemePickerFor = layoutWithId.id },
                             keyGeometryCustom = LayoutKeyGeometryEditor.hasOverrides(
                                 layoutWithId.layout.keyGeometry, declaredKeyGeometryOf(layoutWithId.layout),
@@ -895,9 +894,10 @@ private fun layoutLanguageLabel(
 @Composable
 private fun layoutThemeLabel(
     layout: LayoutsPreference.Layout,
+    isAvailable: (String) -> Boolean,
     themeName: (String) -> String
 ): String {
-    if (usesEmbeddedTheme(layout)) return stringResource(R.string.layout_theme_own)
+    if (usesEmbeddedTheme(layout, isAvailable)) return stringResource(R.string.layout_theme_own)
     val bound = layoutThemeBindingOf(layout)
         ?: return stringResource(R.string.layout_theme_follow_global)
     return if (layout.theme == null) {
@@ -1436,8 +1436,11 @@ private fun readInitialCustomLayout(context: android.content.Context): String {
 internal object LayoutXmlTransfer {
     const val TAG = "LayoutXmlTransfer"
 
+    /** The largest layout file read: far above any layout (the biggest built-in one is under 5 KB). */
+    const val MAX_LAYOUT_XML_BYTES = 256 * 1024
+
     /** Read the whole document as UTF-8. @throws ClassifiedIoException when no stream opens */
-    fun read(open: () -> java.io.InputStream?): String {
+    fun read(maxBytes: Int = MAX_LAYOUT_XML_BYTES, open: () -> java.io.InputStream?): String {
         val stream = open() ?: throw ClassifiedIoException(
             IoFailureReason.FILE_NOT_FOUND, "Content provider returned no input stream"
         )

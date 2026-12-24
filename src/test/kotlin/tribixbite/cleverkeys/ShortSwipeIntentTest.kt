@@ -508,14 +508,13 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `actionValue is truncated to MAX_ACTION_LENGTH`() {
-        // Create a very long JSON string
-        val longJson = "x".repeat(5000)
-
-        val mapping = ShortSwipeMapping.intent(
+        // Text only: a cut intent JSON is unusable, so `intent` refuses it (audit 2026-12-24 M-47,
+        // ShortSwipeMappingTest.intentFactoryRejectsOversizedJsonInsteadOfTruncatingToCorruptJson).
+        val mapping = ShortSwipeMapping.textInput(
             keyCode = "a",
             direction = SwipeDirection.N,
-            displayText = "INT",
-            intentJson = longJson
+            displayText = "TXT",
+            text = "x".repeat(5000)
         )
 
         assertThat(mapping.actionValue.length).isEqualTo(ShortSwipeMapping.MAX_ACTION_LENGTH)
@@ -752,5 +751,17 @@ class ShortSwipeIntentTest {
         for (command in AvailableCommand.values()) {
             assertThat(command.description).isNotEmpty()
         }
+    }
+
+    @Test
+    fun serializedJsonOrNullRejectsOversizedIntentOver4096Chars() {
+        val small = IntentDefinition(name = "Open", action = "android.intent.action.VIEW", data = "https://example.com/?a=1&b=2")
+        assertThat(small.serializedJsonOrNull()).isEqualTo(small.toJson())
+        assertThat(IntentDefinition.parseFromGson(small.serializedJsonOrNull()!!)).isEqualTo(small)
+
+        fun withExtra(n: Int) = small.copy(extras = mapOf("k" to "v".repeat(n)))
+        val room = ShortSwipeMapping.MAX_ACTION_LENGTH - withExtra(0).toJson().length
+        assertThat(withExtra(room).serializedJsonOrNull()).hasLength(ShortSwipeMapping.MAX_ACTION_LENGTH)
+        assertThat(withExtra(room + 1).serializedJsonOrNull()).isNull()
     }
 }

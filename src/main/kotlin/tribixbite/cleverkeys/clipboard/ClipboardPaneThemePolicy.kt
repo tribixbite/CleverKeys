@@ -79,6 +79,21 @@ object ClipboardPaneThemePolicy {
     fun effectiveColor(isRuntimeTheme: Boolean, runtimeColor: Int, xmlResolved: Int?, fallback: Int): Int =
         if (isRuntimeTheme && runtimeColor != 0) runtimeColor else (xmlResolved ?: fallback)
 
+    /** What the tag panel draws with: its text, dimmed text, chip fill and section divider. */
+    data class TagPanelColors(val label: Int, val subLabel: Int, val key: Int, val divider: Int)
+
+    /**
+     * The tag panel's colours: [runtime] (a runtime theme's, null for an XML theme) over what the
+     * pane context's `?attr` colours resolve to.
+     */
+    fun tagPanelColors(runtime: RuntimeColors?, xmlLabel: Int?, xmlSubLabel: Int?, xmlKey: Int?): TagPanelColors =
+        TagPanelColors(
+            label = xmlLabel ?: 0xFFFFFFFF.toInt(),
+            subLabel = xmlSubLabel ?: 0x99FFFFFF.toInt(),
+            key = xmlKey ?: 0xFF3A3A3A.toInt(),
+            divider = 0x33FFFFFF,
+        )
+
     /**
      * The filter icon's colour: [label] with no filter set; with one, the first of the theme's
      * [accents] (in preference order), then of [FILTER_FALLBACK_ACCENTS], that can be told from

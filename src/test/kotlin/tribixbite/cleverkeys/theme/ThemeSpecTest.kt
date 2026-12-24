@@ -279,4 +279,25 @@ class ThemeSpecTest {
         assertThat(ThemeValues.formatFloat(8f)).isEqualTo("8")
         assertThat(ThemeValues.formatFloat(0.15f)).isEqualTo("0.15")
     }
+
+    /** Audit 2026-12-24 L-22: a `>` in the theme's name ended the match and left half an element. */
+    @Test
+    fun replaceInLayoutHandlesGreaterThanInsideThemeAttribute() {
+        val spec = ThemeSpec(name = "New", colors = mapOf(ThemeColorRole.KEY to argb(0x123456)))
+        val row = "<row><key c=\"a\"/></row></keyboard>"
+        for (old in listOf(
+            "<theme name=\"a > b\" function_chars=\">\"/>",
+            "<theme name='a /> b'/>",
+            "<theme name=\"it's > that\"><light key=\"#000000\"/></theme>",
+        )) {
+            val out = ThemeSpecXml.replaceInLayout("<keyboard>\n$old\n$row", spec)
+            assertWithMessage(old).that(parseTheme(out)).isEqualTo(spec)
+            assertWithMessage(old).that(out).isEqualTo("<keyboard>\n${ThemeSpecXml.write(spec)}\n$row")
+            assertWithMessage("$old removed").that(ThemeSpecXml.replaceInLayout("<keyboard>\n$old\n$row", null))
+                .isEqualTo("<keyboard>\n$row")
+        }
+        // A long attribute is one match, not one step of the regex engine's stack per character.
+        val long = "<theme name=\"${"x".repeat(200_000)}\"/>"
+        assertThat(ThemeSpecXml.replaceInLayout("<keyboard>\n$long\n$row", null)).isEqualTo("<keyboard>\n$row")
+    }
 }

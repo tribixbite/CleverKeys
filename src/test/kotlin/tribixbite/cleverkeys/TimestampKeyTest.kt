@@ -39,6 +39,7 @@ class TimestampKeyTest {
         every { Log.w(any(), any<String>()) } returns 0
         every { Log.w(any(), any<String>(), any()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
+        every { Log.e(any(), any<String>(), any()) } returns 0
 
         mockkObject(Config.Companion)
         every { Config.globalConfig() } returns mockk(relaxed = true)
@@ -102,5 +103,49 @@ class TimestampKeyTest {
             assertWithMessage("API $sdk: the rejected pattern is typed as written").that(text.toString()).isEqualTo(bad)
             text.setLength(0)
         }
+    }
+
+    /**
+     * Audit 2026-12-24 M-45: java.time was given a time without a zone, so a pattern with a zone
+     * letter failed and the key typed the pattern itself, while a custom short swipe with the
+     * same pattern typed the time.
+     */
+    @Test
+    fun timezonePatternsFormatIdenticallyOnApi26PlusAndMatchShortSwipeExecutor() {
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            for (id in listOf("Europe/Berlin", "America/New_York", "UTC")) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(id))
+                for (pattern in listOf("yyyy-MM-dd HH:mm z", "HH:mm Z", "yyyy-MM-dd'T'HH:mmXXX")) {
+                    ForcedSdkInt.set(Build.VERSION_CODES.O)
+                    val swipe = tribixbite.cleverkeys.customization.CustomShortSwipeExecutor
+                    val before = swipe.formatTimestamp(pattern)
+                    press(pattern)
+                    val after = swipe.formatTimestamp(pattern)
+                    assertWithMessage("$id \"$pattern\"").that(text.toString()).isIn(setOf(before, after))
+                    text.setLength(0)
+                }
+            }
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
+    /** A pattern only the swipes' formatter knows (`YYYY-'W'ww-u` is fine in both; `X` runs differ). */
+    @Test
+    fun aPatternOnlyTheOldFormatterAcceptsIsFormattedWithIt() {
+        ForcedSdkInt.set(Build.VERSION_CODES.O)
+        val pattern = "yyyyMMdd zzzzzz" // six z: DateTimeFormatter refuses more than four
+        press(pattern)
+        assertWithMessage("typed as a time, not as the pattern").that(text.toString())
+            .isEqualTo(tribixbite.cleverkeys.customization.CustomShortSwipeExecutor.formatTimestamp(pattern))
+    }
+
+    /** Layout files written for java.time keep their meaning (`uuuu` is the year there). */
+    @Test
+    fun javaTimePatternsKeepTheirMeaning() {
+        ForcedSdkInt.set(Build.VERSION_CODES.O)
+        assertTypesTheTime("uuuu-MM-dd", "API 26+")
+        assertTypesTheTime("yyyy-MM-dd[ HH:mm]", "API 26+")
     }
 }

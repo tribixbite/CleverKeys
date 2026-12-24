@@ -169,9 +169,17 @@ internal fun embeddedThemeOf(layout: LayoutsPreference.Layout): tribixbite.cleve
  * Whether the keyboard draws the layout's own `<theme>` for this entry: it has one, nothing binds
  * the layout (user choice or XML `theme=` id), and the entry does not follow the global theme.
  */
-internal fun usesEmbeddedTheme(layout: LayoutsPreference.Layout): Boolean =
+internal fun usesEmbeddedTheme(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): Boolean =
     embeddedThemeOf(layout) != null && layoutThemeBindingOf(layout) == null &&
         LayoutThemeBinding.normalizeEntry(layout.theme) != LayoutThemeBinding.UNBOUND
+
+/** The bound theme that is not on this device, for the row's warning; null when there is none. */
+internal fun missingThemeOf(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): String? =
+    layoutThemeBindingOf(layout)?.takeIf { !isAvailable(it) }
+
+/** Whether the picker offers "Layout's own theme". */
+internal fun offersOwnTheme(layout: LayoutsPreference.Layout, isAvailable: (String) -> Boolean): Boolean =
+    embeddedThemeOf(layout) != null && LayoutThemeBinding.normalizeId(declaredThemeOf(layout)) == null
 
 /** The effective theme binding of a layout entry, or null when it follows the global theme. */
 internal fun layoutThemeBindingOf(layout: LayoutsPreference.Layout): String? =
@@ -198,8 +206,8 @@ internal fun LayoutThemeDialog(
 ) {
     val declared = LayoutThemeBinding.normalizeId(declaredThemeOf(layout))
     val current = layoutThemeBindingOf(layout)
-    val offersOwn = embeddedThemeOf(layout) != null && declared == null
-    val ownSelected = usesEmbeddedTheme(layout)
+    val offersOwn = offersOwnTheme(layout, isAvailable)
+    val ownSelected = usesEmbeddedTheme(layout, isAvailable)
     var query by rememberSaveable { mutableStateOf("") }
     // A bound or declared theme missing from this device is still offered (it is the state the
     // user needs to see and leave), labelled by its raw id.

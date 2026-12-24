@@ -204,4 +204,92 @@ class ShortSwipeImportSemanticsTest {
             .that(manager.getMapping("a", SwipeDirection.NE)).isNull()
         assertThat(manager.getMapping("b", SwipeDirection.SW)?.actionValue).isEqualTo("y")
     }
+
+    // ------------------- a damaged stored file (audit 2026-12-24 M-43)
+
+    private val storedFile get() = File(scratch, "short_swipe_customizations.json")
+
+    /** A manager as a new process creates it, reading what is on disk. */
+    private fun reloaded(): ShortSwipeCustomizationManager =
+        ShortSwipeCustomizationManager::class.java
+            .getDeclaredConstructor(Context::class.java)
+            .apply { isAccessible = true }
+            .newInstance(context)
+            .also { runBlocking { it.loadMappings() } }
+
+    /** Good a:NE and b:S around entries this version cannot use, each with data of its own. */
+    private val damaged = """{"version":2,"mappings":{
+        "a":{"NE":{"displayText":"@","actionType":"TEXT","actionValue":"@"},
+             "N":{"displayText":"toolong","actionType":"TEXT","actionValue":"precious-1"}},
+        "b":{"S":{"displayText":"y","actionType":"TEXT","actionValue":"y"},
+             "W":{"displayText":"T","actionType":"TIMESTAMP","actionValue":"yyyy 'precious-2"},
+             "UPWARD":{"displayText":"u","actionType":"TEXT","actionValue":"precious-3"},
+             "E":{"actionType":"TEXT","actionValue":"precious-4"},
+             "SW":["precious-5"]}}}"""
+
+    private val lost = (1..5).map { "precious-$it" }
+
+    private fun assertKept(why: String, marks: List<String> = lost) {
+        val text = storedFile.readText()
+        for (mark in marks) assertWithMessage("$why: $mark").that(text).contains(mark)
+    }
+
+    @Test
+    fun oneBadStoredEntryNeitherHidesTheGoodOnesNorIsErasedByTheNextEdit() {
+        storedFile.writeText(damaged)
+        val mgr = reloaded()
+        assertThat(mgr.getAllMappings().map { it.toStorageKey() }).containsExactly("a:NE", "b:S")
+        assertThat(mgr.getMapping("a", SwipeDirection.NE)?.actionValue).isEqualTo("@")
+
+        runBlocking { mgr.setMapping(ShortSwipeMapping.textInput("c", SwipeDirection.E, "z", "z")) }
+        assertKept("after an edit")
+
+        val again = reloaded()
+        assertThat(again.getAllMappings().map { it.toStorageKey() }).containsExactly("a:NE", "b:S", "c:E")
+        runBlocking { again.removeMapping("a", SwipeDirection.NE) }
+        assertKept("after a restart and another edit")
+        assertWithMessage("a backup holds only what can be used").that(again.exportToJson()).doesNotContain("precious")
+    }
+
+    @Test
+    fun aNewMappingTakesABadEntrysSlotAndResetAllForgetsTheRest() {
+        storedFile.writeText(damaged)
+        val mgr = reloaded()
+        runBlocking { mgr.setMapping(ShortSwipeMapping.textInput("a", SwipeDirection.N, "n", "new")) }
+        assertKept("the other bad entries", lost - "precious-1")
+        assertWithMessage("its slot holds the user's new mapping").that(storedFile.readText()).doesNotContain("precious-1")
+        assertThat(reloaded().getMapping("a", SwipeDirection.N)?.actionValue).isEqualTo("new")
+
+        runBlocking { mgr.resetAll() }
+        assertWithMessage("Reset All clears everything").that(storedFile.readText()).doesNotContain("precious")
+        assertThat(reloaded().getAllMappings()).isEmpty()
+    }
+
+    @Test
+    fun unparsableStoredFileIsBackedUpOrNotSilentlyWipedOnLoadAndNextEdit() {
+        val broken = """{"version":2,"mappings":{"a":{"NE":{"displayText":"@","actionVal"""
+        storedFile.writeText(broken)
+        val mgr = reloaded()
+        assertThat(mgr.getAllMappings()).isEmpty()
+        assertWithMessage("loading changes nothing").that(storedFile.readText()).isEqualTo(broken)
+
+        runBlocking { mgr.setMapping(existingMapping()) }
+        assertThat(reloaded().getMapping("a", SwipeDirection.NE)?.actionValue).isEqualTo("@")
+        val copies = { scratch.listFiles()!!.filter { it != storedFile }.map { it.readText() } }
+        assertWithMessage("the unreadable file is set aside before the first save").that(copies()).containsExactly(broken)
+
+        // A second accident does not overwrite the first copy.
+        storedFile.writeText("$broken again")
+        runBlocking { reloaded().setMapping(existingMapping()) }
+        assertThat(copies()).containsExactly(broken, "$broken again")
+    }
+
+    @Test
+    fun anUndamagedFileIsRewrittenWithoutExtraFiles() {
+        seedExistingMapping()
+        runBlocking { reloaded().setMapping(ShortSwipeMapping.textInput("c", SwipeDirection.E, "z", "z")) }
+        assertThat(scratch.list()!!.toList()).containsExactly("short_swipe_customizations.json")
+        val file = com.google.gson.JsonParser.parseString(storedFile.readText()).asJsonObject
+        assertThat(file.keySet()).containsExactly("version", "mappings")
+    }
 }

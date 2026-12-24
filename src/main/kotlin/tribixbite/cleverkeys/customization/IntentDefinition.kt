@@ -17,6 +17,12 @@ data class IntentDefinition(
     val className: String? = null,
     val extras: Map<String, String>? = null
 ) {
+    /** This intent as the JSON a short swipe stores, or null when that is longer than [maxChars]. */
+    fun serializedJsonOrNull(maxChars: Int = ShortSwipeMapping.MAX_ACTION_LENGTH): String? = toJson()
+
+    /** The JSON a short swipe stores for this intent. */
+    fun toJson(): String = com.google.gson.Gson().toJson(this)
+
     companion object {
         /**
          * What marked an intent inside a text key before intents had a key kind of their own

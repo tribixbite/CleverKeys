@@ -19,6 +19,7 @@ class RotationSaveableStateDriftTest {
     private val layoutManager = "src/main/kotlin/tribixbite/cleverkeys/activities/LayoutManagerActivity.kt"
     private val themeSettings = "src/main/kotlin/tribixbite/cleverkeys/activities/ThemeSettingsActivity.kt"
     private val lookEditor = "src/main/kotlin/tribixbite/cleverkeys/activities/ThemeLookEditor.kt"
+    private val keyGeometryDialog = "src/main/kotlin/tribixbite/cleverkeys/activities/LayoutKeyGeometryDialog.kt"
 
     private fun assertSaveable(path: String, names: List<String>) {
         val src = SourceScan.read(path)
@@ -63,4 +64,11 @@ class RotationSaveableStateDriftTest {
 
     @Test
     fun lookEditor_keepsItsOpenRoleAndModeAcrossRotation() = assertSaveable(lookEditor, listOf("editing", "variant"))
+
+    /** Audit 2026-12-24 M-48: both dialogs reopened after a rotation, with the edit thrown away. */
+    @Test
+    fun colorPickerAndKeyGeometryDialogsKeepDraftAcrossRotation() {
+        assertSaveable(themeSettings, listOf("hue", "saturation", "lightness", "alpha", "exactArgb", "hexField"))
+        assertSaveable(keyGeometryDialog, listOf("choices"))
+    }
 }

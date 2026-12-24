@@ -36,6 +36,7 @@ import tribixbite.cleverkeys.theme.LookPillKey
 import tribixbite.cleverkeys.theme.ThemeColorRole
 import tribixbite.cleverkeys.theme.ThemeProvider
 import tribixbite.cleverkeys.theme.ThemeSpec
+import tribixbite.cleverkeys.theme.ThemeSpecXml
 import tribixbite.cleverkeys.theme.ThemeSpecs
 import tribixbite.cleverkeys.theme.themeNeonCyberpunk
 
@@ -321,5 +322,37 @@ class LayoutEmbeddedThemeTest {
         assertThat(parsed.embedded_theme).isEqualTo(saved.fullSpec())
         assertThat(LayoutThemeTransfer.layoutXmlWithCustomTheme(provider, xml, "rosepine")).isEqualTo(xml)
         assertThat(LayoutThemeTransfer.layoutXmlWithCustomTheme(provider, xml, null)).isEqualTo(xml)
+    }
+
+    // ── Layout Manager: what it says about the theme the keyboard draws ──────────
+
+    /**
+     * Audit 2026-12-24 M-41: a layout exported with its custom theme carries both the theme's id
+     * and its `<theme>`. On another device the id is missing and the keyboard draws the `<theme>`,
+     * but Layout Manager showed a "missing theme" error and hid "Layout's own theme".
+     */
+    @Test
+    fun importedCustomThemeXmlOnAnotherDeviceUsesEmbeddedThemeWithoutMissingError() {
+        val id = "custom_0b6f2f60-0000-4000-8000-000000000000"
+        val xml = ThemeSpecXml.replaceInLayout("<keyboard name=\"Mine\" theme=\"$id\">\n<row><key c=\"a\"/></row></keyboard>", example())
+        val imported = LayoutsPreference.CustomLayout.parse(xml)
+        assertThat(layoutThemeBindingOf(imported)).isEqualTo(id)
+        val missing: (String) -> Boolean = { it != id }
+        val present: (String) -> Boolean = { true }
+
+        assertWithMessage("the keyboard draws the layout's own theme").that(usesEmbeddedTheme(imported, missing)).isTrue()
+        assertWithMessage("nothing to warn about").that(missingThemeOf(imported, missing)).isNull()
+        assertWithMessage("the picker offers it").that(offersOwnTheme(imported, missing)).isTrue()
+
+        assertWithMessage("on the device that has the theme, the binding wins").that(usesEmbeddedTheme(imported, present)).isFalse()
+        assertThat(offersOwnTheme(imported, present)).isFalse()
+        assertThat(missingThemeOf(imported, present)).isNull()
+
+        val follows = LayoutsPreference.CustomLayout.parse(xml, theme = LayoutThemeBinding.UNBOUND)
+        assertWithMessage("'Follow global theme' still turns it off").that(usesEmbeddedTheme(follows, missing)).isFalse()
+
+        val plain = LayoutsPreference.CustomLayout.parse("<keyboard theme=\"$id\"><row><key c=\"a\"/></row></keyboard>")
+        assertWithMessage("without a <theme> the warning stays").that(missingThemeOf(plain, missing)).isEqualTo(id)
+        assertThat(offersOwnTheme(plain, missing)).isFalse()
     }
 }

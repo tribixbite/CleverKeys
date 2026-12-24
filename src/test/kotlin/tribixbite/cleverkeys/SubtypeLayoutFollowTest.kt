@@ -286,4 +286,24 @@ class SubtypeLayoutFollowTest {
         field!!.isAccessible = true
         field.set(this, value)
     }
+
+    /**
+     * Audit 2026-12-24 L-21: with no layout configured, a next/previous-layout key divided by zero.
+     * The keyboard then shows the subtype's layout, whatever the step.
+     */
+    @Test
+    fun incrTextLayoutWithEmptyLayoutsDoesNotThrowDivideByZero() {
+        mockkObject(LayoutModifier)
+        every { LayoutModifier.modify_layout(any()) } answers { firstArg() }
+        val system = layout("QWERTY (US)")
+        val empty = layoutManager(locale = system, layouts = emptyList())
+        assertThat(empty.incrTextLayout(1)).isSameInstanceAs(system)
+        assertThat(empty.incrTextLayout(-1)).isSameInstanceAs(system)
+
+        val other = layout("ЙЦУКЕН (Русский)")
+        val two = layoutManager(locale = system, layouts = listOf(system, other))
+        assertThat(two.incrTextLayout(1)).isSameInstanceAs(other)
+        assertThat(two.incrTextLayout(1)).isSameInstanceAs(system)
+        assertThat(two.incrTextLayout(-1)).isSameInstanceAs(other)
+    }
 }

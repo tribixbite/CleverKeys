@@ -64,4 +64,40 @@ class LayoutXmlTransferTest {
             msg,
         )
     }
+
+    /** An endless document that counts what was taken from it. */
+    private class CountingStream(private val size: Long) : java.io.InputStream() {
+        var served = 0L
+        override fun read(): Int = if (served >= size) -1 else { served++; ' '.code }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (served >= size) return -1
+            val n = minOf(len.toLong(), size - served).toInt()
+            b.fill(' '.code.toByte(), off, off + n)
+            served += n
+            return n
+        }
+    }
+
+    /**
+     * Audit 2026-12-24 M-44: Import took a file of any size (a wrong pick in the file chooser)
+     * whole into memory and into the saved screen state.
+     */
+    @Test
+    fun readRejectsOversizedDocumentWithoutReadingPastCap() {
+        val cap = LayoutXmlTransfer.MAX_LAYOUT_XML_BYTES
+        val huge = CountingStream(cap * 8L)
+        val e = assertThrows(ClassifiedIoException::class.java) { LayoutXmlTransfer.read { huge } }
+        assertEquals(IoFailureReason.TOO_LARGE, e.reason)
+        assertEquals("read stops one byte past the cap", cap + 1L, huge.served)
+    }
+
+    @Test
+    fun readAcceptsDocumentExactlyAtCap() {
+        val xml = "<keyboard name=\"é\"/>"
+        val bytes = xml.toByteArray(Charsets.UTF_8)
+        assertEquals(xml, LayoutXmlTransfer.read(maxBytes = bytes.size) { ByteArrayInputStream(bytes) })
+        assertThrows(ClassifiedIoException::class.java) {
+            LayoutXmlTransfer.read(maxBytes = bytes.size - 1) { ByteArrayInputStream(bytes) }
+        }
+    }
 }

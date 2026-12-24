@@ -323,4 +323,38 @@ class NumpadKeySizeTest {
         // Pinned so a future "make numeric match PIN" edit is a deliberate, visible change.
         assertThat(computedWidth(NUMERIC)).isEqualTo(6.0f)
     }
+
+    /**
+     * Audit 2026-12-24 L-21: `toFloat` accepts "NaN" and "Infinity", and a row of zero-width keys
+     * with a `scale` divided by zero; the widths then poisoned every key's position.
+     */
+    @Test
+    fun malformedFloatAttributesAndEmptyScaledRowsNeverProduceNaNOrInfinity() {
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e99")) {
+            for (xml in listOf(
+                "<keyboard width=\"$bad\"><row><key c=\"a\"/></row></keyboard>",
+                "<keyboard><row height=\"$bad\"><key c=\"a\"/></row></keyboard>",
+                "<keyboard><row scale=\"$bad\"><key c=\"a\"/></row></keyboard>",
+                "<keyboard><row><key c=\"a\" width=\"$bad\"/></row></keyboard>",
+                "<keyboard><row><key c=\"a\" shift=\"$bad\"/></row></keyboard>",
+            )) {
+                assertWithMessage(xml).that(runCatching { parseLayout(xml) }.isFailure).isTrue()
+            }
+        }
+        for (xml in listOf(
+            "<keyboard><row scale=\"10\"/></keyboard>",
+            "<keyboard/>",
+            "<keyboard><row scale=\"10\"><key c=\"a\" width=\"0\"/></row></keyboard>",
+            "<keyboard><row height=\"0\"><key c=\"a\"/></row></keyboard>",
+        )) {
+            val parsed = parseLayout(xml)
+            val same = object : KeyboardData.MapKey { override fun apply(k: KeyboardData.Key) = k }
+            for (layout in listOf(parsed, parsed.mapKeys(same))) {
+                val sizes = layout.rows.flatMap { row -> row.keys.flatMap { listOf(it.width, it.shift) } + row.height }
+                assertWithMessage(xml).that(sizes.all { it.isFinite() }).isTrue()
+                assertWithMessage("$xml: width").that(layout.keysWidth.isFinite() && layout.keysWidth > 0f).isTrue()
+                assertWithMessage("$xml: height").that(layout.keysHeight.isFinite() && layout.keysHeight > 0f).isTrue()
+            }
+        }
+    }
 }

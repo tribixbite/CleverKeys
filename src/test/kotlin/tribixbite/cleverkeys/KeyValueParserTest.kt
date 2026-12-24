@@ -776,4 +776,14 @@ class KeyValueParserTest {
             assertThat(flag and (flag - 1)).isEqualTo(0)
         }
     }
+
+    /** Audit 2026-12-24 L-23: every prefixed payload compiled its regular expression again. */
+    @Test
+    fun parseQuotedPayloadUsesCachedPatternAndParsesEscapes() {
+        val src = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt")
+        assertThat(SourceScan.functionBody(src, "private fun parseQuotedPayload(")).doesNotContain("Pattern.compile")
+        assertThat(KeyValueParser.parse("x:timestamp:'h \\'o\\' '").getTimestampFormat().pattern).isEqualTo("h 'o' ")
+        assertThat(KeyValueParser.parse(":template symbol='x':'a\\\\b'").getTemplateFormat().template).isEqualTo("a\\b")
+        assertThat(KeyValueParser.parse("x:intent:'{}'").getIntentFormat().json).isEqualTo("{}")
+    }
 }
