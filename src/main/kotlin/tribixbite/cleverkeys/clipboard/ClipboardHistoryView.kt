@@ -1650,7 +1650,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 if (cursor <= 0) return
                 val start = ClipboardEditCaret.stepBack(oldText, cursor)  // an emoji goes whole
                 newText = oldText.removeRange(start, cursor)
-                newCursorPos = cursor - 1
+                newCursorPos = start
             }
 
             val caret = newCursorPos.coerceIn(0, newText.length)

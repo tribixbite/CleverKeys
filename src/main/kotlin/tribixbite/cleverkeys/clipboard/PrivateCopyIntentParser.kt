@@ -1,6 +1,5 @@
 package tribixbite.cleverkeys.clipboard
 
-
 /**
  * #156 Private copy — pure-JVM validation for the PROCESS_TEXT selection-toolbar entry point.
  *
