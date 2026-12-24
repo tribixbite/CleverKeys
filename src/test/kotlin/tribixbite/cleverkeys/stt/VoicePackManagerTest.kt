@@ -261,4 +261,21 @@ class VoicePackManagerTest {
         assertThat(failure(zip(listOf("a.ort" to ByteArray(4_000), "b.ort" to ByteArray(4_000))), m))
             .isEqualTo(VoicePackImportFailure.MemberTooLarge("ZIP", 5_000))
     }
+
+    @Test
+    fun importsAndRemovalsAreAnnounced() {
+        val m = manager()
+        var changes = 0
+        val listener: () -> Unit = { changes++ }
+        m.addChangeListener(listener)
+        import(validPack(), m)
+        val afterImport = changes
+        assertThat(afterImport).isAtLeast(1)
+        m.remove("en-fake")
+        assertThat(changes).isGreaterThan(afterImport)
+        val last = changes
+        m.removeChangeListener(listener)
+        import(validPack(), m)
+        assertThat(changes).isEqualTo(last)
+    }
 }

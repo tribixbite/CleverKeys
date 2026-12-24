@@ -231,6 +231,7 @@ class VoiceInputControllerTest {
     private lateinit var host: FakeHost
     private lateinit var factory: FakeFactory
     private lateinit var packs: VoicePackManager
+    private val packListeners = ArrayList<() -> Unit>()
     private val mics = ArrayList<ScriptedMic>()
     private var nextMic: () -> ScriptedMic = { ScriptedMic(speechChunks(1.0), live = true) }
     private var facts = MicPermissionGate.Facts(voiceEnabled = true, packInstalled = true, permissionGranted = true, permissionBlocked = false)
@@ -274,6 +275,8 @@ class VoiceInputControllerTest {
         )
         packs = mockk()
         every { packs.activePack(any()) } returns VoicePackManager.InstalledPack(manifest, File("/packs/en-fake"))
+        every { packs.addChangeListener(any()) } answers { packListeners += firstArg<() -> Unit>() }
+        every { packs.removeChangeListener(any()) } answers { packListeners -= firstArg<() -> Unit>() }
 
         val main = mockk<Handler>(relaxed = true)
         every { main.post(any()) } answers { mainQueue.add(firstArg()) }
@@ -1041,5 +1044,36 @@ class VoiceInputControllerTest {
         joinCaptureThreadsAfterStart()
         drainMain()
         verify(exactly = 1) { Log.i(any(), match<String> { it.startsWith("Voice period: 1 segment(s)") }) }
+    }
+
+    /** Settings removes or replaces the pack while its model waits for the next press. */
+    @Test
+    fun aModelWhosePackIsGoneIsFreedWhenThePacksChange() {
+        val pack = installed("a".repeat(64))
+        every { packs.activePack(any()) } returns pack
+        dictateOnce()
+
+        every { packs.installedPacks() } returns listOf(pack)
+        packListeners.single().invoke() // another pack was imported
+        drainMain()
+        assertThat(factory.loaded.single().closed).isFalse()
+
+        every { packs.installedPacks() } returns emptyList()
+        packListeners.single().invoke()
+        drainMain()
+        assertThat(factory.loaded.single().closed).isTrue()
+
+        controller.release()
+        assertWithMessage("the manager outlives the controller").that(packListeners).isEmpty()
+    }
+
+    /** A dictation under way keeps the model it started with. */
+    @Test
+    fun aPackChangeDoesNotTouchARunningDictation() {
+        startListeningAndHearSpeech()
+        every { packs.installedPacks() } returns emptyList()
+        packListeners.single().invoke()
+        drainMain()
+        assertThat(factory.loaded.single().closed).isFalse()
     }
 }

@@ -37,6 +37,9 @@ class MoonshineTokenizer private constructor(private val tokens: Array<ByteArray
         /** Largest vocabulary accepted (the file is pack input; 32,768 for tiny-streaming). */
         const val MAX_TOKENS = 1 shl 18
 
+        /** Largest `tokenizer.bin` read into memory (249,974 bytes in the published packs). */
+        const val MAX_FILE_BYTES = 16L * 1024 * 1024
+
         /**
          * Parse [data]. Throws [IllegalArgumentException] on a truncated record or an
          * implausible vocabulary, which the engine reports as an unreadable pack.
@@ -45,6 +48,8 @@ class MoonshineTokenizer private constructor(private val tokens: Array<ByteArray
             val out = ArrayList<ByteArray>(32_768)
             var offset = 0
             while (offset < data.size) {
+                // Before the slot is added, whatever it holds: an empty one costs the file one byte.
+                require(out.size < MAX_TOKENS) { "tokenizer has more than $MAX_TOKENS tokens" }
                 val first = data[offset++].toInt() and 0xFF
                 if (first == 0) {
                     out += ByteArray(0)
@@ -60,7 +65,6 @@ class MoonshineTokenizer private constructor(private val tokens: Array<ByteArray
                 require(count <= data.size - offset) { "truncated tokenizer record at $offset" }
                 out += data.copyOfRange(offset, offset + count)
                 offset += count
-                require(out.size <= MAX_TOKENS) { "tokenizer has more than $MAX_TOKENS tokens" }
             }
             require(out.isNotEmpty()) { "empty tokenizer" }
             return MoonshineTokenizer(out.toTypedArray())

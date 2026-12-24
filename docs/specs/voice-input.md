@@ -146,8 +146,10 @@ see NFR-1 and research §6.7.1).
      reaches no engine (no cost, nothing to hallucinate on).
    - **Bound**: in the last 2 s before `maxSegmentSeconds`, hops are held back; a pause there
      ends the segment as usual; reaching the bound cuts it after the quietest held hop (level
-     averaged over three hops) and the remaining held hops start the next segment at once.
-     Nothing is lost or sent twice at a boundary (`SpeechSegmenterTest`). Partials pause for at
+     averaged over three hops) and the remaining held hops start the next segment at once
+     when any of them is voiced. Only silence left over opens no segment (2026-12-24: it was decoded
+     as one); it becomes the pre-roll, and one voiced hop within the hangover opens the next.
+     Nothing said is lost or sent twice at a boundary (`SpeechSegmenterTest`). Partials pause for at
      most those 2 s, only in continuous speech approaching the bound.
    - **Text**: each segment's final is committed (TEXT fields: its composing tail becomes
      committed text); the next segment's spacing and capitalisation are decided from the text
@@ -235,7 +237,13 @@ Plus `LICENSE` and `NOTICE.txt` members. Rules (`VoicePackManifest.parse`):
 - Archive: ≤ 48 entries, ≤ 300 MiB extracted, extraction streamed in 8 KiB chunks.
 
 The engine checks its own files at load (Moonshine: the eight files below must be present and
-`streaming_config.json` must parse); the integrity of every byte was established at import.
+`streaming_config.json` must parse); the integrity of every byte was established at import. The
+importer's hashes say nothing about what the numbers in those files ask for, so the engine bounds
+what they make it allocate (2026-12-24): config ≤ 64 KiB and `tokenizer.bin` ≤ 16 MiB, checked
+before reading; ≤ 262,144 tokens, empty slots included; each frontend state of 1–6 dimensions and
+≤ 16,777,216 values; `max_seq_len` ≤ 4,096; `bos_id`/`eos_id` inside the vocabulary. The published
+packs are far below all of them (`MoonshinePackLimitsTest`). Running out of memory while loading is
+"pack unreadable", in a recognition pass "engine error" and the model is freed.
 
 **Security note.** Unlike the CTC swipe encoders (`CtcPackModel`), the voice-pack model hashes
 are NOT pinned in the APK: the engine is meant to be swappable by pack, and a future model must
@@ -339,6 +347,14 @@ LISTENING means the period was accepted, not yet that the microphone is on: the 
   the engine session closed. A period started while an abandoned one is still inside a pass waits
   for it; after 10 s it reports the microphone as unavailable. Stopped or cancelled while waiting,
   it never opens the microphone.
+- **The model follows the pack.** It is reused only while the active pack's manifest is the one it
+  was loaded from (a new build is installed in the same directory). `VoicePackManager` announces
+  every import and removal; an idle controller then frees a model whose pack is gone or replaced.
+- **Other sound and other recorders** (`MicEnvironment.kt`). An open recorder holds transient
+  exclusive audio focus, so music pauses instead of being recognised; a refusal is ignored. When a
+  call silences the recorder (API 29+, `isClientSilenced`) for more than 500 ms the stream ends:
+  what was said is kept, or the message is "microphone unavailable" when nothing was heard. Neither
+  needs a permission.
 - **Ending closes the microphone now.** Stop, cancel, field change, failure and `release()` all set
   the period's stop flag and close its source from `voice-mic-close`, whatever the capture thread
   is doing (a pass can take a second, and a read can hang when a call or Bluetooth takes the

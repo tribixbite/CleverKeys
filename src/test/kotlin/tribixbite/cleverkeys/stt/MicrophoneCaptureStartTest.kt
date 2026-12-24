@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.stt
 
+import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.mockk
 import android.media.AudioRecord
 import com.google.common.truth.Truth.assertThat
@@ -73,5 +74,65 @@ class MicrophoneCaptureStartTest {
         val mic = MicrophoneCapture(16_000) { _, _ -> recorder }
         mic.start()
         assertThat(mic.read(FloatArray(1_600))).isEqualTo(-1)
+    }
+
+    // ── audio focus and a silenced microphone (audit 2026-12-24, L-15) ──────────────────
+
+    private class CountingFocus : MicFocus {
+        var taken = 0
+        var released = 0
+        override fun take() { taken++ }
+        override fun release() { released++ }
+    }
+
+    private fun recorder(recording: Boolean = true, sample: Short = 0) = mockk<AudioRecord>(relaxed = true) {
+        every { state } returns AudioRecord.STATE_INITIALIZED
+        every { recordingState } returns if (recording) AudioRecord.RECORDSTATE_RECORDING else AudioRecord.RECORDSTATE_STOPPED
+        every { read(any<ShortArray>(), any(), any()) } answers { firstArg<ShortArray>().fill(sample); 160 }
+    }
+
+    @Test
+    fun audioFocusIsHeldWhileTheMicrophoneIsOpen() {
+        val focus = CountingFocus()
+        val mic = MicrophoneCapture(16_000, focus) { _, _ -> recorder() }
+        mic.start()
+        assertThat(focus.taken to focus.released).isEqualTo(1 to 0)
+        mic.close()
+        mic.close() // the end of the period closes it from two threads
+        assertThat(focus.taken to focus.released).isEqualTo(1 to 1)
+    }
+
+    @Test
+    fun aMicrophoneThatDoesNotStartGivesTheFocusBack() {
+        val focus = CountingFocus()
+        val mic = MicrophoneCapture(16_000, focus) { _, _ -> recorder(recording = false) }
+        assertThat(runCatching { mic.start() }.exceptionOrNull()).isInstanceOf(MicUnavailableException::class.java)
+        assertThat(focus.taken).isEqualTo(focus.released)
+    }
+
+    /** A call takes the microphone: the system feeds zeros, and the period listened on to nothing. */
+    @Test
+    fun aSilencedMicrophoneEndsTheStream() {
+        for ((sample, end) in listOf(1_000.toShort() to 0, 0.toShort() to -1)) {
+            lateinit var silence: (Boolean) -> Unit
+            var watching = true
+            val watch = MicSilenceWatch { _, onSilenced -> silence = onSilenced; AutoCloseable { watching = false } }
+            val mic = MicrophoneCapture(16_000, MicFocus.None, watch) { _, _ -> recorder(sample = sample) }
+            val buffer = FloatArray(160)
+            mic.start()
+            assertThat(mic.read(buffer)).isEqualTo(160)
+
+            silence(true)
+            assertWithMessage("a moment of it is left alone").that(mic.read(buffer)).isEqualTo(160)
+            silence(false)
+            Thread.sleep(MicrophoneCapture.SILENCED_MILLIS + 50)
+            assertWithMessage("and counts from its last start").that(mic.read(buffer)).isEqualTo(160)
+
+            silence(true)
+            Thread.sleep(MicrophoneCapture.SILENCED_MILLIS + 50)
+            assertWithMessage("first sample $sample").that(mic.read(buffer)).isEqualTo(end)
+            mic.close()
+            assertThat(watching).isFalse()
+        }
     }
 }
