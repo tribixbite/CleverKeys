@@ -163,7 +163,14 @@ val height = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 40f,
     context.resources.displayMetrics).toInt()
 ```
 
-Padding is restored when autofill mode exits via `clearInlineAutofillView()`.
+When the chips go (`clearInlineAutofillView()`), a normal field gets its 8 dp padding back. A password
+field keeps padding 0 and gets its password text and eye toggle back (`restorePasswordModeViews()`):
+the chips had replaced them. The chips go on the platform's empty response, when the field is left
+(`onFinishInputView`, password mode included) and when the next password field starts without the old
+one's view being finished (Chrome's input restart, `setPasswordMode(true)` again); the platform
+sends the new field's own chips after its input view starts. With no suggestion bar yet,
+`onInlineSuggestionsResponse` answers false. With predictions and swipe typing off, see "Strip
+height" in `suggestion-bar-content-pane.md`.
 
 ### Security Considerations
 

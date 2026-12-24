@@ -9,6 +9,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -871,6 +872,49 @@ class SwipeRobustnessTest {
                 "$driftedRepeats repeats against $stillRepeats for the still hold",
             driftedRepeats >= stillRepeats - 2,
         )
+    }
+
+    /** [still] resting until 800 ms, then moved by ([dx], [dy]) over 100 ms and held there. */
+    private fun holdThenDrift(from: Pair<Float, Float>, dx: Float, dy: Float, untilMs: Long): List<Sample> =
+        thenRest(listOf(Sample(from.first, from.second, 0L)), untilMs).map { s ->
+            val f = ((s.t - 800) / 100f).coerceIn(0f, 1f)
+            Sample(s.x + dx * f, s.y + dy * f, s.t)
+        }
+
+    /**
+     * Audit 2026-12-24 M-1: a held Backspace that had been deleting, with the thumb rolled toward
+     * the corner by the time it lifted, was read as a short swipe and deleted a whole word more.
+     */
+    @Test
+    fun releaseAfterKeyRepeatIgnoresShortSwipeAndTypesNothingNew() {
+        use(snap())
+        val bs = centreOf("backspace")
+        val outcome = play(holdThenDrift(bs, -90f, -90f, 1_200))
+        assertTrue("Backspace repeated: ${view.holds.size}", view.holds.size >= 5)
+        assertTrue("every repeat is Backspace: ${view.holds}", view.holds.all { it == kv("backspace") })
+        assertEquals("the release is Backspace's own key-up", Outcome.Tap(describe(kv("backspace"))), outcome)
+        assertEquals("and nothing else was pressed: ${view.downs}", listOf<KeyValue?>(kv("backspace")), view.downs)
+    }
+
+    /** M-1, letters (repeat for all keys): the slide that ends a repeat is no word or short swipe. */
+    @Test
+    fun aRepeatingLetterSlidOverItsNeighboursTypesNoWord() {
+        use(snap(repeatBackspaceOnly = false, popover = false))
+        val t = centre('t')
+        val outcome = play(holdThenDrift(t, 3f * keyW, 0f, 1_200))
+        assertTrue("`t` repeated: ${view.holds.size}", view.holds.size >= 5)
+        assertEquals("a repeat is not the start of a word", Outcome.Tap("t"), outcome)
+        assertNull("no word was decoded", view.word)
+    }
+
+    /** M-1 guard: a still held Backspace is untouched, its key-up included. */
+    @Test
+    fun aStillHeldBackspaceRepeatsAndReleasesAsBefore() {
+        use(snap())
+        val bs = centreOf("backspace")
+        assertEquals(Outcome.Tap(describe(kv("backspace"))), play(thenRest(listOf(Sample(bs.first, bs.second, 0L)), 1_200)))
+        assertEquals("one key-down, one key-up", 1 to 1, view.downs.size to view.ups.size)
+        assertTrue(view.holds.size >= 5)
     }
 
     /**

@@ -101,6 +101,17 @@ class ServiceFieldLeaveTest {
         verify(exactly = 1) { harness.suggestionBar.clearPasswordText() }
     }
 
+    /**
+     * Audit 2026-12-24 H-8: `clearSuggestions` returns early in password mode, where the chips
+     * matter most, so the field's autofill chips are dropped on their own.
+     */
+    @Test
+    fun leavingFieldClearsInlineAutofillEvenInPasswordMode() {
+        every { harness.suggestionBar.isInPasswordMode() } returns true
+        service.onFinishInputView(true)
+        verify(exactly = 1) { harness.suggestionBar.setInlineAutofillView(null) }
+    }
+
     @Test
     fun leavingTheFieldDropsAPendingCursorSync() {
         service.onFinishInputView(true)

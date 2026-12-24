@@ -2,7 +2,10 @@ package tribixbite.cleverkeys
 
 import android.os.Handler
 import android.util.Log
+import android.util.TypedValue
 import android.view.View
+import android.widget.RelativeLayout
+import android.widget.TextView
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.just
@@ -139,21 +142,177 @@ class SuggestionBarMessageTeardownJvmTest {
             .that(children).containsExactly(chips)
     }
 
+    // ── messages over suggestions (audit 2026-12-24, M-10) ──────────────────────────────
+
+    /** The bar's own `savedSuggestions` came back on the first key typed after a plain message. */
+    @Test
+    fun dismissMessageOnInputDoesNotResurrectSavedSuggestionsFromPlainMessage() {
+        seedList("currentSuggestions", "stale", "older")
+        seedList("currentScores", 9, 5)
+        bar.setField("currentTypedWord", "stal")
+        showMessageOverTheBar("Language: English", clearAfter = false)
+        val shown = mutableListOf<List<String>?>()
+        every { bar.setSuggestionsWithScores(any(), any(), any(), any(), any()) } answers { shown += firstArg<List<String>?>() }
+
+        assertWithMessage("a message was dismissed").that(bar.dismissMessageOnInput()).isTrue()
+
+        assertWithMessage("what the bar was given when typing ended the message")
+            .that(shown).containsExactly(emptyList<String>())
+        assertSavedStateCleared()
+    }
+
+    /** The timeout still puts the slate back: only input makes it stale. */
+    @Test
+    fun aPlainMessageThatTimesOutStillRestoresItsSlate() {
+        seedList("currentSuggestions", "kept")
+        showMessageOverTheBar("Language: English", clearAfter = false)
+        val shown = mutableListOf<List<String>?>()
+        every { bar.setSuggestionsWithScores(any(), any(), any(), any(), any()) } answers { shown += firstArg<List<String>?>() }
+
+        SuggestionBar::class.java.getDeclaredMethod("endMessageAndRestore").apply { isAccessible = true }.invoke(bar)
+
+        assertWithMessage("the slate after the timeout").that(shown).containsExactly(listOf("kept"))
+    }
+
+    @Test
+    fun clearSavedSuggestionsResetsHighlightAndTypedWord() {
+        seedSavedState()
+        bar.clearSavedSuggestions()
+        assertSavedStateCleared()
+    }
+
+    @Test
+    fun aMessageThatClearsAfterForgetsTheWholeSavedState() {
+        seedSavedState()
+        showMessageOverTheBar("Added “git” to dictionary", clearAfter = true)
+        assertSavedStateCleared()
+    }
+
+    /** A message replaces the emoji-search status; a later `clearEmojiSearchStatus` must not wipe it. */
+    @Test
+    fun aMessageOverTheEmojiSearchStatusEndsThatMode() {
+        bar.setField("isInEmojiSearchMode", true)
+        showMessageOverTheBar("Already in dictionary")
+        val message = children.single()
+
+        bar.clearEmojiSearchStatus()
+
+        assertWithMessage("the message stays on the bar").that(children).containsExactly(message)
+    }
+
+    // ── autofill chips over the password UI (audit 2026-12-24, H-8) ─────────────────────
+
+    @Test
+    fun emptyResponseInPasswordModeRestoresPasswordContainerAndZeroPadding() {
+        val container = passwordFieldWithChips()
+
+        bar.setInlineAutofillView(null)
+
+        assertWithMessage("the password UI is back").that(children).containsExactly(container)
+        assertWithMessage("password mode uses the full bar height").that(paddings.last()).isEqualTo(listOf(0, 0, 0, 0))
+    }
+
+    /** Chrome restarts input for the next password field without finishing the old one's view. */
+    @Test
+    fun passwordToPasswordTransitionClearsInlineAutofillAndRestoresEyeToggle() {
+        val container = passwordFieldWithChips()
+
+        bar.setPasswordMode(true)
+
+        assertWithMessage("the old field's chips are gone, the eye toggle's container is back")
+            .that(children).containsExactly(container)
+        assertWithMessage("still the full bar height").that(paddings.last()).isEqualTo(listOf(0, 0, 0, 0))
+    }
+
+    /** The keyboard opens and collapses the strip on this (predictions off). */
+    @Test
+    fun theChipsLeavingAreAnnouncedOnceWhicheverWayTheyLeave() {
+        for (leave in listOf<Pair<String, () -> Unit>>(
+            "an empty response" to { bar.setInlineAutofillView(null) },
+            "the next password field" to { bar.setPasswordMode(true) },
+        )) {
+            children.clear()
+            passwordFieldWithChips()
+            val heard = mutableListOf<Boolean>()
+            bar.onInlineAutofillVisibilityChanged = { heard += it }
+            assertWithMessage("chips on the bar").that(bar.isInInlineAutofillMode()).isTrue()
+
+            leave.second()
+            bar.setInlineAutofillView(null) // nothing left to clear
+
+            assertWithMessage(leave.first).that(heard).containsExactly(false)
+            assertWithMessage(leave.first).that(bar.isInInlineAutofillMode()).isFalse()
+        }
+    }
+
     // ── fixtures ────────────────────────────────────────────────────────────────────────
 
     /**
      * `showTemporaryMessage(message, clearAfter = true)` as far as the JVM can run it (see the
      * class comment), then the message view it would have added.
      */
-    private fun showMessageOverTheBar(message: String) {
+    private fun showMessageOverTheBar(message: String, clearAfter: Boolean = true) {
         try {
-            bar.showTemporaryMessage(message, 3000L, clearAfter = true)
+            bar.showTemporaryMessage(message, 3000L, clearAfter)
         } catch (e: RuntimeException) {
             // android.jar: `new TextView(context)` is a stub.
             assertWithMessage("only the TextView stub may stop showMessage").that(e).hasMessageThat().contains("Stub!")
         }
         assertWithMessage("the bar is in its message state").that(bar.isShowingMessage()).isTrue()
         if (children.isEmpty()) children += mockk<View>(relaxed = true)
+    }
+
+    private val paddings = mutableListOf<List<Int>>()
+
+    /**
+     * A bar in password mode whose UI autofill chips replaced. As in [showMessageOverTheBar], the
+     * bar's code runs up to the stubbed `LayoutParams` constructor; the chips are then added here.
+     */
+    private fun passwordFieldWithChips(): View {
+        every { bar.setPadding(any(), any(), any(), any()) } answers {
+            paddings.add(listOf<Int>(firstArg(), secondArg(), thirdArg(), lastArg())); Unit
+        }
+        mockkStatic(TypedValue::class)
+        every { TypedValue.applyDimension(any(), any(), any()) } answers { secondArg() }
+        val container = mockk<RelativeLayout>(relaxed = true)
+        bar.setField("isPasswordMode", true)
+        bar.setField("currentPasswordText", StringBuilder("secret"))
+        bar.setField("passwordContainer", container)
+        bar.setField("passwordTextView", mockk<TextView>(relaxed = true))
+        children += container
+        val chips = mockk<View>(relaxed = true)
+        try {
+            bar.setInlineAutofillView(chips)
+        } catch (e: RuntimeException) {
+            assertWithMessage("only the LayoutParams stub may stop it").that(e).hasMessageThat().contains("Stub!")
+        }
+        if (chips !in children) children += chips
+        assertWithMessage("the chips replaced the password UI").that(children).containsExactly(chips)
+        return container
+    }
+
+    private fun seedSavedState() {
+        bar.setField("savedSuggestions", listOf("old"))
+        bar.setField("savedScores", listOf(1))
+        bar.setField("savedMetas", emptyList<SuggestionMeta>())
+        bar.setField("savedHighlightIndex", 2)
+        bar.setField("savedTypedWord", "ol")
+    }
+
+    private fun assertSavedStateCleared() {
+        for ((name, cleared) in listOf(
+            "savedSuggestions" to emptyList<String>(), "savedScores" to emptyList<Int>(),
+            "savedMetas" to emptyList<SuggestionMeta>(), "savedHighlightIndex" to 0, "savedTypedWord" to null,
+        )) {
+            val field = SuggestionBar::class.java.getDeclaredField(name).apply { isAccessible = true }
+            assertWithMessage(name).that(field.get(bar)).isEqualTo(cleared)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun seedList(name: String, vararg values: Any) {
+        val field = SuggestionBar::class.java.getDeclaredField(name).apply { isAccessible = true }
+        (field.get(bar) as MutableList<Any>).addAll(values)
     }
 
     private fun Any.setField(name: String, value: Any?) {

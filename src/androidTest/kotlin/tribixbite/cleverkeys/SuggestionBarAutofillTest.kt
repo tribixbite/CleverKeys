@@ -149,6 +149,27 @@ class SuggestionBarAutofillTest {
         }
     }
 
+    /** Audit 2026-12-24 H-8: the chips left an empty bar with no eye toggle behind them. */
+    @Test
+    fun passwordThenAutofillCleared_bringsThePasswordUiBack() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            suggestionBar.setPasswordMode(true)
+            val passwordUi = suggestionBar.getChildAt(0)
+            suggestionBar.setInlineAutofillView(FrameLayout(context))
+
+            suggestionBar.setInlineAutofillView(null)
+
+            assertEquals(1, suggestionBar.childCount)
+            assertSame("the password UI is back", passwordUi, suggestionBar.getChildAt(0))
+            assertEquals("password mode keeps the full bar height", 0, suggestionBar.paddingTop)
+
+            suggestionBar.setInlineAutofillView(FrameLayout(context))
+            suggestionBar.setPasswordMode(true) // the next password field, input restarted
+            assertSame(passwordUi, suggestionBar.getChildAt(0))
+            assertFalse(suggestionBar.isInInlineAutofillMode())
+        }
+    }
+
     @Test
     fun autofillViewAdded_hasMatchParentLayout() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {

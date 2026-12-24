@@ -230,6 +230,37 @@ class Keyboard2ViewContinuousLifecycleTest {
         }
     }
 
+    /**
+     * Audit 2026-12-24 H-17: the first sample was stamped with the time the DOWN was HANDLED, the
+     * later ones with their own event time. A DOWN handled late then lay in the future, and every
+     * MOVE sampled before it was dropped as out of order.
+     */
+    @Test
+    fun touchDownUsesTouchPathClockSoEarlyMovesAreNotDropped() {
+        val (letter, recognizer) = armContinuousStart()
+        // Sampled 50 s before now on both clocks: far older than anything read while handling it.
+        val downPath = System.currentTimeMillis() - 50_000L
+        val downEvent = 1_000L
+        view.setField("touchPathTimeMs", downPath)
+        view.setField("touchEventTimeMs", downEvent)
+        view.onSwipeStart(10f, 50f, letter, testConfigSnapshot(continuous_swipe_enabled = true), recognizer)
+        val sample = Keyboard2View::class.java.getDeclaredMethod(
+            "sampleContinuousSwipe", Float::class.javaPrimitiveType, Float::class.javaPrimitiveType, KeyboardData.Key::class.java
+        ).apply { isAccessible = true }
+        for (i in 1..2) {
+            view.setField("touchPathTimeMs", downPath + 8L * i)
+            view.setField("touchEventTimeMs", downEvent + 8L * i)
+            sample.invoke(view, 10f + 10f * i, 50f, letter)
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val segmenter = Keyboard2View::class.java.getDeclaredField("continuousSegmenter")
+            .apply { isAccessible = true }.get(view) as ContinuousSwipe<KeyboardData.Key>
+        val samples = ContinuousSwipe::class.java.getDeclaredField("samples").apply { isAccessible = true }.get(segmenter) as List<*>
+        assertEquals("the down and both moves, each at its own time",
+            listOf(downPath, downPath + 8, downPath + 16), samples.map { (it as ContinuousSwipe.Sample).timestamp })
+    }
+
     // ------------------------------------------- short-word fix (2026-10-07): CTC raw trace
 
     @Test
