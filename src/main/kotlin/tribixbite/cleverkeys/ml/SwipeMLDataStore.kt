@@ -406,15 +406,28 @@ class SwipeMLDataStore private constructor(context: Context) :
      * Playground's "clear recorded traces" action so a playground wipe cannot touch
      * traces collected by the (separately gated) global ML collection.
      *
+     * Waits for the writes queued before it ([afterQueuedWrites]); call it off the main thread.
+     *
      * @return number of rows deleted
      */
-    fun deleteBySource(source: String): Int {
+    fun deleteBySource(source: String): Int = afterQueuedWrites {
         val db = writableDatabase
         val deleted = db.delete(TABLE_SWIPES, "$COL_SOURCE=?", arrayOf(source))
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.d(TAG, "Deleted $deleted entries with source=$source")
         }
-        return deleted
+        deleted
+    }
+
+    /**
+     * Runs [action] on the store's worker, behind every write already queued there, and waits for
+     * it. A delete on the caller's thread overtook a queued write, whose row then came back after
+     * the user had erased it (audit L-11). Never call it from that worker.
+     */
+    private fun <T> afterQueuedWrites(action: () -> T): T = try {
+        _executor.submit(java.util.concurrent.Callable { action() }).get()
+    } catch (e: java.util.concurrent.ExecutionException) {
+        throw e.cause ?: e
     }
 
     /**
@@ -451,9 +464,10 @@ class SwipeMLDataStore private constructor(context: Context) :
     }
 
     /**
-     * Clear all data (with confirmation)
+     * Clear all data (with confirmation). Waits for the writes queued before it
+     * ([afterQueuedWrites]); call it off the main thread.
      */
-    fun clearAllData() {
+    fun clearAllData() = afterQueuedWrites {
         val db = writableDatabase
         db.delete(TABLE_SWIPES, null, null)
 
@@ -464,6 +478,7 @@ class SwipeMLDataStore private constructor(context: Context) :
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.w(TAG, "All swipe data cleared")
         }
+        Unit
     }
 
     // importFromJSON(File) DELETED (I-3, comprehensive audit 2026-09-06): it required a

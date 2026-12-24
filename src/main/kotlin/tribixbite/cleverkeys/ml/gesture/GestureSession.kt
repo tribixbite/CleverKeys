@@ -347,8 +347,18 @@ class GestureSession(
         }
     }
 
-    /** Audit M-18 seam: the fix that follows returns an independent copy. */
-    fun snapshot(): GestureSession = this
+    /**
+     * This session as it is now, independent of what happens to it next: an export is built off
+     * the main thread while the user may already undo, record or abandon (audit M-18).
+     */
+    fun snapshot(): GestureSession {
+        val copy = GestureSession(activity, prompts, seed, promptSource, layoutName, startedAtMs)
+        results.copyInto(copy.results)
+        copy.cursor = cursor
+        copy.status = status
+        copy.finishedAtMs = finishedAtMs
+        return copy
+    }
 
     /** Per block, in prompt order: see [BlockSummary]. */
     fun summary(): List<BlockSummary> = prompts.groupBy { it.block }.map { (block, ps) ->

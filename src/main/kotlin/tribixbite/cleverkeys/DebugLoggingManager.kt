@@ -46,15 +46,18 @@ class DebugLoggingManager(
     private val packageName: String
 ) {
     companion object {
-        /** Debug log lines leave the IME only while [editorPackage] is CleverKeys itself ([ownPackage]). */
+        /**
+         * Debug log lines leave the IME only while [editorPackage] is CleverKeys itself
+         * ([ownPackage]), and never from a password field or one that asks for no personalized
+         * learning: they quote what is typed (audit M-16). The rule of `GestureTraceFence`.
+         */
         @JvmStatic
-        @Suppress("UNUSED_PARAMETER") // audit M-16 seam: used by the fix that follows
         fun forwardsLogsFor(
             editorPackage: String?,
             ownPackage: String,
             isPasswordField: Boolean = false,
             noPersonalizedLearning: Boolean = false,
-        ): Boolean = editorPackage == ownPackage
+        ): Boolean = editorPackage == ownPackage && !isPasswordField && !noPersonalizedLearning
 
         private const val DEBUG_MODE_ACTION = "tribixbite.cleverkeys.SET_DEBUG_MODE"
         private const val EXTRA_DEBUG_ENABLED = "debug_enabled"
@@ -210,9 +213,14 @@ class DebugLoggingManager(
         // Only while CleverKeys' own field (the debug playground) is being edited: in split-screen
         // the debug screen stays started while the user types in ANOTHER app, and cursor-sync
         // lines carry the text around the cursor (review 2026-11-14 M4).
-        val editorPackage = (context as? android.inputmethodservice.InputMethodService)
-            ?.currentInputEditorInfo?.packageName
-        if (!forwardsLogsFor(editorPackage, packageName)) return
+        val editor = (context as? android.inputmethodservice.InputMethodService)?.currentInputEditorInfo
+        val forwards = forwardsLogsFor(
+            editor?.packageName,
+            packageName,
+            isPasswordField = SuggestionBar.isPasswordField(editor),
+            noPersonalizedLearning = editor != null && !LearningGate.fieldAllowsPersonalizedLearning(editor.imeOptions),
+        )
+        if (!forwards) return
 
         try {
             val intent = Intent(SwipeDebugActivity.ACTION_DEBUG_LOG)

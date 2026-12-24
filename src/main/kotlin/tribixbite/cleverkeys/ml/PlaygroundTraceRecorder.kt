@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.util.Log
+import org.json.JSONObject
+import tribixbite.cleverkeys.LearningGate
+import tribixbite.cleverkeys.SuggestionBar
+import tribixbite.cleverkeys.ml.gesture.GestureTraceFence
 
 /**
  * Swipe Playground recording + live-panel bridge (2026-09-03).
@@ -21,9 +25,9 @@ import android.util.Log
  *
  * Second fence (I-1): the session boundary above is a lifecycle promise, and lifecycle
  * promises can go stale (a raced broadcast, a spoofed one — I-8). So the recorder ALSO
- * verifies the BOUND EDITOR belongs to this app before persisting or broadcasting
- * anything — see [recordAndBroadcast]. A stale debug flag can therefore never capture
- * typing done in another app.
+ * verifies the BOUND EDITOR belongs to this app, and is neither a password nor a private
+ * field, before persisting or broadcasting anything — see [mayRecord]. A stale debug flag
+ * can therefore never capture typing done in another app.
  *
  * Duplicate-avoidance: when the swipe was ALREADY persisted by the gated global path
  * (`MLDataCollector`, source `"user_selection"`), no second row is written — the global
@@ -42,9 +46,34 @@ object PlaygroundTraceRecorder {
     const val ACTION_SWIPE_RESULT = "tribixbite.cleverkeys.SWIPE_PLAYGROUND_RESULT"
     const val EXTRA_PAYLOAD = "payload"
 
-    /** Audit L-12 seam: the fix that follows tells the debug screen that a decode found no word. */
-    @Suppress("UNUSED_PARAMETER")
-    fun announceEmptyDecode(context: Context) = Unit
+    /**
+     * I-1: fail closed on foreign editors. The production caller passes the CleverKeysService
+     * itself, so the bound editor is known; recording requires POSITIVE confirmation that it
+     * belongs to this app (the playground's own test field) and, since the audit of 2026-12-24
+     * (M-16), that it is neither a password field nor one that asks for no personalized learning.
+     * A stale/spoofed debug flag must never persist — or even broadcast — words the user typed
+     * elsewhere.
+     */
+    private fun mayRecord(context: Context): Boolean {
+        val editor = (context as? InputMethodService)?.currentInputEditorInfo
+        return GestureTraceFence.isRecording(
+            debugMode = true, // the callers' own condition
+            editorPackage = editor?.packageName,
+            ownPackage = context.packageName,
+            isPasswordField = SuggestionBar.isPasswordField(editor),
+            noPersonalizedLearning = editor != null && !LearningGate.fieldAllowsPersonalizedLearning(editor.imeOptions),
+        )
+    }
+
+    /**
+     * Tell the playground that a swipe was decoded to no word at all: a payload with an empty
+     * committed word. Nothing is stored. Without it a recorded session's press waited for its
+     * timeout and then took the next press's word for its own (audit L-12).
+     */
+    fun announceEmptyDecode(context: Context) {
+        if (!mayRecord(context)) return
+        broadcast(context, PlaygroundPayload.build(null, "", 0, PlaygroundPayload.STORED_NONE))
+    }
 
     /**
      * Persist the enriched trace (unless the global collection already did) and
@@ -64,14 +93,8 @@ object PlaygroundTraceRecorder {
         engineWordCount: Int,
         storedGlobally: Boolean
     ) {
-        // I-1: fail closed on foreign editors. The production caller passes the
-        // CleverKeysService itself, so the bound editor's package is known; recording
-        // requires POSITIVE confirmation that the editor belongs to this app (the
-        // playground's own test field). A stale/spoofed debug flag must never persist —
-        // or even broadcast — words the user typed into another app.
-        val editorPackage = (context as? InputMethodService)?.currentInputEditorInfo?.packageName
-        if (editorPackage != context.packageName) {
-            Log.w(TAG, "Playground recording skipped: bound editor is not this app")
+        if (!mayRecord(context)) {
+            Log.w(TAG, "Playground recording skipped: bound editor is not this app's, or is private")
             return
         }
 
@@ -95,8 +118,11 @@ object PlaygroundTraceRecorder {
             }
         }
 
+        broadcast(context, PlaygroundPayload.build(swipeData, committedWord, engineWordCount, storedAs))
+    }
+
+    private fun broadcast(context: Context, payload: JSONObject) {
         try {
-            val payload = PlaygroundPayload.build(swipeData, committedWord, engineWordCount, storedAs)
             val intent = Intent(ACTION_SWIPE_RESULT).apply {
                 setPackage(context.packageName) // app-internal broadcast only
                 putExtra(EXTRA_PAYLOAD, payload.toString())

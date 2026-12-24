@@ -113,7 +113,8 @@ internal fun SettingsActivity.deleteCollectedData(onDeleted: () -> Unit = {}) {
             lifecycleScope.launch {
                 try {
                     val dataStore = tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(_self)
-                    dataStore.clearAllData()
+                    // Waits for the store's queued writes, so not on the main thread.
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dataStore.clearAllData() }
                     Toast.makeText(
                         _self, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT
                     ).show()
