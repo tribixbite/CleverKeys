@@ -92,15 +92,39 @@ object AccentNormalizer {
     }
 
     /**
-     * True when [typed] is [letter] itself or [letter] without its accent (`e` for `é`, `o` for
-     * `ø`). Both lowercase. Cheap for the usual case: an ASCII [letter] is only compared.
+     * Cyrillic letters that NFD splits into another letter plus a mark but that are letters of
+     * their alphabets with a key of their own, away from that other letter: й (ru, uk, bg, …),
+     * ї (uk), ў (be), ѓ and ќ (mk). A typed `и` beside `т` is a slip of the finger, not a `й` whose
+     * breve was left out. `ё` is not one: it is a subkey of `е` and usually written `е`.
      */
-    fun isLetterOrItsBase(typed: Char, letter: Char): Boolean {
-        if (typed == letter) return true
-        if (letter.code < 0x80) return false
-        val base = normalize(letter.toString())
-        return base.length == 1 && base[0] == typed
+    private const val DISTINCT_CYRILLIC = "йїўѓќЙЇЎЃЌ"
+
+    /** Every letter with a one-letter base sits below this (Latin, Greek, Cyrillic, Vietnamese). */
+    private const val BASE_TABLE_SIZE = 0x2000
+
+    /** [baseLetter] results by code; 0 = not asked yet. Racing threads store the same value. */
+    private val baseLetters = CharArray(BASE_TABLE_SIZE)
+
+    /**
+     * [letter] without its accent (`é` → `e`, `ø` → `o`, `ё` → `е`), or [letter] itself when it has
+     * none, when its plain form is not one letter (`ß`, `æ`), or when it is one of
+     * [DISTINCT_CYRILLIC]. An array read after the first time a letter is asked about.
+     */
+    fun baseLetter(letter: Char): Char {
+        if (letter.code < 0x80 || letter.code >= BASE_TABLE_SIZE) return letter
+        val known = baseLetters[letter.code]
+        if (known.code != 0) return known
+        val base = if (letter in DISTINCT_CYRILLIC) letter else normalize(letter.toString()).singleOrNull() ?: letter
+        baseLetters[letter.code] = base
+        return base
     }
+
+    /**
+     * True when [typed] is [letter] itself or [letter] without its accent (`e` for `é`, `o` for
+     * `ø`; not `и` for `й`, see [baseLetter]). Both lowercase.
+     */
+    fun isLetterOrItsBase(typed: Char, letter: Char): Boolean =
+        typed == letter || (letter.code >= 0x80 && baseLetter(letter) == typed)
 
     /**
      * Check if a word contains any accented characters.

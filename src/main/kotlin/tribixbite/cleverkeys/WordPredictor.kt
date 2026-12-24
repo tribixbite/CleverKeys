@@ -4404,17 +4404,16 @@ class WordPredictor : Predictor {
      * missing from the typed word, or null. A typed accent is never dropped (`élève` typed `elève`
      * matches, `eleve` typed `élève` does not). Only spellings of the same length: `ß` has step 1.3;
      * TODO: `œ`/`æ` typed as two letters (`oeuvre`) go through the ranking as before.
-     * One pass over the list, as the sweep makes; nearly every word fails on its length or first letter.
+     * A lookup ([CorrectionTargets.accentTwinsOf]), not a pass over the list.
      */
     private fun primaryAccentTwin(lower: String, targets: CorrectionTargets): String? {
         val configFloor = config?.autocorrect_confidence_min_frequency ?: Defaults.AUTOCORRECT_MIN_FREQUENCY
         val frequencyFloor = FrequencyFloor.effective(configFloor, targets.maxFrequency)
         var best: String? = null
         var bestFrequency = -1
-        for ((word, frequency) in targets.sweepEntries()) {
-            if (word.length != lower.length || frequency <= bestFrequency) continue
-            if (!lower.indices.all { AccentNormalizer.isLetterOrItsBase(lower[it], word[it]) }) continue
-            if (word == lower || !targets.admits(word)) continue
+        for (word in targets.accentTwinsOf(lower)) {
+            val frequency = targets[word] ?: continue // not admitted for the active languages
+            if (frequency <= bestFrequency) continue
             if (disabledWords.isNotEmpty() && isWordDisabled(word)) continue
             if (frequency < frequencyFloor && word !in customAndUserWords) continue
             best = word

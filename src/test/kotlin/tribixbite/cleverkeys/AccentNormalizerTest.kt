@@ -400,4 +400,38 @@ class AccentNormalizerTest {
         }
         assertWithMessage("Regex on a per-word or per-call path").that(offenders).isEmpty()
     }
+
+    /**
+     * `й`, `ї`, `ў`, `ѓ` and `ќ` decompose under NFD like accented letters but are letters of their
+     * alphabets with a key of their own: a typed `и` is a wrong key, not a `й` without its accent.
+     * `ё` is a subkey of `е` and is written `е` as a matter of course, so it stays.
+     */
+    @Test
+    fun `isLetterOrItsBase rejects Cyrillic distinct letters but keeps yo`() {
+        for ((typed, letter) in listOf('и' to 'й', 'і' to 'ї', 'у' to 'ў', 'г' to 'ѓ', 'к' to 'ќ')) {
+            assertWithMessage("$typed for $letter").that(AccentNormalizer.isLetterOrItsBase(typed, letter)).isFalse()
+            assertWithMessage("$letter is itself").that(AccentNormalizer.isLetterOrItsBase(letter, letter)).isTrue()
+        }
+        for ((typed, letter) in listOf(
+            'е' to 'ё', 'e' to 'é', 'o' to 'ø', 'n' to 'ñ', 'a' to 'å', 'l' to 'ł', 'i' to 'ı',
+            'α' to 'ά', 'ι' to 'ΐ', 'ι' to 'ϊ', 'o' to 'ộ',
+        )) {
+            assertWithMessage("$typed for $letter").that(AccentNormalizer.isLetterOrItsBase(typed, letter)).isTrue()
+        }
+        for ((typed, letter) in listOf('é' to 'e', 'é' to 'è', 's' to 'ß', 'a' to 'æ', 'e' to 'a')) {
+            assertWithMessage("$typed for $letter").that(AccentNormalizer.isLetterOrItsBase(typed, letter)).isFalse()
+        }
+    }
+
+    /** Every other letter of the alphabetic blocks keeps the base [AccentNormalizer.normalize] gives it. */
+    @Test
+    fun `isLetterOrItsBase agrees with normalize outside the distinct letters`() {
+        val distinct = "йїўѓќ".let { it + it.uppercase() }
+        for (code in 0x80 until 0x2000) {
+            val letter = code.toChar()
+            if (letter in distinct) continue
+            val base = AccentNormalizer.normalize(letter.toString()).singleOrNull() ?: continue
+            assertWithMessage("U+%04X".format(code)).that(AccentNormalizer.isLetterOrItsBase(base, letter)).isTrue()
+        }
+    }
 }

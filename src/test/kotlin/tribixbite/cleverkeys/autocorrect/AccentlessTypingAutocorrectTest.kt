@@ -123,6 +123,70 @@ class AccentlessTypingAutocorrectTest {
         }
     }
 
+    /** The Russian and Ukrainian packs on their shipped boards, layout letters installed. */
+    private fun packCorrector(lang: String, board: String): (String) -> String {
+        val (dict, prefix) = AccentlessTypingEval.packDictionary(lang)
+        val predictor = SecondaryBypassEval.predictor(lang, dict, prefix, emptyMap(), "none")
+        KeyAdjacency.setLayoutLetters(AccentlessTypingEval.layoutLetters(board))
+        return { predictor.autoCorrect(it, tuning) }
+    }
+
+    /**
+     * `й` and `ї` have a key of their own, far from `и` and `і`, so a typed `и` beside `т`/`м` is a
+     * neighbour slip (`неи` = `нет`) and never `й` with its breve left out. `ё` sits on `е`'s key and
+     * is restored, also in a word that has a (typed) `й`.
+     */
+    @Test
+    fun russianAdjacentITyposAreNotHijackedToShortI() {
+        try {
+            val ru = packCorrector("ru", "cyrl_jcuken_ru")
+            for ((typed, word) in listOf("неи" to "нет", "чеи" to "чем")) {
+                assertWithMessage("ru: $typed").that(ru(typed)).isEqualTo(word)
+            }
+            for ((typed, hijacked) in listOf("этои" to "этой", "тои" to "той", "всеи" to "всей", "самои" to "самой", "знаи" to "знай")) {
+                assertWithMessage("ru: $typed").that(ru(typed)).isNotEqualTo(hijacked)
+            }
+        } finally {
+            KeyAdjacency.setLayoutLetters(emptyMap())
+        }
+    }
+
+    @Test
+    fun aLeftOutYoIsStillRestored() {
+        // A fixture list: the shipped pack lists both spellings of most ё words, which keeps the typed one.
+        val dict = hashMapOf("ещё" to 900_000, "зелёный" to 700_000, "её" to 950_000, "еж" to 5_500)
+        val ru = SecondaryBypassEval.predictor("ru", dict, HashMap(), emptyMap(), "none")
+        for ((typed, word) in listOf("еще" to "ещё", "зеленый" to "зелёный")) {
+            assertWithMessage("ru: $typed").that(ru.autoCorrect(typed, tuning)).isEqualTo(word)
+        }
+    }
+
+    /** Counts the full passes made over the list. */
+    private class CountingList(base: Map<String, Int>) : HashMap<String, Int>(base) {
+        var passes = 0
+        override val entries: MutableSet<MutableMap.MutableEntry<String, Int>>
+            get() { passes++; return super.entries }
+    }
+
+    /** Step 6 looks the accented spelling up; the correction sweep is the only pass per word (H-13). */
+    @Test
+    fun theAccentStepMakesNoPassOverTheListPerWord() {
+        for (lang in listOf("he", "fr")) {
+            val (dict, prefix) = if (lang == "he") AccentlessTypingEval.packDictionary(lang) else SecondaryBypassEval.primaryDictionary(lang)
+            val counting = CountingList(dict)
+            val predictor = AccentlessTypingEval.publishCorrectionGate(
+                SecondaryBypassEval.predictor(lang, counting, prefix, emptyMap(), "none"))
+            val words = if (lang == "he") listOf("אבגדהו", "אבגדה", "תודהה") else listOf("musee", "donnees", "bonjuor")
+            for (word in words) assertWithMessage("precondition: '$word' is no $lang word").that(dict).doesNotContainKey(word)
+            predictor.autoCorrect(words[0], tuning) // builds whatever is cached per list
+            for (word in words.drop(1)) {
+                counting.passes = 0
+                predictor.autoCorrect(word, tuning)
+                assertWithMessage("$lang: passes over the list for '$word'").that(counting.passes).isAtMost(1)
+            }
+        }
+    }
+
     private fun collapses(word: String): Set<String> =
         (0 until word.length - 1).filter { word[it] == word[it + 1] }.mapTo(HashSet()) { word.removeRange(it, it + 1) }
 }
