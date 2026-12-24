@@ -561,7 +561,7 @@ signature of the GitHub binary onto its build and verifies it. Reproduce that lo
    `ENABLE_VERBOSE_LOGGING` and so changes the dex), then
    `scripts/gradle-guard.sh clean assembleRelease --no-build-cache` with
    `GRADLE_GUARD_XMX=2048m GRADLE_GUARD_METASPACE=1024m` (do NOT use `build-on-termux.sh`: it
-   exports `LOCAL_BUILD=true` and signs with a throwaway key).
+   exports `LOCAL_BUILD=true` unless told otherwise and signs with a throwaway key).
 3. JDK 17 on Termux: the `openjdk-17` package's libs carry a RUNPATH into java-21's lib dir and
    die with `JNU_GetStringPlatformCharsStrict`; export `JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk`
    AND `LD_LIBRARY_PATH=$JAVA_HOME/lib`.

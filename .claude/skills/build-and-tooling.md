@@ -41,5 +41,7 @@ is `System.env.LOCAL_BUILD == "true"`, and Kotlin inlines it at every call site.
 `gradlew compileReleaseKotlin` *without* `LOCAL_BUILD` bakes `false` into the consuming class,
 and **incremental compilation keeps the stale constant** even after a later `LOCAL_BUILD=true`
 build regenerates the flag as `true` — so debug-gated code silently no-ops with no error.
+The other direction is worse: `false` after a verbose build keeps logging typed text, so
+`LOCAL_BUILD=false ./build-on-termux.sh` (honoured since 2026-12-24) always builds clean.
 Fix: `rm -rf build/tmp/kotlin-classes/release`. Bit the `MemoryProbe` work; costs a whole
 measurement run if unnoticed, because the symptom is *absence of log output*, not a failure.

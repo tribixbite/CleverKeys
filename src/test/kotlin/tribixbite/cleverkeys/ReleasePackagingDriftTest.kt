@@ -655,6 +655,61 @@ class ReleasePackagingDriftTest {
             .that(declaredPermissions(manifest)).doesNotContain("android.permission.INTERNET")
     }
 
+    // =========================================================================
+    // 2026-12-24 audit: build script, CI triggers, native library bytes
+    // =========================================================================
+
+    /**
+     * The local build script defaults to a verbose build, on purpose (CLAUDE.md "Which APK": the
+     * maintainer's own copy logs), but an explicit `LOCAL_BUILD=false` from the caller must win:
+     * it was overwritten, so the script could not make a build comparable with CI's.
+     */
+    @Test
+    fun theLocalBuildScriptHonoursAnExplicitLocalBuildValue() {
+        val line = readRequired("build-on-termux.sh").lineSequence()
+            .single { it.trimStart().startsWith("export LOCAL_BUILD") }.trim()
+        fun valueWith(caller: String?): String {
+            val process = ProcessBuilder("sh", "-c", "$line; printf %s \"\$LOCAL_BUILD\"").apply {
+                environment().remove("LOCAL_BUILD")
+                caller?.let { environment()["LOCAL_BUILD"] = it }
+            }.start()
+            return process.inputStream.bufferedReader().readText().also { process.waitFor() }
+        }
+        assertWithMessage("LOCAL_BUILD=false from the caller").that(valueWith("false")).isEqualTo("false")
+        assertWithMessage("no value from the caller").that(valueWith(null)).isEqualTo("true")
+    }
+
+    /**
+     * The instrumented suite runs on a push only when a watched path changed. Everything
+     * `sourceSets.main` packages must be watched, wherever it lives: `res/` and the manifest are
+     * at the repository root, not under `src/main/`.
+     */
+    @Test
+    fun instrumentedFullWorkflowWatchesAllPackagedAppRoots() {
+        val workflow = readRequired(".github/workflows/instrumented-full.yml")
+        val push = workflow.substringAfter("\n  push:\n").substringBefore("\n  schedule:")
+        val watched = Regex("""(?m)^\s+- '([^']+)'""").findAll(push.substringAfter("paths:")).map { it.groupValues[1] }.toSet()
+
+        val main = Regex("""(?s)sourceSets\s*\{\s*main\s*\{(.*?)\n    }""").find(buildGradle)?.groupValues?.get(1)
+            ?: throw AssertionError("build.gradle no longer declares sourceSets { main { … } }")
+        val roots = Regex("""'([^']+)'""").findAll(main).map { it.groupValues[1] }
+            .filterNot { it.startsWith("build/") || it.startsWith("src/main/") }.toSet()
+        assertWithMessage("roots parsed from sourceSets.main").that(roots).containsAtLeast("AndroidManifest.xml", "res", "assets")
+
+        val generatorInputs = setOf(
+            "srcs/compose/**", "scripts/generate_compose_bin.py", // compose_data.bin
+            "scripts/generate_settings_search_index.py",          // SettingsSearchIndex.kt
+            "NOTICE", "LICENSE", "LICENSES/**",                   // assets/licenses
+            "gradle.properties", "settings.gradle", "proguard-rules.pro",
+        )
+        val required = roots.map { if (it.contains('.')) it else "$it/**" } + generatorInputs
+        assertWithMessage("paths whose change alters the app under test").that(watched).containsAtLeastElementsIn(required)
+        for (path in watched) {
+            assertWithMessage("a watched path that does not exist never triggers: $path")
+                .that(File(path.removeSuffix("/**")).exists()).isTrue()
+        }
+    }
+
     private companion object {
         /** ISO-639 (2–3 letters) + optional `-rXX` region, or a BCP-47 `b+lang+Script` form. */
         val LOCALE_QUALIFIER = Regex("""^([a-z]{2,3}(-r[A-Z]{2})?|b\+[A-Za-z+]+)$""")

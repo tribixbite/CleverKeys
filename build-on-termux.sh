@@ -23,8 +23,12 @@
 #   BUILD_TOOLS_VERSION   Default: 34.0.0 (F-Droid pin: apksigner v34)
 #   ANDROID_HOME          Default: $HOME/android-sdk
 #   JAVA_HOME             Default: $PREFIX/lib/jvm/java-21-openjdk
-#   RELEASE_KEYSTORE+pwds When set, builds are treated as DISTRIBUTION builds
+#   RELEASE_KEYSTORE+pwds When set, the release APK is signed with that key
 #                         (no daemon, no parallel, no cache for byte-determinism)
+#   LOCAL_BUILD           Default: true, the APK logs verbosely, typed text included:
+#                         for your own phone only, never hand it out. Set it to
+#                         false for the logging CI and F-Droid builds have
+#                         (implies --clean and no build cache).
 #
 
 set -uo pipefail
@@ -73,8 +77,16 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-too
 export TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8
 # Reproducibility: deterministic file mtimes for dex/zip outputs (AGP respects this).
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$SCRIPT_DIR" log -1 --format=%ct 2>/dev/null || date +%s)}"
-# LOCAL_BUILD: enables verbose logging in build.gradle's BuildConfig.
-export LOCAL_BUILD=true
+# LOCAL_BUILD: enables verbose logging in build.gradle's BuildConfig. On by default (CLAUDE.md
+# "Which APK": the maintainer's own copy logs); a value set by the caller wins.
+export LOCAL_BUILD="${LOCAL_BUILD:-true}"
+if [ "$LOCAL_BUILD" = "true" ]; then
+    say "Verbose build (LOCAL_BUILD=true): it logs typed text; do not hand this APK out."
+else
+    # Kotlin inlines the flag, and an incremental compile keeps the old value in classes it does
+    # not recompile (.claude/skills/build-and-tooling.md), so typed text would still be logged.
+    CLEAN=1
+fi
 
 # --- Prerequisite checks ------------------------------------------------------
 say "Step 1: Checking prerequisites..."
@@ -102,7 +114,10 @@ GRADLE_GUARD="$SCRIPT_DIR/scripts/gradle-guard.sh"
 say "Step 3: Build setup..."
 if [ "$CLEAN" -eq 1 ] || [ ! -d "$SCRIPT_DIR/build" ]; then
     say "  Cleaning previous builds..."
-    "$GRADLE_GUARD" clean || say "  Warning: clean failed, continuing"
+    if ! "$GRADLE_GUARD" clean; then
+        [ "$LOCAL_BUILD" = "true" ] || fail "clean failed; without it the APK could still log typed text"
+        say "  Warning: clean failed, continuing"
+    fi
 else
     say "  Incremental build (use --clean to force)."
 fi
@@ -155,12 +170,12 @@ if [ "$GRADLE_TASK" = "assembleRelease" ]; then
 fi
 
 # --- Speed vs. reproducibility -----------------------------------------------
-# Distribution build (real keystore in env) → byte-deterministic output, slow.
+# Release key in env → no build cache, byte-deterministic output, slow.
 # Local iteration (debug or test-signed release) → build cache on.
 # (--parallel is pointless under gradle-guard's --max-workers=1.)
 SPEED_FLAGS=(--build-cache)
-if [ "$USER_SUPPLIED_KEYSTORE" -eq 1 ]; then
-    say "  Distribution build: reproducibility flags ON (no cache; daemon is always off)"
+if [ "$USER_SUPPLIED_KEYSTORE" -eq 1 ] || [ "$LOCAL_BUILD" != "true" ]; then
+    say "  Release key or LOCAL_BUILD=false: no build cache (daemon is always off)"
     SPEED_FLAGS=(--no-build-cache)
 fi
 
