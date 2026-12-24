@@ -7,7 +7,7 @@ CleverKeys is the only open-source keyboard with stable, production-ready gestur
 • Custom CTC model trained for gesture recognition, plus a layout-agnostic geometric decoder
 • Sub-100ms predictions with XNNPACK hardware acceleration
 • 100% local processing — works offline, no cloud dependency
-• Tunable beam search (width, length normalization, pruning, early stopping)
+• Adjustable beam width, with separate tuning for the geometric decoder
 • Open training code and datasets at github.com/tribixbite/CleverKeys-ML
 
 <b>ON-DEVICE VOICE INPUT (OPT-IN)</b>
