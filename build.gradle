@@ -981,6 +981,12 @@ tasks.register('runPureTests', JavaExec) {
     // Pre-tag A9: the ten integer settings that had no import range and an unclamped read.
     'tribixbite.cleverkeys.IntegerSettingRangeClampTest',
     'tribixbite.cleverkeys.SliderStepsTest',
+    // Audit 2026-12-24 (settings wave): Settings I/O off the main thread, dialogs and overlay
+    // wiring, voice-pack removal behind a question, workflow permissions and secrets.
+    'tribixbite.cleverkeys.SettingsIoOffMainDriftTest',
+    'tribixbite.cleverkeys.SettingsUiLifecycleDriftTest',
+    'tribixbite.cleverkeys.stt.VoicePackRemoveConfirmationTest',
+    'tribixbite.cleverkeys.CiWorkflowSecurityDriftTest',
     // Audit M3/M4/M5/M10/L12 (2026-10-20): Config field initialisers and SettingsActivity
     // initial states reference the Defaults constant their refresh/loader reads.
     'tribixbite.cleverkeys.DefaultsSingleDefinitionDriftTest',

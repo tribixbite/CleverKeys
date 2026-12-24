@@ -150,4 +150,19 @@ class DirectBootAwarePreferencesTest {
     // =========================================================================
 
     private fun setSdkInt(value: Int) = ForcedSdkInt.set(value)
+
+    // =========================================================================
+    // Audit L-27: Settings passes the protected store itself on every pause
+    // =========================================================================
+
+    @Test
+    fun copy_preferences_to_protected_storage_skipsSelfCopy() {
+        setSdkInt(26)
+        every { mockProtectedPrefs.all } returns mapOf("key_bool" to true)
+
+        DirectBootAwarePreferences.copy_preferences_to_protected_storage(mockContext, mockProtectedPrefs)
+
+        verify(exactly = 0) { mockProtectedPrefs.edit() }
+        verify(exactly = 0) { mockProtectedEditor.apply() }
+    }
 }

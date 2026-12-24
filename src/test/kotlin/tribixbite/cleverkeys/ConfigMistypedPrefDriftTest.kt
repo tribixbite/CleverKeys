@@ -42,8 +42,17 @@ class ConfigMistypedPrefDriftTest {
      */
     @Test
     fun configReadsNoPreferenceWithARawGetterAnywhere() {
-        val raw = Regex("""\b_prefs\.get(Boolean|Int|Float|Long|String)\(""")
-        val offenders = config.withIndex().filter { raw.containsMatchIn(it.value) }
+        // `prefs.` too (audit M-55): the startup migrations take the store as a parameter and read
+        // "version", "number_row", "pin_entry_enabled", "vibrate_custom" and the margin marker raw.
+        // Only the safe readers, and the repair pass whose raw read is the type probe, may do that.
+        val raw = Regex("""\b_?prefs\.get(Boolean|Int|Float|Long|String)\(""")
+        val readers = config.withIndex().filter { Regex("""\bfun (safeGet\w+|dipPrefValue|repairCorruptedFloatPreferences)\(""").containsMatchIn(it.value) }
+            .flatMap { (start, line) ->
+                val indent = line.takeWhile { it == ' ' }
+                start..(start + 1 until config.size).first { config[it] == "$indent}" }
+            }.toSet()
+        check(readers.isNotEmpty()) { "no safeGet* reader found in Config.kt: re-point this test" }
+        val offenders = config.withIndex().filter { it.index !in readers && raw.containsMatchIn(it.value) }
             .map { "Config.kt:${it.index + 1}: ${it.value.trim()}" }
         assertWithMessage("raw reads in Config (use the safeGet* helpers)").that(offenders).isEmpty()
     }

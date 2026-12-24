@@ -130,6 +130,25 @@ class SettingsClipboardHandlersTest {
         verify(exactly = 0) { any<Context>().notifySanitizationRulesChanged() }
     }
 
+    /**
+     * Audit M-53: the picked file was read whole into memory whatever its size. The bundled rules
+     * are 106 KiB; a file past 1 MiB is refused before it is parsed.
+     */
+    @Test
+    fun anOversizedCustomRulesFileIsRejectedWithoutReplacingExistingRules() {
+        storePreviousRules()
+        val uri = pick("huge.json", twoProviders + " ".repeat(1024 * 1024))
+
+        h.activity.handleCustomRulesPicked(uri)
+        h.finish(SettingsImports.clipboardRules)
+
+        assertThat(rulesFile.readText()).isEqualTo(previousRules)
+        assertThat(statuses.last())
+            .isEqualTo(str(R.string.clipboard_rules_invalid_detail, str(R.string.io_error_too_large)))
+        verify(exactly = 0) { h.prefsEditor.putString(any(), any()) }
+        verify(exactly = 0) { any<Context>().notifySanitizationRulesChanged() }
+    }
+
     @Test
     fun aRulesFileWithNoUsableProviderKeepsTheRulesThatWork() {
         storePreviousRules()

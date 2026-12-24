@@ -104,4 +104,27 @@ class VersionCopyPayloadTest {
             }
         }
     }
+
+    // =========================================================================
+    // Audit L-27: work and semantics of the card and of every switch
+    // =========================================================================
+
+    @Test
+    fun versionInfoIsMemoizedAndNotLoadedPerRecomposition() {
+        assertWithMessage("loadVersionInfo() reads a raw resource: once per composition, not per recomposition")
+            .that(cardSource).containsMatch("""remember(\(\w*\))?\s*\{\s*loadVersionInfo\(\)\s*\}""")
+        assertWithMessage("a click that does nothing is announced by TalkBack as an available action")
+            .that(cardSource).doesNotContainMatch("""onClick\s*=\s*\{\s*\}""")
+    }
+
+    @Test
+    fun settingsSwitchOnlyCreatesInfiniteTransitionWhenHighlighted() {
+        val controls = File("src/main/kotlin/tribixbite/cleverkeys/ui/settings/SettingsControls.kt").readText()
+        val start = controls.indexOf("fun SettingsSwitch(")
+        check(start >= 0) { "SettingsSwitch not found: re-point this test." }
+        val body = controls.substring(start, controls.indexOf("\n}\n", start))
+        assertWithMessage("SettingsSwitch runs an endless animation per switch; use searchHighlight, which starts one only for the highlighted row")
+            .that(body).doesNotContain("rememberInfiniteTransition")
+        assertThat(body).contains("searchHighlight(")
+    }
 }

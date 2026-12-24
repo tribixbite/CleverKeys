@@ -24,6 +24,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import android.content.ComponentName
+import tribixbite.cleverkeys.testsupport.FrameworkStubBodies
 
 /**
  * Failure-path rollback for [BackupRestoreManager]'s import routines — the CK-150-019/020/022
@@ -500,5 +502,67 @@ class BackupRestoreDbFailureTest {
             /** Sentinel for "delete this key" — distinct from a stored `null`. */
             val REMOVE = Any()
         }
+    }
+
+    // ── Audit M-49: the toolbar component follows the rolled-back setting ───────
+
+    /**
+     * The settings section switches the "private copy" toolbar entry on in the package manager.
+     * That is not a preference, so restoring the preference snapshot alone left the entry in other
+     * apps' selection menus while Settings showed the switch off.
+     */
+    @Test
+    fun fullBackupImport_dbFailure_revertsPrivateCopyToolbarComponentState() {
+        FrameworkStubBodies.install(listOf(ComponentName::class.java))
+        try {
+            var state = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            val written = mutableListOf<Int>()
+            every { packageManager.getComponentEnabledSetting(any()) } answers { state }
+            every { packageManager.setComponentEnabledSetting(any(), any(), any()) } answers {
+                state = secondArg()
+                written += state
+            }
+            val zipBytes = buildZip(listOf(
+                BackupRestoreManager.ENTRY_MANIFEST to manifestBytes(),
+                BackupRestoreManager.ENTRY_CONFIG to configBytes(),
+                BackupRestoreManager.ENTRY_CLIPBOARD_JSON to clipboardJsonBytes(),
+            ))
+            dbFailure()
+
+            val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+            assertFalse(result.success)
+            assertEquals("the preference is rolled back", seededPrefs, prefs.all)
+            assertEquals(
+                "the component is switched on by the import, then off by the rollback",
+                listOf(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.COMPONENT_ENABLED_STATE_DISABLED),
+                written,
+            )
+        } finally {
+            FrameworkStubBodies.uninstall()
+        }
+    }
+
+    /**
+     * Audit L-26: the ZIP imports opened a `file://` document through the ContentResolver only,
+     * while every other import goes through the manager's reader with its file fallbacks.
+     */
+    @Test
+    fun openZipForImportFallsBackToFileStreamForFileUris() {
+        val file = File(testRoot, "backup.zip").apply {
+            writeBytes(buildZip(listOf(
+                BackupRestoreManager.ENTRY_MANIFEST to manifestBytes(),
+                BackupRestoreManager.ENTRY_DICTIONARIES to dictionariesBytes(),
+            )))
+        }
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.scheme } returns "file"
+        every { uri.path } returns file.absolutePath
+        every { contentResolver.openInputStream(uri) } returns null
+
+        val result = newManager().importFullBackup(uri, prefs)
+
+        assertTrue("import of a file:// backup: ${result.errorMessage}", result.success)
+        assertEquals(1, result.customWordsImported)
     }
 }

@@ -120,6 +120,33 @@ class ConfigMigrationStepsTest {
         assertThat(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.last).isEqualTo(Defaults.SHORT_GESTURE_MAX_DISTANCE)
     }
 
+    // ------------------------------------------------- mistyped stored values (audit M-55)
+
+    /** The migrations run on every keyboard start, so a wrong-typed key must not throw there. */
+    @Test
+    fun migrateSurvivesMistypedVersionAndBooleanKeys() {
+        // The version as text still reads as that version: no legacy step runs again.
+        val text = migrated(mapOf("version" to "3", "number_row" to "symbols"))
+        assertThat(text["version"]).isEqualTo(Config.CONFIG_VERSION)
+        assertThat(text["number_row"]).isEqualTo("symbols")
+
+        // An unreadable version runs the early steps; a number row that is already a choice stays.
+        val unreadable = migrated(mapOf("version" to true, "number_row" to "symbols", "pin_entry_enabled" to "false"))
+        assertThat(unreadable["number_row"]).isEqualTo("symbols")
+        assertThat(unreadable["number_entry_layout"]).isEqualTo("number")
+    }
+
+    @Test
+    fun hapticsAndMarginMigrationsSurviveMistypedMarkers() {
+        val haptics = TypedFakePreferences(mapOf("vibrate_custom_migration_v1" to "true", "vibrate_custom" to true))
+        Config.migrateForcedVibrateCustom(haptics)
+        assertThat(haptics.commits).isEqualTo(0)   // already migrated
+
+        val margins = migrateMargins(mapOf("margin_prefs_version" to "1", "margin_left_portrait" to 25))
+        assertThat(margins.values["margin_left_portrait"]).isEqualTo(25)
+        assertThat(margins.commits).isEqualTo(0)
+    }
+
     // ------------------------------------------------------------- L5 margin migration
 
     /** 1000×2000 px screen at density 2: 1 dp = 2 px = 0.2 % of width = 0.1 % of height. */

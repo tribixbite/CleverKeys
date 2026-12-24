@@ -260,4 +260,28 @@ class PrivacyDataSurfaceDriftTest {
         ).that(intro.lowercase()).doesNotContain("on-device model fine-tuning")
         assertThat(intro.lowercase()).contains("export")
     }
+
+    /**
+     * Audit M-54: "Forget learned data" also clears the selection history and the swipe
+     * corrections, but was enabled only by the three stores it counted, so with nothing else
+     * learned those two could not be erased. And the learning-data manager listed the languages
+     * of the pair store only, and dropped a row delete when its dialog closed at once.
+     */
+    @Test
+    fun forgetButtonAccountsForSelectionHistoryAndSwipeCorrections() {
+        val section = read("ui/settings/sections/PrivacySection.kt")
+        val load = section.substringAfter("LaunchedEffect(learnedRefreshKey)").substringBefore("Text(")
+        assertThat(load).contains("UserAdaptationManager.getInstance(")
+        assertThat(load).contains("SwipeCorrectionStore.getInstance(")
+        val isEmpty = section.substringAfter("val isEmpty").substringBefore("\n}")
+        assertThat(isEmpty).contains("selections")
+        assertThat(isEmpty).contains("swipeCorrections")
+
+        val manager = read("ui/settings/sections/LearningDataSection.kt")
+        assertWithMessage("the per-language summary covers a language with triples only")
+            .that(manager.substringAfter("val perLang").substringBefore("mapNotNull"))
+            .contains("trigrams.getKnownLanguages()")
+        assertWithMessage("a row delete must finish after its dialog closes")
+            .that(manager).doesNotContain("scope.launch(Dispatchers.IO) { delete(row) }")
+    }
 }

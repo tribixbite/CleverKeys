@@ -63,4 +63,24 @@ class RotationSaveableStateDriftTest {
 
     @Test
     fun lookEditor_keepsItsOpenRoleAndModeAcrossRotation() = assertSaveable(lookEditor, listOf("editing", "variant"))
+
+    /**
+     * Audit M-50: these three sat on the activity as plain `mutableStateOf`. A rotation while the
+     * file picker was open dropped the "export unencrypted" choice (the file came back encrypted),
+     * collapsed the voice section and closed its "microphone blocked" explanation.
+     */
+    @Test
+    fun settingsActivity_keepsPlaintextOptOutAndVoiceUiStateInViewModel() {
+        val activity = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt")
+        val viewModel = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/SettingsViewModel.kt")
+        for (name in listOf("pendingPlaintextExport", "voiceSectionExpanded", "voiceBlockedDialogShown")) {
+            assertWithMessage("$name lives in SettingsViewModel")
+                .that(Regex("""var\s+$name\s+by\s+mutableStateOf""").containsMatchIn(viewModel)).isTrue()
+            assertWithMessage("$name is not activity state")
+                .that(Regex("""var\s+$name\s+by\s+mutableStateOf""").containsMatchIn(activity)).isFalse()
+        }
+        // The picker is another app's activity: the process may die behind it.
+        assertWithMessage("the plaintext choice also survives process death")
+            .that(SourceScan.functionBody(activity, "override fun onSaveInstanceState")).contains("pendingPlaintextExport")
+    }
 }

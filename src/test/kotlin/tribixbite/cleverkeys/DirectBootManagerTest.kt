@@ -17,6 +17,11 @@ import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import org.junit.AfterClass
+import tribixbite.cleverkeys.testsupport.FrameworkStubBodies
 
 /**
  * MockK-based JVM tests for DirectBootManager.
@@ -28,6 +33,12 @@ import java.lang.reflect.Modifier
  * mocked to avoid android.jar "Stub!" exceptions on the host JVM.
  */
 class DirectBootManagerTest {
+
+    companion object {
+        @JvmStatic
+        @AfterClass
+        fun removeStubBodies() = FrameworkStubBodies.uninstall()
+    }
 
     private lateinit var mockContext: Context
     private lateinit var mockAppContext: Context
@@ -190,10 +201,67 @@ class DirectBootManagerTest {
         assertThat(callbackInvoked).isTrue()
     }
 
-    // NOTE: Tests for registerUnlockCallback with locked device, unlock receiver firing,
-    // and cleanup with receiver are excluded because registerUnlockReceiver() creates
-    // `object : BroadcastReceiver()` which calls android.jar stub constructor → Stub!
-    // These tests require Robolectric.
+    /**
+     * A locked device: [onRegister] runs inside `registerReceiver`, i.e. in the window between the
+     * locked check and the moment the receiver is live. The receiver and its filter are android.jar
+     * stubs, given empty bodies by [FrameworkStubBodies] (removed again in [removeStubBodies]).
+     */
+    private fun lockedManager(onRegister: (BroadcastReceiver) -> Unit = {}): DirectBootManager {
+        FrameworkStubBodies.install(listOf(BroadcastReceiver::class.java, IntentFilter::class.java))
+        every { mockUserManager.isUserUnlocked } returns false
+        every { mockAppContext.registerReceiver(any(), any()) } answers {
+            onRegister(firstArg())
+            null
+        }
+        return DirectBootManager.getInstance(mockContext)
+    }
+
+    private fun unlockBroadcast(): Intent = mockk { every { action } returns Intent.ACTION_USER_UNLOCKED }
+
+    /**
+     * Audit M-56: an unlock between the locked check and the registration sends its broadcast to
+     * nobody, so the callback (which starts the dictionaries and the clipboard) never ran.
+     */
+    @Test
+    fun registerUnlockCallbackInvokesCallbackWhenUnlockHappensDuringReceiverRegistration() {
+        val manager = lockedManager(onRegister = { every { mockUserManager.isUserUnlocked } returns true })
+        var runs = 0
+
+        manager.registerUnlockCallback { runs++ }
+
+        assertThat(runs).isEqualTo(1)
+        verify(exactly = 1) { mockAppContext.unregisterReceiver(any()) }
+    }
+
+    @Test
+    fun unlockCallbackRunsAtMostOnceIfBroadcastRacesWithPostRegisterRecheck() {
+        var runs = 0
+        val manager = lockedManager(onRegister = { receiver ->
+            every { mockUserManager.isUserUnlocked } returns true
+            receiver.onReceive(mockAppContext, unlockBroadcast())
+        })
+
+        manager.registerUnlockCallback { runs++ }
+
+        assertThat(runs).isEqualTo(1)
+    }
+
+    @Test
+    fun theUnlockBroadcastRunsEveryWaitingCallbackOnceAndDropsTheReceiver() {
+        var receiver: BroadcastReceiver? = null
+        val manager = lockedManager(onRegister = { receiver = it })
+        val ran = mutableListOf<String>()
+        manager.registerUnlockCallback { ran += "first"; error("one failing callback") }
+        manager.registerUnlockCallback { ran += "second" }
+        assertThat(ran).isEmpty()
+        verify(exactly = 1) { mockAppContext.registerReceiver(any(), any()) }
+
+        receiver!!.onReceive(mockAppContext, unlockBroadcast())
+        receiver!!.onReceive(mockAppContext, unlockBroadcast())
+
+        assertThat(ran).containsExactly("first", "second").inOrder()
+        verify(exactly = 1) { mockAppContext.unregisterReceiver(any()) }
+    }
 
     @Test
     fun `cleanup is safe to call when no receiver registered`() {

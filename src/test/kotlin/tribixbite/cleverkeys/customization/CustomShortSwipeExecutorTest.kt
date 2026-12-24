@@ -20,6 +20,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import tribixbite.cleverkeys.R
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import tribixbite.cleverkeys.ClipboardDatabase
+import tribixbite.cleverkeys.DirectBootManager
 
 /**
  * MockK-based JVM tests for [CustomShortSwipeExecutor] TIMESTAMP execution (issue #141).
@@ -316,5 +320,35 @@ class CustomShortSwipeExecutorTest {
         assertThat(intentExecutor().executeIntent(json)).isTrue()
 
         verify(exactly = 1) { mockContext.startActivity(intent) }
+    }
+
+    /**
+     * Audit M-52: the clipboard pane refuses to open on the lock screen, but a custom short swipe
+     * bound to "paste pinned" read and typed the entry there.
+     */
+    @Test
+    fun pastePinnedRefusesAndNeverReadsDatabaseWhenDeviceIsLocked() {
+        val database = mockk<ClipboardDatabase>(relaxed = true)
+        every { database.getPinnedEntries() } returns emptyList()
+        val lock = mockk<DirectBootManager>()
+        mockkObject(ClipboardDatabase.Companion, DirectBootManager.Companion)
+        try {
+            every { ClipboardDatabase.getInstance(any()) } returns database
+            every { DirectBootManager.getInstance(any()) } returns lock
+            val mapping = ShortSwipeMapping(
+                keyCode = "a", direction = SwipeDirection.NE, displayText = "P1",
+                actionType = ActionType.COMMAND, actionValue = "paste_pinned_1",
+            )
+            // The keyguard is up after the first unlock; then before the first unlock since boot.
+            for ((keyguard, unlocked) in listOf(true to true, false to false)) {
+                every { lock.isDeviceLocked } returns keyguard
+                every { lock.isUserUnlocked } returns unlocked
+                assertThat(executor.execute(mapping, mockIc, mockEditorInfo)).isFalse()
+            }
+            verify(exactly = 0) { ClipboardDatabase.getInstance(any()) }
+            verify(exactly = 0) { mockIc.commitText(any(), any()) }
+        } finally {
+            unmockkObject(ClipboardDatabase.Companion, DirectBootManager.Companion)
+        }
     }
 }

@@ -131,4 +131,31 @@ class SliderStepsTest {
         val NOISE_RANGE = 0.5f..10f
         const val NOISE_INCREMENT = 0.5f
     }
+
+    /**
+     * Audit L-25: `(0.53f * 100).toInt()` is 52, so a stored 53 % label size came back as 52 the
+     * next time Settings opened, and moving anything else in the section could save the 52.
+     */
+    @Test
+    fun everyIntegerPercentRoundTripsThroughFloatWithoutOffByOneTruncation() {
+        val wrong = (0..500).filter { percent -> floatScaleToPercent(percent / 100f, 1f) != percent }
+        assertEquals("percents that change on a reload", emptyList<Int>(), wrong)
+    }
+
+    @Test
+    fun aNonFiniteScaleShowsItsDefault() {
+        for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertEquals("$bad", 115, floatScaleToPercent(bad, 1.15f))
+        }
+    }
+
+    @Test
+    fun settingsPersistenceUsesRoundToIntForPercentScaling() {
+        val offenders = listOf("ui/settings/SettingsPersistence.kt", "activities/SettingsActivity.kt").flatMap { name ->
+            File("src/main/kotlin/tribixbite/cleverkeys/$name").readLines().withIndex()
+                .filter { Regex("""\* 100f?\)\.toInt\(\)""").containsMatchIn(it.value) }
+                .map { "$name:${it.index + 1}: ${it.value.trim()}" }
+        }
+        assertEquals("truncating percent conversions (use floatScaleToPercent)", emptyList<String>(), offenders)
+    }
 }

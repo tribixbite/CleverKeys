@@ -1063,6 +1063,11 @@ fun sliderSteps(range: ClosedFloatingPointRange<Float>, increment: Float): Int {
 }
 
 /**
+ * A scale stored as a fraction (0.53) as the whole percent its slider shows (53).
+ */
+fun floatScaleToPercent(value: Float, @Suppress("UNUSED_PARAMETER") fallback: Float): Int = (value * 100).toInt()
+
+/**
  * Whether [value] is one of the stops of a slider over [range] in [increment] steps (within float
  * rounding: 0.5 + 3 × 0.05 is not exactly 0.65). A default that is not one cannot be chosen again
  * once the slider moves: `swipe_noise_threshold` 1.26 lies between the 1.0 and 1.5 stops
