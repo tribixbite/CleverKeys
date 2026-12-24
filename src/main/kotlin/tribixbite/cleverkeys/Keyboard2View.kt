@@ -1062,7 +1062,7 @@ class Keyboard2View @JvmOverloads constructor(
             // Scales the spacebar-transit trim (SpacebarTransit): samples are view px, as is this.
             keyWidthPx = _keyWidth,
         )
-        continuousSegmenter?.sample(x, y, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
+        continuousSegmenter?.sample(x, y, sampleWallMs(), sampleUptimeMs(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
     }
 
     /** Silent fallback: this gesture is an ordinary single swipe (no phrase, nothing lost). */
@@ -1075,6 +1075,18 @@ class Keyboard2View @JvmOverloads constructor(
         continuousGate.reset()
     }
 
+    /**
+     * The dispatched sample's own time on the path's wall clock ([touchPathTimeMs]). The down and
+     * every later sample must read the same clock: with the down stamped at its HANDLING time, one
+     * handled late lay after the first moves, which the segmenter then dropped as out of order
+     * (audit 2026-12-24, H-17).
+     */
+    private fun sampleWallMs(): Long = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
+
+    /** The same sample's time on the uptime clock, which the spacebar dwell is measured on. */
+    private fun sampleUptimeMs(): Long =
+        if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
+
     private fun sampleContinuousSwipe(x: Float, y: Float, key: KeyboardData.Key?) {
         val segmenter = continuousSegmenter ?: return
         val bounds = continuousSpaceBounds ?: return
@@ -1086,9 +1098,7 @@ class Keyboard2View @JvmOverloads constructor(
         val wasInside = continuousInsideSpace
         continuousInsideSpace = inside
         // Every sample (current or historical, F13) carries its own wall and uptime.
-        val wallMs = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
-        val uptimeMs = if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
-        segmenter.sample(x, y, wallMs, uptimeMs, key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
+        segmenter.sample(x, y, sampleWallMs(), sampleUptimeMs(), key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
         if (!inside) {
             continuousDwell?.let { continuousTimer.removeCallbacks(it) }; continuousDwell = null
         } else if (!wasInside) {
@@ -2099,12 +2109,16 @@ class Keyboard2View @JvmOverloads constructor(
             return
         if (VERSION.SDK_INT >= 29) {
             // Disable the back-gesture on the keyboard area (reused Rect — onLayout
-            // is a layout op, lint DrawAllocation applies)
+            // is a layout op, lint DrawAllocation applies). In the view's OWN coordinates, not
+            // its position in the parent: under the suggestion strip or a pane the difference is
+            // that strip's or pane's height (audit 2026-12-24, H-9).
+            val excludedLeft = _marginLeft.toInt()
+            val excludedTop = _config.snapshot.marginTop.toInt()
             _gestureExclusionRect.set(
-                left + _marginLeft.toInt(),
-                top + _config.snapshot.marginTop.toInt(),
-                right - _marginRight.toInt(),
-                bottom - _marginBottom.toInt()
+                excludedLeft,
+                excludedTop,
+                (right - left - _marginRight.toInt()).coerceAtLeast(excludedLeft),
+                (bottom - top - _marginBottom.toInt()).coerceAtLeast(excludedTop)
             )
             systemGestureExclusionRects = listOf(_gestureExclusionRect)
         }
@@ -2526,6 +2540,8 @@ class Keyboard2View @JvmOverloads constructor(
         // startup load doesn't leak an uncancelled scope when this view is detached or
         // replaced (theme change re-creates the whole Keyboard2View via
         // CleverKeysService.onThemeChanged / stale-theme rebuild in onStartInputView).
+        // It also drops the presses in progress and their timers. Latched and locked modifiers
+        // stay: an ordinary setInputView and a minimize detach this same view and attach it again.
         // A Keyboard2View is never re-attached after its replacement; the mappings are
         // held in the ShortSwipeCustomizationManager singleton, so cancelling the (idempotent,
         // already-guarded) load here loses nothing.

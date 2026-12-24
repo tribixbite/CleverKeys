@@ -2311,6 +2311,8 @@ tasks.register('runMockTests', JavaExec) {
     // Review 2026-10-07: continuous-swipe session lifecycle (lost final segment, cancel scope,
     // touch-down cost).
     'tribixbite.cleverkeys.Keyboard2ViewContinuousLifecycleTest',
+    // Audit 2026-12-24 H-9: the back-gesture exclusion rect in view-local coordinates.
+    'tribixbite.cleverkeys.Keyboard2ViewGestureExclusionTest',
     // Audit 2026-09-06 W7 (H-5): modify_layout's cache is keyed on layout IDENTITY, not
     // the nullable name — two same-named/unnamed custom layouts can no longer be served
     // each other's modified boards. Runs on the android.util.LruCache test-source shadow.
