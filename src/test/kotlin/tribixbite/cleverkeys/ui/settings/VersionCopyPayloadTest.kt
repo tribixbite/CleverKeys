@@ -71,8 +71,10 @@ class VersionCopyPayloadTest {
 
     @Test
     fun longPressCopiesThePayloadAndConfirms() {
-        assertWithMessage("the card must react to LONG press (combinedClickable onLongClick), per #94")
-            .that(Regex("""onLongClick\s*=\s*\{""").containsMatchIn(cardSource)).isTrue()
+        assertWithMessage("the card must react to LONG press, by touch and through its accessibility action, per #94")
+            .that(cardSource).containsMatch("""detectTapGestures\(onLongPress\s*=""")
+        assertWithMessage("TalkBack's long-press action")
+            .that(cardSource).containsMatch("""onLongClick\(label\s*=""")
         assertWithMessage("the long-press must copy the assembled payload")
             .that(cardSource).contains("buildVersionCopyPayload(")
         assertWithMessage("the copy must be a normal primary-clip copy so it enters clipboard history")

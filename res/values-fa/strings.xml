@@ -1205,6 +1205,7 @@
     <string name="privacy_learned_data_desc">مدل‌های عبارت و کاربرد واژه که روی همین دستگاه از نوشته‌های شما ساخته می‌شوند.</string>
     <string name="privacy_learned_counts">جفت‌واژه‌ها: %1$d • سه‌واژه‌ها: %2$d • واژه‌ها: %3$d</string>
     <string name="privacy_learned_none">هنوز چیزی آموخته نشده است.</string>
+    <string name="privacy_learned_other_only">هنوز عبارت یا واژه‌ای آموخته نشده است. موارد ثبت‌شدهٔ دیگر: %1$s</string>
     <string name="privacy_learned_sources">در حال ثبت: %1$s</string>
     <string name="privacy_learned_sources_none">هم‌اکنون چیزی ثبت نمی‌شود.</string>
     <string name="privacy_learned_source_swipe_corrections">تصحیح‌های کشیدن</string>
@@ -1361,7 +1362,7 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">کلید فاصله tomorr را همان‌طور که تایپ شده نگه می‌دارد و آن را به واژه‌ای دیگر (timor) تبدیل نمی‌کند. نوار همچنان tomorrow را پیشنهاد می‌دهد.</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">کلید فاصله با tomorr مانند هر غلط تایپی رفتار می‌کند و ممکن است آن را به واژه‌ای دیگر (timor) تبدیل کند.</string>
     <string name="autocorrect_max_correction_cost_off">خاموش</string>
-    <string name="autocorrect_short_deletion_scope_title">هزینهٔ حذف تا واژهٔ کوتاه برای</string>
+    <string name="autocorrect_short_deletion_scope_title">دامنهٔ اعمال هزینهٔ حذف به واژهٔ کوتاه</string>
     <string name="autocorrect_short_deletion_scope_desc">پیشوندهای یک‌حرفی عبری این هزینه را آنجا سودمند می‌کنند؛ در انگلیسی یک حرف اضافه کنار واژهٔ دوحرفی (tpo → to) غلط تایپی واقعی است، پس برای خط‌های دیگر به‌طور پیش‌فرض خاموش است.</string>
     <string name="autocorrect_short_deletion_scope_hebrew">فقط خط عبری</string>
     <string name="autocorrect_short_deletion_scope_all">همهٔ زبان‌ها</string>
@@ -2801,6 +2802,9 @@
     <string name="voice_pack_languages">زبان‌ها: %1$s</string>
     <string name="voice_pack_license">مجوز: %1$s</string>
     <string name="voice_pack_notice">مجوز و اطلاعیه</string>
+    <string name="voice_pack_remove_title">حذف %1$s؟</string>
+    <string name="voice_pack_remove_body">پرونده‌های این بسته از این دستگاه حذف می‌شوند. ورودی صوتی به یک بستهٔ صوتی نیاز دارد. می‌توانید بعداً این بسته را دوباره وارد کنید.</string>
+    <string name="voice_pack_busy">وارد کردن یا حذف یک بستهٔ صوتی دیگر هنوز در حال انجام است. پس از پایان آن دوباره امتحان کنید.</string>
     <string name="voice_pack_unsupported">%1$s به نسخهٔ جدیدتری از CleverKeys نیاز دارد و قابل استفاده نیست.</string>
     <string name="voice_permission_blocked_desc">دسترسی به میکروفون برای CleverKeys مسدود است. برای استفاده از ورودی صوتی، آن را در تنظیمات سیستم مجاز کنید.</string>
     <string name="voice_open_app_settings">باز کردن تنظیمات برنامه</string>

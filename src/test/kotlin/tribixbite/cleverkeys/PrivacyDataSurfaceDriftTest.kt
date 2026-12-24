@@ -234,10 +234,10 @@ class PrivacyDataSurfaceDriftTest {
     fun theCollectedDataViewerRefreshesAfterItsOwnDeleteAction() {
         val section = read("ui/settings/sections/PrivacySection.kt")
         val statsRemember = Regex(
-            """remember\s*(\([^)]*\))?\s*\{[^}]*SwipeMLDataStore[\s\S]{0,200}?getStatistics\("""
+            """(?:remember|LaunchedEffect)\s*(\([^)]*\))?\s*\{[^}]*SwipeMLDataStore[\s\S]{0,200}?getStatistics\("""
         ).find(section)
         checkNotNull(statsRemember) {
-            "Swipe-stats remember block not found in PrivacySection.kt — re-point this test."
+            "Swipe-stats remember/LaunchedEffect block not found in PrivacySection.kt — re-point this test."
         }
         assertWithMessage(
             "getStatistics() is cached in a keyless remember{}, so the count and the " +

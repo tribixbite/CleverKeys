@@ -1167,6 +1167,7 @@
     <string name="privacy_learned_data_desc">Modellen voor woordcombinaties en woordgebruik, op dit apparaat opgebouwd uit wat je typt.</string>
     <string name="privacy_learned_counts">Woordparen: %1$d • Woordtripletten: %2$d • Woorden: %3$d</string>
     <string name="privacy_learned_none">Nog niets geleerd.</string>
+    <string name="privacy_learned_other_only">Nog geen woordgroepen of woorden geleerd. Ook vastgelegd: %1$s</string>
     <string name="privacy_learned_sources">Wordt nu vastgelegd: %1$s</string>
     <string name="privacy_learned_sources_none">Er wordt op dit moment niets vastgelegd.</string>
     <string name="privacy_learned_source_swipe_corrections">Veegcorrecties</string>
@@ -2763,6 +2764,9 @@
     <string name="voice_pack_languages">Talen: %1$s</string>
     <string name="voice_pack_license">Licentie: %1$s</string>
     <string name="voice_pack_notice">Licentie en kennisgeving</string>
+    <string name="voice_pack_remove_title">%1$s verwijderen?</string>
+    <string name="voice_pack_remove_body">De bestanden van het pakket worden van dit apparaat verwijderd. Spraakinvoer heeft een spraakpakket nodig. Dit pakket kan later opnieuw worden geïmporteerd.</string>
+    <string name="voice_pack_busy">Er loopt nog een andere import of verwijdering van een spraakpakket. Probeer het opnieuw als die klaar is.</string>
     <string name="voice_pack_unsupported">%1$s vereist een nieuwere versie van CleverKeys en kan niet worden gebruikt.</string>
     <string name="voice_permission_blocked_desc">Microfoontoegang is geblokkeerd voor CleverKeys. Sta die toe in de systeeminstellingen om spraakinvoer te gebruiken.</string>
     <string name="voice_open_app_settings">App-instellingen openen</string>

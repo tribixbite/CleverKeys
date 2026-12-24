@@ -435,6 +435,8 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
   debug APKs uninstalled, verifier setting deleted); the release app was updated to `ee203b73` on
   the two Sagas and the Pixel.
 - Found: Settings → Remove deletes a voice pack without a confirmation.
+  Fixed 2026-12-24 (L-24): Remove asks first, naming the pack, and runs in `VoicePackImportTracker`, so
+  a rotation cannot drop it and it cannot run beside an import (`VoicePackRemoveConfirmationTest`).
 
 ### Engine setting, long-period check (2026-11-05 evening, research §6.7.1)
 - Both Sagas, `VoiceEngineDeviceBenchmark` with 6 rounds (12 min of audio), 20 reloads and

@@ -1187,6 +1187,7 @@
     <string name="privacy_learned_data_desc">Modelle für Wendungen und Wortnutzung, die auf diesem Gerät aus Ihren Eingaben entstehen.</string>
     <string name="privacy_learned_counts">Wortpaare: %1$d • Wort-Tripel: %2$d • Wörter: %3$d</string>
     <string name="privacy_learned_none">Noch nichts gelernt.</string>
+    <string name="privacy_learned_other_only">Noch keine Phrasen oder Wörter gelernt. Außerdem aufgezeichnet: %1$s</string>
     <string name="privacy_learned_sources">Wird gerade aufgezeichnet: %1$s</string>
     <string name="privacy_learned_sources_none">Derzeit wird nichts aufgezeichnet.</string>
     <string name="privacy_learned_source_swipe_corrections">Wisch-Korrekturen</string>
@@ -2783,6 +2784,9 @@
     <string name="voice_pack_languages">Sprachen: %1$s</string>
     <string name="voice_pack_license">Lizenz: %1$s</string>
     <string name="voice_pack_notice">Lizenz und Hinweis</string>
+    <string name="voice_pack_remove_title">%1$s entfernen?</string>
+    <string name="voice_pack_remove_body">Die Dateien des Pakets werden von diesem Gerät entfernt. Die Spracheingabe benötigt ein Spracheingabe-Paket. Dieses kann später erneut importiert werden.</string>
+    <string name="voice_pack_busy">Ein anderer Import oder eine Entfernung eines Spracheingabe-Pakets läuft noch. Versuchen Sie es erneut, wenn der Vorgang abgeschlossen ist.</string>
     <string name="voice_pack_unsupported">%1$s erfordert eine neuere Version von CleverKeys und kann nicht verwendet werden.</string>
     <string name="voice_permission_blocked_desc">Der Mikrofonzugriff ist für CleverKeys blockiert. Erlauben Sie ihn in den Systemeinstellungen, um die Spracheingabe zu nutzen.</string>
     <string name="voice_open_app_settings">App-Einstellungen öffnen</string>

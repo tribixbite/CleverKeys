@@ -204,20 +204,7 @@ internal fun SettingsActivity.SettingsSwitch(
     // setting ids of its title (the generated search entries' settingId, see settingIdsFor);
     // gated entries also highlight via highlightId.
     val regIds = settingIdsFor(title)
-    val isHighlighted = highlightedSettingId in regIds ||
-        (highlightId != null && highlightedSettingId == highlightId)
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (isHighlighted) 1f else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(400),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isHighlighted) pulseAlpha * 0.3f else 0f)
-    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isHighlighted) 0.5f + pulseAlpha * 0.5f else 0f)
+    val highlighted = highlightedSettingId?.takeIf { it in regIds || it == highlightId }
 
     Row(
         modifier = Modifier
@@ -230,15 +217,9 @@ internal fun SettingsActivity.SettingsSwitch(
                 regIds.forEach { recordSettingPosition(it, y) }
                 if (highlightId != null && highlightId !in regIds) recordSettingPosition(highlightId, y)
             }
-            .then(
-                if (isHighlighted) {
-                    Modifier
-                        .background(highlightColor, RoundedCornerShape(8.dp))
-                        .border(2.dp, borderColor, RoundedCornerShape(8.dp))
-                } else Modifier
-            )
+            .then(if (highlighted != null) searchHighlight(highlighted) else Modifier)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp, horizontal = if (isHighlighted) 8.dp else 0.dp),
+            .padding(vertical = 8.dp, horizontal = if (highlighted != null) 8.dp else 0.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

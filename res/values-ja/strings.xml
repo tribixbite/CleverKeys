@@ -1164,6 +1164,7 @@
     <string name="privacy_learned_data_desc">入力内容からこの端末上で作られる、フレーズと単語使用のモデルです。</string>
     <string name="privacy_learned_counts">単語ペア: %1$d 件 • 単語トリプル: %2$d 件 • 単語: %3$d 件</string>
     <string name="privacy_learned_none">まだ何も学習していません。</string>
+    <string name="privacy_learned_other_only">学習したフレーズや単語はまだありません。その他の記録: %1$s</string>
     <string name="privacy_learned_sources">記録中: %1$s</string>
     <string name="privacy_learned_sources_none">現在、何も記録していません。</string>
     <string name="privacy_learned_source_swipe_corrections">スワイプの修正</string>
@@ -2716,6 +2717,9 @@
     <string name="voice_pack_languages">言語: %1$s</string>
     <string name="voice_pack_license">ライセンス: %1$s</string>
     <string name="voice_pack_notice">ライセンスと告知</string>
+    <string name="voice_pack_remove_title">%1$s を削除しますか？</string>
+    <string name="voice_pack_remove_body">このパックのファイルがこの端末から削除されます。音声入力には音声パックが必要です。このパックは後で再インポートできます。</string>
+    <string name="voice_pack_busy">別の音声パックのインポートまたは削除がまだ実行中です。完了してからもう一度お試しください。</string>
     <string name="voice_pack_unsupported">%1$s には新しいバージョンの CleverKeys が必要なため、使用できません。</string>
     <string name="voice_permission_blocked_desc">CleverKeys のマイクへのアクセスがブロックされています。音声入力を使うには、システム設定で許可してください。</string>
     <string name="voice_open_app_settings">アプリの設定を開く</string>

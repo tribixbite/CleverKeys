@@ -3,7 +3,11 @@ package tribixbite.cleverkeys.ui.settings.io
 import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SafOutput
 import tribixbite.cleverkeys.SwipePerformanceStats
@@ -30,6 +34,13 @@ internal fun SettingsActivity.viewCollectedData() {
     showCollectedDataViewer = true
 }
 
+/** What [loadCollectedDataPage] read for one page; [stats] only when they were not loaded yet. */
+private class CollectedDataPage(
+    val totalCount: Int,
+    val rows: List<tribixbite.cleverkeys.ml.SwipeMLData>,
+    val stats: tribixbite.cleverkeys.ml.SwipeMLDataStore.DataStatistics?,
+)
+
 /**
  * Load a page of collected data based on current search/pagination state
  */
@@ -37,23 +48,30 @@ internal fun SettingsActivity.loadCollectedDataPage() {
     val _self = this
     lifecycleScope.launch {
         try {
-            val dataStore = tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(_self)
-            val offset = collectedDataCurrentPage * collectedDataPageSize
-
-            // Get total count for pagination
-            collectedDataTotalCount = dataStore.countSearchResults(collectedDataSearchQuery)
-
-            // Load page data
-            collectedDataList = if (collectedDataSearchQuery.isEmpty()) {
-                dataStore.loadPaginatedData(collectedDataPageSize, offset)
-            } else {
-                dataStore.searchByWord(collectedDataSearchQuery, collectedDataPageSize, offset)
+            // The state is read here and written below, both on the main thread.
+            val query = collectedDataSearchQuery
+            val page = collectedDataCurrentPage
+            val pageSize = collectedDataPageSize
+            val statsNeeded = collectedDataStats == null
+            val loaded = withContext(Dispatchers.IO) {
+                val dataStore = tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(_self)
+                CollectedDataPage(
+                    totalCount = dataStore.countSearchResults(query),
+                    rows = if (query.isEmpty()) {
+                        dataStore.loadPaginatedData(pageSize, page * pageSize)
+                    } else {
+                        dataStore.searchByWord(query, pageSize, page * pageSize)
+                    },
+                    stats = if (statsNeeded) dataStore.getStatistics() else null,
+                )
             }
-
-            // Update stats (only on first load)
-            if (collectedDataStats == null) {
-                collectedDataStats = dataStore.getStatistics()
-            }
+            // Another page or search was asked for meanwhile: its own load shows the result.
+            if (query != collectedDataSearchQuery || page != collectedDataCurrentPage) return@launch
+            collectedDataTotalCount = loaded.totalCount
+            collectedDataList = loaded.rows
+            loaded.stats?.let { collectedDataStats = it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.w(SettingsActivity.TAG, "Loading collected swipe data failed", e)
             Toast.makeText(
@@ -93,70 +111,62 @@ internal fun SettingsActivity.exportPerfStats() {
 }
 
 /**
- * Delete all collected swipe data with confirmation
+ * Erase every stored swipe trace, once `DeleteCollectedDataDialog` was confirmed, then have
+ * Privacy read its totals again (`collectedRefreshKey`).
  */
-/**
- * Erase every stored swipe trace, behind a confirmation.
- *
- * @param onDeleted invoked on the main thread after the store is emptied, so the
- *   caller can re-read its own counts. Replaces the old `recreate()` call, which
- *   refreshed the stale stats by rebuilding the whole activity — collapsing every
- *   section and discarding the user's scroll position for a delete performed
- *   inside one collapsible block.
- */
-internal fun SettingsActivity.deleteCollectedData(onDeleted: () -> Unit = {}) {
-    android.app.AlertDialog.Builder(this)
-        .setTitle(getString(R.string.privacy_delete_data_title))
-        .setMessage(getString(R.string.privacy_delete_data_body))
-        .setPositiveButton(getString(R.string.common_delete)) { _, _ ->
-            val _self = this
-            lifecycleScope.launch {
-                try {
-                    val dataStore = tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(_self)
-                    dataStore.clearAllData()
-                    Toast.makeText(
-                        _self, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT
-                    ).show()
-                    onDeleted()
-                } catch (e: Exception) {
-                    android.util.Log.w(SettingsActivity.TAG, "Deleting collected swipe data failed", e)
-                    Toast.makeText(
-                        _self,
-                        _self.getString(R.string.privacy_delete_data_error, _self.ioFailureText(e)),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+internal fun SettingsActivity.deleteCollectedData() {
+    val _self = this
+    val appContext = applicationContext
+    // The ViewModel's scope: a rotation during the delete still ends in the message and the re-read.
+    settingsViewModel.viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) {
+                tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(appContext).clearAllData()
             }
+            Toast.makeText(_self, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT).show()
+            settingsViewModel.collectedRefreshKey++
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(SettingsActivity.TAG, "Deleting collected swipe data failed", e)
+            Toast.makeText(
+                _self,
+                _self.getString(R.string.privacy_delete_data_error, _self.ioFailureText(e)),
+                Toast.LENGTH_SHORT
+            ).show()
         }
-        .setNegativeButton(android.R.string.cancel, null)
-        .show()
+    }
 }
 
 internal fun SettingsActivity.performPerfStatsExport(uri: Uri) {
     val _self = this
     lifecycleScope.launch {
         try {
-            SafOutput.open("the export file") { mode -> contentResolver.openOutputStream(uri, mode) }.use { outputStream ->
-                val stats = SwipePerformanceStats.getInstance(_self)
-                val json = org.json.JSONObject().apply {
-                    put("export_timestamp", System.currentTimeMillis())
-                    put("total_predictions", stats.getTotalPredictions())
-                    put("total_inference_time_ms", stats.getTotalInferenceTime())
-                    put("average_inference_time_ms", stats.getAverageInferenceTime())
-                    put("total_selections", stats.getTotalSelections())
-                    put("top1_selections", stats.getTop1Selections())
-                    put("top3_selections", stats.getTop3Selections())
-                    put("top1_accuracy_pct", stats.getTop1Accuracy())
-                    put("top3_accuracy_pct", stats.getTop3Accuracy())
-                    put("model_load_time_ms", stats.getModelLoadTime())
-                    put("days_tracked", stats.getDaysSinceStart())
-                    put("first_stat_timestamp", stats.getFirstStatTimestamp())
+            withContext(Dispatchers.IO) {
+                SafOutput.open("the export file") { mode -> contentResolver.openOutputStream(uri, mode) }.use { outputStream ->
+                    val stats = SwipePerformanceStats.getInstance(_self)
+                    val json = org.json.JSONObject().apply {
+                        put("export_timestamp", System.currentTimeMillis())
+                        put("total_predictions", stats.getTotalPredictions())
+                        put("total_inference_time_ms", stats.getTotalInferenceTime())
+                        put("average_inference_time_ms", stats.getAverageInferenceTime())
+                        put("total_selections", stats.getTotalSelections())
+                        put("top1_selections", stats.getTop1Selections())
+                        put("top3_selections", stats.getTop3Selections())
+                        put("top1_accuracy_pct", stats.getTop1Accuracy())
+                        put("top3_accuracy_pct", stats.getTop3Accuracy())
+                        put("model_load_time_ms", stats.getModelLoadTime())
+                        put("days_tracked", stats.getDaysSinceStart())
+                        put("first_stat_timestamp", stats.getFirstStatTimestamp())
+                    }
+                    java.io.OutputStreamWriter(outputStream, Charsets.UTF_8).use { writer ->
+                        writer.write(json.toString(2))
+                    }
                 }
-                java.io.OutputStreamWriter(outputStream, Charsets.UTF_8).use { writer ->
-                    writer.write(json.toString(2))
-                }
-                Toast.makeText(_self, R.string.privacy_perf_stats_exported, Toast.LENGTH_SHORT).show()
             }
+            Toast.makeText(_self, R.string.privacy_perf_stats_exported, Toast.LENGTH_SHORT).show()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             toastExportFailed(e)
         }

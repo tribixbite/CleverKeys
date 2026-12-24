@@ -5,7 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.lifecycle.lifecycleScope
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tribixbite.cleverkeys.ClassifiedIoException
+import tribixbite.cleverkeys.IoFailureReason
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.ResourcesResultText
@@ -15,23 +23,60 @@ import tribixbite.cleverkeys.clipboard.sanitize.RulesetParser
 import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
 import tribixbite.cleverkeys.ui.settings.saveSetting
 
-internal fun SettingsActivity.recomputeCustomRulesStatus() {
+/** Largest rules file accepted; the bundled ruleset is about 106 KiB. */
+private const val MAX_CUSTOM_RULES_BYTES = 1024 * 1024
+
+/** The status line for the rules stored on disk; [storedUri] is the remembered pick, if any. */
+private fun Context.customRulesStatus(storedUri: String?): String {
     val customFile = SanitizationConfig.customFile(this)
-    clipboardCustomRulesStatus = when {
+    return when {
         customFile.exists() -> {
             try {
-                val rs = RulesetParser.fromJson(customFile.readText())
-                resources.getQuantityString(
-                    R.plurals.clipboard_rules_providers_loaded, rs.providers.size, rs.providers.size
-                )
+                customRulesLoadedText(RulesetParser.fromJson(customFile.readText()).providers.size)
             } catch (e: Exception) {
                 // TODO(i18n): the parser's detail message is English.
                 getString(R.string.clipboard_rules_saved_malformed, e.message.orEmpty())
             }
         }
-        clipboardCustomRulesUri != null -> getString(R.string.clipboard_rules_uri_no_copy)
+        storedUri != null -> getString(R.string.clipboard_rules_uri_no_copy)
         else -> ""
     }
+}
+
+/** "N providers loaded". */
+private fun Context.customRulesLoadedText(count: Int): String =
+    resources.getQuantityString(R.plurals.clipboard_rules_providers_loaded, count, count)
+
+/** Read the stored rules and show their status. Blocking; [refreshCustomRulesStatus] is not. */
+internal fun SettingsActivity.recomputeCustomRulesStatus() {
+    clipboardCustomRulesStatus = customRulesStatus(clipboardCustomRulesUri)
+}
+
+/** [recomputeCustomRulesStatus] with the file read and parsed off the main thread. */
+internal fun SettingsActivity.refreshCustomRulesStatus() {
+    val storedUri = clipboardCustomRulesUri
+    lifecycleScope.launch {
+        clipboardCustomRulesStatus = withContext(Dispatchers.IO) { customRulesStatus(storedUri) }
+    }
+}
+
+/**
+ * The rules document as text, or an [IoFailureReason.TOO_LARGE] failure past
+ * [MAX_CUSTOM_RULES_BYTES]: a picked file of any size used to be read whole into memory.
+ */
+private fun Context.readCustomRules(input: InputStream): String {
+    val bytes = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        bytes.write(buffer, 0, read)
+        if (bytes.size() > MAX_CUSTOM_RULES_BYTES) {
+            // Shown in the status line, so the message is the localized one.
+            throw ClassifiedIoException(IoFailureReason.TOO_LARGE, getString(R.string.io_error_too_large))
+        }
+    }
+    return bytes.toString(Charsets.UTF_8.name())
 }
 
 /**
@@ -73,7 +118,7 @@ internal fun SettingsActivity.handleCustomRulesPicked(uri: Uri) {
     val rulesPrefs = prefs
     val started = SettingsImports.clipboardRules.start(null) {
         val followUp = catchingFailures({
-            val json = appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            val json = appContext.contentResolver.openInputStream(uri)?.use { appContext.readCustomRules(it) }
                 ?: run {
                     // The URI goes to logcat only; the exception message is shown in the
                     // status line (clipboard_rules_invalid_detail), so it is localized.
@@ -84,9 +129,7 @@ internal fun SettingsActivity.handleCustomRulesPicked(uri: Uri) {
             // Validate by parsing — rejects malformed JSON / unsupported schema.
             val parsed = RulesetParser.fromJson(json)
             if (parsed.providers.isEmpty()) {
-                // Direct write here: recomputeCustomRulesStatus reads on-disk state, but we
-                // deliberately did NOT writeText for this branch (parser accepted but content
-                // is useless), so the helper has nothing to summarise. The one allowed deviation.
+                // Nothing was stored (parser accepted, content useless): the previous rules stay.
                 followUp { clipboardCustomRulesStatus = getString(R.string.clipboard_rules_zero_providers) }
             } else {
                 // Copy to app-private dir for resilience against SAF grant revocation.
@@ -103,11 +146,9 @@ internal fun SettingsActivity.handleCustomRulesPicked(uri: Uri) {
                     // saveSetting re-writes the same value and refreshes the in-memory config.
                     saveSetting("clipboard_custom_rules_uri", uri.toString())
                     clipboardCustomRulesUri = uri.toString()
-                    // Single source of truth for status text — same on-disk file produces the
-                    // same status regardless of code path (picker success vs. activity
-                    // recreate). In-session filename display dropped for consistency; the user
-                    // sees the filename in the SAF picker UI itself.
-                    recomputeCustomRulesStatus()
+                    // The status [customRulesStatus] gives the file just stored, without
+                    // reading it back on the main thread.
+                    clipboardCustomRulesStatus = customRulesLoadedText(parsed.providers.size)
                 }
             }
         }) { e ->

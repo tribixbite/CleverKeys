@@ -141,8 +141,9 @@ internal fun SettingsActivity.SwipeTypingSection() {
                         mutableStateOf<CtcFallbackSurface?>(null)
                     }
                     // Re-read when a layout's language binding changes (refreshed on resume, after
-                    // Layout Manager), not only on a primary-language change.
-                    LaunchedEffect(primaryLanguage, boundLayoutLanguages) {
+                    // Layout Manager), not only on a primary-language change, when a pack is imported or
+                    // removed, and on every return: a layout's keys can change with its binding kept.
+                    LaunchedEffect(primaryLanguage, boundLayoutLanguages, installedLanguagePacks, settingsResumeCount) {
                         ctcSurface = withContext(Dispatchers.IO) {
                             CtcFallbackSurface(
                                 report = CtcInstalledPacks.evaluateNow(activity, primaryLanguage),

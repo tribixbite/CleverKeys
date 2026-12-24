@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package tribixbite.cleverkeys.ui.settings
 
@@ -10,10 +10,9 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,10 +22,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,11 +44,10 @@ import tribixbite.cleverkeys.SettingsActivity
 /** A FAQ question/answer; [settingId] is the id its search entry scrolls to (SettingsActivity). */
 internal data class FAQItem(@StringRes val question: Int, @StringRes val answer: Int, val settingId: String)
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SettingsActivity.VersionInfoCard() {
     val context = LocalContext.current
-    val versionInfo = loadVersionInfo()
+    val versionInfo = remember { loadVersionInfo() }
     val title = stringResource(R.string.settings_version_title)
     // A missing/unreadable version_info.txt shows a localized "unknown" (never an English literal).
     val buildText = stringResource(
@@ -58,29 +60,42 @@ internal fun SettingsActivity.VersionInfoCard() {
     // TalkBack announces the long-press as "double-tap and hold to <label>" (checklist §4, #94).
     val copyVersionAction = stringResource(R.string.settings_version_long_click_label)
 
+    val haptics = LocalHapticFeedback.current
+    val copyVersion: () -> Unit = {
+        val payload = buildVersionCopyPayload(
+            title = title,
+            buildText = buildText,
+            commit = versionInfo.getProperty("commit"),
+            date = versionInfo.getProperty("date"),
+        )
+        // #94: a deliberate NORMAL system copy (setPrimaryClip), not the private
+        // no-history path — version info is not sensitive, and entering the
+        // clipboard history is desirable for the bug-reporting flow it serves.
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("CleverKeys version", payload))
+        Toast.makeText(context, toastCopied, Toast.LENGTH_SHORT).show()
+    }
+    val currentCopyVersion by rememberUpdatedState(copyVersion)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .then(searchTarget("settings_version"))
-            .semantics { contentDescription = copyVersionDesc }
-            .combinedClickable(
-                onClick = {},
-                onLongClickLabel = copyVersionAction,
-                onLongClick = {
-                    val payload = buildVersionCopyPayload(
-                        title = title,
-                        buildText = buildText,
-                        commit = versionInfo.getProperty("commit"),
-                        date = versionInfo.getProperty("date"),
-                    )
-                    // #94: a deliberate NORMAL system copy (setPrimaryClip), not the private
-                    // no-history path — version info is not sensitive, and entering the
-                    // clipboard history is desirable for the bug-reporting flow it serves.
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("CleverKeys version", payload))
-                    Toast.makeText(context, toastCopied, Toast.LENGTH_SHORT).show()
+            .semantics(mergeDescendants = true) {
+                contentDescription = copyVersionDesc
+                onLongClick(label = copyVersionAction) {
+                    copyVersion()
+                    true
                 }
-            ),
+            }
+            // Not combinedClickable: it needs an onClick, and an empty one is announced by
+            // TalkBack as "double-tap to activate" on a card that does nothing.
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    currentCopyVersion()
+                })
+            },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )

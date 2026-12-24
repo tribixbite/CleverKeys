@@ -24,7 +24,7 @@ import tribixbite.cleverkeys.coerceInFinite
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.ui.settings.sections.setPrivateCopyToolbarComponentEnabled
 import tribixbite.cleverkeys.ui.settings.io.detectAvailableV2Dictionaries
-import tribixbite.cleverkeys.ui.settings.io.recomputeCustomRulesStatus
+import tribixbite.cleverkeys.ui.settings.io.refreshCustomRulesStatus
 import tribixbite.cleverkeys.ui.settings.io.refreshInstalledGifPacks
 import tribixbite.cleverkeys.ui.settings.io.refreshBoundLayoutLanguages
 import tribixbite.cleverkeys.ui.settings.io.refreshInstalledLanguagePacks
@@ -392,8 +392,8 @@ internal fun SettingsActivity.loadCurrentSettings() {
         clipboardCustomRulesEnabled = prefs.getSafeBoolean("clipboard_custom_rules_enabled", Defaults.CLIPBOARD_CUSTOM_RULES_ENABLED)
         clipboardSanitizeSystemClipboard = prefs.getSafeBoolean("clipboard_sanitize_system_clipboard", Defaults.CLIPBOARD_SANITIZE_SYSTEM_CLIPBOARD)
         clipboardCustomRulesUri = Config.safeGetString(prefs, "clipboard_custom_rules_uri", "").takeIf { it.isNotEmpty() }
-        // Status text reflects the on-disk copy of custom.substitutions.json (computed lazily).
-        recomputeCustomRulesStatus()
+        // Status text reflects the on-disk copy of custom.substitutions.json (read off the main thread).
+        refreshCustomRulesStatus()
 
         // GIF Panel
         gifEnabled = prefs.getSafeBoolean("gif_enabled", Defaults.GIF_ENABLED)

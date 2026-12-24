@@ -41,7 +41,7 @@ class VoicePackRemoveConfirmationTest {
     fun voicePackRemovalOutlivesActivityLifecycle() {
         val body = removal()
         assertWithMessage("the removal must not run in the activity's scope").that(body).doesNotContain("lifecycleScope")
-        assertThat(body).contains("VoicePackImportTracker.shared.start(")
+        assertThat(body).contains("VoicePackImportTracker.shared.startRemoval")
     }
 
     @Test

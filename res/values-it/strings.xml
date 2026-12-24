@@ -1209,6 +1209,7 @@
     <string name="privacy_learned_data_desc">Modelli di espressioni e di uso delle parole costruiti su questo dispositivo da ciò che digiti.</string>
     <string name="privacy_learned_counts">Coppie di parole: %1$d • Terne di parole: %2$d • Parole: %3$d</string>
     <string name="privacy_learned_none">Non è ancora stato appreso nulla.</string>
+    <string name="privacy_learned_other_only">Non sono ancora state apprese frasi o parole. Registrati anche: %1$s</string>
     <string name="privacy_learned_sources">Registrazione in corso: %1$s</string>
     <string name="privacy_learned_sources_none">Al momento non viene registrato nulla.</string>
     <string name="privacy_learned_source_swipe_corrections">Correzioni dello scorrimento</string>
@@ -2849,6 +2850,9 @@
     <string name="voice_pack_languages">Lingue: %1$s</string>
     <string name="voice_pack_license">Licenza: %1$s</string>
     <string name="voice_pack_notice">Licenza e avvisi</string>
+    <string name="voice_pack_remove_title">Rimuovere %1$s?</string>
+    <string name="voice_pack_remove_body">I file del pacchetto verranno rimossi da questo dispositivo. L\'input vocale richiede un pacchetto vocale. Questo potrà essere importato di nuovo in seguito.</string>
+    <string name="voice_pack_busy">È ancora in corso un\'altra importazione o rimozione di un pacchetto vocale. Riprova quando è terminata.</string>
     <string name="voice_pack_unsupported">%1$s richiede una versione più recente di CleverKeys e non può essere usato.</string>
     <string name="voice_permission_blocked_desc">L\'accesso al microfono è bloccato per CleverKeys. Consentilo nelle impostazioni di sistema per usare l\'input vocale.</string>
     <string name="voice_open_app_settings">Apri impostazioni app</string>

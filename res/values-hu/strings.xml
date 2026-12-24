@@ -1173,6 +1173,7 @@
     <string name="privacy_learned_data_desc">A gépeléseiből ezen az eszközön felépített kifejezés- és szóhasználati modellek.</string>
     <string name="privacy_learned_counts">Szópárok: %1$d • Szóhármasok: %2$d • Szavak: %3$d</string>
     <string name="privacy_learned_none">Még nincs megtanult adat.</string>
+    <string name="privacy_learned_other_only">Még nincsenek megtanult kifejezések vagy szavak. Rögzítve még: %1$s</string>
     <string name="privacy_learned_sources">Jelenleg rögzítve: %1$s</string>
     <string name="privacy_learned_sources_none">Jelenleg semmi sem kerül rögzítésre.</string>
     <string name="privacy_learned_source_swipe_corrections">Csúsztatási javítások</string>
@@ -2769,6 +2770,9 @@
     <string name="voice_pack_languages">Nyelvek: %1$s</string>
     <string name="voice_pack_license">Licenc: %1$s</string>
     <string name="voice_pack_notice">Licenc és közlemény</string>
+    <string name="voice_pack_remove_title">Eltávolítja a következőt: %1$s?</string>
+    <string name="voice_pack_remove_body">A csomag fájljai törlődnek erről az eszközről. A hangbevitelhez hangcsomag szükséges. Ezt a csomagot később újra importálhatja.</string>
+    <string name="voice_pack_busy">Egy másik hangcsomag importálása vagy eltávolítása még folyamatban van. Próbálja újra, ha befejeződött.</string>
     <string name="voice_pack_unsupported">A(z) %1$s a CleverKeys újabb verzióját igényli, és nem használható.</string>
     <string name="voice_permission_blocked_desc">A mikrofon-hozzáférés le van tiltva a CleverKeys számára. A hangbevitel használatához engedélyezze a rendszerbeállításokban.</string>
     <string name="voice_open_app_settings">Alkalmazásbeállítások megnyitása</string>

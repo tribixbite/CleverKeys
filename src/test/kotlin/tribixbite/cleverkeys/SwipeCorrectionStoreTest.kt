@@ -147,4 +147,20 @@ class SwipeCorrectionStoreTest {
         val body = text.substring(start, text.indexOf("\n}", start))
         assertThat(body).contains("SwipeCorrectionStore.getInstance(context).clearAll()")
     }
+
+    /** M-54: what "Forget learned data" would erase here, over every language, declines included. */
+    @Test
+    fun totalEntryCountReflectsRecordedCorrectionsAndDeclinesAcrossLanguages() {
+        val storage = InMemoryLearnedStorage()
+        val store = SwipeCorrectionStore(storage)
+        assertThat(store.totalEntryCount()).isEqualTo(0)
+        store.recordCorrection("en", "wet", listOf("we"))
+        store.recordCorrection("en", "wet", listOf("we"))
+        store.recordCorrection("de", "und", listOf("uns"))
+        store.decline("fr", "chat")
+        assertThat(store.totalEntryCount()).isEqualTo(3)
+        assertWithMessage("read back by another process").that(SwipeCorrectionStore(storage).totalEntryCount()).isEqualTo(3)
+        store.clearAll()
+        assertThat(store.totalEntryCount()).isEqualTo(0)
+    }
 }

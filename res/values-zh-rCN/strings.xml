@@ -1163,6 +1163,7 @@
     <string name="privacy_learned_data_desc">根据你的输入在本机建立的短语和词频模型。</string>
     <string name="privacy_learned_counts">词对：%1$d • 三词组：%2$d • 词语：%3$d</string>
     <string name="privacy_learned_none">尚未学习任何内容。</string>
+    <string name="privacy_learned_other_only">尚未学习任何短语或词语。另有记录：%1$s</string>
     <string name="privacy_learned_sources">正在记录：%1$s</string>
     <string name="privacy_learned_sources_none">当前未记录任何内容。</string>
     <string name="privacy_learned_source_swipe_corrections">滑动纠正</string>
@@ -2715,6 +2716,9 @@
     <string name="voice_pack_languages">语言：%1$s</string>
     <string name="voice_pack_license">许可：%1$s</string>
     <string name="voice_pack_notice">许可与声明</string>
+    <string name="voice_pack_remove_title">删除 %1$s？</string>
+    <string name="voice_pack_remove_body">此语音包的文件将从本设备中删除。语音输入需要语音包。之后可以重新导入该语音包。</string>
+    <string name="voice_pack_busy">另一个语音包的导入或删除仍在进行中。请在其完成后重试。</string>
     <string name="voice_pack_unsupported">%1$s 需要更新版本的 CleverKeys，无法使用。</string>
     <string name="voice_permission_blocked_desc">CleverKeys 的麦克风权限已被阻止。请在系统设置中允许该权限以使用语音输入。</string>
     <string name="voice_open_app_settings">打开应用设置</string>
