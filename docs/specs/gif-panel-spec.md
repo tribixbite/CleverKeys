@@ -18,7 +18,10 @@ differs from the plan in three ways:
   manager, no `pack_index.json` discovery and no GitHub-Releases fetch in the app. A ZIP shared
   to or opened with Settings is first classified by its `manifest.json` without extracting it
   (`ui/settings/io/PackArchiveKind.kt`, 2026-12-09): a voice or language pack goes to its own
-  import, a ZIP without a recognisable manifest is refused unread. Import order (2026-12-09):
+  import, a ZIP without a recognisable manifest is refused unread. The entries before the manifest
+  are expanded only up to the largest importer's cap (512 MiB). A ZIP from another app is imported
+  only after the user confirms a prompt naming the pack and the installed pack it would replace
+  (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. Import order (2026-12-09):
   thumbnails are copied first, then the rows go in one transaction (`GifDatabase.swapInPack`) that
   also removes the pack being replaced, so a failed replacement keeps the installed pack; only
   after the commit are the replaced pack's orphaned files deleted.

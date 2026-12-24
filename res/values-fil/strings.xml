@@ -815,6 +815,7 @@
     <string name="backup_password_change_dialog_title">Palitan ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_title">Tanggalin ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_body">Hihinto ang automation backup/restore, at ang mga bagong export ay magiging hindi naka-encrypt sa pamamagitan lamang ng manual na opt-out. Ilagay ang kasalukuyang password para kumpirmahin.</string>
+    <string name="backup_password_remove_unreadable_body">Hindi na mabasa sa device na ito ang naka-save na password, kaya hindi ito hinihingi. Kung walang password, hihinto ang automation backup/restore at hindi mae-encrypt ang mga bagong export. Kailangan pa rin ang lumang password para sa mga backup na ginawa gamit ito.</string>
     <string name="backup_password_current_label">Kasalukuyang password</string>
     <string name="backup_password_new_label">Bagong password</string>
     <string name="backup_password_confirm_label">Kumpirmahin ang password</string>
@@ -1499,6 +1500,12 @@
     <string name="gif_replace_dialog_title">Naka-install na ang pack</string>
     <string name="gif_replace_dialog_body">Naka-install na ang \'%1$s\'. Palitan ito ng napiling file? (Ina-update ng muling pag-import ng na-rebuild na pack ang mga GIF nito.)</string>
     <string name="gif_replace_dialog_confirm">Palitan</string>
+    <string name="pack_share_confirm_title">I-import ang pack na ito?</string>
+    <string name="pack_share_confirm_body_language">May ibang app na nagpadala ng language pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_body_voice">May ibang app na nagpadala ng voice pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_body_gif">May ibang app na nagpadala ng GIF pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_replaces">Papalitan nito ang naka-install na pack na %1$s.</string>
+    <string name="pack_share_confirm_import">I-import</string>
     <string name="gif_toast_pack_removed">Inalis ang GIF pack</string>
     <string name="gif_toast_all_removed">Inalis ang lahat ng GIF data</string>
     <string name="privacy_error_loading_data">Error sa pag-load ng data: %1$s</string>
@@ -1509,13 +1516,7 @@
     <string name="backup_headless_throttled">Nilimitahan ang backup action — subukan ulit mamaya</string>
     <string name="backup_headless_plaintext_rejected">Nabigo ang import: hindi tinatanggap ang mga hindi naka-encrypt na backup sa pamamagitan ng automation — gamitin ang Import button ng app</string>
     <string name="backup_headless_invalid_base64">Invalid na base64 data: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">sirang backup data</string>
     <string name="backup_headless_reason_unreadable">hindi mabasa ang file</string>
-    <string name="backup_headless_reason_access_denied">tinanggihan ang access</string>
-    <string name="backup_headless_reason_io">I/O error</string>
-    <string name="backup_headless_reason_invalid_input">invalid na input</string>
-    <string name="backup_headless_reason_see_logcat">tingnan ang logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Na-export ang mga diksyunaryo: %1$d custom + %2$d disabled</string>
     <string name="backup_headless_dict_export_failed">Nabigo ang export ng dict: %1$s</string>

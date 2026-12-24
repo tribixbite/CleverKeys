@@ -149,4 +149,33 @@ class GifAndRulesImportScopeDriftTest {
         assertThat(dialog).contains("replaceExisting = true")
         assertThat(dialog).contains("onDismissRequest = { pendingGifReplace = null }")
     }
+
+    /**
+     * Settings is exported, so any app can hand it a ZIP. Such a pack used to be installed (and to
+     * replace an installed one) at once: nothing is imported before the user confirms, and a file
+     * inside the app's own storage is refused. The in-app pickers import directly.
+     */
+    @Test
+    fun aPackFromAnotherAppIsImportedOnlyAfterTheUserConfirms() {
+        val importers = listOf("performGifPackImport(", "performLanguagePackImport(", "performVoicePackImport(")
+        val shared = body(gif, "handleGifPackShareIntent")
+        val inspect = body(gif, "inspectExternalPack")
+        assertThat(shared).contains("externalTargetVerdict(")
+        assertThat(shared).contains("inspectExternalPack(")
+        for (importer in importers) {
+            assertWithMessage("no import before the confirmation").that(shared).doesNotContain(importer)
+            assertWithMessage("no import before the confirmation").that(inspect).doesNotContain(importer)
+        }
+        assertThat(inspect).contains("pendingExternalPackImport = ")
+        assertThat(viewModel).contains("var pendingExternalPackImport by mutableStateOf<")
+
+        val dialog = read("ui/settings/ExternalPackImportDialog.kt")
+        assertThat(dialog).contains("confirmExternalPackImport(")
+        assertThat(dialog).contains("onDismissRequest = { pendingExternalPackImport = null }")
+        assertThat(activity).contains("ExternalPackImportDialog()")
+        // Every importer keeps its place behind the confirm.
+        for (importer in listOf("performGifPackImport(", "importLanguagePackFile(", "importVoicePackFile(")) {
+            assertThat(body(gif, "confirmExternalPackImport")).contains(importer)
+        }
+    }
 }

@@ -814,6 +814,7 @@
     <string name="backup_password_change_dialog_title">Yedek Parolasını Değiştir</string>
     <string name="backup_password_remove_dialog_title">Yedek Parolasını Kaldır</string>
     <string name="backup_password_remove_dialog_body">Otomasyonla yedekleme/geri yükleme çalışmayı durduracak ve yeni dışa aktarmalar yalnızca elle şifre dışı bırakma yoluyla şifresiz olacak. Onaylamak için mevcut parolayı girin.</string>
+    <string name="backup_password_remove_unreadable_body">Kayıtlı parola artık bu cihazda okunamıyor, bu yüzden sorulmuyor. Parola olmadan otomasyonla yedekleme/geri yükleme çalışmaz ve yeni dışa aktarmalar şifrelenmez. Eski parolayla oluşturulan yedekler için o parola hâlâ gereklidir.</string>
     <string name="backup_password_current_label">Mevcut parola</string>
     <string name="backup_password_new_label">Yeni parola</string>
     <string name="backup_password_confirm_label">Parolayı doğrula</string>
@@ -1498,6 +1499,12 @@
     <string name="gif_replace_dialog_title">Paket zaten yüklü</string>
     <string name="gif_replace_dialog_body">\'%1$s\' zaten yüklü. Seçilen dosyayla değiştirilsin mi? (Yeniden oluşturulmuş bir paketi tekrar içe aktarmak GIF\'lerini günceller.)</string>
     <string name="gif_replace_dialog_confirm">Değiştir</string>
+    <string name="pack_share_confirm_title">Bu paket içe aktarılsın mı?</string>
+    <string name="pack_share_confirm_body_language">Başka bir uygulama CleverKeys\'e bir dil paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_body_voice">Başka bir uygulama CleverKeys\'e bir ses paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_body_gif">Başka bir uygulama CleverKeys\'e bir GIF paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_replaces">Yüklü %1$s paketinin yerini alır.</string>
+    <string name="pack_share_confirm_import">İçe Aktar</string>
     <string name="gif_toast_pack_removed">GIF paketi kaldırıldı</string>
     <string name="gif_toast_all_removed">Tüm GIF verisi kaldırıldı</string>
     <string name="privacy_error_loading_data">Veriler yüklenirken hata: %1$s</string>
@@ -1508,13 +1515,7 @@
     <string name="backup_headless_throttled">Yedekleme işlemi sınırlandı — birazdan tekrar deneyin</string>
     <string name="backup_headless_plaintext_rejected">İçe aktarma başarısız: düz metin yedekler otomasyonla kabul edilmez — uygulamadaki İçe Aktar düğmesini kullanın</string>
     <string name="backup_headless_invalid_base64">Geçersiz base64 verisi: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">hatalı biçimli yedek verisi</string>
     <string name="backup_headless_reason_unreadable">dosya okunamıyor</string>
-    <string name="backup_headless_reason_access_denied">erişim reddedildi</string>
-    <string name="backup_headless_reason_io">G/Ç hatası</string>
-    <string name="backup_headless_reason_invalid_input">geçersiz girdi</string>
-    <string name="backup_headless_reason_see_logcat">logcat\'e bakın</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Sözlükler dışa aktarıldı: %1$d özel + %2$d devre dışı</string>
     <string name="backup_headless_dict_export_failed">Sözlük dışa aktarma başarısız: %1$s</string>

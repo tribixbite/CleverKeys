@@ -820,6 +820,7 @@
     <string name="backup_password_change_dialog_title">Zmień hasło kopii zapasowej</string>
     <string name="backup_password_remove_dialog_title">Usunąć hasło kopii zapasowej?</string>
     <string name="backup_password_remove_dialog_body">Kopie zapasowe przez automatyzację przestaną działać, a nowe eksporty będą nieszyfrowane wyłącznie przez ręczną rezygnację. Wpisz bieżące hasło, aby potwierdzić.</string>
+    <string name="backup_password_remove_unreadable_body">Zapisanego hasła nie można już odczytać na tym urządzeniu, dlatego nie trzeba go podawać. Bez hasła kopie zapasowe i przywracanie przez automatyzację przestaną działać, a nowe eksporty nie będą szyfrowane. Kopie utworzone ze starym hasłem nadal go wymagają.</string>
     <string name="backup_password_current_label">Bieżące hasło</string>
     <string name="backup_password_new_label">Nowe hasło</string>
     <string name="backup_password_confirm_label">Potwierdź hasło</string>
@@ -1523,6 +1524,12 @@
     <string name="gif_replace_dialog_title">Pakiet już zainstalowany</string>
     <string name="gif_replace_dialog_body">„%1$s” jest już zainstalowany. Zastąpić go wybranym plikiem? (Ponowny import przebudowanego pakietu aktualizuje jego GIF-y.)</string>
     <string name="gif_replace_dialog_confirm">Zastąp</string>
+    <string name="pack_share_confirm_title">Zaimportować ten pakiet?</string>
+    <string name="pack_share_confirm_body_language">Inna aplikacja przesłała do CleverKeys pakiet językowy: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_body_voice">Inna aplikacja przesłała do CleverKeys pakiet głosowy: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_body_gif">Inna aplikacja przesłała do CleverKeys pakiet GIF: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_replaces">Zastąpi zainstalowany pakiet %1$s.</string>
+    <string name="pack_share_confirm_import">Importuj</string>
     <string name="gif_toast_pack_removed">Usunięto pakiet GIF</string>
     <string name="gif_toast_all_removed">Usunięto wszystkie dane GIF</string>
     <string name="privacy_error_loading_data">Błąd wczytywania danych: %1$s</string>
@@ -1533,13 +1540,7 @@
     <string name="backup_headless_throttled">Akcja kopii zapasowej ograniczona — spróbuj ponownie za chwilę</string>
     <string name="backup_headless_plaintext_rejected">Import nie powiódł się: nieszyfrowane kopie zapasowe nie są przyjmowane przez automatyzację — użyj przycisku Importuj w aplikacji</string>
     <string name="backup_headless_invalid_base64">Nieprawidłowe dane base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">uszkodzone dane kopii zapasowej</string>
     <string name="backup_headless_reason_unreadable">nie można odczytać pliku</string>
-    <string name="backup_headless_reason_access_denied">odmowa dostępu</string>
-    <string name="backup_headless_reason_io">błąd we/wy</string>
-    <string name="backup_headless_reason_invalid_input">nieprawidłowe dane wejściowe</string>
-    <string name="backup_headless_reason_see_logcat">zobacz logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Wyeksportowano słowniki: %1$d własnych + %2$d wyłączonych</string>
     <string name="backup_headless_dict_export_failed">Eksport słownika nie powiódł się: %1$s</string>

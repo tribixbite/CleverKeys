@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.io
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -9,10 +10,14 @@ import kotlinx.coroutines.launch
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.ResourcesResultText
 import tribixbite.cleverkeys.ResultText
+import tribixbite.cleverkeys.PendingExternalPackImport
 import tribixbite.cleverkeys.PendingGifReplace
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.backup.HeadlessTargetGuard
+import tribixbite.cleverkeys.backup.externalTargetVerdict
 import tribixbite.cleverkeys.gif.GifPackImportResult
 import tribixbite.cleverkeys.ui.settings.scrollToSetting
+import java.io.FileNotFoundException
 
 /**
  * ARC-075 — the state of the GIF-pack import as the settings section must consume it: a
@@ -79,9 +84,10 @@ sealed interface GifImportStatus {
 // Pack share intent handling (for ACTION_SEND / ACTION_VIEW with ZIP)
 
 /**
- * A ZIP shared to or opened with Settings. The manifest names which import it belongs to
- * ([PackArchiveKind]); [performGifPackImport] routes it, so a voice or language pack opened from a
- * file manager reaches its own import instead of being unpacked and refused by the GIF one.
+ * A ZIP shared to or opened with Settings. Settings is exported, so any app can send one, without
+ * the user having chosen anything: a file in the app's own storage is refused, and a pack is
+ * imported only after the user confirms it ([inspectExternalPack]). The section pickers import
+ * directly, the pick being the confirmation.
  */
 internal fun SettingsActivity.handleGifPackShareIntent(intent: Intent?) {
     if (intent == null) return
@@ -90,10 +96,89 @@ internal fun SettingsActivity.handleGifPackShareIntent(intent: Intent?) {
         Intent.ACTION_VIEW -> intent.data
         else -> null
     }
-    if (uri != null) {
-        // Auto-import the shared ZIP file with whichever importer its manifest names.
-        performGifPackImport(uri)
+    if (uri == null) return
+    val verdict = externalTargetVerdict(uri)
+    if (verdict != HeadlessTargetGuard.Verdict.ALLOWED) {
+        android.util.Log.w(SettingsActivity.TAG, "Shared pack refused ($verdict)")
+        Toast.makeText(this, R.string.backup_headless_private_target_refused, Toast.LENGTH_LONG).show()
+        return
     }
+    inspectExternalPack(uri)
+}
+
+/**
+ * Read which pack [uri] holds ([PackArchiveKind.inspect], nothing is extracted) and ask about it
+ * ([PendingExternalPackImport], rendered by `ExternalPackImportDialog`). A ZIP that is no pack is
+ * reported at once, as the import itself would.
+ */
+private fun SettingsActivity.inspectExternalPack(uri: Uri) {
+    val appContext = applicationContext
+    val started = SettingsImports.gifPack.start(null) {
+        val followUp = catchingFailures({
+            val found = appContext.contentResolver.openInputStream(uri)
+                ?.use { PackArchiveKind.inspect(it) }
+                ?: throw FileNotFoundException("no stream for the shared pack")
+            val refused = SharedPackStep.refusalOf(found.kind)
+            if (refused != null) {
+                followUp { showGifPackImportResult(uri, refused.result) }
+            } else {
+                val replaces = installedPackName(appContext, found)
+                followUp {
+                    gifImportStatus = null
+                    pendingExternalPackImport = PendingExternalPackImport(uri, found.kind, found.name, replaces)
+                }
+            }
+        }) { e -> gifPackImportFailure(e) }
+        ImportTracker.Outcome(null, followUp)
+    }
+    if (!started) {
+        android.util.Log.w(SettingsActivity.TAG, "GIF pack operation already running; shared pack not read")
+        showGifPackBusy()
+    }
+}
+
+/** The name of the installed pack an import of [found] would replace, or null when it is new. */
+private fun installedPackName(context: Context, found: PackInspection): String? {
+    val id = found.id ?: return null
+    return when (found.kind) {
+        PackArchiveKind.GIF -> tribixbite.cleverkeys.gif.GifPackManager.getInstance(context)
+            .getInstalledPacks().firstOrNull { it.packId == id }?.name
+        PackArchiveKind.LANGUAGE -> tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
+            .getInstalledPacks().firstOrNull { it.code == id }?.name
+        PackArchiveKind.VOICE -> tribixbite.cleverkeys.stt.VoicePacks.manager(context)
+            .run { installedPacks() + unsupportedPacks() }.firstOrNull { it.manifest.id == id }?.manifest?.name
+        else -> null
+    }
+}
+
+/**
+ * The user confirmed [pending]: hand the file to the importer the prompt named. That importer
+ * opens and validates the file itself. A GIF pack already installed was announced as replaced, so
+ * it is not asked about again.
+ */
+internal fun SettingsActivity.confirmExternalPackImport(pending: PendingExternalPackImport) {
+    when (pending.kind) {
+        PackArchiveKind.GIF -> performGifPackImport(pending.uri, replaceExisting = pending.replacesName != null)
+        PackArchiveKind.LANGUAGE -> importLanguagePackFile(pending.uri)
+        PackArchiveKind.VOICE -> importVoicePackFile(pending.uri)
+        else -> Unit // never pending: a file that is no pack is refused before the prompt
+    }
+}
+
+/** Import [uri] as a language pack, with the section that shows the progress open. */
+private fun SettingsActivity.importLanguagePackFile(uri: Uri) {
+    multiLangSectionExpanded = true
+    performLanguagePackImport(uri)
+}
+
+/** Import [uri] as a voice pack. The voice import reports in its section only: open it. */
+private fun SettingsActivity.importVoicePackFile(uri: Uri) {
+    voiceSectionExpanded = true
+    lifecycleScope.launch {
+        delay(300)
+        scrollToSetting(SettingsActivity.SCROLL_TO_VOICE_INPUT)
+    }
+    performVoicePackImport(this, uri)
 }
 
 // GIF pack management methods
@@ -127,29 +212,14 @@ internal fun SettingsActivity.performGifPackImport(uri: Uri, replaceExisting: Bo
                 is SharedPackStep.NotAPack -> followUp { showGifPackImportResult(uri, step.result) }
                 SharedPackStep.Language -> followUp {
                     gifImportStatus = null
-                    multiLangSectionExpanded = true
-                    performLanguagePackImport(uri)
+                    importLanguagePackFile(uri)
                 }
                 SharedPackStep.Voice -> followUp {
                     gifImportStatus = null
-                    // The voice import reports in its section only: open it.
-                    voiceSectionExpanded = true
-                    lifecycleScope.launch {
-                        delay(300)
-                        scrollToSetting(SettingsActivity.SCROLL_TO_VOICE_INPUT)
-                    }
-                    performVoicePackImport(this, uri)
+                    importVoicePackFile(uri)
                 }
             }
-        }) { e ->
-            android.util.Log.e(SettingsActivity.TAG, "GIF pack import failed", e)
-            followUp {
-                gifImportStatus = GifImportStatus.Failed(ioFailureText(e))
-                Toast.makeText(
-                    this, getString(R.string.common_import_failed_detail, ioFailureText(e)), Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+        }) { e -> gifPackImportFailure(e) }
         ImportTracker.Outcome(null, followUp)
     }
     if (started) {
@@ -159,6 +229,17 @@ internal fun SettingsActivity.performGifPackImport(uri: Uri, replaceExisting: Bo
         // section shows the running one, whose result follows; this file was not imported.
         android.util.Log.w(SettingsActivity.TAG, "GIF pack operation already running; $uri not imported")
         showGifPackBusy()
+    }
+}
+
+/** The follow-up of a pack import (or the look into a shared pack) that threw [e]. */
+private fun gifPackImportFailure(e: Exception): SettingsFollowUp {
+    android.util.Log.e(SettingsActivity.TAG, "GIF pack import failed", e)
+    return followUp {
+        gifImportStatus = GifImportStatus.Failed(ioFailureText(e))
+        Toast.makeText(
+            this, getString(R.string.common_import_failed_detail, ioFailureText(e)), Toast.LENGTH_SHORT
+        ).show()
     }
 }
 

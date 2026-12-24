@@ -20,7 +20,9 @@ import java.util.Locale
  *    canonicalised too; the comparison is by whole path components, so `<dataDir>_x` is not
  *    inside `<dataDir>`.
  *  - a `content:` URI served by one of the app's own providers (its FileProvider exposes the
- *    app's private files).
+ *    app's private files), with or without a user id in front of the authority.
+ *
+ * Settings applies the same check to a pack ZIP another app hands it ([externalTargetVerdict]).
  *
  * Everything else is allowed, so the documented headless targets keep working: `/sdcard/Download`
  * and `/sdcard/Android/data/<pkg>/files` (external storage, not a private root).
@@ -66,8 +68,13 @@ object HeadlessTargetGuard {
         }
         "content" -> {
             val own = ownAuthorities.map { it.lowercase(Locale.ROOT) }.toSet()
-            if (authority != null && authority.lowercase(Locale.ROOT) in own) Verdict.OWN_PROVIDER
-            else Verdict.ALLOWED
+            // Android drops a leading user id ("10@authority", up to the last '@') before it
+            // looks the provider up, so the name is compared without one.
+            if (authority != null && authority.substringAfterLast('@').lowercase(Locale.ROOT) in own) {
+                Verdict.OWN_PROVIDER
+            } else {
+                Verdict.ALLOWED
+            }
         }
         else -> Verdict.ALLOWED
     }

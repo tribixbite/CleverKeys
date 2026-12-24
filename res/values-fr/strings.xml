@@ -814,6 +814,7 @@
     <string name="backup_password_change_dialog_title">Changer le mot de passe de sauvegarde</string>
     <string name="backup_password_remove_dialog_title">Supprimer le mot de passe de sauvegarde</string>
     <string name="backup_password_remove_dialog_body">La sauvegarde/restauration par automatisation cessera de fonctionner, et les nouveaux exports ne seront non chiffrés que via l\'option manuelle. Saisissez le mot de passe actuel pour confirmer.</string>
+    <string name="backup_password_remove_unreadable_body">Le mot de passe enregistré ne peut plus être lu sur cet appareil : il n\'est donc pas demandé. Sans mot de passe, la sauvegarde/restauration par automatisation cesse de fonctionner et les nouveaux exports ne sont pas chiffrés. Les sauvegardes créées avec l\'ancien mot de passe en ont toujours besoin.</string>
     <string name="backup_password_current_label">Mot de passe actuel</string>
     <string name="backup_password_new_label">Nouveau mot de passe</string>
     <string name="backup_password_confirm_label">Confirmer le mot de passe</string>
@@ -1510,6 +1511,12 @@
     <string name="gif_replace_dialog_title">Pack déjà installé</string>
     <string name="gif_replace_dialog_body">« %1$s » est déjà installé. Le remplacer par le fichier sélectionné ? (Réimporter un pack reconstruit met à jour ses GIF.)</string>
     <string name="gif_replace_dialog_confirm">Remplacer</string>
+    <string name="pack_share_confirm_title">Importer ce pack ?</string>
+    <string name="pack_share_confirm_body_language">Une autre application a envoyé un paquet de langue à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_body_voice">Une autre application a envoyé un pack vocal à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_body_gif">Une autre application a envoyé un pack de GIF à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_replaces">Il remplace le pack installé %1$s.</string>
+    <string name="pack_share_confirm_import">Importer</string>
     <string name="gif_toast_pack_removed">Pack GIF retiré</string>
     <string name="gif_toast_all_removed">Toutes les données GIF supprimées</string>
     <string name="privacy_error_loading_data">Erreur lors du chargement des données : %1$s</string>
@@ -1520,13 +1527,7 @@
     <string name="backup_headless_throttled">Action de sauvegarde limitée — réessayez dans un instant</string>
     <string name="backup_headless_plaintext_rejected">Échec de l\'import : les sauvegardes non chiffrées ne sont pas acceptées via l\'automatisation — utilisez le bouton Importer de l\'application</string>
     <string name="backup_headless_invalid_base64">Données base64 non valides : %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">données de sauvegarde mal formées</string>
     <string name="backup_headless_reason_unreadable">fichier illisible</string>
-    <string name="backup_headless_reason_access_denied">accès refusé</string>
-    <string name="backup_headless_reason_io">erreur d\'E/S</string>
-    <string name="backup_headless_reason_invalid_input">entrée non valide</string>
-    <string name="backup_headless_reason_see_logcat">voir logcat</string>
     <string name="backup_headless_result_with_path">%1$s : %2$s</string>
     <string name="backup_headless_dict_exported">Dictionnaires exportés : %1$d personnalisés + %2$d désactivés</string>
     <string name="backup_headless_dict_export_failed">Échec de l\'export du dictionnaire : %1$s</string>

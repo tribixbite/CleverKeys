@@ -1,6 +1,10 @@
 package tribixbite.cleverkeys.ui.settings.io
 
 import org.json.JSONObject
+import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.PackImportFailure
+import tribixbite.cleverkeys.gif.GifPackImportResult
+import tribixbite.cleverkeys.gif.GifPackManager
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
@@ -30,6 +34,9 @@ enum class PackArchiveKind {
     LANGUAGE,
     VOICE,
 
+    /** The entries read before a manifest was found are more, or expand to more, than any importer accepts. */
+    TOO_LARGE,
+
     /** Not a ZIP (or a truncated one), or a ZIP without a `manifest.json`. */
     NO_MANIFEST,
 
@@ -52,45 +59,99 @@ enum class PackArchiveKind {
          */
         internal const val MAX_ENTRIES = 20_000
 
+        /** Longest pack name a prompt shows; the name comes from an untrusted file. */
+        internal const val MAX_DISPLAY_NAME_CHARS = 80
+
+        /** The kind alone; see [inspect]. */
+        fun classify(input: InputStream): PackArchiveKind = inspect(input).kind
+
         /**
          * Classify the ZIP in [input] by its first `manifest.json` (at the root or inside one
          * wrapper folder, which the language and voice importers flatten). The stream is read
          * only as far as that entry and is not closed here.
+         *
+         * Every entry before the manifest is expanded here, counted and thrown away: leaving that
+         * to `ZipInputStream.nextEntry` expands it uncounted, so a small file could keep this busy
+         * for hours. [maxSkippedBytes] is by default the most the largest importer accepts
+         * ([GifPackManager.MAX_PACK_BYTES]), because a real pack may be re-zipped with its manifest
+         * last, and a voice pack holds over 140 MB of models.
          */
-        fun classify(input: InputStream): PackArchiveKind = try {
-            val zis = ZipInputStream(input)
-            var entries = 0
-            var kind: PackArchiveKind? = null
-            var entry = zis.nextEntry
-            while (entry != null && kind == null) {
-                if (++entries > MAX_ENTRIES) break
-                if (!entry.isDirectory && entry.name.substringAfterLast('/') == MANIFEST_FILE) {
-                    kind = readCapped(zis)?.let { forManifest(it) } ?: UNKNOWN
-                }
-                entry = if (kind == null) zis.nextEntry else null
-            }
-            kind ?: NO_MANIFEST
+        fun inspect(
+            input: InputStream,
+            maxSkippedBytes: Long = GifPackManager.MAX_PACK_BYTES,
+        ): PackInspection = try {
+            inspectEntries(ZipInputStream(input), maxSkippedBytes)
         } catch (e: java.io.IOException) {
             // A corrupt or truncated ZIP: no importer can read its manifest either.
-            NO_MANIFEST
+            PackInspection(NO_MANIFEST)
         } catch (e: IllegalArgumentException) {
             // ZipInputStream rejects a malformed entry name encoding this way.
-            NO_MANIFEST
+            PackInspection(NO_MANIFEST)
         }
 
+        private fun inspectEntries(zis: ZipInputStream, maxSkippedBytes: Long): PackInspection {
+            val buffer = ByteArray(8 * 1024)
+            var entries = 0
+            var skipped = 0L
+            while (true) {
+                val entry = zis.nextEntry ?: return PackInspection(NO_MANIFEST)
+                if (++entries > MAX_ENTRIES) return PackInspection(TOO_LARGE)
+                if (!entry.isDirectory && entry.name.substringAfterLast('/') == MANIFEST_FILE) {
+                    return readCapped(zis)?.let { inspectManifest(it) } ?: PackInspection(UNKNOWN)
+                }
+                // Directory entries too: nothing stops one from carrying data.
+                while (true) {
+                    val n = zis.read(buffer)
+                    if (n < 0) break
+                    skipped += n
+                    if (skipped > maxSkippedBytes) return PackInspection(TOO_LARGE)
+                }
+            }
+        }
+
+        /** What a `manifest.json` with this [text] says about its pack. */
+        private fun inspectManifest(text: String): PackInspection {
+            val obj = parse(text) ?: return PackInspection(UNKNOWN)
+            val kind = kindOf(obj)
+            val id = when (kind) {
+                GIF -> obj.opt("pack_id")
+                LANGUAGE -> obj.opt("code")
+                VOICE -> obj.opt("id")
+                else -> null
+            } as? String
+            val name = displayName(obj.opt("name") as? String).ifEmpty { displayName(id) }
+            return PackInspection(kind, name, id)
+        }
+
+        /**
+         * [raw] as one short line. Control and format characters go: a line break or a
+         * right-to-left override in the name could reshape the prompt that shows it.
+         */
+        private fun displayName(raw: String?): String = raw.orEmpty()
+            .take(MAX_DISPLAY_NAME_CHARS * 4) // bounds the work; the manifest may be 64 KiB
+            .map { if (it.isWhitespace()) ' ' else it }
+            .filter { it.category != CharCategory.CONTROL && it.category != CharCategory.FORMAT }
+            .joinToString("")
+            .trim()
+            .take(MAX_DISPLAY_NAME_CHARS)
+
         /** The kind a `manifest.json` with this [text] belongs to. */
-        fun forManifest(text: String): PackArchiveKind {
-            val obj = try {
-                JSONObject(text)
-            } catch (e: Exception) {
-                return UNKNOWN
-            }
-            return when {
-                obj.opt("kind") == "voice" -> VOICE
-                obj.opt("pack_id") is String -> GIF
-                obj.opt("code") is String -> LANGUAGE
-                else -> UNKNOWN
-            }
+        fun forManifest(text: String): PackArchiveKind = parse(text)?.let(::kindOf) ?: UNKNOWN
+
+        private fun parse(text: String): JSONObject? = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            null
+        } catch (e: StackOverflowError) {
+            // org.json recurses per nesting level, and 64 KiB hold more levels than a thread has stack.
+            null
+        }
+
+        private fun kindOf(obj: JSONObject): PackArchiveKind = when {
+            obj.opt("kind") == "voice" -> VOICE
+            obj.opt("pack_id") is String -> GIF
+            obj.opt("code") is String -> LANGUAGE
+            else -> UNKNOWN
         }
 
         /** The current entry as UTF-8, or null when it is larger than [MAX_MANIFEST_BYTES]. */
@@ -109,13 +170,21 @@ enum class PackArchiveKind {
 }
 
 /**
+ * What a pack archive says about itself: its [kind], a [name] fit to show in a prompt (the id when
+ * the manifest names nothing, empty when there is no pack), and the [id] an installed pack is
+ * matched by (GIF `pack_id`, language `code`, voice `id`). Claims of an untrusted file: the
+ * importer validates them.
+ */
+data class PackInspection(val kind: PackArchiveKind, val name: String = "", val id: String? = null)
+
+/**
  * What Settings does with a pack ZIP that reached the GIF import (a share, an opened file, or the
  * GIF section's own picker), once [PackArchiveKind] has named it. Kept apart from the activity so
  * the routing is testable in `runPureTests`: the activity only renders the step.
  */
 sealed interface SharedPackStep {
     /** A GIF pack: [result] is what the GIF importer returned. */
-    data class Gif(val result: tribixbite.cleverkeys.gif.GifPackImportResult) : SharedPackStep
+    data class Gif(val result: GifPackImportResult) : SharedPackStep
 
     /** A language pack: hand the same file to the language-pack import. */
     data object Language : SharedPackStep
@@ -128,7 +197,7 @@ sealed interface SharedPackStep {
      * "manifest.json invalid" failure, whose copy is already translated, without extracting
      * anything.
      */
-    data class NotAPack(val result: tribixbite.cleverkeys.gif.GifPackImportResult.Error) : SharedPackStep
+    data class NotAPack(val result: GifPackImportResult.Error) : SharedPackStep
 
     companion object {
         /**
@@ -137,21 +206,25 @@ sealed interface SharedPackStep {
          */
         suspend fun forKind(
             kind: PackArchiveKind,
-            importGif: suspend () -> tribixbite.cleverkeys.gif.GifPackImportResult,
+            importGif: suspend () -> GifPackImportResult,
         ): SharedPackStep = when (kind) {
             PackArchiveKind.GIF -> Gif(importGif())
             PackArchiveKind.LANGUAGE -> Language
             PackArchiveKind.VOICE -> Voice
-            PackArchiveKind.NO_MANIFEST -> NotAPack(
-                tribixbite.cleverkeys.gif.GifPackImportResult.Error(
-                    tribixbite.cleverkeys.PackImportFailure.MissingMember(PackArchiveKind.MANIFEST_FILE)
-                )
-            )
-            PackArchiveKind.UNKNOWN -> NotAPack(
-                tribixbite.cleverkeys.gif.GifPackImportResult.Error(
-                    tribixbite.cleverkeys.PackImportFailure.InvalidMember(PackArchiveKind.MANIFEST_FILE)
-                )
-            )
+            PackArchiveKind.TOO_LARGE, PackArchiveKind.NO_MANIFEST, PackArchiveKind.UNKNOWN ->
+                checkNotNull(refusalOf(kind))
+        }
+
+        /** Why an archive of [kind] is no pack, or null when it is one. */
+        fun refusalOf(kind: PackArchiveKind): NotAPack? {
+            val failure = when (kind) {
+                PackArchiveKind.GIF, PackArchiveKind.LANGUAGE, PackArchiveKind.VOICE -> return null
+                PackArchiveKind.TOO_LARGE ->
+                    PackImportFailure.Io(IoFailureReason.TOO_LARGE, "pack archive expands past every import cap")
+                PackArchiveKind.NO_MANIFEST -> PackImportFailure.MissingMember(PackArchiveKind.MANIFEST_FILE)
+                PackArchiveKind.UNKNOWN -> PackImportFailure.InvalidMember(PackArchiveKind.MANIFEST_FILE)
+            }
+            return NotAPack(GifPackImportResult.Error(failure))
         }
     }
 }
