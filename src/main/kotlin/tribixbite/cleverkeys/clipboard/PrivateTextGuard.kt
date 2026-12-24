@@ -37,13 +37,24 @@ internal object PrivateTextGuard {
     /** The class of the local state `Editor.startDragAndDrop` gives a text drag (seen by name only). */
     const val EDITOR_DRAG_STATE_CLASS: String = "android.widget.Editor\$DragLocalState"
 
+    /** The platform editor's own items: they change or copy the field's text, and Share asks first. */
+    @SuppressLint("InlinedApi")
+    private val EDITOR_ITEM_IDS = setOf(
+        android.R.id.selectAll, android.R.id.cut, android.R.id.copy, android.R.id.paste,
+        android.R.id.pasteAsPlainText, android.R.id.replaceText, android.R.id.undo, android.R.id.redo,
+        android.R.id.shareText,
+    )
+
     /**
-     * Whether a text-toolbar item with [itemId] in [groupId] hands the selection to another app
-     * without asking: any item that carries an intent (PROCESS_TEXT) and the assist items. Share
-     * is not one: the editor asks before it shares (ClipboardHistoryView.confirmPrivateShare).
+     * Whether a text-toolbar item with [itemId] in [groupId] may hand the selection to another app
+     * without asking: any item that carries an intent (PROCESS_TEXT), the assist items, and any
+     * item that is not the platform editor's own ([EDITOR_ITEM_IDS]). A phone maker's action has
+     * its own id and often no intent, so nothing tells where it sends the text (v2.0 audit L-20);
+     * Autofill sends the field to the autofill service. Share is allowed: the editor asks before
+     * it shares (ClipboardHistoryView.confirmPrivateShare).
      */
     fun isOutbound(itemId: Int, groupId: Int, hasIntent: Boolean): Boolean =
-        hasIntent || itemId == TEXT_ASSIST_ID || groupId == TEXT_ASSIST_ID
+        hasIntent || groupId == TEXT_ASSIST_ID || itemId !in EDITOR_ITEM_IDS
 
     /** [isOutbound] for a [MenuItem]. */
     fun isOutbound(item: MenuItem): Boolean = isOutbound(item.itemId, item.groupId, item.intent != null)

@@ -23,7 +23,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,23 +85,29 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // already correct) and nulls again when the pane is re-inflated after a theme change.
     var runtimeColors: ClipboardPaneThemePolicy.RuntimeColors? = null
 
-    // Track expanded state: entry timestamp -> isExpanded (survives reorder/delete)
-    // Uses timestamp (Long) as key instead of full content string to avoid duplicating
-    // large clipboard entries in memory just for expand/collapse tracking.
+    // Track expanded state: row id -> isExpanded (survives reorder/delete), by [expandedKey].
+    // Not the timestamp, which rows of one import can share, nor the content string, which would
+    // keep large clipboard entries in memory just for expand/collapse tracking.
     private val expandedStates = mutableMapOf<Long, Boolean>()
 
-    // LRU cache for decoded media thumbnails. Keyed by entry timestamp.
+    /** [entry]'s key in [expandedStates]; an entry without a row id (none the pane shows) by its time. */
+    private fun expandedKey(entry: ClipboardEntry): Long = if (entry.rowId > 0) entry.rowId else entry.timestamp
+
+    // LRU cache for decoded media thumbnails. Keyed by the media file ([mediaKey]).
     // 80×80 ARGB_8888 = ~25KB per bitmap. 30 entries ≈ 750KB — well within limits.
     // Avoids re-decoding BitmapFactory.decodeByteArray on every getView() scroll.
-    private val thumbnailCache = object : LruCache<Long, Bitmap>(30) {
-        override fun sizeOf(key: Long, value: Bitmap): Int = 1  // count-based, not byte-based
+    private val thumbnailCache = object : LruCache<String, Bitmap>(30) {
+        override fun sizeOf(key: String, value: Bitmap): Int = 1  // count-based, not byte-based
     }
 
-    // D-6: memo for the play badge's animation check, keyed by entry timestamp. The real
+    /** What [entry]'s cached picture depends on: its file, or its row when it names none. */
+    private fun mediaKey(entry: ClipboardEntry): String = entry.mediaPath ?: "row ${expandedKey(entry)}"
+
+    // D-6: memo for the play badge's animation check, keyed by the media file. The real
     // detector (ClipboardMediaManager.isAnimated) reads ~30 header bytes per file — cheap,
-    // but getView runs per scroll frame, so resolve once per row. Cleared with the
+    // but getView runs per scroll frame, so resolve once per file ([bindPlayBadge]). Cleared with the
     // thumbnail cache on tab switch.
-    private val animatedCache = mutableMapOf<Long, Boolean>()
+    private val animatedCache = mutableMapOf<String, Boolean>()
 
     // #156 / ARC-011: memo for PackageManager label lookups behind the provenance line.
     // getView() runs per scroll frame, and getApplicationInfo() is a binder round-trip; the
@@ -413,10 +418,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         val pending = pendingDeletion
         if (pending == null) {
             service?.removeFromTab(currentTab, entry.content, entry.rowId)
-            expandedStates.remove(entry.timestamp)
+            expandedStates.remove(expandedKey(entry))
             loadDataAsync()
         } else {
-            expandedStates.remove(entry.timestamp)
+            expandedStates.remove(expandedKey(entry))
             // Its timestamp is the row's version: a re-copy bumps it (review 2026-11-14 M26).
             pending.begin(currentTab, entry.content, version = entry.timestamp, rowId = entry.rowId)
         }
@@ -1005,10 +1010,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             expandedStates.clear()
         }
         // Prune expanded states for entries no longer visible on this page
-        val visibleTimestamps = paginatedHistory.map { it.timestamp }.toSet()
-        expandedStates.keys.retainAll(visibleTimestamps)
+        expandedStates.keys.retainAll(paginatedHistory.map { expandedKey(it) }.toSet())
         thumbnailCache.evictAll()
-        animatedCache.keys.retainAll(visibleTimestamps)  // D-6: drop rows that left the page
+        animatedCache.keys.retainAll(paginatedHistory.mapNotNull { it.mediaPath }.toSet())  // D-6: drop rows that left the page
 
         // Notify listener about pagination state
         onPaginationChangeListener?.invoke(
@@ -1139,7 +1143,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         // Same per-tab service path as the swipe's deferred delete (media files cleaned up there),
         // by the row's id: a content key also matched a same-named row of the other kind.
         service?.removeFromTab(currentTab, entry.content, entry.rowId)
-        expandedStates.remove(entry.timestamp)
+        expandedStates.remove(expandedKey(entry))
         loadDataAsync()
     }
 
@@ -1644,7 +1648,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 val cursor = (if (selStart >= 0) selStart else
                     (editingCursorPosition ?: oldText.length)).coerceIn(0, oldText.length)
                 if (cursor <= 0) return
-                newText = oldText.removeRange(cursor - 1, cursor)
+                val start = ClipboardEditCaret.stepBack(oldText, cursor)  // an emoji goes whole
+                newText = oldText.removeRange(start, cursor)
                 newCursorPos = cursor - 1
             }
 
@@ -2129,9 +2134,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             .setTitle(R.string.private_share_expose_dialog_title)
             .setMessage(R.string.private_share_expose_dialog_message)
             .setPositiveButton(R.string.private_share_expose_dialog_confirm) { _, _ ->
-                TextActionLauncher.share(context, text) { message ->
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                }
+                TextActionLauncher.share(context, text) { message -> onPaneMessage?.invoke(message) }
             }
             .setNegativeButton(R.string.private_copy_expose_dialog_cancel, null)
             .create()
@@ -2170,7 +2173,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 } else {
                     R.string.clipboard_paste_media_unsupported
                 }
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                onPaneMessage?.invoke(context.getString(msg))
             }
         } else {
             // Text entry — use standard commitText path
@@ -2210,7 +2213,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             android.util.Log.w("ClipboardHistoryView", "Media copy failed: ${e.message}")
             null
         }
-        if (clip == null) Toast.makeText(context, R.string.io_error_file_not_found, Toast.LENGTH_SHORT).show()
+        if (clip == null) onPaneMessage?.invoke(context.getString(R.string.io_error_file_not_found))
         return clip
     }
 
@@ -2236,7 +2239,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     private fun writeToSystemClipboard(clip: ClipData) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as SystemClipboardManager
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(context, R.string.common_copied_to_clipboard, Toast.LENGTH_SHORT).show()
+        onPaneMessage?.invoke(context.getString(R.string.common_copied_to_clipboard))
     }
 
     override fun on_clipboard_history_change() {
@@ -2474,6 +2477,36 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     }
 
     /**
+     * D-6: the play badge for media that is ACTUALLY animated, per the header-parsing detector
+     * (memoized per file). The old heuristic, `gif || (webp && mediaPath != null)`, badged every
+     * WebP, because mediaPath is set for all saved media. In an attached pane the file is read on
+     * IO, and the badge appears when it is known, if [badge]'s row still shows this file.
+     */
+    private fun bindPlayBadge(badge: ImageView, entry: ClipboardEntry) {
+        val mime = entry.mimeType
+        val path = entry.mediaPath?.takeIf { mime == "image/gif" || mime == "image/webp" }
+        badge.tag = path
+        if (path == null) {
+            badge.visibility = GONE
+            return
+        }
+        val known = animatedCache[path]
+        val reader = service
+        val scope = viewScope
+        if (known == null && scope != null) {
+            badge.visibility = GONE
+            scope.launch {
+                val animated = withContext(Dispatchers.IO) { reader?.isMediaAnimated(path, mime) ?: false }
+                animatedCache[path] = animated
+                if (animated && badge.tag == path) badge.visibility = VISIBLE
+            }
+            return
+        }
+        val animated = known ?: (reader?.isMediaAnimated(path, mime) ?: false).also { animatedCache[path] = it }
+        badge.visibility = if (animated) VISIBLE else GONE
+    }
+
+    /**
      * Cycle todo status: active → planned → completed → active.
      * Updates via service (which notifies DB + triggers UI refresh).
      */
@@ -2484,7 +2517,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             TodoEntry.STATUS_COMPLETED -> TodoEntry.STATUS_ACTIVE
             else -> TodoEntry.STATUS_ACTIVE
         }
-        service?.setTodoStatus(entry.content, next)
+        service?.setTodoStatus(entry.content, next, entry.rowId)
         loadDataAsync()
     }
 
@@ -3100,7 +3133,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             // ~0.5 MB entries blocked the main thread ~50 s per bind (pane open, Select mode)
             // and a tap meanwhile was an ANR. Select mode always shows rows collapsed. Paste,
             // copy and the editor still use entry.content.
-            val isExpanded = selection == null && expandedStates[entry.timestamp] == true
+            val isExpanded = selection == null && expandedStates[expandedKey(entry)] == true
             val preview = ClipboardPreviewPolicy.forRow(text, isExpanded)
             val previewNote = if (isExpanded && preview.truncated) truncationNote(text, preview) else null
 
@@ -3284,10 +3317,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 thumbnailContainer.visibility = VISIBLE
                 if (entry.hasThumbnail) {
                     // Use LRU cache to avoid re-decoding on every scroll
-                    val bitmap = thumbnailCache.get(entry.timestamp)
+                    val bitmap = thumbnailCache.get(mediaKey(entry))
                         ?: BitmapFactory.decodeByteArray(
                             entry.thumbnailBlob, 0, entry.thumbnailBlob!!.size
-                        )?.also { thumbnailCache.put(entry.timestamp, it) }
+                        )?.also { thumbnailCache.put(mediaKey(entry), it) }
                     thumbnailView.setImageBitmap(bitmap)
                     thumbnailView.scaleType = ImageView.ScaleType.CENTER_CROP
                 } else {
@@ -3295,25 +3328,13 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                     thumbnailView.setImageResource(getMimeTypeIcon(entry.mimeType))
                     thumbnailView.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
-                // D-6: play badge for media that is ACTUALLY animated, per the header-parsing
-                // detector (memoized per row). The old heuristic — `gif || (webp && mediaPath
-                // != null)` — badged every WebP, because mediaPath is set for all saved media.
-                val mime = entry.mimeType
-                val isAnimated = if (mime == "image/gif" || mime == "image/webp") {
-                    entry.mediaPath?.let { path ->
-                        animatedCache.getOrPut(entry.timestamp) {
-                            service?.isMediaAnimated(path, mime) ?: false
-                        }
-                    } ?: false
-                } else {
-                    false
-                }
-                playBadge.visibility = if (isAnimated) VISIBLE else GONE
+                bindPlayBadge(playBadge, entry)
 
                 // For media entries, show MIME label + filename instead of content body
                 textView.text = entry.getFormattedText(context, preview.text, previewNote)
             } else {
                 thumbnailContainer.visibility = GONE
+                playBadge.tag = null  // a recycled media row's pending animation check ends here
                 playBadge.visibility = GONE
 
                 // ── Todo status visual indicator (prefix + strikethrough) ──
@@ -3473,20 +3494,20 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
             // Tap text to toggle expand/collapse (all entries, not just multi-line)
             textView.setOnClickListener {
-                expandedStates[entry.timestamp] = !isExpanded
+                expandedStates[expandedKey(entry)] = !isExpanded
                 notifyDataSetChanged()
             }
 
             // Expand chevron also toggles
             expandButton.setOnClickListener {
-                expandedStates[entry.timestamp] = !isExpanded
+                expandedStates[expandedKey(entry)] = !isExpanded
                 notifyDataSetChanged()
             }
 
             // The thumbnail is a media row's natural tap target — same toggle as the text.
             // Harmless for text rows (the container is GONE and receives no taps).
             thumbnailContainer.setOnClickListener {
-                expandedStates[entry.timestamp] = !isExpanded
+                expandedStates[expandedKey(entry)] = !isExpanded
                 notifyDataSetChanged()
             }
 
@@ -3520,7 +3541,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                     // Toggle between active and completed
                     val newStatus = if (entry.todoStatus == TodoEntry.STATUS_COMPLETED)
                         TodoEntry.STATUS_ACTIVE else TodoEntry.STATUS_COMPLETED
-                    service?.setTodoStatus(entry.content, newStatus)
+                    service?.setTodoStatus(entry.content, newStatus, entry.rowId)
                     loadDataAsync()
                 }
             }

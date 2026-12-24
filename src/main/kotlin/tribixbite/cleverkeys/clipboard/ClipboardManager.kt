@@ -43,6 +43,7 @@ import tribixbite.cleverkeys.clipboard.ClipboardSelectionHolder
 import tribixbite.cleverkeys.theme.ThemeProvider
 import java.util.Calendar
 import kotlin.math.roundToInt
+import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 
 /**
  * Keeps a full entry row visible in short, wide clipboard panes. Measuring the
@@ -275,6 +276,7 @@ class ClipboardManager(
     // The content of the entry the open tag panel edits, so a rotation can carry the panel
     // ([currentViewState]; Pixel r40). Null whenever the panel is closed.
     private var tagEntryContent: String? = null
+    private var tagEntryRowId = 0L
 
     // Edit mode state — delegates to ClipboardHistoryView for actual text manipulation
 
@@ -434,6 +436,7 @@ class ClipboardManager(
 
             // Reordering (2026-10-27): a touch on the dimmed handle says why it does not move.
             clipboardHistoryView?.onReorderUnavailable = { showReorderUnavailableHint() }
+            clipboardHistoryView?.onPaneMessage = { showPaneMessage(it) }
 
             // Listen for pagination state changes
             clipboardHistoryView?.setOnPaginationChangeListener { needsPagination, currentPage, totalPages ->
@@ -563,7 +566,7 @@ class ClipboardManager(
     fun deleteFromSearch() {
         val current = clipboardSearchBox?.text?.toString() ?: return
         // Delete last character
-        if (current.isNotEmpty()) setSearchText(current.dropLast(1))
+        if (current.isNotEmpty()) setSearchText(ClipboardEditCaret.dropLastCodePoint(current))
     }
 
     /**
@@ -766,7 +769,7 @@ class ClipboardManager(
      */
     private fun currentViewState(): ClipboardPaneViewState {
         val tagPanel = tagEntryContent?.takeIf { tagMode }?.let { content ->
-            ClipboardTagPanelState(content, tagEditText?.text?.toString().orEmpty())
+            ClipboardTagPanelState(content, tagEditText?.text?.toString().orEmpty(), tagEntryRowId)
         }
         return ClipboardPaneViewState(
             tab = currentTab,
@@ -786,7 +789,7 @@ class ClipboardManager(
      */
     private fun reopenTagPanel(state: ClipboardTagPanelState, tab: ClipboardTab) {
         val ctx = clipboardPane?.context ?: return
-        val entry = ClipboardHistoryService.get_service(ctx)?.findTaggableEntry(tab, state.content) ?: return
+        val entry = ClipboardHistoryService.get_service(ctx)?.findTaggableEntry(tab, state.content, state.rowId) ?: return
         showTagPanel(entry, tab)
         if (tagMode && state.typedTag.isNotEmpty()) insertToTag(state.typedTag)
     }
@@ -894,7 +897,7 @@ class ClipboardManager(
         val et = tagEditText ?: return
         val current = et.text?.toString() ?: ""
         if (current.isNotEmpty()) {
-            val newText = current.dropLast(1)
+            val newText = ClipboardEditCaret.dropLastCodePoint(current)
             et.setText(newText)
             et.setSelection(newText.length)
         }
@@ -943,6 +946,7 @@ class ClipboardManager(
         updateResultSummary()
         tagEditText = editText
         tagEntryContent = entry.content
+        tagEntryRowId = entry.rowId
         // The tag field owns typing now, opened by a row button, not a key: the app's
         // auto-capitalisation Shift is dropped for it as for the search and edit fields (r39).
         onInlineFieldOpened?.invoke()
@@ -1260,6 +1264,15 @@ class ClipboardManager(
         val hint = context.getString(R.string.clipboard_reorder_unavailable)
         reorderHint = hint
         showBulkFeedback(hint)
+    }
+
+    /**
+     * A short message about a row's action ("Copied to clipboard", a refused paste) in the result
+     * line, for as long as a Toast would show; a newer line replaces it and is left alone.
+     */
+    internal fun showPaneMessage(message: String) {
+        showBulkFeedback(message)
+        bulkFeedback?.postDelayed({ if (lastBulkFeedback === message) clearBulkFeedback() }, PANE_MESSAGE_MS)
     }
 
     /** The result line currently kept for re-rendering (tests). */
@@ -1986,6 +1999,7 @@ class ClipboardManager(
         clipboardHistoryView?.onResultsChanged = null
         clipboardHistoryView?.onItemAddedToTab = null
         clipboardHistoryView?.onReorderUnavailable = null
+        clipboardHistoryView?.onPaneMessage = null
         clipboardPane = null
         clipboardSearchBox = null
         clipboardSearchClear = null
@@ -2069,6 +2083,7 @@ class ClipboardManager(
         clipboardHistoryView?.onResultsChanged = null
         clipboardHistoryView?.onItemAddedToTab = null
         clipboardHistoryView?.onReorderUnavailable = null
+        clipboardHistoryView?.onPaneMessage = null
         clipboardHistoryView = null
         filterButton = null
         tabHistory = null
@@ -2092,8 +2107,17 @@ class ClipboardManager(
         appliedThemeSignature = null
     }
 
-    /** The keyboard service is being destroyed (never a theme rebuild, which is only [cleanup]). */
-    fun destroy() = Unit
+    /**
+     * The keyboard service is being destroyed; call after [cleanup], which a theme rebuild calls
+     * on its own. A private edit draft is never written to disk, so it ends here with this
+     * manager, and the clipboard service, which outlives both, must stop keeping its row from
+     * being pruned (v2.0 audit M-37). An ordinary draft waits on disk for the next service.
+     */
+    fun destroy() {
+        val keeper = editDraftKeeperField?.takeIf { it.holdsPrivateDraft } ?: return
+        keeper.discard()
+        ClipboardHistoryService.forgetEditDraftRow()
+    }
 
     /** Reset tag state without triggering data reload (used during cleanup) */
     private fun hideTagPanelSilent() {
@@ -2115,6 +2139,9 @@ class ClipboardManager(
 
     companion object {
         private const val TAG = "ClipboardManager"
+
+        /** How long [showPaneMessage] keeps its line (Toast.LENGTH_LONG's 3.5 s: the pane is small). */
+        private const val PANE_MESSAGE_MS = 3500L
 
         /** Alpha of a disabled pane action (matches the edit-lock dimming family). */
         private const val DISABLED_ALPHA = 0.4f

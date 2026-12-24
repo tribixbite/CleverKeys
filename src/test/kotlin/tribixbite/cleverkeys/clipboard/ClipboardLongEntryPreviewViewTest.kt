@@ -106,7 +106,7 @@ class ClipboardLongEntryPreviewViewTest {
         view.setField("paginatedHistory", entries)
         view.setField("expandedStates", expandedStates)
         view.setField("currentTab", tab)
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         val adapterClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$ClipboardEntriesAdapter")
         adapter = spyk(objenesis.newInstance(adapterClass) as android.widget.BaseAdapter)

@@ -75,7 +75,7 @@ class ClipboardSwipeDeleteViewTest {
         view.setField("tagFilterSelected", emptySet<String>())
         val cacheClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$thumbnailCache\$1")
         view.setField("thumbnailCache", mockkClass(cacheClass.kotlin, relaxed = true))
-        view.setField("animatedCache", mutableMapOf<Long, Any>())
+        view.setField("animatedCache", mutableMapOf<String, Any>())
         val adapterClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$ClipboardEntriesAdapter")
         val adapter = spyk(objenesis.newInstance(adapterClass) as android.widget.BaseAdapter)
         every { adapter.notifyDataSetChanged() } just runs

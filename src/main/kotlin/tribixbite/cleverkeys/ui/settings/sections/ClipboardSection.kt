@@ -47,6 +47,7 @@ internal fun SettingsActivity.ClipboardSection() {
                     onCheckedChange = {
                         clipboardHistoryEnabled = it
                         saveSetting("clipboard_history_enabled", it)
+                        ClipboardHistoryService.set_history_enabled(it)
                     }
                 )
 

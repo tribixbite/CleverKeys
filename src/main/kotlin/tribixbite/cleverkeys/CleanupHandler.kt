@@ -53,6 +53,7 @@ class CleanupHandler(
 
         // Cleanup clipboard manager
         clipboardManager?.cleanup()
+        clipboardManager?.destroy()
 
         // Shut down executor-owning coordinators BEFORE the prediction coordinator, so no
         // in-flight prediction task references engines that shutdown() is about to release.
