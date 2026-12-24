@@ -45,6 +45,7 @@ class VibratorCompatTest {
         mockConfig = mockk(relaxed = true)
 
         every { mockView.context } returns mockContext
+        every { mockContext.applicationContext } returns mockContext
 
         // Config uses @JvmField var — MockK can't intercept field access, so we set them directly.
         // Objenesis (used by MockK) creates the instance without calling the constructor,
