@@ -421,7 +421,7 @@
     <string name="appearance_key_opacity_desc">Deckkraft der Füllung jeder Taste</string>
     <string name="appearance_key_border_opacity_title">Deckkraft des Tastenrahmens</string>
     <string name="appearance_key_border_opacity_desc">Deckkraft des Umrisses jeder Taste</string>
-    <string name="appearance_activated_key_opacity_title">Aktive Tasten-Deckkraft</string>
+    <string name="appearance_activated_key_opacity_title">Deckkraft aktivierter Tasten</string>
     <string name="appearance_activated_key_opacity_desc">Deckkraft beim Drücken einer Taste</string>
     <string name="appearance_character_size_title">Zeichengröße</string>
     <string name="appearance_character_size_desc">Größenmultiplikator für Tastenbeschriftungen</string>
@@ -534,7 +534,7 @@
     <string name="clipboard_embed_enrich_title">Einbettungen für das Teilen anreichern</string>
     <string name="clipboard_embed_enrich_desc">x.com → fxtwitter.com, reddit.com → rxddit.com usw. umschreiben.</string>
     <string name="clipboard_custom_rules_title">Benutzerdefinierte Regeln verwenden</string>
-    <string name="clipboard_custom_rules_desc">Eigene ClearURLs-Format-JSON anwenden.</string>
+    <string name="clipboard_custom_rules_desc">Eigenes JSON im ClearURLs-Format anwenden.</string>
     <string name="gesture_enable_short_title">Kurze Gesten aktivieren</string>
     <string name="gesture_enable_short_desc">Wischen Sie von einer Taste zu einer ihrer Eck- oder Randbeschriftungen, um dieses Zeichen einzugeben oder diese Aktion auszuführen. Aus: Solche Wischgesten geben die Taste selbst ein, und die Wischeingabe funktioniert weiterhin.</string>
     <string name="gesture_min_distance_title">Mindestabstand</string>
@@ -546,7 +546,7 @@
     <string name="swipe_enable_desc_short_swipes_only">Aus, solange „Nur kurze Wischgesten“ aktiv ist (Gesteneinstellungen).</string>
     <string name="gesture_max_distance_desc_short_swipes_only">Wird nicht verwendet, solange „Nur kurze Wischgesten“ aktiv ist: Jede Wischgeste ab dem Mindestabstand ist eine kurze Wischgeste.</string>
     <string name="gesture_vertical_threshold_title">Vertikale Schwelle</string>
-    <string name="gesture_vertical_threshold_desc" formatted="false">% der Tastenhöhe, die der Finger bewegen muss, um die Zeilenauswahl auszulösen. Höher = schwieriger, Zeilen versehentlich auszuwählen.</string>
+    <string name="gesture_vertical_threshold_desc" formatted="false">% der Tastenhöhe, die der Finger zurücklegen muss, um die Zeilenauswahl auszulösen. Höher = schwieriger, Zeilen versehentlich auszuwählen.</string>
     <string name="gesture_vertical_speed_title">Vertikale Geschwindigkeit</string>
     <string name="gesture_vertical_speed_desc">Geschwindigkeitsmultiplikator für die Zeilenauswahl (niedriger = langsamer). Die Zeichenauswahl bleibt bei voller Geschwindigkeit.</string>
     <string name="gesture_selection_delete_mode_title">Auswahlbewegung</string>
@@ -571,7 +571,7 @@
     <string name="gesture_min_key_dwell_desc">Zeit, um eine Taste beim Wischen zu registrieren (ms). Kleiner ermöglicht schnelleres Wischen.</string>
     <string name="gesture_noise_filter_title">Bewegungsrauschfilter</string>
     <string name="gesture_noise_filter_desc">Mindestbewegung zum Registrieren (px). Höher filtert Zittern, kann aber Daten verlieren.</string>
-    <string name="gesture_high_velocity_title">Hohe-Geschwindigkeit-Schwelle</string>
+    <string name="gesture_high_velocity_title">Schwelle für hohe Geschwindigkeit</string>
     <string name="gesture_high_velocity_desc">Geschwindigkeit für schnelle Wischerkennung (px/s). Höher erlaubt schnelleres Wischen.</string>
     <string name="gesture_speed_smoothing_title">Geschwindigkeitsglättung</string>
     <string name="gesture_speed_smoothing_desc">Wie schnell die Cursorgeschwindigkeit dem Finger folgt, wenn Sie über die Leertaste wischen. Höher reagiert schneller; niedriger ist gleichmäßiger.</string>
@@ -590,7 +590,7 @@
     <string name="input_auto_space_after_title">Automatisches Leerzeichen nach Vorschlag</string>
     <string name="input_auto_space_after_desc">Nachgestelltes Leerzeichen beim Auswählen eines Vorschlags hinzufügen</string>
     <string name="input_auto_space_before_title">Automatisches Leerzeichen vor Vorschlag</string>
-    <string name="input_auto_space_before_desc">Führendes Leerzeichen vor einem getippten Vorschlag einfügen (Wischeingabe fügt immer Leerzeichen hinzu)</string>
+    <string name="input_auto_space_before_desc">Führendes Leerzeichen vor einem angetippten Vorschlag einfügen (Wischeingabe fügt immer Leerzeichen hinzu)</string>
     <string name="input_backspace_undo_swipe_title">Rücktaste macht Wischgeste rückgängig</string>
     <string name="input_backspace_undo_swipe_desc">Durch Tippen auf Rücktaste unmittelbar nach einem gewischten Wort wird das gesamte Wort gelöscht</string>
     <string name="input_delete_word_url_pairs_title">Jeweils ein Schlüssel=Wert-Paar löschen</string>
@@ -733,8 +733,8 @@
     <string name="swipe_context_rescoring_title">Kontext zum Sortieren verwenden</string>
     <string name="swipe_context_rescoring_desc">Sortiert Wischvorschläge anhand der Wortpaare neu, die Sie bereits auf diesem Gerät getippt haben. Entscheidet nur knappe Gleichstände — eine eindeutig erkannte Wischgeste wird nie überstimmt. Wirkt erst, wenn die Tastatur aus Ihren Eingaben gelernt hat; dafür muss das Gerätelernen aktiviert sein.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
-    <string name="swipe_engine_pack_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: nur %2$d%% seiner Wörter lassen sich mit den Tasten a–z schreiben. Buchstaben wie ı, ł und đ haben keine a–z-Form, daher ließen sich diese Wörter gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>
-    <string name="swipe_engine_pack_head_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: zu viele seiner häufigsten Wörter verwenden Buchstaben ohne a–z-Form und ließen sich daher gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>
+    <string name="swipe_engine_pack_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: Nur %2$d%% seiner Wörter lassen sich mit den Tasten a–z schreiben. Buchstaben wie ı, ł und đ haben keine a–z-Form, daher ließen sich diese Wörter gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>
+    <string name="swipe_engine_pack_head_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: Zu viele seiner häufigsten Wörter verwenden Buchstaben ohne a–z-Form und ließen sich daher gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>
     <string name="swipe_engine_pack_unusable">Das importierte Sprachpaket %1$s enthält keine lesbare Wortliste, daher kann CTC es nicht verwenden. Versuchen Sie, das Paket erneut zu importieren.</string>
     <string name="swipe_engine_layout_script_fallback">CTC kann die von %1$s verwendete Schrift nicht verarbeiten; Wischgesten auf diesem Layout verwenden daher die geometrische Engine.</string>
     <string name="swipe_engine_layout_corner_fallback">Auf %1$s kann CTC %2$s nicht lesen, weil es Eckzeichen statt primärer Tastenbeschriftungen sind. Wischgesten auf diesem Layout verwenden die geometrische Engine.</string>
@@ -830,7 +830,7 @@
     <string name="backup_password_new_label">Neues Passwort</string>
     <string name="backup_password_confirm_label">Passwort bestätigen</string>
     <string name="backup_password_show">Passwort anzeigen</string>
-    <string name="backup_password_weak_warning">Schwach: unter %1$d Zeichen ist leichter zu knacken. Erwägen Sie eine längere Passphrase.</string>
+    <string name="backup_password_weak_warning">Schwach: Weniger als %1$d Zeichen sind leichter zu knacken. Erwägen Sie eine längere Passphrase.</string>
     <string name="backup_password_error_incorrect">Das aktuelle Passwort ist falsch.</string>
     <string name="backup_password_error_too_short">Das Passwort muss mindestens %1$d Zeichen lang sein.</string>
     <string name="backup_password_error_mismatch">Die Passwörter stimmen nicht überein.</string>
@@ -856,7 +856,7 @@
     <string name="backup_section_full_backup_desc">Alles (Einstellungen, Wörterbuch, Zwischenablage, Medien) in eine datierte ZIP-Datei exportieren.</string>
     <string name="backup_section_export_full">Vollsicherung exportieren</string>
     <string name="backup_section_import_full">Vollsicherung importieren</string>
-    <string name="backup_section_plaintext_armed">Der nächste Export wird UNVERSCHLÜSSELT — tippen Sie auf eine Export-Schaltfläche</string>
+    <string name="backup_section_plaintext_armed">Der nächste Export wird UNVERSCHLÜSSELT gespeichert — tippen Sie auf eine Export-Schaltfläche</string>
     <string name="backup_section_plaintext_offer">Unverschlüsselt exportieren…</string>
     <string name="backup_section_plaintext_dialog_title">Ohne Verschlüsselung exportieren?</string>
     <string name="backup_section_plaintext_dialog_body">Der nächste gestartete Export wird als KLARTEXT geschrieben — jeder, der die Datei erhält, kann Ihre Einstellungen, Ihr Wörterbuch oder Ihre Zwischenablage lesen. Tun Sie dies nur, wenn Sie die Datei selbst weiterverarbeiten. Fortfahren?</string>
@@ -1257,7 +1257,7 @@
     <string name="settings_faq_cursor_q">Wie bewege ich den Cursor?</string>
     <string name="settings_faq_cursor_a">Wischen Sie auf der Leertaste – die Cursorgeschwindigkeit hängt davon ab, wie weit Sie wischen. Für präzise Navigation drücken Sie lange auf die Navigationstaste (zwischen Leertaste und Eingabetaste), um den TrackPoint-Modus zu starten, und bewegen dann den Finger wie einen Joystick.</string>
     <string name="settings_faq_select_delete_q">Wie kann ich Text auswählen und löschen?</string>
-    <string name="settings_faq_select_delete_a">Für den Auswahl-Lösch-Modus: kurz auf der Rücktaste wischen und dann HALTEN – den Finger wie einen Joystick bewegen, um Text auszuwählen (links/rechts für Zeichen, oben/unten für Zeilen). Loslassen löscht den ausgewählten Text. Nach links Wischen auf der Rücktaste löscht das Wort vor dem Cursor.</string>
+    <string name="settings_faq_select_delete_a">Für den Auswahl-Lösch-Modus: kurz auf der Rücktaste wischen und dann HALTEN – den Finger wie einen Joystick bewegen, um Text auszuwählen (links/rechts für Zeichen, oben/unten für Zeilen). Loslassen löscht den ausgewählten Text. Wischen nach links auf der Rücktaste löscht das Wort vor dem Cursor.</string>
     <string name="settings_faq_switch_language_q">Wie wechsle ich schnell zwischen Sprachen?</string>
     <string name="settings_faq_switch_language_a">Fügen Sie die Untertasten zum Umschalten der Primär- und/oder Sekundärsprache hinzu. Legen Sie Ihre Sprachen unter Einstellungen → Mehrsprachigkeit (Primärsprache und Sekundärsprache) fest. Die Umschalt-Untertasten wechseln zwischen ihnen, und beide Sprachen fließen in die Wischvorhersagen ein, wenn die Mehrsprachigkeit aktiviert ist.</string>
     <string name="settings_faq_emoji_q">Wie greife ich auf Emojis zu?</string>
@@ -1265,7 +1265,7 @@
     <string name="settings_faq_clipboard_q">Wie verwende ich die Zwischenablage?</string>
     <string name="settings_faq_clipboard_a">Wischen Sie auf der Ctrl-Taste nach SÜDWESTEN, um den Zwischenablageverlauf zu öffnen. Das Panel hat Tabs für Verlauf, Angeheftete Elemente und Aufgaben. Tippen Sie auf den Inhalt eines Eintrags, um ihn auszuklappen; mit den Symbolschaltflächen können Sie einfügen, anheften (als Kopie: der Eintrag bleibt auch im Verlauf) oder als Aufgabe kopieren. Wenn Sie Text kopieren, der bereits im Verlauf ist, wird dieser Eintrag nach oben verschoben, statt ein Duplikat anzulegen. Clips aus Passwort-Managern und als „vertraulich“ markierte Clips werden standardmäßig ausgeschlossen.</string>
     <string name="settings_faq_swipe_typing_q">Wie funktioniert die Wischeingabe?</string>
-    <string name="settings_faq_swipe_typing_a">Berühren Sie den ersten Buchstaben des Wortes, ziehen Sie den Finger ohne Absetzen über jeden Buchstaben und lassen Sie auf dem letzten Buchstaben los. Schneller kann bessere Ergebnisse liefern. Den Decoder wählen Sie unter Einstellungen → Wischeingabe → Vorhersage-Engine: CTC für die unterstützten Sprachen und Layouts oder Geometrisch, das mit jedem Layout funktioniert.</string>
+    <string name="settings_faq_swipe_typing_a">Berühren Sie den ersten Buchstaben des Wortes, ziehen Sie den Finger ohne Absetzen über jeden Buchstaben und lassen Sie auf dem letzten Buchstaben los. Schnelleres Wischen kann bessere Ergebnisse liefern. Den Decoder wählen Sie unter Einstellungen → Wischeingabe → Vorhersage-Engine: CTC für die unterstützten Sprachen und Layouts oder Geometrisch, das mit jedem Layout funktioniert.</string>
     <string name="settings_faq_other_languages_q">Kann ich in anderen Sprachen wischen?</string>
     <string name="settings_faq_other_languages_a">Ja. Importieren Sie unter Einstellungen → Mehrsprachigkeit → Sprachpakete ein Sprachpaket und wählen Sie es als Primär- oder Sekundärsprache. Sprachen und Layouts, die CTC nicht unterstützt, dekodiert die geometrische Engine; unter Einstellungen → Wischeingabe sehen Sie, welche Engine Ihre aktuelle Sprache und Ihr Layout verwenden.</string>
     <string name="settings_github_repo_title">GitHub-Repository</string>
@@ -1515,7 +1515,7 @@
     <string name="backup_headless_init_failed">Fehler bei der Initialisierung: %1$s</string>
     <string name="backup_headless_no_password">Legen Sie zuerst unter Einstellungen → Sichern &amp; Wiederherstellen ein Sicherungspasswort fest</string>
     <string name="backup_headless_throttled">Sicherungsaktion gedrosselt – bitte gleich erneut versuchen</string>
-    <string name="backup_headless_plaintext_rejected">Import fehlgeschlagen: unverschlüsselte Sicherungen werden über die Automatisierung nicht angenommen – verwenden Sie die Import-Schaltfläche der App</string>
+    <string name="backup_headless_plaintext_rejected">Import fehlgeschlagen: Unverschlüsselte Sicherungen werden über die Automatisierung nicht angenommen – verwenden Sie die Import-Schaltfläche der App</string>
     <string name="backup_headless_invalid_base64">Ungültige base64-Daten: %1$s</string>
     <string name="backup_headless_failure_label">%1$s (%2$s)</string>
     <string name="backup_headless_reason_malformed">fehlerhafte Sicherungsdaten</string>
@@ -1778,7 +1778,7 @@
     <string name="theme_look_cleverkeys_desc">Moderne abgerundete Tasten; hell oder dunkel folgt dem System (Standard)</string>
     <string name="theme_toast_applying">Theme wird angewendet: %1$s</string>
     <string name="theme_default_custom_name">Mein Theme</string>
-    <string name="theme_save_failed">Das Theme konnte nicht gespeichert werden. Ihre Änderungen bleiben geöffnet.</string>
+    <string name="theme_save_failed">Das Theme konnte nicht gespeichert werden. Ihre Änderungen bleiben erhalten.</string>
     <string name="theme_limit_reached">Sie haben bereits die Höchstzahl benutzerdefinierter Themes, die CleverKeys speichert. Löschen Sie eines, um ein neues Theme zu speichern.</string>
     <string name="swipe_debug_session_intro">=== Sitzung der Wisch-Testumgebung gestartet ===\nWischen Sie im Textfeld oben. Jede Wischgeste zeigt ihre Kandidatenrangfolge\nund wird aufgezeichnet (Punkte + Tastengeometrie + Rangfolge + übernommenes Wort).</string>
     <string name="swipe_debug_log_cleared_banner">Protokolle geleert. Warte auf Wischeingabe...</string>
@@ -1833,7 +1833,7 @@
     <string name="short_swipe_pinned_read_failed">Angehefteter Eintrag konnte nicht gelesen werden</string>
     <string name="intent_preset_open_browser">Browser öffnen</string>
     <string name="intent_preset_share_text">Text teilen</string>
-    <string name="intent_preset_dial_phone">Telefon wählen</string>
+    <string name="intent_preset_dial_phone">Telefonnummer wählen</string>
     <string name="intent_preset_send_email">E-Mail senden</string>
     <string name="intent_preset_open_settings">Einstellungen öffnen</string>
     <string name="intent_preset_wifi_settings">WLAN-Einstellungen</string>
@@ -1888,7 +1888,7 @@
     <string name="theme_category_modern">Modern</string>
     <string name="theme_custom_created_today">Eigenes Theme, heute erstellt</string>
     <string name="theme_custom_created_yesterday">Eigenes Theme, gestern erstellt</string>
-    <string name="extra_key_title_voice">Sprache</string>
+    <string name="extra_key_title_voice">Spracheingabe</string>
     <string name="extra_key_title_clipboard">Zwischenablage</string>
     <string name="extra_key_title_switch_ime">Tastatur wechseln</string>
     <string name="extra_key_title_caps_lock">Feststelltaste</string>

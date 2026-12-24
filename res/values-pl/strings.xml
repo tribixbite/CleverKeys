@@ -222,7 +222,7 @@
     <!-- Clipboard tabs and controls -->
     <string name="clipboard_tab_history">Ostatnia historia schowka</string>
     <string name="clipboard_tab_pinned">Przypięte elementy</string>
-    <string name="clipboard_tab_todos">Elementy To-do</string>
+    <string name="clipboard_tab_todos">Zadania</string>
     <string name="clipboard_search_hint">Szukaj…</string>
     <string name="clipboard_clear_search">Wyczyść wyszukiwanie</string>
     <string name="clipboard_toggle_regex">Przełącz wyszukiwanie regex</string>
@@ -290,7 +290,7 @@
     <string name="short_swipe_reset_all_confirm">Zresetuj wszystko</string>
     <plurals name="short_swipe_reset_all_done"><item quantity="one">Usunięto %1$d mapowanie</item><item quantity="few">Usunięto %1$d mapowania</item><item quantity="many">Usunięto %1$d mapowań</item><item quantity="other">Usunięto %1$d mapowań</item></plurals>
     <string name="short_swipe_reset_all_undo">Cofnij</string>
-    <string name="short_swipe_tap_hint">Dotknij dowolnego klawisza poniżej, aby dostosować gesty krótkiego przesunięcia</string>
+    <string name="short_swipe_tap_hint">Dotknij dowolnego klawisza poniżej, aby dostosować jego krótkie gesty</string>
     <string name="short_swipe_instruction_title">Dotknij dowolnego klawisza, aby go dostosować</string>
     <string name="short_swipe_instruction_body">Klawiatura poniżej to Twoja prawdziwa klawiatura CleverKeys.\nDotknij klawisza, aby dodać akcje krótkiego gestu.</string>
 
@@ -377,17 +377,17 @@
     <string name="accessibility_long_press_title">Długie naciśnięcie</string>
     <string name="accessibility_long_press_desc">Wibruj przy blokowaniu modyfikatora</string>
     <string name="accessibility_swipe_complete_title">Gest ukończony</string>
-    <string name="accessibility_swipe_complete_desc">Wibruj po zakończeniu gestu przesuwania</string>
+    <string name="accessibility_swipe_complete_desc">Wibruj po zakończeniu gestu</string>
     <string name="advanced_ime_prompt_title">Przypomnienie o domyślnej klawiaturze</string>
     <string name="advanced_ime_prompt_desc">Przypominaj raz na uruchomienie o ustawieniu CleverKeys jako klawiatury domyślnej. Wyłącz, aby nigdy więcej nie pytać.</string>
     <string name="advanced_swipe_debug_log_title">Dziennik debugowania gestów</string>
-    <string name="advanced_swipe_debug_log_desc">Analiza potoku w czasie rzeczywistym dla gestów przesuwania (wymaga logcat)</string>
+    <string name="advanced_swipe_debug_log_desc">Analiza potoku w czasie rzeczywistym dla gestów (wymaga logcat)</string>
     <string name="advanced_detailed_logging_title">Szczegółowe rejestrowanie</string>
     <string name="advanced_detailed_logging_desc">Dołącz szczegółowe informacje śledzenia</string>
     <string name="advanced_open_debug_log">Otwórz dziennik debugowania</string>
-    <string name="appearance_height_portrait_title">Wysokość klawiatury (pionowa)</string>
+    <string name="appearance_height_portrait_title">Wysokość klawiatury (pionowo)</string>
     <string name="appearance_height_portrait_desc">Dostosuj wysokość klawiatury w trybie pionowym</string>
-    <string name="appearance_height_landscape_title">Wysokość klawiatury (pozioma)</string>
+    <string name="appearance_height_landscape_title">Wysokość klawiatury (poziomo)</string>
     <string name="appearance_height_landscape_desc">Dostosuj wysokość klawiatury w trybie poziomym</string>
     <string name="appearance_height_unfolded_title">Wysokość klawiatury (ekran wewnętrzny)</string>
     <string name="appearance_height_unfolded_desc">Wysokość klawiatury na rozłożonym ekranie wewnętrznym składanego telefonu. Dopóki jej nie zmienisz, odpowiada wysokości pionowej powyżej.</string>
@@ -396,17 +396,17 @@
     <string name="appearance_height_no_fold_detected">Na tym urządzeniu nie wykryto składanego ekranu.</string>
     <string name="appearance_scale_numpad_title">Skaluj wysokość klawiatury numerycznej</string>
     <string name="appearance_scale_numpad_desc">Rozciągnij wiersze PIN i klawiatury numerycznej na pełną wysokość klawiatury</string>
-    <string name="appearance_bottom_margin_portrait_title">Dolny margines (pionowa)</string>
+    <string name="appearance_bottom_margin_portrait_title">Dolny margines (pionowo)</string>
     <string name="appearance_bottom_margin_portrait_desc" formatted="false">Pionowy margines jako % wysokości ekranu</string>
-    <string name="appearance_bottom_margin_landscape_title">Dolny margines (pozioma)</string>
+    <string name="appearance_bottom_margin_landscape_title">Dolny margines (poziomo)</string>
     <string name="appearance_bottom_margin_landscape_desc" formatted="false">Pionowy margines jako % wysokości ekranu</string>
-    <string name="appearance_left_margin_portrait_title">Lewy margines (pionowa)</string>
+    <string name="appearance_left_margin_portrait_title">Lewy margines (pionowo)</string>
     <string name="appearance_left_margin_portrait_desc" formatted="false">Lewy margines jako % szerokości ekranu</string>
-    <string name="appearance_right_margin_portrait_title">Prawy margines (pionowa)</string>
+    <string name="appearance_right_margin_portrait_title">Prawy margines (pionowo)</string>
     <string name="appearance_right_margin_portrait_desc" formatted="false">Prawy margines jako % szerokości ekranu</string>
-    <string name="appearance_left_margin_landscape_title">Lewy margines (pozioma)</string>
+    <string name="appearance_left_margin_landscape_title">Lewy margines (poziomo)</string>
     <string name="appearance_left_margin_landscape_desc" formatted="false">Lewy margines jako % szerokości ekranu</string>
-    <string name="appearance_right_margin_landscape_title">Prawy margines (pozioma)</string>
+    <string name="appearance_right_margin_landscape_title">Prawy margines (poziomo)</string>
     <string name="appearance_right_margin_landscape_desc" formatted="false">Prawy margines jako % szerokości ekranu</string>
     <string name="appearance_label_brightness_title">Jasność etykiet</string>
     <string name="appearance_label_brightness_desc" formatted="false">Jasność etykiet klawiszy (0–100%)</string>
@@ -421,7 +421,7 @@
     <string name="appearance_character_size_title">Rozmiar znaków</string>
     <string name="appearance_character_size_desc">Mnożnik rozmiaru etykiet klawiszy</string>
     <string name="appearance_secondary_label_size_title">Rozmiar etykiety pomocniczej</string>
-    <string name="appearance_secondary_label_size_desc">Rozmiar małych etykiet narożnych (flick), niezależny od rozmiaru znaków</string>
+    <string name="appearance_secondary_label_size_desc">Rozmiar małych etykiet narożnych (krótkich gestów), niezależny od rozmiaru znaków</string>
     <string name="appearance_key_vertical_margin_title">Pionowy odstęp klawiszy</string>
     <string name="appearance_key_vertical_margin_desc">Pionowe odstępy między klawiszami</string>
     <string name="appearance_key_horizontal_margin_title">Poziomy odstęp klawiszy</string>
@@ -497,7 +497,7 @@
     <string name="clipboard_max_item_size_title">Maksymalny rozmiar wpisu</string>
     <string name="clipboard_max_item_size_desc">Maksymalny rozmiar wpisu w schowku (limit Android Binder: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Wyklucz menedżery haseł</string>
-    <string name="clipboard_exclude_password_managers_desc">Najlepsze starania: kopia jest pomijana tylko wtedy, gdy Android ujawni, że na pierwszym planie jest znany menedżer haseł — rzadko możliwe bez dostępu do danych użycia (nigdy nieżądanego). Niezawodną ochronę zapewnia poniższe ustawienie treści wrażliwych.</string>
+    <string name="clipboard_exclude_password_managers_desc">W miarę możliwości: kopia jest pomijana tylko wtedy, gdy Android ujawni, że na pierwszym planie jest znany menedżer haseł — rzadko możliwe bez dostępu do danych użycia (nigdy nieżądanego). Niezawodną ochronę zapewnia poniższe ustawienie treści wrażliwych.</string>
     <string name="clipboard_respect_sensitive_title">Uwzględniaj flagę wrażliwości</string>
     <string name="clipboard_respect_sensitive_desc">Pomijaj schowek oznaczony jako wrażliwy przez menedżery haseł (Android 13+)</string>
     <string name="clipboard_text_only_title">Tylko tekst</string>
@@ -507,10 +507,10 @@
     <string name="clipboard_max_media_size_title">Maks. rozmiar multimediów</string>
     <string name="clipboard_max_media_size_desc">Pomijaj skopiowane multimedia większe niż ten rozmiar</string>
     <string name="clipboard_pinned_tab_title">Karta przypiętych</string>
-    <string name="clipboard_pinned_tab_desc">Pokaż kartę przypiętych do zapisywania ważnych klipów</string>
+    <string name="clipboard_pinned_tab_desc">Pokaż kartę przypiętych do zapisywania ważnych wycinków</string>
     <string name="clipboard_todo_tab_title">Karta zadań</string>
-    <string name="clipboard_todo_tab_desc">Pokaż kartę zadań do oznaczania klipów jako zadań</string>
-    <string name="clipboard_swipe_delete_title">Usuwanie wpisów schowka przesunięciem</string>
+    <string name="clipboard_todo_tab_desc">Pokaż kartę zadań do oznaczania wycinków jako zadań</string>
+    <string name="clipboard_swipe_delete_title">Usuwanie wpisów schowka gestem</string>
     <string name="clipboard_swipe_delete_desc">Przesuń wpis w lewo lub w prawo, aby usunąć go z bieżącej karty. Cofnięcie jest możliwe przez %1$d sekund.</string>
     <string name="clipboard_swipe_deleted">Usunięto</string>
     <string name="clipboard_swipe_undo">Cofnij</string>
@@ -819,7 +819,7 @@
     <string name="backup_password_set_dialog_title">Ustaw hasło kopii zapasowej</string>
     <string name="backup_password_change_dialog_title">Zmień hasło kopii zapasowej</string>
     <string name="backup_password_remove_dialog_title">Usunąć hasło kopii zapasowej?</string>
-    <string name="backup_password_remove_dialog_body">Kopie zapasowe przez automatyzację przestaną działać, a nowe eksporty będą nieszyfrowane wyłącznie przez ręczną rezygnację. Wpisz bieżące hasło, aby potwierdzić.</string>
+    <string name="backup_password_remove_dialog_body">Tworzenie i przywracanie kopii zapasowych przez automatyzację przestanie działać, a nowe eksporty będą nieszyfrowane tylko po ręcznym wyłączeniu szyfrowania. Wpisz bieżące hasło, aby potwierdzić.</string>
     <string name="backup_password_current_label">Bieżące hasło</string>
     <string name="backup_password_new_label">Nowe hasło</string>
     <string name="backup_password_confirm_label">Potwierdź hasło</string>
@@ -854,7 +854,7 @@
     <string name="backup_section_plaintext_offer">Eksportuj bez szyfrowania…</string>
     <string name="backup_section_plaintext_dialog_title">Eksportować bez szyfrowania?</string>
     <string name="backup_section_plaintext_dialog_body">Następny rozpoczęty eksport zostanie zapisany JAWNYM TEKSTEM — każdy, kto zdobędzie plik, może odczytać Twoje ustawienia, słownik lub zawartość schowka. Rób to tylko wtedy, gdy sam będziesz przetwarzać plik. Kontynuować?</string>
-    <string name="backup_section_plaintext_dialog_confirm">Rozumiem — uzbrój eksport jawnym tekstem</string>
+    <string name="backup_section_plaintext_dialog_confirm">Rozumiem — włącz eksport jawnym tekstem</string>
     <string name="backup_section_preview_note">Importy ustawień i słownika pokazują podgląd, aby można było odznaczyć wpisy przed zastosowaniem. Importy schowka łączą się niedestrukcyjnie (duplikaty są pomijane).</string>
     <string name="common_remove">Usuń</string>
     <string name="common_view">Pokaż</string>
@@ -1016,7 +1016,7 @@
     <string name="command_palette_send_intent_desc">Utwórz zaawansowaną intencję Androida (aktywność, usługa, broadcast)</string>
     <string name="command_palette_timestamp_title">Znacznik czasu</string>
     <string name="command_palette_timestamp_desc">Wstaw sformatowaną datę/godzinę (np. yyyy-MM-dd HH:mm)</string>
-    <string name="command_palette_count_available">%1$d dostępnych poleceń</string>
+    <string name="command_palette_count_available">Dostępnych poleceń: %1$d</string>
     <plurals name="command_palette_count_results"><item quantity="one">%1$d wynik dla \"%2$s\"</item><item quantity="few">%1$d wyniki dla \"%2$s\"</item><item quantity="many">%1$d wyników dla \"%2$s\"</item><item quantity="other">%1$d wyników dla \"%2$s\"</item></plurals>
     <string name="command_palette_browse_all">Przeglądaj wszystkie polecenia (%1$d)</string>
     <string name="command_palette_quick_commands">Szybkie polecenia</string>
@@ -1025,7 +1025,7 @@
     <string name="command_palette_text_placeholder">np. Witaj, świecie!</string>
     <plurals name="command_palette_char_count"><item quantity="one">%1$d znak</item><item quantity="few">%1$d znaki</item><item quantity="many">%1$d znaków</item><item quantity="other">%1$d znaków</item></plurals>
     <string name="command_palette_paste_desc">Wklej ze schowka</string>
-    <string name="command_palette_quick_suggestions">Szybkie sugestie:</string>
+    <string name="command_palette_quick_suggestions">Szybkie podpowiedzi:</string>
     <string name="command_palette_use_text">Użyj tego tekstu</string>
     <string name="command_palette_timestamp_dialog_title">Wzorzec znacznika czasu</string>
     <string name="command_palette_timestamp_dialog_desc">Używa wzorców java.text.SimpleDateFormat. Litery: y M d H h m s a E. Tekst dosłowny ujmij w pojedyncze cudzysłowy.</string>
@@ -1217,7 +1217,7 @@
     <string name="layout_language_xml_invalid">Atrybut language musi być kodem języka, np. fa lub pt_br</string>
     <string name="keyboard_lang_layout_active">Język: %1$s</string>
     <string name="keyboard_lang_layout_missing">Język: %1$s (brak zainstalowanego słownika)</string>
-    <string name="keyboard_lang_bound_by_layout">Język ustala ten układ: %1$s</string>
+    <string name="keyboard_lang_bound_by_layout">Ten układ ustala język: %1$s</string>
     <string name="multilang_layout_binding_hint">Każdy układ może mieć własny język (Menedżer układów). Gdy taki układ jest aktywny, zastępuje te ustawienia języka.</string>
     <string name="multilang_layout_bound_note">Układy z własnym językiem: %1$s</string>
     <string name="text_action_assist_name">Asystent tekstu</string>
@@ -1368,7 +1368,7 @@
     <string name="clipboard_url_handling_header">Obsługa URL</string>
     <string name="clipboard_custom_rules_browse">Wybierz plik custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">Zastąp własne reguły</string>
-    <string name="clipboard_url_handling_note">Uwaga: czyszczenie odbywa się, gdy CleverKeys zapisuje klip w swojej historii, więc wklejenia z panelu CleverKeys są zawsze oczyszczone. Gdy opcja „Czyść też systemowy schowek” jest włączona, systemowy schowek Androida jest także nadpisywany oczyszczonym adresem URL, więc wklejenia w innych aplikacjach również są oczyszczone (w miarę możliwości — tylko gdy klawiatura ma dostęp do schowka). Gdy jest wyłączona, inne aplikacje nadal widzą oryginalny URL.</string>
+    <string name="clipboard_url_handling_note">Uwaga: czyszczenie odbywa się, gdy CleverKeys zapisuje wycinek w swojej historii, więc wklejenia z panelu CleverKeys są zawsze oczyszczone. Gdy opcja „Czyść też systemowy schowek” jest włączona, systemowy schowek Androida jest także nadpisywany oczyszczonym adresem URL, więc wklejenia w innych aplikacjach również są oczyszczone (w miarę możliwości — tylko gdy klawiatura ma dostęp do schowka). Gdy jest wyłączona, inne aplikacje nadal widzą oryginalny URL.</string>
     <string name="input_context_source_both">Wbudowane + wyuczone</string>
     <string name="input_context_source_learned_only">Tylko wyuczone</string>
     <string name="input_context_source_static_only">Tylko wbudowane</string>
@@ -1977,7 +1977,7 @@
     <string name="extra_key_title_nbsp">NBSP (spacja)</string>
     <string name="extra_key_title_nnbsp">NNBSP (wąska spacja)</string>
     <string name="extra_key_accent_acute">Akcent ostry</string>
-    <string name="extra_key_accent_grave">Akcent słaby</string>
+    <string name="extra_key_accent_grave">Akcent ciężki</string>
     <string name="extra_key_accent_double_acute">Podwójny ostry</string>
     <string name="extra_key_accent_dot_above">Kropka nad</string>
     <string name="extra_key_accent_circumflex">Daszek</string>
@@ -1996,7 +1996,7 @@
     <string name="extra_key_accent_ring_below">Kółko pod</string>
     <string name="extra_key_accent_hook_above">Haczyk nad</string>
     <string name="extra_key_accent_horn">Róg</string>
-    <string name="extra_key_accent_double_grave">Podwójny słaby</string>
+    <string name="extra_key_accent_double_grave">Podwójny ciężki</string>
     <string name="extra_key_title_accent">%1$s %2$s</string>
     <string name="extra_key_title_with_description">%1$s (%2$s)</string>
     <string name="extra_key_description_with_shortcut">%1$s  —  %2$s</string>
@@ -2332,8 +2332,8 @@
     <string name="cmd_rlm_desc">Znak kierunku od prawej do lewej</string>
     <string name="cmd_accent_aigu">Akcent ostry</string>
     <string name="cmd_accent_aigu_desc">Martwy klawisz akcentu ostrego (é)</string>
-    <string name="cmd_accent_grave">Akcent słaby</string>
-    <string name="cmd_accent_grave_desc">Martwy klawisz akcentu słabego (è)</string>
+    <string name="cmd_accent_grave">Akcent ciężki</string>
+    <string name="cmd_accent_grave_desc">Martwy klawisz akcentu ciężkiego (è)</string>
     <string name="cmd_accent_circonflexe">Daszek</string>
     <string name="cmd_accent_circonflexe_desc">Martwy klawisz daszka (ê)</string>
     <string name="cmd_accent_tilde">Tylda</string>
@@ -2370,8 +2370,8 @@
     <string name="cmd_accent_horn_desc">Martwy klawisz rogu (ơ)</string>
     <string name="cmd_accent_hook_above">Haczyk nad</string>
     <string name="cmd_accent_hook_above_desc">Martwy klawisz haczyka nad literą (ả)</string>
-    <string name="cmd_accent_double_grave">Podwójny słaby</string>
-    <string name="cmd_accent_double_grave_desc">Martwy klawisz podwójnego akcentu słabego (ȁ)</string>
+    <string name="cmd_accent_double_grave">Podwójny ciężki</string>
+    <string name="cmd_accent_double_grave_desc">Martwy klawisz podwójnego akcentu ciężkiego (ȁ)</string>
     <string name="cmd_accent_arrow_right">Strzałka w prawo</string>
     <string name="cmd_accent_arrow_right_desc">Martwy klawisz strzałki w prawo (a⃗)</string>
     <string name="cmd_superscript">Indeks górny</string>
@@ -2386,8 +2386,8 @@
     <string name="cmd_box_desc">Modyfikator znaków do rysowania ramek</string>
     <string name="cmd_combining_aigu">Łączący akcent ostry</string>
     <string name="cmd_combining_aigu_desc">Dodaj akcent ostry do poprzedniego znaku</string>
-    <string name="cmd_combining_grave">Łączący akcent słaby</string>
-    <string name="cmd_combining_grave_desc">Dodaj akcent słaby do poprzedniego znaku</string>
+    <string name="cmd_combining_grave">Łączący akcent ciężki</string>
+    <string name="cmd_combining_grave_desc">Dodaj akcent ciężki do poprzedniego znaku</string>
     <string name="cmd_combining_circonflexe">Łączący daszek</string>
     <string name="cmd_combining_circonflexe_desc">Dodaj daszek do poprzedniego znaku</string>
     <string name="cmd_combining_tilde">Łącząca tylda</string>
@@ -2633,7 +2633,7 @@
     <string name="pack_error_dictionary_too_large">Ten słownik zawiera %1$d słów; limit wynosi %2$d. Zaimportuj mniejszy pakiet.</string>
     <string name="pack_error_member_too_large">%1$s przekracza limit %2$d KiB.</string>
     <string name="clipboard_filter_size">Rozmiar wycinka</string>
-    <string name="clipboard_filter_size_hint">Tekst UTF-8, miniatury i zapisane multimedia. Udostępnione pliki są liczone w każdym wycinku; to nie jest odzyskane miejsce.</string>
+    <string name="clipboard_filter_size_hint">Tekst UTF-8, miniatury i zapisane multimedia. Współdzielone pliki są liczone w każdym wycinku; to nie jest odzyskane miejsce.</string>
     <string name="clipboard_filter_size_min">Rozmiar minimalny</string>
     <string name="clipboard_filter_size_max">Rozmiar maksymalny</string>
     <string name="clipboard_filter_size_any">Dowolny rozmiar</string>

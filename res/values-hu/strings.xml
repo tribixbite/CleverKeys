@@ -83,7 +83,7 @@
     <string name="key_descr_switch_text">Betűbillentyűzet</string>
     <string name="key_descr_switch_numeric">Szám- és szimbólumbillentyűzet</string>
     <string name="key_descr_switch_emoji">Emoji billentyűzet</string>
-    <string name="key_descr_switch_gif">GIF billentyűzet</string>
+    <string name="key_descr_switch_gif">GIF-billentyűzet</string>
     <string name="clipboard_remove_confirm">Eltávolítja ezt a vágólapelemet?</string>
     <string name="clipboard_remove_confirmed">Igen</string>
     <string name="toast_no_voice_input">Nincs telepítve hangalapú gépelő alkalmazás</string>
@@ -338,7 +338,7 @@
     <string name="activities_layout_title">Kiosztáskezelő</string>
     <string name="activities_layout_desc">QWERTY, Dvorak, Colemak és egyebek</string>
     <string name="activities_calibration_title">Rövid csúsztatás kalibrálása</string>
-    <string name="activities_calibration_desc">Gesztus-érzékenység gyakorlása és finomhangolása</string>
+    <string name="activities_calibration_desc">Gesztusérzékenység gyakorlása és finomhangolása</string>
     <string name="activities_whats_new_title">Újdonságok</string>
     <string name="activities_whats_new_desc">Legújabb funkciók és változásnapló megtekintése</string>
 
@@ -424,7 +424,7 @@
     <string name="appearance_look_space_language_title">Nyelv neve a szóköz billentyűn</string>
     <string name="appearance_look_space_language_desc">A Samsung megjelenés a szóköz billentyűn mutatja az aktuális nyelvet, ahogy a Samsung billentyűzet.</string>
     <string name="appearance_look_backdrop_motion_title">Animált jelenetek</string>
-    <string name="appearance_look_backdrop_motion_desc">A Jelenetek témák (CleverKeys Aurora, Rét, Patak, Folyami kövek, Erdő, Hó, Strand) finoman mozognak: a sarki fény és a víz úszik, a fű és a levelek hajladoznak, hull a hó és az eső. Gépelés közben szünetelnek, 20 másodperc gépelés nélkül megállnak; energiatakarékos módban, felmelegedett telefonnál vagy gyenge akkumulátornál mozdulatlanok. Mozgás közben kicsit több akkumulátort használnak. Android 10 vagy újabb.</string>
+    <string name="appearance_look_backdrop_motion_desc">A Jelenetek témák (CleverKeys Aurora, Rét, Patak, Folyami kövek, Erdő, Hó, Strand) finoman mozognak: a sarki fény és a víz úszik, a fű és a levelek hajladoznak, hull a hó és az eső. Gépelés közben szünetelnek, és ha 20 másodpercig nem gépel, megállnak; energiatakarékos módban, felmelegedett telefonnál vagy gyenge akkumulátornál mozdulatlanok. Mozgás közben kicsit több akkumulátort használnak. Android 10 vagy újabb.</string>
     <string name="appearance_look_motion_speed_title">Jelenetek sebessége</string>
     <string name="appearance_look_motion_speed_desc">Milyen gyorsan mozognak a jelenetek</string>
     <string name="appearance_look_motion_intensity_title">Jelenetmozgás erőssége</string>
@@ -456,7 +456,7 @@
     <string name="autocorrect_enable_title">Automatikus javítás engedélyezése</string>
     <string name="autocorrect_enable_desc">Helytelenül írt szavak automatikus javítása</string>
     <string name="autocorrect_backspace_undo_title">Automatikus javítás visszavonása törlőbillentyűvel</string>
-    <string name="autocorrect_backspace_undo_desc">A törlőbillentyű lenyomása automatikus javítás után azonnal visszaállítja az eredeti szót</string>
+    <string name="autocorrect_backspace_undo_desc">A törlőbillentyű lenyomása közvetlenül az automatikus javítás után visszaállítja az eredeti szót</string>
     <string name="autocorrect_min_word_length_title">Minimális szóhossz</string>
     <string name="autocorrect_min_word_length_desc">Ne javítsa az ennél rövidebb szavakat (2–5 betű)</string>
     <string name="autocorrect_char_match_threshold_title">Karakteregyezési küszöb</string>
@@ -488,8 +488,8 @@
     <string name="clipboard_max_item_size_title">Maximális elem mérete</string>
     <string name="clipboard_max_item_size_desc">Maximális méret vágólapbejegyzésenként (Android Binder korlát: ~1MB)</string>
     <string name="clipboard_exclude_password_managers_title">Jelszókezelők kizárása</string>
-    <string name="clipboard_exclude_password_managers_desc">Legjobb szándék szerint: a másolat csak akkor marad ki, ha az Android felfedi, hogy ismert jelszókezelő van az előtérben — használati hozzáférés nélkül (sosem kérjük) ez ritkán lehetséges. Megbízható védelmet az alábbi érzékeny-tartalom beállítás nyújt.</string>
-    <string name="clipboard_respect_sensitive_title">Érzékeny jelző tisztelete</string>
+    <string name="clipboard_exclude_password_managers_desc">Lehetőség szerint: a másolat csak akkor marad ki, ha az Android felfedi, hogy ismert jelszókezelő van az előtérben — használati hozzáférés nélkül (sosem kérjük) ez ritkán lehetséges. Megbízható védelmet az alábbi érzékeny tartalomra vonatkozó beállítás nyújt.</string>
+    <string name="clipboard_respect_sensitive_title">Érzékeny jelző tiszteletben tartása</string>
     <string name="clipboard_respect_sensitive_desc">A jelszókezelők által érzékenynek jelölt vágólap kihagyása (Android 13+)</string>
     <string name="clipboard_text_only_title">Csak szöveg</string>
     <string name="clipboard_text_only_desc">Média bejegyzések elrejtése és média rögzítés letiltása</string>
@@ -564,7 +564,7 @@
     <string name="gesture_max_speed_multiplier_title">Maximális sebességszorzó</string>
     <string name="gesture_max_speed_multiplier_desc">Maximális csúszkagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
     <string name="gif_enable_title">GIF panel engedélyezése</string>
-    <string name="gif_enable_desc">GIF billentyű megjelenítése a billentyűzeten és reakcióválasztó engedélyezése</string>
+    <string name="gif_enable_desc">GIF-billentyű megjelenítése a billentyűzeten és reakcióválasztó engedélyezése</string>
     <string name="gif_key_panel_off">A GIF panel ki van kapcsolva. Bekapcsolás: Beállítások → GIF panel.</string>
     <string name="gif_grid_columns_title">Rács oszlopai</string>
     <string name="gif_grid_columns_desc">Oszlopok száma a GIF-választó rácsban</string>
@@ -576,9 +576,9 @@
     <string name="input_auto_space_after_title">Automatikus szóköz javaslat után</string>
     <string name="input_auto_space_after_desc">Záró szóköz hozzáadása javaslat kiválasztásakor</string>
     <string name="input_auto_space_before_title">Automatikus szóköz javaslat előtt</string>
-    <string name="input_auto_space_before_desc">Vezető szóköz beillesztése érintett javaslat elé (csúsztatás mindig szóközt ad)</string>
+    <string name="input_auto_space_before_desc">Megelőző szóköz beillesztése megérintett javaslat elé (csúsztatás mindig szóközt ad)</string>
     <string name="input_backspace_undo_swipe_title">Csúsztatás visszavonása törléssel</string>
-    <string name="input_backspace_undo_swipe_desc">A törlőbillentyű megnyomása egy csúsztatott szó után azonnal törli az egész szót</string>
+    <string name="input_backspace_undo_swipe_desc">A törlőbillentyű megnyomása közvetlenül egy csúsztatott szó után törli az egész szót</string>
     <string name="input_delete_word_url_pairs_title">Kulcs=érték párok törlése egyenként</string>
     <string name="input_delete_word_url_pairs_desc">Linkben vagy más, &amp; jellel összefűzött kulcs=érték párokat tartalmazó szövegben (?a=1&amp;b=2) a Szó törlése nyomásonként egy párt töröl</string>
     <string name="input_show_exact_typed_title">Pontosan begépelt szó mutatása</string>
@@ -591,7 +591,7 @@
     <string name="input_learning_aggression_desc">Mennyire erősen befolyásolják a szokások az előrejelzéseket</string>
     <string name="input_context_boost_title">Kontextuserősítő szorzó</string>
     <string name="input_context_boost_desc">Mennyire erősen befolyásolja a kontextus az előrejelzéseket (0,5–5,0)</string>
-    <string name="input_frequency_scale_title">Frekvencia skála</string>
+    <string name="input_frequency_scale_title">Gyakorisági skála</string>
     <string name="input_frequency_scale_desc">Egyensúly a köznapi és nem köznapi szavak között (100–5000)</string>
     <string name="input_capitalize_i_title">\"I\" szavak nagybetűsítése</string>
     <string name="input_capitalize_i_desc">Az \"I\" és a rövidítések automatikus nagybetűsítése (I\'m, I\'ll, I\'d, I\'ve)</string>
@@ -600,7 +600,7 @@
     <string name="input_space_before_opening_punctuation_title">Szóköz a nyitó írásjelek előtt</string>
     <string name="input_space_before_opening_punctuation_desc">Csúsztatott szó után szóközt tesz a ( \" \' $ @ és hasonlók elé; a záró jelek továbbra is a szóhoz tapadnak</string>
     <string name="input_swipe_distance_threshold_title">Csúsztatási távolság küszöb</string>
-    <string name="input_swipe_distance_threshold_desc">Távolság (eszközméretes egységekben) a csúszka/esemény segédgombok aktiválásához csúsztatás közben (pl. szóköz billentyű kurzorcsúszka). Korlátozza a rövid csúsztatás minimumát a széles billentyűkön, hogy a flick-ek könnyűek maradjanak.</string>
+    <string name="input_swipe_distance_threshold_desc">Távolság (eszközméretes egységekben) a csúszka/esemény segédgombok aktiválásához csúsztatás közben (pl. szóköz billentyű kurzorcsúszka). Korlátozza a rövid csúsztatás minimumát a széles billentyűkön (pl. törlőbillentyű), hogy a rajtuk végzett csúsztatások könnyűek maradjanak.</string>
     <string name="input_space_slider_title">Szóközgomb csúszka lépésköze</string>
     <string name="input_space_slider_desc">Az ujj elmozdulása kurzorlépésenként a szóköz billentyűn való csúsztatáskor. A magasabb érték lassabban és finomabban mozgatja a kurzort; az alacsonyabb gyorsabban.</string>
     <string name="input_long_press_timeout_title">Hosszú lenyomás időkorlátja</string>
@@ -672,7 +672,7 @@
     <string name="theme_color_ripple">Hullámeffekt</string>
     <string name="theme_color_suggestion_text">Javaslat szövege</string>
     <string name="theme_color_suggestion_background">Javaslat háttere</string>
-    <string name="theme_color_high_confidence">Magas bizalom</string>
+    <string name="theme_color_high_confidence">Nagy bizonyosság</string>
     <string name="theme_color_keyboard_background">Billentyűzet háttere</string>
     <string name="theme_color_keyboard_surface">Billentyűzet felülete</string>
     <plurals name="short_swipe_mappings_summary"><item quantity="one">%1$d egyéni leképezés • %2$d parancs érhető el</item><item quantity="other">%1$d egyéni leképezés • %2$d parancs érhető el</item></plurals>
@@ -720,7 +720,7 @@
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Az importált %1$s nyelvi csomagot a CTC nem tudja dekódolni: a szavainak csak %2$d%%-a írható le az a–z billentyűkkel. Az olyan betűknek, mint az ı, ł és đ, nincs a–z alakjuk, így ezeket a szavakat egyáltalán nem lehetne csúsztatni. Helyettük a geometriai motor dekódol.</string>
-    <string name="swipe_engine_pack_head_not_typeable">Az importált %1$s nyelvi csomagot a CTC nem tudja dekódolni: túl sok leggyakoribb szava használ a–z alak nélküli betűket, így ezeket egyáltalán nem lehetne csúsztatni. Helyettük a geometriai motor dekódol.</string>
+    <string name="swipe_engine_pack_head_not_typeable">Az importált %1$s nyelvi csomagot a CTC nem tudja dekódolni: a leggyakoribb szavai közül túl sok használ a–z alak nélküli betűket, így ezeket egyáltalán nem lehetne csúsztatni. Helyettük a geometriai motor dekódol.</string>
     <string name="swipe_engine_pack_unusable">Az importált %1$s nyelvi csomag nem tartalmaz olvasható szólistát, ezért a CTC nem tudja használni. Próbálja meg újra importálni a csomagot.</string>
     <string name="swipe_engine_layout_script_fallback">A CTC nem tudja kezelni a(z) %1$s által használt írásrendszert, ezért ezen a kiosztáson a csúsztatások a geometriai motort használják.</string>
     <string name="swipe_engine_layout_corner_fallback">A(z) %1$s kiosztáson a CTC nem tudja beolvasni a következőket: %2$s, mert ezek sarokkarakterek, nem elsődleges billentyűfeliratok. Ezen a kiosztáson a csúsztatások a geometriai motort használják.</string>
@@ -932,7 +932,7 @@
     <string name="subkey_edit_current">Jelenleg: %1$s</string>
     <string name="subkey_assign_default_removed">A hely beépített albillentyűjét eltávolították.</string>
     <string name="subkey_edit_layout_default">A billentyűzetkiosztás beépített albillentyűje</string>
-    <string name="subkey_edit_reassign">Újra hozzárendelés</string>
+    <string name="subkey_edit_reassign">Újrahozzárendelés</string>
     <string name="subkey_assign_choose">Válasszon műveletet</string>
     <string name="subkey_edit_restore">Alapértelmezett visszaállítása</string>
     <string name="subkey_edit_remove">Eltávolítás</string>
@@ -1034,7 +1034,7 @@
     <string name="command_palette_ts_time">Idő</string>
     <string name="command_palette_ts_time_sec">Idő + mp</string>
     <string name="command_palette_ts_12h">12 órás idő</string>
-    <string name="command_palette_ts_day_mon_d">Nap Hón d</string>
+    <string name="command_palette_ts_day_mon_d">Nap Hó d</string>
     <string name="command_palette_ts_long_date">Hosszú dátum</string>
     <string name="command_palette_ts_iso">ISO 8601</string>
     <string name="command_palette_ts_slash_mdy">Perjeles MDY</string>
@@ -1452,7 +1452,7 @@
     <string name="backup_result_full_clipboard_imported">• Importált vágólap-bejegyzések: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Kihagyott vágólap-bejegyzések: %1$d (duplikátumok)</string>
     <string name="backup_result_media_restored">• Visszaállított médiafájlok: %1$d</string>
-    <string name="backup_result_full_import_failed_title">Sikertelen teljes mentés-importálás</string>
+    <string name="backup_result_full_import_failed_title">A teljes mentés importálása sikertelen</string>
     <string name="backup_result_full_import_failed">Nem sikerült importálni a teljes mentést:\n\n%1$s</string>
     <string name="clipboard_rules_saved_malformed">A mentett fájl hibás: %1$s</string>
     <string name="clipboard_rules_uri_no_copy">A fájl helye megjegyezve, de még nincs helyi másolat.</string>
@@ -1859,11 +1859,11 @@
     <string name="theme_predefined_utilitarian_slate">Pala</string>
     <string name="theme_predefined_utilitarian_slate_desc">Hűvös palaszürke professzionális használatra</string>
     <string name="theme_predefined_utilitarian_concrete">Beton</string>
-    <string name="theme_predefined_utilitarian_concrete_desc">Semleges betonszürke, minimális zavaráshoz</string>
+    <string name="theme_predefined_utilitarian_concrete_desc">Semleges betonszürke a minimális figyelemelterelés érdekében</string>
     <string name="theme_predefined_modern_midnight">Éjfél</string>
     <string name="theme_predefined_modern_midnight_desc">Mély liláskék, az éjféli ég ihlette</string>
     <string name="theme_predefined_modern_sunrise">Napkelte</string>
-    <string name="theme_predefined_modern_sunrise_desc">Meleg narancsok és rózsaszínek, a napkelte ihlette</string>
+    <string name="theme_predefined_modern_sunrise_desc">A napkelte ihlette meleg narancssárga és rózsaszín árnyalatok</string>
     <string name="theme_predefined_modern_aurora">Sarki fény</string>
     <string name="theme_predefined_modern_aurora_desc">Hűvös kékek és zöldek, a sarki fény ihlette</string>
     <string name="theme_category_gemstone">Drágakő</string>
