@@ -74,12 +74,12 @@ object ComposeKeyData {
     const val ACCENT_TREMA = 1194
     const val compose = 1292
     const val fn = 7705
-    const val NUMPAD_BENGALI = 8296
-    const val NUMPAD_DEVANAGARI = 8317
-    const val NUMPAD_GUJARATI = 8338
-    const val NUMPAD_HINDU = 8359
-    const val NUMPAD_KANNADA = 8380
-    const val NUMPAD_PERSIAN = 8401
-    const val NUMPAD_TAMIL = 8422
-    const val shift = 8443
+    const val NUMPAD_BENGALI = 8298
+    const val NUMPAD_DEVANAGARI = 8319
+    const val NUMPAD_GUJARATI = 8340
+    const val NUMPAD_HINDU = 8361
+    const val NUMPAD_KANNADA = 8382
+    const val NUMPAD_PERSIAN = 8403
+    const val NUMPAD_TAMIL = 8424
+    const val shift = 8445
 }
