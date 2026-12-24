@@ -108,20 +108,19 @@ For each detected URL, `sanitizeOne()` iterates providers in declaration order (
 
 Multiple providers can apply to the same URL — global rules + per-domain rules both fire when the domain provider has no `completeProvider` exclusion. Application is **in declaration order**, so later providers see the URL after earlier providers' modifications. This chaining is load-bearing: the `reddit_embed_host_url` provider matches both `reddit.com` and `rxddit.com`, so it strips `embed_host_url` whether the link is copied raw or after the embed-enrich reddit→rxddit rewrite.
 
+A redirection puts another URL in place of the one it matched, and most redirectors are declared after `globalRules` (the 10th of the 207 shipped providers), so the unwrapped target has not been cleaned yet. `sanitizeOne()` therefore goes over all providers again until no redirection applies, at most 5 times (`MAX_PASSES`). Stripped parameters alone do not cause another pass. A rule with an explicit `replacement` is applied once per URL: its result may match its own pattern (a custom "open through a proxy" rule) and would be wrapped again on every pass.
+
 ### Three rule layers per provider
 
 ```kotlin
 // UrlSanitizer.kt:83-102
 // Apply redirections first (host swap / chained redirect bypass)
 for (redir in provider.redirections) {
-    val match = redir.pattern.find(current) ?: continue
-    current = if (redir.replacement != null) {
-        // Our extension: explicit replacement template
-        redir.pattern.replaceFirst(current, redir.replacement)
-    } else {
-        // Upstream: group(1) is the new URL
-        match.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: current
-    }
+    if (redir in templatesUsed) continue
+    val target = redirect(current, redir) ?: continue   // null: no match, or a template that cannot run
+    if (redir.replacement != null) templatesUsed += redir
+    if (target != current) redirected = true
+    current = target
 }
 
 // Apply rawRules (regex strip from URL string)
@@ -233,7 +232,7 @@ The actual write (`rewriteSystemClipboard`, ClipboardHistoryService.kt:349-362) 
 
 UI: Settings → Clipboard → URL handling → Use custom rules → **Browse…** (only visible when toggle enabled). Triggers Android's SAF file picker. Selected file is copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json` and the path stored in `clipboard_custom_rules_uri`.
 
-Format must match the ClearURLs spec: top-level `{ "providers": { name: { urlPattern, rules, rawRules, redirections, exceptions, completeProvider } } }`. Anything else is rejected by `RulesetParser`.
+Format must match the ClearURLs spec: top-level `{ "providers": { name: { urlPattern, rules, rawRules, redirections, exceptions, completeProvider } } }`. Anything else is rejected by `RulesetParser`. A redirection whose `replacement` the regex engine cannot run (`$2` without a second group, a bare `$`, a trailing backslash) is dropped on its own, like a malformed pattern; the other rules stay.
 
 Custom rules MERGE with bundled rules — they don't replace them. To use ONLY custom rules, disable the master `sanitize_links_enabled` toggle and rely on custom alone.
 

@@ -358,4 +358,50 @@ class UrlSanitizerTest {
         assertWithMessage("process() scans with one java.util.regex.Matcher and an explicit find loop")
             .that(body).contains(".matcher(text)")
     }
+
+    // ─── Unwrapped redirect targets, and rules that cannot run ─────────────────────────────
+
+    @Test
+    fun badReplacementTemplate_leavesTheUrlInsteadOfThrowing() {
+        for (template in listOf("${'$'}9", "https://b.com/${'$'}", "https://b.com/\\")) {
+            val provider = Provider(Regex(".*"), redirections = listOf(RedirectionRule(Regex("^https://a\\.com/(.*)"), template)))
+            val out = RulesetUrlSanitizer(Ruleset(mapOf("p" to provider))).process("see https://a.com/x now")
+            assertWithMessage(template).that(out).isEqualTo("see https://a.com/x now")
+        }
+    }
+
+    /** Wrapped links of the shipped rules' redirect providers → the target with no tracking left. */
+    private val wrappedLinks = mapOf(
+        "https://www.youtube.com/redirect?event=video&q=https%3A%2F%2Fshop.example%2Fp%3Fid%3D7%26utm_source%3Dyt%26fbclid%3Dz" to "https://shop.example/p?id=7",
+        "https://l.facebook.com/l.php?u=https%3A%2F%2Fshop.example%2Fp%3Fid%3D7%26utm_source%3Dfb%26fbclid%3Dz&h=AT1x" to "https://shop.example/p?id=7",
+        "https://out.reddit.com/t3_1?url=https%3A%2F%2Fshop.example%2Fp%3Fid%3D7%26utm_source%3Dreddit&token=q" to "https://shop.example/p?id=7",
+        "https://steamcommunity.com/linkfilter/?url=https%3A%2F%2Fshop.example%2Fp%3Fid%3D7%26utm_source%3Dsteam" to "https://shop.example/p?id=7",
+        // The target belongs to a provider listed BEFORE the wrapper's.
+        "https://www.youtube.com/redirect?q=https%3A%2F%2Fwww.amazon.com%2Fdp%2FB001%3FlinkCode%3Dll1%26utm_source%3Dyt%26psc%3D1" to "https://www.amazon.com/dp/B001?psc=1",
+        // A wrapper inside a wrapper.
+        "https://www.youtube.com/redirect?q=https%3A%2F%2Fwww.google.com%2Furl%3Fq%3Dhttps%253A%252F%252Fshop.example%252Fp%253Futm_source%253Dyt" to "https://shop.example/p",
+    )
+
+    @Test
+    fun clearUrls_cleansTheTargetOfAWrappedLinkInOnePass() {
+        for ((wrapped, target) in wrappedLinks) {
+            val once = bundledClearUrls.process(wrapped)
+            assertWithMessage(wrapped).that(once).isEqualTo(target)
+            assertWithMessage("again: $wrapped").that(bundledClearUrls.process(once)).isEqualTo(once)
+        }
+    }
+
+    @Test
+    fun aRewriteWhoseResultMatchesItselfIsAppliedOnce() {
+        // A custom "open through a proxy" rule. Going over the providers again after a
+        // redirection must not wrap the link once per round.
+        val d = "$"
+        val rs = RulesetParser.fromJson("""{"providers":{
+            "globalRules":{"urlPattern":".*","rules":["utm_source"]},
+            "proxy":{"urlPattern":"news\\.example","redirections":[
+                {"pattern":"(https?://.*news\\.example/.*)","replacement":"https://proxy.example/${d}1"}]}
+        }}""")
+        assertThat(RulesetUrlSanitizer(rs).process("https://news.example/a?utm_source=x"))
+            .isEqualTo("https://proxy.example/https://news.example/a")
+    }
 }
