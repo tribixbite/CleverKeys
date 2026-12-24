@@ -213,6 +213,12 @@ Storage is `filesDir/short_swipe_customizations.json`; writes are suspend functi
 in-memory cache is what `Pointers` reads on every short swipe (see `settings-layout-integration.md`
 for the cache + change-listener model).
 
+The file is read entry by entry (`StoredShortSwipes`): one this version cannot use (an unknown
+direction, a missing field, a value over its limit) is left out of the mappings, kept as stored and
+written back on every save until a mapping takes its key and direction or Reset All. A file that
+cannot be read as a whole is copied to `short_swipe_customizations.json.corrupt` (`-2`, `-3` … when
+that exists) before the first save. A save replaces the file in one step.
+
 ### CustomShortSwipeExecutor
 
 ```kotlin
@@ -484,7 +490,7 @@ fun getIntentDefinition(): IntentDefinition? {
 }
 ```
 
-The `actionValue` for INTENT mappings is a JSON string capped at `MAX_ACTION_LENGTH` (4096 chars).
+The `actionValue` for INTENT mappings is a JSON string of at most `MAX_ACTION_LENGTH` (4096 chars). A longer one is refused, not cut: the intent editor says so and disables Save.
 
 ## Implementation Details
 

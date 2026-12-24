@@ -18,7 +18,8 @@ data class IntentDefinition(
     val extras: Map<String, String>? = null
 ) {
     /** This intent as the JSON a short swipe stores, or null when that is longer than [maxChars]. */
-    fun serializedJsonOrNull(maxChars: Int = ShortSwipeMapping.MAX_ACTION_LENGTH): String? = toJson()
+    fun serializedJsonOrNull(maxChars: Int = ShortSwipeMapping.MAX_ACTION_LENGTH): String? =
+        toJson().takeIf { it.length <= maxChars }
 
     /** The JSON a short swipe stores for this intent. */
     fun toJson(): String = com.google.gson.Gson().toJson(this)

@@ -150,6 +150,9 @@ data class ShortSwipeMapping(
 
         /**
          * Create an intent mapping.
+         *
+         * @throws IllegalArgumentException if [intentJson] is longer than [MAX_ACTION_LENGTH]: cut
+         *         short it would no longer parse, and the swipe would do nothing.
          */
         fun intent(
             keyCode: String,
@@ -162,7 +165,7 @@ data class ShortSwipeMapping(
             direction = direction,
             displayText = displayText.take(MAX_DISPLAY_LENGTH),
             actionType = ActionType.INTENT,
-            actionValue = intentJson.take(MAX_ACTION_LENGTH),
+            actionValue = intentJson,
             useKeyFont = useKeyFont
         )
 
@@ -256,37 +259,52 @@ data class ShortSwipeCustomizations(
     val mappings: Map<String, Map<String, DirectionMapping>> = emptyMap()
 ) {
     /**
-     * Convert to flat list of ShortSwipeMapping objects.
+     * Convert to flat list of ShortSwipeMapping objects, leaving out entries this version cannot
+     * use ([mappingOf]): one of them must not cost the user the others (audit 2026-12-24 M-43).
      */
     fun toMappingList(): List<ShortSwipeMapping> {
-        return mappings.flatMap { (keyCode, directions) ->
-            directions.mapNotNull { (directionName, mapping) ->
-                val direction = SwipeDirection.entries.find { it.name == directionName }
-                direction?.let {
-                    val actionType = ActionType.fromString(mapping.actionType)
-                    // A command's old default label (e.g. Private Copy's "🔒⎘") becomes its
-                    // current default; user-typed labels are kept as saved.
-                    val upgraded = if (actionType == ActionType.COMMAND) {
-                        CommandRegistry.upgradeLegacyDefaultLabel(
-                            mapping.actionValue, mapping.displayText, mapping.useKeyFont
-                        )
-                    } else null
-                    ShortSwipeMapping(
-                        // A saved "\n" / " " / "A" loads under the runtime code (ShortSwipeKeyCodes).
-                        keyCode = ShortSwipeKeyCodes.canonical(keyCode),
-                        direction = it,
-                        displayText = upgraded?.displayText ?: mapping.displayText,
-                        actionType = actionType,
-                        actionValue = mapping.actionValue,
-                        useKeyFont = upgraded?.useKeyFont ?: mapping.useKeyFont
-                    )
-                }
-            }
+        // Gson fills these fields without the constructor, so a damaged file leaves nulls in them.
+        val stored: Map<String, Map<String, DirectionMapping?>?>? = mappings
+        return stored.orEmpty().flatMap { (keyCode, directions) ->
+            directions.orEmpty().mapNotNull { (directionName, mapping) -> mappingOf(keyCode, directionName, mapping) }
         }
     }
 
     companion object {
         const val CURRENT_VERSION = 2
+
+        /**
+         * The mapping stored as [stored] for [keyCode] and [directionName], or null when this
+         * version cannot use it: an unknown direction, a missing field, or a value
+         * [ShortSwipeMapping] refuses (a label or action too long, an invalid pattern or template).
+         */
+        internal fun mappingOf(keyCode: String, directionName: String, stored: DirectionMapping?): ShortSwipeMapping? {
+            val direction = SwipeDirection.entries.find { it.name == directionName } ?: return null
+            // Declared non-null, but Gson leaves a field missing from the JSON null.
+            val storedLabel: String? = stored?.displayText
+            val storedType: String? = stored?.actionType
+            val storedValue: String? = stored?.actionValue
+            if (stored == null || storedLabel == null || storedType == null || storedValue == null) return null
+            val actionType = ActionType.fromString(storedType)
+            // A command's old default label (e.g. Private Copy's "🔒⎘") becomes its
+            // current default; user-typed labels are kept as saved.
+            val upgraded = if (actionType == ActionType.COMMAND) {
+                CommandRegistry.upgradeLegacyDefaultLabel(storedValue, storedLabel, stored.useKeyFont)
+            } else null
+            return try {
+                ShortSwipeMapping(
+                    // A saved "\n" / " " / "A" loads under the runtime code (ShortSwipeKeyCodes).
+                    keyCode = ShortSwipeKeyCodes.canonical(keyCode),
+                    direction = direction,
+                    displayText = upgraded?.displayText ?: storedLabel,
+                    actionType = actionType,
+                    actionValue = storedValue,
+                    useKeyFont = upgraded?.useKeyFont ?: stored.useKeyFont
+                )
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
 
         /**
          * Convert from flat list to storage format.
