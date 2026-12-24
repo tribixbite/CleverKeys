@@ -109,7 +109,8 @@ sealed interface SegmentEvent {
  * engine needs them to finish the last word). In the last [SegmenterConfig.softWindowSeconds]
  * before the engine's bound, hops are held back; a pause there ends the segment as usual, and
  * reaching the bound cuts it after the quietest held hop (energy averaged over three hops), the
- * rest starting the next segment at once. Nothing is lost or sent twice at a boundary.
+ * rest starting the next segment at once when there is speech in it. No speech is lost or sent
+ * twice at a boundary.
  *
  * Not thread-safe: one listening period's capture thread owns it.
  */
@@ -146,9 +147,16 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
     /** Hops held back near the bound, with their energies. */
     private val held = ArrayList<FloatArray>()
     private val heldDb = ArrayList<Double>()
+    private val heldVoiced = ArrayList<Boolean>()
     private var heldSamples = 0
 
     private var hopsSinceVoiced = 0
+
+    /**
+     * A forced boundary fell in a breath: the next voiced hop within the hangover goes on
+     * speaking, so it opens the next segment at once instead of waiting for a new onset.
+     */
+    private var resumeOnVoice = false
 
     /** Hops since the last segment ended (or since the start) while no segment is open. */
     private var idleHops = 0
@@ -192,6 +200,7 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
             if (partialLen > 0) emit(partial.copyOf(partialLen))
             endSegment(SegmentEndReason.FLUSH)
         }
+        resumeOnVoice = false
         partialLen = 0
         preRollLen = 0
         return drain()
@@ -210,13 +219,15 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
         if (!inSegment) {
             idleHops++
             pushPreRoll(frame)
-            if (onsetRing.count { it } >= config.onsetVoicedHops) startSegment()
+            if (hopsSinceVoiced >= hangoverHops) resumeOnVoice = false
+            if ((voiced && resumeOnVoice) || onsetRing.count { it } >= config.onsetVoicedHops) startSegment()
             return
         }
 
         if (segmentSamples + heldSamples + frame.size > softStart) {
             held += frame
             heldDb += db
+            heldVoiced += voiced
             heldSamples += frame.size
         } else {
             emit(frame)
@@ -234,13 +245,19 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
 
     private fun startSegment() {
         inSegment = true
+        resumeOnVoice = false
         idleHops = 0
         segmentSamples = 0
         emit(preRoll.copyOf(preRollLen))
         preRollLen = 0
     }
 
-    /** At the bound: cut after the quietest held hop; the hops after it open the next segment. */
+    /**
+     * At the bound: cut after the quietest held hop. The hops after it open the next segment when
+     * the speaker is still speaking in them; when they are only silence there is no next segment
+     * yet (an engine asked to decode a few silent hops invents words for them). They stay as its
+     * pre-roll, and speech within the hangover opens it at once ([resumeOnVoice]).
+     */
     private fun forceBoundary() {
         var cut = held.size - 1
         var best = Double.MAX_VALUE
@@ -257,11 +274,26 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
         }
         releaseHeld(cut + 1)
         endSegment(SegmentEndReason.MAX_LENGTH)
-        // Speech continues: the remaining held hops start the next segment immediately.
-        inSegment = true
-        idleHops = 0
-        segmentSamples = 0
-        releaseHeld(held.size)
+        val speaking = if (held.isEmpty()) hopsSinceVoiced == 0 else heldVoiced.any { it }
+        if (speaking) {
+            inSegment = true
+            idleHops = 0
+            segmentSamples = 0
+            releaseHeld(held.size)
+        } else {
+            preRollLen = 0
+            held.forEach(::pushPreRoll)
+            clearHeld()
+            onsetRing.fill(false)
+            resumeOnVoice = true
+        }
+    }
+
+    private fun clearHeld() {
+        held.clear()
+        heldDb.clear()
+        heldVoiced.clear()
+        heldSamples = 0
     }
 
     /** Emit the first [count] held hops as segment audio. */
@@ -269,6 +301,7 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
         repeat(count) {
             val f = held.removeAt(0)
             heldDb.removeAt(0)
+            heldVoiced.removeAt(0)
             heldSamples -= f.size
             emit(f)
         }

@@ -96,6 +96,9 @@ class KeyboardReceiver(
     /** Autofill chips are on the suggestion bar ([setInlineChipsShowing]). */
     private var inlineChipsShowing: Boolean = false
 
+    /** The bar shows something that must be seen over an open pane ([setBarOverlayActive]). */
+    private var barOverlayActive: Boolean = false
+
     /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
     private var paneLayoutSuspended: Boolean = false
 
@@ -120,6 +123,9 @@ class KeyboardReceiver(
      * garbage collector to find, if anything stopped referencing them.
      */
     private var gifGrid: GifGridManager? = null
+
+    /** The long-press menu of a GIF ([showGifPopup]), a window of its own: the pane's close ends it. */
+    private var gifPopup: PopupWindow? = null
 
     /**
      * Sets references to views for content pane management.
@@ -225,6 +231,29 @@ class KeyboardReceiver(
             content.getChildAt(i)?.layoutParams = paneLayoutParams(height)
         }
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, height)
+        if (barOverlayActive) layOutBarOverlay()
+    }
+
+    /**
+     * The suggestion bar shows a message or the voice indicator ([SuggestionBar.isShowingOverlayContent]),
+     * or no longer does. An open pane takes the bar's place, so both were invisible there, and
+     * with the indicator the only way to stop or cancel a dictation (audit 2026-12-24, M-22): the
+     * bar comes back as the first row of the pane's area, whose height stays, until it is over.
+     */
+    fun setBarOverlayActive(active: Boolean) {
+        if (barOverlayActive == active) return
+        barOverlayActive = active
+        if (isContentPaneShowing) layOutBarOverlay()
+    }
+
+    /** Share the open pane's area between the bar, while [barOverlayActive], and the pane. */
+    private fun layOutBarOverlay() {
+        val top = topPane ?: return
+        val content = contentPaneContainer ?: return
+        val scroll = scrollView ?: return
+        val barHeight = if (barOverlayActive) SuggestionBarPane.stripHeightPx(context) else 0
+        val paneHeight = SuggestionBarPane.setContentPaneBarOverlay(top, content, scroll, effectivePaneHeight(), barHeight)
+        for (i in 0 until content.childCount) content.getChildAt(i)?.layoutParams = paneLayoutParams(paneHeight)
     }
 
     /**
@@ -240,6 +269,7 @@ class KeyboardReceiver(
         resumeOpenPaneLayout()
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
+        if (barOverlayActive) layOutBarOverlay()
     }
 
     /**
@@ -260,6 +290,8 @@ class KeyboardReceiver(
         }
 
         SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
+        // The container stays for the keyboard's life; the pane need not (each opening hosts anew).
+        content.removeAllViews()
     }
 
     /**
@@ -344,8 +376,12 @@ class KeyboardReceiver(
     private fun closeCurrentPaneRoutingState(byUser: Boolean = true) {
         // Exit clipboard search mode
         clipboardManager.resetSearchOnHide(byUser)
-        // #41 v4: notify emoji search manager its pane is going away (clears searchActive)
+        // #41 v4: notify emoji search manager its pane is going away (clears searchActive), then
+        // let the pane go: the manager and this receiver outlive it and kept its views alive.
         emojiSearchManager?.onPaneClosed()
+        emojiSearchManager?.cleanup()
+        emojiPane = null
+        dismissGifPopup()
         // Clear GIF search state so isGifPaneOpen() returns false
         gifSearchActive = false
         gifSearchInput = null
@@ -356,6 +392,11 @@ class KeyboardReceiver(
         // With every flag above reset no inline field owns typing: drop a slate a swipe into one
         // of them left on the suggestion bar (Saga r32 2026-11-29).
         keyboard2.onInlineFieldsClosed()
+    }
+
+    private fun dismissGifPopup() {
+        gifPopup?.dismiss()
+        gifPopup = null
     }
 
     /** Destroy the GIF pane's grid, if one is open: its image loader, bitmap cache and coroutines. */
@@ -951,6 +992,8 @@ class KeyboardReceiver(
             isOutsideTouchable = true
             elevation = 8f
         }
+        dismissGifPopup()
+        gifPopup = popup
 
         // Helper to create a tappable action row
         fun addAction(label: String, onClick: () -> Unit) {
@@ -1340,6 +1383,11 @@ internal object PaneRuntimeTheme {
             pane.findViewById<View?>(searchBarId)?.setBackgroundColor(key)
             pane.findViewById<View?>(groupBarId)?.setBackgroundColor(key)
             paginationBarId?.let { pane.findViewById<View?>(it)?.setBackgroundColor(key) }
+        }
+        // The category tabs fill the bar with the base style's own key colour (audit 2026-12-24, M-29).
+        when (val tabs = pane.findViewById<View?>(groupBarId)) {
+            is EmojiGroupButtonsBar -> tabs.applyRuntimeTheme(key, label)
+            is GifGroupButtonsBar -> tabs.applyRuntimeTheme(key, label)
         }
         if (label != 0) {
             for (id in labelViewIds) {

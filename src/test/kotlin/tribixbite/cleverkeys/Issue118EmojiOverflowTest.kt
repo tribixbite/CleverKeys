@@ -185,4 +185,11 @@ class Issue118EmojiOverflowTest {
         assertThat(body).contains("0x2600")
         assertThat(body).contains("asciiCount > emojiCount")
     }
+
+    /** `:)` was sized and named like an emoji: only faces of three characters and more counted. */
+    @Test
+    fun aFaceOfTwoAsciiCharactersIsATextFace() {
+        for (face in listOf(":)", ":D", "<3", "=)")) assertThat(EmojiGlyphSupport.isShortTextFace(face)).isTrue()
+        for (other in listOf("😀", "❤", "❤️", "", ":-)", "ツ)")) assertThat(EmojiGlyphSupport.isShortTextFace(other)).isFalse()
+    }
 }

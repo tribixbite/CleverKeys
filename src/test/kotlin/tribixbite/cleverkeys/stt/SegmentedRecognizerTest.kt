@@ -160,4 +160,22 @@ class SegmentedRecognizerTest {
         feed(r, speech(1.0))
         assertThat(r.secondsSinceSpeech).isEqualTo(0.0)
     }
+
+    /** The microphone's ✕ on the main thread while the capture thread is creating the next session. */
+    @Test
+    fun aCancelWhileASessionIsCreatedCancelsThatSession() {
+        val inner = FakeEngine()
+        lateinit var r: SegmentedRecognizer
+        val engine = object : SpeechEngine by inner {
+            override fun newSession() = inner.newSession().also { r.cancel() }
+        }
+        r = SegmentedRecognizer(engine)
+        val updates = r.accept(speech(2.0))
+        assertThat(updates).isEmpty()
+        val session = inner.sessions.single()
+        assertThat(session.isCancelled).isTrue()
+        assertThat(session.accepts).isEqualTo(0)
+        r.close()
+        assertThat(session.open).isFalse()
+    }
 }

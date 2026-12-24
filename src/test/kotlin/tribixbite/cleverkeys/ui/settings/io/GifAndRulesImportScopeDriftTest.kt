@@ -178,4 +178,24 @@ class GifAndRulesImportScopeDriftTest {
             assertThat(body(gif, "confirmExternalPackImport")).contains(importer)
         }
     }
+
+    /**
+     * Reading the installed packs is a database query and a walk over every stored GIF file
+     * (audit 2026-12-24, M-28): Settings did both on the main thread, at every launch and after
+     * every pack operation. A removal reads them in its own work; everything else asks
+     * `refreshInstalledGifPacks`, which reads on the IO dispatcher.
+     */
+    @Test
+    fun theInstalledPacksAreNeverReadOnTheMainThread() {
+        val refresh = body(gif, "refreshInstalledGifPacks")
+        assertThat(refresh).contains("Dispatchers.IO")
+        for (read in listOf("getInstalledPacks()", "getTotalStorageUsed()")) {
+            assertWithMessage("refreshInstalledGifPacks reads directly").that(refresh).doesNotContain(read)
+        }
+        for (name in listOf("performGifRemovePack", "performGifRemoveAll")) {
+            val removal = body(gif, name)
+            assertWithMessage("$name reads what is left in its work").that(withoutFollowUps(removal)).contains("readGifPacks(")
+            assertWithMessage("$name's follow-up reads nothing").that(removal).doesNotContain("refreshInstalledGifPacks()")
+        }
+    }
 }

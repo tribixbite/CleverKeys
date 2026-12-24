@@ -88,6 +88,15 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
         this.onCategorySelected = listener
     }
 
+    /** Draw the tabs in a runtime theme's key and label colours; 0 leaves the XML theme's. */
+    fun applyRuntimeTheme(background: Int, textColor: Int) {
+        for (i in 0 until buttonContainer.childCount) {
+            val tab = buttonContainer.getChildAt(i) as? Button ?: continue
+            if (background != 0) tab.setBackgroundColor(background)
+            if (textColor != 0) tab.setTextColor(textColor)
+        }
+    }
+
     private fun dpToPx(dp: Int): Int {
         return (dp * context.resources.displayMetrics.density).toInt()
     }

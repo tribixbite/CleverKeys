@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.annotation.WorkerThread
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.ResourcesResultText
 import tribixbite.cleverkeys.ResultText
@@ -16,6 +19,7 @@ import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.backup.HeadlessTargetGuard
 import tribixbite.cleverkeys.backup.externalTargetVerdict
 import tribixbite.cleverkeys.gif.GifPackImportResult
+import tribixbite.cleverkeys.gif.InstalledPackInfo
 import tribixbite.cleverkeys.ui.settings.scrollToSetting
 import java.io.FileNotFoundException
 
@@ -292,8 +296,9 @@ internal fun SettingsActivity.performGifRemovePack(packId: String) {
     val started = SettingsImports.gifPack.start(null) {
         val followUp = catchingFailures({
             tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext).removePack(packId)
+            val left = readGifPacks(appContext)
             followUp {
-                refreshInstalledGifPacks()
+                showGifPacks(left)
                 gifImportStatus = GifImportStatus.afterRemoval(
                     gifImportStatus, installedGifPacks.mapTo(HashSet()) { it.packId }
                 )
@@ -321,9 +326,10 @@ internal fun SettingsActivity.performGifRemoveAll() {
         val followUp = catchingFailures({
             tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext).removeAll()
             gifPrefs.edit().putBoolean("gif_enabled", false).apply()
+            val left = readGifPacks(appContext)
             followUp {
                 gifEnabled = false
-                refreshInstalledGifPacks()
+                showGifPacks(left)
                 gifImportStatus = null
                 Toast.makeText(this, R.string.gif_toast_all_removed, Toast.LENGTH_SHORT).show()
             }
@@ -346,13 +352,34 @@ private fun gifRemovalFailure(e: Exception): SettingsFollowUp {
     }
 }
 
+/** The installed GIF packs and the storage they take, as the section shows them. */
+internal class GifPackSnapshot(val packs: List<InstalledPackInfo>, val storageBytes: Long)
+
+/** Read [GifPackSnapshot]: a database query and a walk over every stored GIF file. Off the main thread. */
+@WorkerThread
+private fun readGifPacks(context: Context): GifPackSnapshot = try {
+    val manager = tribixbite.cleverkeys.gif.GifPackManager.getInstance(context)
+    GifPackSnapshot(manager.getInstalledPacks(), manager.getTotalStorageUsed())
+} catch (e: Exception) {
+    android.util.Log.w(SettingsActivity.TAG, "Installed GIF packs not read", e)
+    GifPackSnapshot(emptyList(), 0L)
+}
+
+/** Show [snapshot], read after the operation it follows: a refresh still running is older. */
+private fun SettingsActivity.showGifPacks(snapshot: GifPackSnapshot) {
+    gifPacksRefresh?.cancel()
+    gifPacksRefresh = null
+    installedGifPacks = snapshot.packs
+    gifStorageUsed = snapshot.storageBytes
+}
+
+/** Read the installed packs in the background and show them; the last call wins. */
 internal fun SettingsActivity.refreshInstalledGifPacks() {
-    try {
-        val manager = tribixbite.cleverkeys.gif.GifPackManager.getInstance(this)
-        installedGifPacks = manager.getInstalledPacks()
-        gifStorageUsed = manager.getTotalStorageUsed()
-    } catch (e: Exception) {
-        installedGifPacks = emptyList()
-        gifStorageUsed = 0L
+    val appContext = applicationContext
+    gifPacksRefresh?.cancel()
+    gifPacksRefresh = lifecycleScope.launch {
+        val snapshot = withContext(Dispatchers.IO) { readGifPacks(appContext) }
+        installedGifPacks = snapshot.packs
+        gifStorageUsed = snapshot.storageBytes
     }
 }

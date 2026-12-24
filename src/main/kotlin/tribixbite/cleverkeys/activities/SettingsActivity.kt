@@ -394,6 +394,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         get() = settingsViewModel.pendingExternalPackImport
         set(value) { settingsViewModel.pendingExternalPackImport = value }
     internal var gifStorageUsed by mutableLongStateOf(0L)
+    /** The background read behind the two above ([refreshInstalledGifPacks]). Main thread. */
+    internal var gifPacksRefresh: kotlinx.coroutines.Job? = null
 
     internal var autoCapitalizationEnabled by mutableStateOf(Defaults.AUTOCAPITALISATION)
     internal var capitalizeIWords by mutableStateOf(Defaults.AUTOCAPITALIZE_I_WORDS)  // #72: Auto-capitalize I, I'm, I'll, etc.

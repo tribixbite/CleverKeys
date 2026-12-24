@@ -98,7 +98,7 @@ class EmojiTooltipManager(context: Context) {
      */
     fun show(anchor: View, emojiChar: String, emojiName: String) {
         // Update content
-        emojiCharView.text = emojiChar
+        emojiCharView.text = EmojiCompatGlyphs.process(emojiChar) // as the pressed cell draws it
         emojiNameView.text = emojiName
 
         // Measure tooltip to calculate position

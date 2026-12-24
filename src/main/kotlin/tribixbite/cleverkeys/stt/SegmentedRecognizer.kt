@@ -113,7 +113,11 @@ class SegmentedRecognizer(
         val s = current ?: engine.newSession().also {
             current = it
             segmentSamples = 0
+            // [cancel] may have run while the session was being created and found none to cancel.
+            // Both fields are volatile: either cancel() sees this session, or this sees the cancel.
+            if (cancelled) it.cancel()
         }
+        if (cancelled) return null
         segmentSamples += pcm.size
         return s.accept(pcm)
     }

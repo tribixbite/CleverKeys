@@ -8,6 +8,7 @@ import android.annotation.SuppressLint
 import android.widget.Button
 import android.widget.LinearLayout
 import androidx.annotation.StringRes
+import androidx.emoji2.text.EmojiCompat
 
 /**
  * Horizontal bar displaying emoji group category buttons.
@@ -18,24 +19,63 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
     private var emojiGrid: EmojiGridView? = null
     private var searchManager: EmojiSearchManager? = null
 
+    // The runtime theme's colours, for tabs made later; 0 keeps the XML theme's.
+    private var tabBackground = 0
+    private var tabTextColor = 0
+
+    /** Which emoji can be drawn changes when EmojiCompat's font arrives, and the tabs with it. */
+    private val emojiCompatLoaded = object : EmojiCompat.InitCallback() {
+        override fun onInitialized() { post(::buildTabs) }
+        override fun onFailed(throwable: Throwable?) { post(::buildTabs) }
+    }
+
     init {
         orientation = HORIZONTAL
         Emoji.init(context.resources)
+        buildTabs()
+    }
 
-        // Add clock button for recently used emojis
-        addView(
-            EmojiGroupButton(context, EmojiGridView.GROUP_LAST_USE, "\uD83D\uDD59"),
-            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-        )
+    private fun buildTabs() {
+        removeAllViews()
+        // Clock button for recently used emojis
+        addTab(EmojiGridView.GROUP_LAST_USE, "\uD83D\uDD59")
 
-        // Add group buttons for each emoji category
+        // One tab per category, showing its first emoji this phone can draw. A category with
+        // none (the newest emoji on an older system) has no tab: it would open an empty grid.
+        val paint = EmojiGlyphCache.cellPaint(context)
         for (i in 0 until Emoji.getNumGroups()) {
-            val first = Emoji.getEmojisByGroup(i)[0]
-            addView(
-                EmojiGroupButton(context, i, first.kv().getString()),
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-            )
+            val first = Emoji.getEmojisByGroup(i).firstOrNull { EmojiGlyphCache.isRenderable(it, paint) } ?: continue
+            addTab(i, first.kv().getString())
         }
+    }
+
+    private fun addTab(groupId: Int, symbol: String) {
+        val tab = EmojiGroupButton(context, groupId, symbol)
+        paintTab(tab)
+        addView(tab, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    private fun paintTab(tab: Button) {
+        if (tabBackground != 0) tab.setBackgroundColor(tabBackground)
+        if (tabTextColor != 0) tab.setTextColor(tabTextColor)
+    }
+
+    /** Draw the tabs in a runtime theme's key and label colours; 0 leaves the XML theme's. */
+    fun applyRuntimeTheme(background: Int, textColor: Int) {
+        tabBackground = background
+        tabTextColor = textColor
+        for (i in 0 until childCount) (getChildAt(i) as? Button)?.let(::paintTab)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (EmojiCompatGlyphs.isLoading()) EmojiCompat.get().registerInitCallback(emojiCompatLoaded)
+    }
+
+    override fun onDetachedFromWindow() {
+        // EmojiCompat is a process singleton: never let it hold this view.
+        if (EmojiCompat.isConfigured()) EmojiCompat.get().unregisterInitCallback(emojiCompatLoaded)
+        super.onDetachedFromWindow()
     }
 
     /**

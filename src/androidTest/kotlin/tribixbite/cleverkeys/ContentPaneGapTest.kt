@@ -265,4 +265,27 @@ class ContentPaneGapTest {
         )
         container.layout(0, 0, container.measuredWidth, container.measuredHeight)
     }
+
+    // ==================== a message over an open pane (M-22) ====================
+
+    @Test
+    fun aBarOverAnOpenPaneTakesItsFirstRowAndMovesNothingElse() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            SuggestionBarPane.switchToContentPaneMode(topPane, contentPane, scrollView, paneHeight)
+            val left = SuggestionBarPane.setContentPaneBarOverlay(topPane, contentPane, scrollView, paneHeight, barHeight)
+            layOut()
+            assertEquals("the height left to the pane", paneHeight - barHeight, left)
+            assertEquals("the bar is on top", 0, scrollView.top)
+            assertEquals("at its own height", barHeight, scrollView.height)
+            assertEquals("the pane starts under it", barHeight, contentPane.top)
+            assertEquals("and still ends where it did", paneHeight, contentPane.bottom)
+            assertEquals("the keyboard did not move", paneHeight, keyboardStandIn.top)
+
+            SuggestionBarPane.setContentPaneBarOverlay(topPane, contentPane, scrollView, paneHeight, 0)
+            layOut()
+            assertNull("the bar is gone", scrollView.parent)
+            assertEquals("the pane has all of it again", paneHeight, contentPane.height)
+            assertEquals(0, contentPane.top)
+        }
+    }
 }

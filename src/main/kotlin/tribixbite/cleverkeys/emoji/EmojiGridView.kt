@@ -3,6 +3,8 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -18,18 +20,16 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     private var emojiArray: List<Emoji> = emptyList()
     private val lastUsed: MutableMap<Emoji, Int> = mutableMapOf()
-    // Use the actual cell's themed paint, including system font fallback. A grid is
-    // recreated on theme changes, so cached answers cannot outlive its typeface.
-    private val glyphPaint by lazy {
-        EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton)).paint
-    }
-    private val glyphSupport = mutableMapOf<Emoji, Boolean>()
-    private val textEmoticons by lazy {
-        // The final resource group contains text faces, including two-character
-        // ASCII faces and kaomoji that a punctuation-count heuristic misclassifies.
-        Emoji.getEmojisByGroup(Emoji.getNumGroups() - 1).toHashSet()
-    }
-    private var saveScheduled = false  // Debounce flag for saveLastUsed
+    // The actual cell's themed paint, including system font fallback.
+    private val glyphPaint by lazy { EmojiGlyphCache.cellPaint(context) }
+
+    // What the grid shows now, so it can be re-filtered once EmojiCompat finishes loading.
+    // Above `init`, which sets them: a property initialiser below it would run after it.
+    private var shownGroup = GROUP_LAST_USE
+    private var shownQuery: String? = null
+
+    /** The debounced [saveLastUsed], while one is due ([scheduleSaveLastUsed]). */
+    private var pendingSave: Runnable? = null
 
     /**
      * The runtime theme's cell text colour, or null for the XML theme's `emoji_color`.
@@ -38,6 +38,9 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
      */
     private var cellTextColor: Int? = null
 
+    /** One adapter for the grid's life, so that typing a search reuses the cells already built. */
+    private val cells = EmojiViewAdapter(context) { cellTextColor }
+
     // #41 v8: Reference to search manager for bypassing search routing on emoji selection
     private var searchManager: EmojiSearchManager? = null
     // #41 v10: Reference to service for suggestion bar messages (Toast suppressed on Android 13+ IME)
@@ -45,7 +48,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     // v1.2.6: Tooltip manager for displaying emoji names on long-press
     // Uses PopupWindow for reliable display within IME context
-    private val tooltipManager: EmojiTooltipManager by lazy { EmojiTooltipManager(context) }
+    // Built by the first long press: every scroll dismisses it, and most panes never show one.
+    private var tooltipManager: EmojiTooltipManager? = null
     private val tooltipDismissHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /**
@@ -69,21 +73,17 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         onItemClickListener = this
         onItemLongClickListener = this  // Long-press shows emoji name in tooltip
         loadLastUsed()
-        setEmojiGroup(if (lastUsed.isEmpty()) 0 else GROUP_LAST_USE)
+        showDefaultGroup()
         setupScrollListener()  // v1.2.6: Dismiss tooltip on scroll
         // The keyword index loads when the pane opens, before its search bar can take a query, not at
         // keyboard start (2026-11-26 memory analysis, candidate 5). Off the main thread; once per process.
         EmojiKeywordIndex.prewarm(context)
     }
 
-    // What the grid shows now, so it can be re-filtered once EmojiCompat finishes loading.
-    private var shownGroup = GROUP_LAST_USE
-    private var shownQuery: String? = null
-
     /**
      * #181: EmojiCompat (androidx.emoji2, initialised by androidx.startup when a font provider
-     * exists) loads its font asynchronously. Until it settles, renderability answers are not
-     * cached; when it finishes, the current grid is filtered again so emoji it can draw appear.
+     * exists) loads its font asynchronously. When it finishes, the current grid is filtered again
+     * so emoji it can draw appear.
      */
     private val emojiCompatLoaded = object : EmojiCompat.InitCallback() {
         override fun onInitialized() = refilter()
@@ -92,7 +92,6 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     private fun refilter() {
         post {
-            glyphSupport.clear()
             shownQuery?.let { searchEmojis(it) } ?: setEmojiGroup(shownGroup)
         }
     }
@@ -105,6 +104,13 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     override fun onDetachedFromWindow() {
         // EmojiCompat is a process singleton: never let it hold this view.
         if (EmojiCompat.isConfigured()) EmojiCompat.get().unregisterInitCallback(emojiCompatLoaded)
+        // The pane closed or moved: its tooltip would stay over the keyboard, and the next pane
+        // reads the recents from the preferences.
+        dismissTooltip()
+        pendingSave?.let {
+            removeCallbacks(it)
+            it.run()
+        }
         super.onDetachedFromWindow()
     }
 
@@ -115,7 +121,16 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     fun setCellTextColor(color: Int) {
         cellTextColor = color
         for (i in 0 until childCount) (getChildAt(i) as? TextView)?.setTextColor(color)
-        (adapter as? EmojiViewAdapter)?.notifyDataSetChanged()
+        cells.notifyDataSetChanged()
+    }
+
+    /**
+     * The view a pane opens on and a cleared search returns to: the recent emoji, or the first
+     * category while there are none (an empty grid under an empty search field looked broken).
+     */
+    fun showDefaultGroup() {
+        val group = if (getLastEmojis().any(::isRenderable)) GROUP_LAST_USE else 0
+        if (adapter == null || shownQuery != null || shownGroup != group) setEmojiGroup(group)
     }
 
     fun setEmojiGroup(group: Int) {
@@ -129,7 +144,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             Emoji.getEmojisByGroup(group)
         }
         emojiArray = emojiArray.filter(::isRenderable)
-        adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
+        showEmojiArray()
     }
 
     /**
@@ -145,8 +160,22 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             Emoji.searchByName(query)
         }
         emojiArray = emojiArray.filter(::isRenderable)
-        adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
+        showEmojiArray()
         return emojiArray.size
+    }
+
+    /**
+     * Put [emojiArray] on screen from its top. A data change keeps the scroll position, and only
+     * setting the adapter anew resets it; at the top the cells on screen are simply re-bound.
+     */
+    private fun showEmojiArray() {
+        cells.emojis = emojiArray
+        val top = getChildAt(0)
+        if (adapter != null && firstVisiblePosition == 0 && (top == null || top.top >= listPaddingTop)) {
+            cells.notifyDataSetChanged()
+        } else {
+            adapter = cells
+        }
     }
 
     /**
@@ -155,18 +184,12 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
      * newer than the system font), so a sequence it supports counts as drawable even when the
      * system font lacks it. Without EmojiCompat (e.g. no font provider), the system font decides.
      */
-    private fun isRenderable(emoji: Emoji): Boolean {
-        glyphSupport[emoji]?.let { return it }
-        val renderable = EmojiGlyphSupport.hasDisplayGlyph(
-            emoji.kv().getString(), emoji in textEmoticons
-        ) { glyphPaint.hasGlyph(it) || EmojiCompatGlyphs.supports(it) }
-        if (!EmojiCompatGlyphs.isLoading()) glyphSupport[emoji] = renderable
-        return renderable
-    }
+    private fun isRenderable(emoji: Emoji): Boolean = EmojiGlyphCache.isRenderable(emoji, glyphPaint)
 
     override fun onItemClick(parent: AdapterView<*>?, v: View, pos: Int, id: Long) {
+        // The list can have changed (a search result, EmojiCompat's re-filter) under the finger.
+        val emoji = emojiArray.getOrNull(pos) ?: return
         val config = Config.globalConfig()
-        val emoji = emojiArray[pos]
         val used = lastUsed[emoji]
         lastUsed[emoji] = (used ?: 0) + 1
 
@@ -185,12 +208,13 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
      * Debounced save - batches rapid emoji selections into single write
      */
     private fun scheduleSaveLastUsed() {
-        if (saveScheduled) return
-        saveScheduled = true
-        postDelayed({
-            saveScheduled = false
+        if (pendingSave != null) return
+        val save = Runnable {
+            pendingSave = null
             saveLastUsed()
-        }, 500)  // 500ms debounce
+        }
+        pendingSave = save
+        postDelayed(save, 500)  // 500ms debounce
     }
 
     /**
@@ -205,15 +229,19 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         val name = Emoji.getEmojiName(emojiStr) ?: "unknown"
 
         // Show tooltip anchored to the pressed emoji cell
-        tooltipManager.show(view, emojiStr, name)
+        val tooltip = tooltipManager ?: EmojiTooltipManager(context).also { tooltipManager = it }
+        tooltip.show(view, emojiStr, name)
 
         // Auto-dismiss after 2 seconds
         tooltipDismissHandler.removeCallbacksAndMessages(null)
-        tooltipDismissHandler.postDelayed({
-            tooltipManager.dismiss()
-        }, 2000)
+        tooltipDismissHandler.postDelayed(::dismissTooltip, 2000)
 
         return true  // Consume the event
+    }
+
+    private fun dismissTooltip() {
+        tooltipDismissHandler.removeCallbacksAndMessages(null)
+        tooltipManager?.dismiss()
     }
 
     /**
@@ -223,8 +251,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         setOnScrollListener(object : OnScrollListener {
             override fun onScrollStateChanged(view: android.widget.AbsListView?, scrollState: Int) {
                 if (scrollState != OnScrollListener.SCROLL_STATE_IDLE) {
-                    tooltipDismissHandler.removeCallbacksAndMessages(null)
-                    tooltipManager.dismiss()
+                    dismissTooltip()
                 }
             }
 
@@ -339,6 +366,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
                 // them to "…" on high-DPI / custom-font devices.
                 ellipsize = null
             }
+            // TalkBack names emoji itself, in the user's language; a face it would spell out.
+            contentDescription = if (isTextEmoticon) Emoji.getEmojiName(emojiStr) else null
         }
 
         /**
@@ -347,7 +376,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
          * high Unicode codepoints (surrogate pairs) or emoji symbols (U+1F000+).
          */
         private fun isEmoticon(str: String): Boolean {
-            if (str.length <= 2) return false  // Single emoji can be 1-2 chars (with variation selector)
+            // Single emoji can be 1-2 chars (with variation selector); so can faces: `:)`
+            if (str.length <= 2) return EmojiGlyphSupport.isShortTextFace(str)
 
             // Count ASCII printable chars (common in emoticons)
             var asciiCount = 0
@@ -367,26 +397,24 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     class EmojiViewAdapter(
         context: Context,
-        private val emojiArray: List<Emoji>?,
         /** The grid's runtime-theme cell colour, read per cell; null keeps the XML colour. */
         private val textColor: () -> Int? = { null },
     ) : BaseAdapter() {
 
         private val buttonContext = ContextThemeWrapper(context, R.style.emojiGridButton)
 
-        override fun getCount(): Int {
-            return emojiArray?.size ?: 0
-        }
+        /** What the cells show. The setter's caller tells the grid. */
+        var emojis: List<Emoji> = emptyList()
 
-        override fun getItem(pos: Int): Any? {
-            return emojiArray?.get(pos)
-        }
+        override fun getCount(): Int = emojis.size
+
+        override fun getItem(pos: Int): Any? = emojis.getOrNull(pos)
 
         override fun getItemId(pos: Int): Long = pos.toLong()
 
         override fun getView(pos: Int, convertView: View?, parent: ViewGroup): View {
             val view = (convertView as? EmojiView) ?: EmojiView(buttonContext)
-            emojiArray?.get(pos)?.let { view.setEmoji(it) }
+            emojis.getOrNull(pos)?.let { view.setEmoji(it) }
             textColor()?.let(view::setTextColor)
             return view
         }
@@ -401,8 +429,10 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
 /** EmojiCompat's view of a sequence, when it is configured and loaded (#181). */
 internal object EmojiCompatGlyphs {
-    fun isLoading(): Boolean =
-        EmojiCompat.isConfigured() && EmojiCompat.get().loadState == EmojiCompat.LOAD_STATE_LOADING
+    fun isLoading(): Boolean = loadState() == EmojiCompat.LOAD_STATE_LOADING
+
+    /** EmojiCompat's load state, or null where it is not configured. */
+    fun loadState(): Int? = if (EmojiCompat.isConfigured()) EmojiCompat.get().loadState else null
 
     fun supports(text: String): Boolean {
         if (!EmojiCompat.isConfigured()) return false
@@ -429,8 +459,54 @@ internal object EmojiCompatGlyphs {
     }
 }
 
+/**
+ * Which emoji this phone can draw, answered once per process (audit 2026-12-24, L-17): every pane
+ * asked the font again about each emoji it opened on, thousands for a few searches. An answer
+ * holds for one typeface and one state of EmojiCompat's font; when either changes, all are asked
+ * again. Main thread only.
+ */
+internal object EmojiGlyphCache {
+    private val answers = HashMap<Emoji, Boolean>()
+    private var typeface: Typeface? = null
+    private var compatState: Int? = null
+
+    /**
+     * The final resource group contains text faces, including two-character ASCII faces and
+     * kaomoji that a punctuation-count heuristic misclassifies.
+     */
+    private var textFaces: Set<Emoji> = emptySet()
+
+    /** The paint an emoji cell of [context]'s theme draws with. */
+    fun cellPaint(context: Context): Paint =
+        EmojiGridView.EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton)).paint
+
+    /** Whether [paint] or EmojiCompat draws [emoji] as a glyph rather than a box. */
+    fun isRenderable(emoji: Emoji, paint: Paint): Boolean {
+        val state = EmojiCompatGlyphs.loadState()
+        if (state != compatState || paint.typeface != typeface) {
+            answers.clear()
+            compatState = state
+            typeface = paint.typeface
+        }
+        if (textFaces.isEmpty() && Emoji.getNumGroups() > 0) {
+            textFaces = Emoji.getEmojisByGroup(Emoji.getNumGroups() - 1).toHashSet()
+        }
+        return answers.getOrPut(emoji) {
+            EmojiGlyphSupport.hasDisplayGlyph(emoji.kv().getString(), emoji in textFaces) {
+                paint.hasGlyph(it) || EmojiCompatGlyphs.supports(it)
+            }
+        }
+    }
+}
+
 /** Android-free glyph policy shared by category, recent and search presentation. */
 internal object EmojiGlyphSupport {
+    /**
+     * A text face of one or two characters (`:)`, `:D`, `<3`): all of it printable ASCII, which
+     * no emoji of that length is.
+     */
+    fun isShortTextFace(text: String): Boolean = text.length in 1..2 && text.all { it.code in 0x21..0x7E }
+
     /** Check emoji ligatures as a unit, but text faces as separate visible glyphs. */
     fun hasDisplayGlyph(
         text: String,

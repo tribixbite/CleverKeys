@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -38,9 +39,17 @@ class MicUnavailableException(message: String) : Exception(message)
  *
  * The internal buffer holds [BUFFER_SECONDS] of audio so a slow recognition pass (the decoder
  * re-decodes the utterance once per second) never overruns the recorder.
+ *
+ * When something with a better claim to the microphone (a call) takes it, the system keeps the
+ * recorder running and feeds it zeros. That ends the stream once it has lasted [SILENCED_MILLIS]:
+ * as a finite source ends when something was heard before, so the words are kept, else as a
+ * device error.
  */
 class MicrophoneCapture(
     private val sampleRate: Int,
+    /** Held while the recorder is open. */
+    private val focus: MicFocus = MicFocus.None,
+    private val silenceWatch: MicSilenceWatch = MicSilenceWatch.Platform,
     /** Creates the recorder for a buffer of the given bytes; replaceable so tests can refuse. */
     private val openRecorder: (sampleRate: Int, bufferBytes: Int) -> AudioRecord = { rate, bytes -> voiceRecognitionRecorder(rate, bytes) },
 ) : PcmSource {
@@ -56,6 +65,16 @@ class MicrophoneCapture(
     @Volatile
     private var closed = false
     private var shorts = ShortArray(0)
+
+    private val focusHeld = AtomicBoolean(false)
+    private val silence = AtomicReference<AutoCloseable?>(null)
+
+    /** When the system started to feed this recorder zeros ([System.nanoTime]), null while it does not. */
+    @Volatile
+    private var silencedSince: Long? = null
+
+    /** A sample other than zero was read. Reader thread only. */
+    private var heardAnything = false
 
     @SuppressLint("MissingPermission") // MicPermissionGate checked RECORD_AUDIO before any start()
     override fun start() {
@@ -76,13 +95,22 @@ class MicrophoneCapture(
             r.release()
             throw MicUnavailableException("AudioRecord not initialised")
         }
+        // Both before the recorder starts: what plays now must not be the first thing it hears, and
+        // a call already running is reported only to a callback registered by then.
+        focus.take()
+        focusHeld.set(true) // after it: a close() from another thread now releases what was taken
+        silence.set(silenceWatch.watch(r) { silenced ->
+            silencedSince = if (silenced) silencedSince ?: System.nanoTime() else null
+        })
         try {
             r.startRecording()
         } catch (e: IllegalStateException) {
+            letGo()
             r.release()
             throw MicUnavailableException("startRecording: ${e.message}")
         }
         if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            letGo()
             r.release()
             throw MicUnavailableException("recorder did not start (microphone busy?)")
         }
@@ -93,10 +121,31 @@ class MicrophoneCapture(
     override fun read(buffer: FloatArray): Int {
         val r = record.get() ?: return -1
         if (shorts.size < buffer.size) shorts = ShortArray(buffer.size)
-        val n = r.read(shorts, 0, buffer.size)
+        var n = r.read(shorts, 0, buffer.size)
+        // No samples from a recorder still open is not its end (the platform restores its track
+        // after a route change or an audio-server restart): ask again, but not for ever.
+        val giveUp = System.nanoTime() + EMPTY_READ_MILLIS * 1_000_000
+        while (n == 0) {
+            if (closed) return 0
+            if (System.nanoTime() > giveUp) return -1
+            Thread.sleep(EMPTY_READ_POLL_MILLIS)
+            n = (record.get() ?: return 0).read(shorts, 0, buffer.size)
+        }
         if (n < 0) return -1
-        for (i in 0 until n) buffer[i] = shorts[i] / 32768f
+        for (i in 0 until n) {
+            if (shorts[i] != 0.toShort()) heardAnything = true
+            buffer[i] = shorts[i] / 32768f
+        }
+        val since = silencedSince
+        if (since != null && System.nanoTime() - since > SILENCED_MILLIS * 1_000_000) return if (heardAnything) 0 else -1
         return n
+    }
+
+    /** Give back what is held around the open recorder; once, whoever comes first. */
+    private fun letGo() {
+        silence.getAndSet(null)?.close()
+        // After the recorder's end, where there is one: the music must not resume into it.
+        if (focusHeld.getAndSet(false)) focus.release()
     }
 
     override fun close() {
@@ -109,10 +158,18 @@ class MicrophoneCapture(
             }
             it.release()
         }
+        letGo()
     }
 
     companion object {
         const val BUFFER_SECONDS = 4
+
+        /** How long a recorder may deliver nothing before it counts as failed. */
+        private const val EMPTY_READ_MILLIS = 1_000L
+        private const val EMPTY_READ_POLL_MILLIS = 10L
+
+        /** Shorter silences (another recorder starting and stopping) are left alone. */
+        internal const val SILENCED_MILLIS = 500L
 
         @SuppressLint("MissingPermission") // MicPermissionGate checked RECORD_AUDIO before any start()
         private fun voiceRecognitionRecorder(sampleRate: Int, bufferBytes: Int): AudioRecord =

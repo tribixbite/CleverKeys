@@ -138,6 +138,26 @@ class MoonshineV2StreamingEngine private constructor(
         val stateShapes: Map<String, LongArray>,
     ) {
         companion object {
+            /**
+             * Bounds on what the config makes [Session] allocate. Every session holds one array
+             * per frontend state, so each dimension's own bound is not enough: three of 4,096 are
+             * 256 GB of floats, or an Int overflow. The published packs' largest state is 4,960
+             * values, and they name no `max_seq_len`.
+             */
+            private const val MAX_STATE_RANK = 6
+            private const val MAX_STATE_ELEMENTS = 1L shl 24
+            private const val MAX_SEQ_LEN = 4_096
+
+            private fun plausibleShape(shape: LongArray): Boolean {
+                if (shape.size !in 1..MAX_STATE_RANK || shape.any { it !in 1..4096 }) return false
+                var elements = 1L
+                for (d in shape) {
+                    elements *= d // at most 2^24 * 4096: no overflow before the check
+                    if (elements > MAX_STATE_ELEMENTS) return false
+                }
+                return true
+            }
+
             /** Parse the JSON; throws on a missing key (reported as an unreadable pack). */
             fun parse(json: String): MoonshineConfig {
                 val o = JSONObject(json)
@@ -145,7 +165,7 @@ class MoonshineV2StreamingEngine private constructor(
                 val stateShapes = STATE_NAMES.associateWith { name ->
                     val arr = shapes.getJSONArray(name)
                     LongArray(arr.length()) { arr.getLong(it) }.also { s ->
-                        require(s.isNotEmpty() && s.all { it in 1..4096 }) { "bad shape for $name" }
+                        require(plausibleShape(s)) { "bad shape for $name" }
                     }
                 }
                 return MoonshineConfig(
@@ -164,7 +184,8 @@ class MoonshineV2StreamingEngine private constructor(
                 ).also {
                     require(it.encoderDim in 1..4096 && it.decoderDim in 1..4096 && it.depth in 1..64 &&
                         it.nHeads in 1..64 && it.headDim in 1..1024 && it.vocabSize in 2..(1 shl 18) &&
-                        it.totalLookahead in 0..1024) { "implausible streaming config" }
+                        it.totalLookahead in 0..1024 && it.maxSeqLen <= MAX_SEQ_LEN &&
+                        it.bosId in 0 until it.vocabSize && it.eosId in 0 until it.vocabSize) { "implausible streaming config" }
                 }
             }
         }
@@ -459,31 +480,26 @@ class MoonshineV2StreamingEngine private constructor(
              * otherwise the previous step's cache is continued. Returns the logits rows.
              */
             private fun step(ids: IntArray, fresh: Boolean): Logits {
-                val tok = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { ids[it].toLong() }), longArrayOf(1, ids.size.toLong()))
-                val created = ArrayList<OnnxTensor>(3).apply { add(tok) }
-                val kSelf: OnnxTensor
-                val vSelf: OnnxTensor
-                val prev = last
-                if (fresh || prev == null) {
-                    kSelf = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape).also { created += it }
-                    vSelf = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape).also { created += it }
-                } else {
-                    kSelf = prev.get("out_k_self").get() as OnnxTensor
-                    vSelf = prev.get("out_v_self").get() as OnnxTensor
-                }
-                try {
-                    val out = decoder.run(
-                        mapOf("token" to tok, "k_self" to kSelf, "v_self" to vSelf, "out_k_cross" to kCross, "out_v_cross" to vCross),
-                        DECODER_OUTPUTS,
-                    )
-                    val logits = Logits((out.get("logits").get() as OnnxTensor).floatBuffer, ids.size, config.vocabSize)
-                    // The previous result held the cache we just consumed; release it now.
-                    prev?.close()
-                    last = out
-                    return logits
-                } finally {
-                    created.forEach { it.close() }
-                }
+                val prev = last.takeUnless { fresh }
+                val token = { OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { ids[it].toLong() }), longArrayOf(1, ids.size.toLong())) }
+                val emptyCache = { OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape) }
+                return runOwning(
+                    create = if (prev == null) listOf(token, emptyCache, emptyCache) else listOf(token),
+                    run = { made ->
+                        val kSelf = prev?.let { it.get("out_k_self").get() as OnnxTensor } ?: made[1]
+                        val vSelf = prev?.let { it.get("out_v_self").get() as OnnxTensor } ?: made[2]
+                        decoder.run(
+                            mapOf("token" to made[0], "k_self" to kSelf, "v_self" to vSelf, "out_k_cross" to kCross, "out_v_cross" to vCross),
+                            DECODER_OUTPUTS,
+                        )
+                    },
+                    read = { out -> Logits((out.get("logits").get() as OnnxTensor).floatBuffer, ids.size, config.vocabSize) },
+                    keep = { out ->
+                        // The previous result held the cache we just consumed; release it now.
+                        last?.close()
+                        last = out
+                    },
+                )
             }
         }
     }
@@ -518,12 +534,12 @@ class MoonshineV2StreamingEngine private constructor(
             val missing = REQUIRED_FILES.filterNot { File(packDir, it).isFile }
             if (missing.isNotEmpty()) throw SpeechEngineException("Moonshine pack is missing $missing")
             val config = try {
-                MoonshineConfig.parse(File(packDir, CONFIG_FILE).readText())
+                MoonshineConfig.parse(readCapped(File(packDir, CONFIG_FILE), MAX_CONFIG_BYTES).toString(Charsets.UTF_8))
             } catch (e: Exception) {
                 throw SpeechEngineException("Unreadable $CONFIG_FILE: ${e.message}", e)
             }
             val tokenizer = try {
-                MoonshineTokenizer.parse(File(packDir, TOKENIZER_FILE).readBytes())
+                MoonshineTokenizer.parse(readCapped(File(packDir, TOKENIZER_FILE), MoonshineTokenizer.MAX_FILE_BYTES))
             } catch (e: Exception) {
                 throw SpeechEngineException("Unreadable $TOKENIZER_FILE: ${e.message}", e)
             }
@@ -582,12 +598,24 @@ class MoonshineV2StreamingEngine private constructor(
                         env, config, frontend, weightTensors, encoder, adapter, crossKv, decoder, tokenizer, report,
                     )
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Everything, not only exceptions: the graphs are native memory nothing else frees,
+                // and running out of memory is the likeliest way to fail here.
                 weightTensors.values.forEach { runCatching { it.close() } }
                 opened.forEach { runCatching { it.close() } }
-                if (e is SpeechEngineException) throw e
-                throw SpeechEngineException("Could not load the Moonshine graphs: ${e.message}", e)
+                when (e) {
+                    is SpeechEngineException -> throw e
+                    is Exception, is OutOfMemoryError ->
+                        throw SpeechEngineException("Could not load the Moonshine graphs: ${e.message}", e)
+                    else -> throw e
+                }
             }
+        }
+
+        /** [file] whole, or a refusal when it is over [maxBytes]: the pack importer allows 128 MiB a file. */
+        private fun readCapped(file: File, maxBytes: Long): ByteArray {
+            require(file.length() <= maxBytes) { "${file.length()} bytes, at most $maxBytes" }
+            return file.readBytes()
         }
     }
 
@@ -624,7 +652,38 @@ class MoonshineV2StreamingEngine private constructor(
             return made
         }
 
+        /**
+         * One decoder step's native memory: [create] makes the inputs, [run] the result, [read]
+         * copies out of it and [keep] takes it over. The inputs are always closed, also those made
+         * before a failing one, and so is a result [keep] never took: a dictation runs hundreds of
+         * steps, and native memory left behind by a failed one is never collected.
+         */
+        internal fun <I : AutoCloseable, R : AutoCloseable, V> runOwning(
+            create: List<() -> I>,
+            run: (List<I>) -> R,
+            read: (R) -> V,
+            keep: (R) -> Unit,
+        ): V {
+            val made = ArrayList<I>(create.size)
+            var unclaimed: R? = null
+            try {
+                for (make in create) made += make()
+                val out = run(made)
+                unclaimed = out
+                val value = read(out)
+                keep(out)
+                unclaimed = null
+                return value
+            } finally {
+                unclaimed?.close()
+                made.forEach { it.close() }
+            }
+        }
+
         const val ENGINE_ID = "moonshine-v2-streaming"
+
+        /** Largest `streaming_config.json` read (about 500 bytes in the published packs). */
+        private const val MAX_CONFIG_BYTES = 64L * 1024
 
         /** [SpeechEngineOptions.engineHints] key: "off" disables ORT's CPU memory arena (default on). */
         const val HINT_ARENA = "arena"

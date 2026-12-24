@@ -151,4 +151,24 @@ class GifGridManagerCallbacksTest {
         assertThat(grid.getResultCount()).isEqualTo(0)
         assertThat(overlay).isTrue()
     }
+
+    /** A page still loading when a tab is tapped: it must not land over the category's GIFs. */
+    @Test
+    fun aCategoryTabWinsOverAPageStillLoading() {
+        val database = mockk<GifDatabase>()
+        coEvery { database.getCategoryCount(any()) } returns 1
+        coEvery { database.getGifsByCategory(GifCategory.ALL, any(), any()) } coAnswers {
+            kotlinx.coroutines.delay(400)
+            List(100) { gif.copy(id = 1_000L + it) }
+        }
+        coEvery { database.getGifsByCategory(GifCategory.AMUSEMENT, any(), any()) } returns listOf(gif)
+        val grid = grid(database)
+        grid.setField("totalItems", 250)
+
+        grid.nextPage()
+        main.queue.poll(1, TimeUnit.SECONDS)?.run() // the page's load is under way
+        grid.setCategory(GifCategory.AMUSEMENT)
+        runMainUntilIdle()
+        assertWithMessage("GIFs shown").that(grid.getResultCount()).isEqualTo(1)
+    }
 }

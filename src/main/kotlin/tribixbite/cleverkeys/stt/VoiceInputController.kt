@@ -7,7 +7,6 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import tribixbite.cleverkeys.R
-import java.io.File
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -98,7 +97,7 @@ class VoiceInputController(
     private val packs: () -> VoicePackManager = { VoicePacks.manager(host.context) },
     // The recorder is drained on its own thread so a slow recognition pass never overruns it.
     private val capture: (sampleRate: Int) -> PcmSource = {
-        BufferedPcmSource(MicrophoneCapture(it), maxSamples = it * (VoicePeriodLimits.MAX_SESSION_SECONDS + CAPTURE_SLACK_SECONDS), maxQueuedSamples = it * MAX_BACKLOG_SECONDS)
+        BufferedPcmSource(MicrophoneCapture(it, AudioManagerMicFocus(host.context)), maxSamples = it * (VoicePeriodLimits.MAX_SESSION_SECONDS + CAPTURE_SLACK_SECONDS), maxQueuedSamples = it * MAX_BACKLOG_SECONDS)
     },
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -115,7 +114,15 @@ class VoiceInputController(
 
     // Worker-owned engine cache (loaded on first use, released when idle).
     private var engine: SpeechEngine? = null
-    private var enginePack: File? = null
+
+    /**
+     * The pack [engine] was loaded from, manifest included: a new build of a pack is installed in
+     * the directory of the one it replaces, so the directory cannot tell them apart.
+     */
+    private var enginePack: VoicePackManager.InstalledPack? = null
+
+    /** The manager this controller listens to for imports and removals ([onPacksChanged]). */
+    private var watchedPacks: VoicePackManager? = null
 
     /**
      * One listening period's capture: its own recogniser, microphone and stop flag, so ending one
@@ -260,7 +267,24 @@ class VoiceInputController(
         main.removeCallbacks(releaseIdleEngine)
         worker.post {
             releaseEngine()
+            watchedPacks?.removeChangeListener(::onPacksChanged)
+            watchedPacks = null
             workerThread.quitSafely()
+        }
+    }
+
+    /**
+     * A pack was imported or removed, on whatever thread did it: a model whose pack is gone or
+     * replaced is freed now, not a minute later. A running period keeps its model; the next one
+     * compares packs itself ([ensureEngine]).
+     */
+    private fun onPacksChanged() {
+        main.post {
+            if (machine.isActive) return@post
+            worker.post {
+                val loaded = enginePack ?: return@post
+                if (loaded !in packs().installedPacks()) releaseEngine()
+            }
         }
     }
 
@@ -321,6 +345,10 @@ class VoiceInputController(
             } catch (e: Exception) {
                 Log.e(TAG, "Voice model load failed", e)
                 VoiceFailure.PACK_UNREADABLE
+            } catch (e: OutOfMemoryError) {
+                // Uncaught it would end the keyboard. The engine freed what it had opened.
+                Log.e(TAG, "Out of memory loading the voice model", e)
+                VoiceFailure.PACK_UNREADABLE
             }
             main.post {
                 if (gen != generation) return@post
@@ -331,15 +359,25 @@ class VoiceInputController(
 
     /** Worker thread: load (or reuse) the engine for the active pack. */
     private fun ensureEngine(language: String?) {
-        val pack = packs().activePack(language) ?: throw NoPackException()
-        if (engine != null && enginePack == pack.dir) return
+        val manager = packs()
+        if (watchedPacks !== manager) {
+            watchedPacks?.removeChangeListener(::onPacksChanged)
+            manager.addChangeListener(::onPacksChanged)
+            watchedPacks = manager
+        }
+        val pack = manager.activePack(language)
+        if (pack == null) {
+            releaseEngine() // of a pack removed since
+            throw NoPackException()
+        }
+        if (engine != null && enginePack == pack) return
         releaseEngine()
         val factory = when (val r = registry.resolve(pack.manifest)) {
             is SpeechEngineRegistry.Resolution.Supported -> r.factory
             is SpeechEngineRegistry.Resolution.Unsupported -> throw SpeechEngineException(r.failure.logMessage)
         }
         engine = factory.load(pack.dir, SpeechEngineOptions())
-        enginePack = pack.dir
+        enginePack = pack
         Log.i(TAG, "Voice engine loaded: ${pack.manifest.id} ${engine?.memoryReport()}")
     }
 
@@ -382,6 +420,7 @@ class VoiceInputController(
         val source = period.source
         val started = System.nanoTime()
         var ownsSlot = false
+        var freeModel = false
         try {
             ownsSlot = awaitMicrophoneSlot(period)
             if (r.isCancelled) return
@@ -395,7 +434,7 @@ class VoiceInputController(
             }
             val final = if (ownsSlot) r.finish() else NOTHING_HEARD
             if (r.isCancelled) return
-            Log.i(TAG, "Voice period: ${r.segmentsFinished + 1} segment(s), ${(System.nanoTime() - started) / 1_000_000} ms")
+            Log.i(TAG, "Voice period: ${r.segmentsFinished} segment(s), ${(System.nanoTime() - started) / 1_000_000} ms")
             // The source can also end by itself with the period still LISTENING: BufferedPcmSource
             // ends the stream at its backlog or length bound, and a device stream may end. Stop
             // the period as a press would, or the machine drops this final (it applies one only
@@ -407,11 +446,18 @@ class VoiceInputController(
         } catch (e: Exception) {
             Log.e(TAG, "Voice recognition failed", e)
             post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.ENGINE_ERROR)) }
+        } catch (e: OutOfMemoryError) {
+            // Uncaught it would end the keyboard. The model is most of the memory in use: free it.
+            Log.e(TAG, "Out of memory recognising speech", e)
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.ENGINE_ERROR)) }
+            freeModel = true
         } finally {
             // Returns only once the recorder is released, so the next period's cannot overlap it.
             runCatching { source.close() }
             runCatching { r.close() }
             if (ownsSlot) MIC_SLOT.release()
+            // After the session is closed, which the model must outlive.
+            if (freeModel) main.post { releaseEngineIfIdle() }
         }
     }
 

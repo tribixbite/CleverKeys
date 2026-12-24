@@ -136,4 +136,29 @@ class EmojiKeywordIndexLazyLoadTest {
         field.isAccessible = true
         field.set(EmojiKeywordIndex, value)
     }
+
+    /** The load reads a file without a suspension point, so cancelling its job does not stop it. */
+    @Test
+    fun `a cancelled load publishes nothing`() {
+        val reading = java.util.concurrent.CountDownLatch(1)
+        val goOn = java.util.concurrent.CountDownLatch(1)
+        every { assets.open(any()) } answers {
+            reading.countDown()
+            goOn.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            ByteArrayInputStream("fire\t🔥\n".toByteArray())
+        }
+        EmojiKeywordIndex.prewarm(paneContext)
+        assertWithMessage("the load is under way").that(reading.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+        val load = readField("loadJob") as Job
+
+        EmojiKeywordIndex.cancel()
+        goOn.countDown()
+        runBlocking { withTimeout(5_000) { load.join() } }
+        assertWithMessage("ready after the cancel").that(EmojiKeywordIndex.isReady()).isFalse()
+
+        // The next pane loads it.
+        EmojiKeywordIndex.prewarm(paneContext)
+        awaitLoad()
+        assertWithMessage("ready after the next prewarm").that(EmojiKeywordIndex.isReady()).isTrue()
+    }
 }

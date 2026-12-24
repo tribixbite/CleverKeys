@@ -81,7 +81,16 @@ class GifGridManager(
         recyclerView.itemAnimator = null // No animations for perf
 
         // Load recently used on init, fall back to "All" if empty
-        scope.launch { loadDefaultView() }
+        load { loadDefaultView() }
+    }
+
+    /**
+     * The grid's one load: whatever it was still loading is cancelled, so a slow page can never
+     * land over the category or search asked for after it, nor the other way round.
+     */
+    private fun load(block: suspend CoroutineScope.() -> Unit) {
+        searchJob?.cancel()
+        searchJob = scope.launch(block = block)
     }
 
     /**
@@ -108,10 +117,8 @@ class GifGridManager(
         currentCategory = category
         currentSearchQuery = ""
         currentPage = 0
-        // One load at a time: a pending debounced search must not overwrite the category view,
-        // nor this load the results of a search typed right after it.
-        searchJob?.cancel()
-        searchJob = scope.launch {
+        totalItems = 0 // the new view has no pages until its count is known
+        load {
             loadCategory(category)
             // Not a search, so an earlier search's "No GIFs found" goes.
             onResultsChanged?.invoke("", gifList.size)
@@ -127,11 +134,11 @@ class GifGridManager(
     fun search(query: String) {
         currentSearchQuery = query
         currentPage = 0
-        // The caller invokes this on every keystroke with no debounce. Cancel the
+        totalItems = 0 // the new view has no pages until its count is known
+        // The caller invokes this on every keystroke with no debounce. [load] cancels the
         // in-flight search so fast typing doesn't queue N full FTS passes behind
-        // one SQLite connection (issue #152), and coalesce keystrokes briefly.
-        searchJob?.cancel()
-        searchJob = scope.launch {
+        // one SQLite connection (issue #152), and the delay coalesces keystrokes briefly.
+        load {
             if (query.isBlank()) {
                 // Audit E-4: a cleared search restores the DEFAULT view (recent, falling
                 // back to All + category tracking) — the old bare recently-used load
@@ -163,14 +170,14 @@ class GifGridManager(
     fun nextPage() {
         if (!hasNextPage()) return
         currentPage++
-        scope.launch { reloadCurrentView() }
+        load { reloadCurrentView() }
     }
 
     /** Navigate to previous page. */
     fun previousPage() {
         if (currentPage <= 0) return
         currentPage--
-        scope.launch { reloadCurrentView() }
+        load { reloadCurrentView() }
     }
 
     fun hasNextPage(): Boolean = (currentPage + 1) * ITEMS_PER_PAGE < totalItems

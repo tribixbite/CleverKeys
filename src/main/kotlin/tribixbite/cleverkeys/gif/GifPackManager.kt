@@ -50,8 +50,11 @@ class GifPackManager private constructor(private val context: Context) {
     ): GifPackImportResult = withContext(Dispatchers.IO) {
         Log.d(TAG, "Importing GIF pack from: $uri")
 
-        val tempDir = File(context.cacheDir, "gif_pack_import_${System.currentTimeMillis()}")
+        removeInterruptedImports()
+        val tempDir = File(context.cacheDir, "$TEMP_DIR_PREFIX${System.currentTimeMillis()}")
         tempDir.mkdirs()
+        val files = ImportFileJournal(File(tempDir, "replaced"))
+        var installed = false
 
         try {
             // Step 1: Extract ZIP to temp directory
@@ -68,7 +71,7 @@ class GifPackManager private constructor(private val context: Context) {
                 return@withContext GifPackImportResult.Error(PackImportFailure.MissingMember(MANIFEST_FILE))
             }
 
-            val manifest = parseManifest(manifestFile.readText())
+            val manifest = manifestFile.takeIf { it.length() <= MAX_MANIFEST_BYTES }?.let { parseManifest(it.readText()) }
                 ?: return@withContext GifPackImportResult.Error(PackImportFailure.InvalidMember(MANIFEST_FILE))
 
             // Step 3: Validate pack.db
@@ -113,14 +116,14 @@ class GifPackManager private constructor(private val context: Context) {
                 it.isFile && it.extension == "webp"
             }
 
-            // Step 6: Copy thumbnails to app storage BEFORE any database change (2026-12-09).
+            // Step 6: Copy the files to app storage BEFORE any database change (2026-12-09).
             // A replacement used to remove the installed pack first and import after, so any
-            // later failure (unreadable pack.db, the Step 8 rollback) left neither pack. Now the
-            // only thing written before the database transaction is thumbnail files, and a
-            // refusal deletes exactly the ones this import created (createdIds); a file that
-            // was already there belongs to an installed pack and is only overwritten.
+            // later failure (unreadable pack.db, the Step 8 rollback) left neither pack. Every
+            // file goes through the journal, so whatever ends this import before the commit
+            // puts the installed packs' files back as they were (the finally block below).
+            val extractedSize = calculateExtractedSize(tempDir)
             val thumbResult = if (thumbsDir.exists()) {
-                assetManager.importThumbnails(thumbsDir)
+                assetManager.importThumbnails(thumbsDir, files)
             } else {
                 ThumbnailImportResult(0, 0)
             }
@@ -130,9 +133,9 @@ class GifPackManager private constructor(private val context: Context) {
             // are k% blank: any failed copy refuses the import before the database is touched.
             if (thumbResult.failed > 0) {
                 Log.w(TAG, "Pack '${manifest.packId}': ${thumbResult.failed} thumbnail copies failed — not imported")
-                assetManager.removeThumbnails(thumbResult.createdIds)
                 return@withContext GifPackImportResult.Error(PackImportFailure.GifPartialThumbnails(ERROR_PARTIAL_THUMBNAILS))
             }
+            val fullCount = if (hasFullGifs) assetManager.importFullGifs(fullDir, files) else 0
 
             // Step 7: Import database entries, replacing the installed pack in the SAME
             // transaction ([GifDatabase.swapInPack]), so a failure rolls both back.
@@ -142,23 +145,18 @@ class GifPackManager private constructor(private val context: Context) {
             // or truncated manifest that omits it reads as an empty pack and slips through. Here
             // the real number of rows is known, so rows without a single thumbnail are refused
             // and the transaction rolls back rather than leave rows the grid cannot render.
-            val swap = try {
-                database.swapInPack(
-                    packDbFile = packDbFile,
-                    packId = manifest.packId,
-                    packName = manifest.name,
-                    gifCount = manifest.gifCount,
-                    sizeBytes = calculateExtractedSize(tempDir),
-                    hasFullGifs = hasFullGifs,
-                    replaceExisting = replaceExisting,
-                ) { imported -> !(imported > 0 && thumbCount == 0) }
-            } catch (e: Exception) {
-                assetManager.removeThumbnails(thumbResult.createdIds)
-                throw e
-            }
+            val swap = database.swapInPack(
+                packDbFile = packDbFile,
+                packId = manifest.packId,
+                packName = manifest.name,
+                gifCount = manifest.gifCount,
+                sizeBytes = extractedSize,
+                hasFullGifs = hasFullGifs,
+                replaceExisting = replaceExisting,
+            ) { imported -> !(imported > 0 && thumbCount == 0) }
+            installed = swap.committed
             if (!swap.committed) {
                 Log.w(TAG, "Pack '${manifest.packId}' has ${swap.imported} rows and no thumbnails — rolled back")
-                assetManager.removeThumbnails(thumbResult.createdIds)
                 return@withContext GifPackImportResult.Error(PackImportFailure.GifNoThumbnails(ERROR_MISSING_THUMBNAILS))
             }
             val imported = swap.imported
@@ -166,13 +164,6 @@ class GifPackManager private constructor(private val context: Context) {
             // Step 8b: the replaced pack's files that no installed pack holds any more.
             if (swap.orphanedThumbIds.isNotEmpty()) assetManager.removeThumbnails(swap.orphanedThumbIds)
             if (swap.orphanedFullIds.isNotEmpty()) assetManager.removeFullGifs(swap.orphanedFullIds)
-
-            // Step 9: Copy full animated GIFs if present
-            val fullCount = if (hasFullGifs) {
-                assetManager.importFullGifs(fullDir)
-            } else {
-                0
-            }
 
             Log.i(TAG, "Pack '${manifest.packId}' imported: $imported DB, $thumbCount thumbs, $fullCount full GIFs")
 
@@ -185,9 +176,19 @@ class GifPackManager private constructor(private val context: Context) {
             Log.e(TAG, "Pack import failed", e)
             GifPackImportResult.Error(PackImportFailure.fromException(e))
         } finally {
-            // Clean up temp directory
+            if (!installed) files.rollback()
             tempDir.deleteRecursively()
         }
+    }
+
+    /**
+     * Delete what imports that never finished (the process was killed) left in the cache: an
+     * extracted pack each, up to [MAX_PACK_BYTES]. A recent one may be another import's.
+     */
+    private fun removeInterruptedImports() {
+        val before = System.currentTimeMillis() - INTERRUPTED_IMPORT_AGE_MS
+        context.cacheDir.listFiles { f -> f.name.startsWith(TEMP_DIR_PREFIX) && f.lastModified() < before }
+            ?.forEach { it.deleteRecursively() }
     }
 
     /**
@@ -299,12 +300,19 @@ class GifPackManager private constructor(private val context: Context) {
         internal const val MAX_PACK_BYTES = 512L * 1024 * 1024
         internal const val MAX_PACK_ENTRIES = 20_000
 
+        /** Largest manifest.json read into memory; a published pack's is a few hundred bytes. */
+        internal const val MAX_MANIFEST_BYTES = 64L * 1024
+
+        private const val TEMP_DIR_PREFIX = "gif_pack_import_"
+        private const val INTERRUPTED_IMPORT_AGE_MS = 60 * 60 * 1000L
+
         /**
          * Extract a pack ZIP into [destDir]. A user-supplied archive (review 2026-11-14): every
          * entry must land STRICTLY inside [destDir] — the old prefix check had no trailing
          * separator, so `../<destDir name>X/…` passed — and the archive may expand to at most
          * [maxTotalBytes] in at most [maxEntries] entries; past either cap the import fails as
-         * TOO_LARGE instead of filling the cache.
+         * TOO_LARGE instead of filling the cache. Two entries for one file are refused as well:
+         * the later would replace the earlier.
          */
         internal fun extractZip(
             inputStream: java.io.InputStream,
@@ -315,6 +323,7 @@ class GifPackManager private constructor(private val context: Context) {
             val base = destDir.canonicalPath + File.separator
             var total = 0L
             var entries = 0
+            val files = HashSet<String>()
             ZipInputStream(inputStream).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
@@ -325,6 +334,11 @@ class GifPackManager private constructor(private val context: Context) {
                     } else if (entry.isDirectory) {
                         destFile.mkdirs()
                     } else {
+                        if (!files.add(destFile.canonicalPath)) {
+                            throw tribixbite.cleverkeys.ClassifiedIoException(
+                                tribixbite.cleverkeys.IoFailureReason.INVALID_FORMAT, "GIF pack archive has two entries for one file"
+                            )
+                        }
                         destFile.parentFile?.mkdirs()
                         FileOutputStream(destFile).use { fos ->
                             val buffer = ByteArray(64 * 1024)

@@ -61,6 +61,12 @@ SuggestionBarPane.switchToContentPaneMode(topPane, contentPane, scrollView, heig
 // Removes scrollView from topPane, adds contentPane, resizes topPane to the pane height
 ```
 
+`setContentPaneBarOverlay(topPane, contentPane, scrollView, paneHeight, barHeight)` (2026-12-24) is
+the exception to "one child": while the bar has a message or the voice indicator to show over an
+open pane it takes the pane area's first 40 dp, and 0 takes it away again. `KeyboardReceiver` drives
+it from `SuggestionBar.onOverlayActiveChanged`; anything new that must be visible over a pane goes
+into `SuggestionBar.isShowingOverlayContent()` plus a `notifyOverlay()` where it changes.
+
 Both log under the tag `SuggestionBarInit` (kept from the old class name).
 
 ### State Management
@@ -80,10 +86,12 @@ fun resetContentPaneState() {
         hideContentPane()  // Resets isContentPaneShowing FIRST
     }
     currentPaneType = PaneType.NONE  // ALWAYS reset
-    emojiSearchManager?.onPaneClosed()
-    clipboardManager.resetSearchOnHide()
+    closeCurrentPaneRoutingState(byUser = false)
 }
 ```
+`closeCurrentPaneRoutingState` is the one place a pane is let go (every opener, `SWITCH_BACK_*` and
+the reset above): search flags, the emoji manager's views, the GIF grid and its long-press menu.
+`hideContentPane` also empties the container, so no closed pane stays referenced.
 
 ## Height and Opacity Configuration
 

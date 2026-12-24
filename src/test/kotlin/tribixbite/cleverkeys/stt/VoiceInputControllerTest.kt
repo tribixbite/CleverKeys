@@ -114,7 +114,7 @@ class VoiceInputControllerTest {
     }
 
     /** Partials say "hello world" with one stable word; a segment's final is all of it. */
-    private inner class FakeEngine(val failAccept: Boolean = false) : SpeechEngine {
+    private inner class FakeEngine(val failAccept: Boolean = false, val acceptError: Error? = null) : SpeechEngine {
         override val sampleRate = 16_000
         var closed = false
         var sessions = 0
@@ -126,6 +126,7 @@ class VoiceInputControllerTest {
                 override val isCancelled get() = cancelled
                 override fun accept(pcm: FloatArray): SpeechHypothesis {
                     if (failAccept) throw SpeechEngineException("inference failed")
+                    acceptError?.let { throw it }
                     onAccept()
                     return SpeechHypothesis("hello world", 1, isFinal = false)
                 }
@@ -145,9 +146,12 @@ class VoiceInputControllerTest {
         val loaded = ArrayList<FakeEngine>()
         var failLoad = false
         var failAccept = false
+        var loadError: Error? = null
+        var acceptError: Error? = null
         override fun load(packDir: File, options: SpeechEngineOptions): SpeechEngine {
             if (failLoad) throw SpeechEngineException("model file unreadable")
-            return FakeEngine(failAccept).also { loaded += it }
+            loadError?.let { throw it }
+            return FakeEngine(failAccept, acceptError).also { loaded += it }
         }
     }
 
@@ -227,6 +231,7 @@ class VoiceInputControllerTest {
     private lateinit var host: FakeHost
     private lateinit var factory: FakeFactory
     private lateinit var packs: VoicePackManager
+    private val packListeners = ArrayList<() -> Unit>()
     private val mics = ArrayList<ScriptedMic>()
     private var nextMic: () -> ScriptedMic = { ScriptedMic(speechChunks(1.0), live = true) }
     private var facts = MicPermissionGate.Facts(voiceEnabled = true, packInstalled = true, permissionGranted = true, permissionBlocked = false)
@@ -270,6 +275,8 @@ class VoiceInputControllerTest {
         )
         packs = mockk()
         every { packs.activePack(any()) } returns VoicePackManager.InstalledPack(manifest, File("/packs/en-fake"))
+        every { packs.addChangeListener(any()) } answers { packListeners += firstArg<() -> Unit>() }
+        every { packs.removeChangeListener(any()) } answers { packListeners -= firstArg<() -> Unit>() }
 
         val main = mockk<Handler>(relaxed = true)
         every { main.post(any()) } answers { mainQueue.add(firstArg()) }
@@ -966,5 +973,107 @@ class VoiceInputControllerTest {
         controller.onInlineFieldsChanged()
         assertThat(controller.state).isEqualTo(VoiceState.IDLE)
         assertThat(host.ops.drop(before)).isEmpty()
+    }
+
+    // ── A pack replaced or removed under a loaded model (audit 2026-12-24, M-25) ────────
+
+    private fun installed(sha: String) = VoicePackManager.InstalledPack(
+        VoicePackManifest(
+            id = "en-fake", name = "English (fake)", version = 1, engineId = "fake-engine", engineVersion = 1,
+            languages = listOf("en"), sampleRate = rate, minAppVersionCode = 0,
+            files = listOf(VoicePackFile("encoder.ort", sha, 10)), license = null, attribution = null, source = null,
+        ),
+        File("/packs/en-fake"),
+    )
+
+    /** One dictation, started and cancelled. */
+    private fun dictateOnce() {
+        host.field.committed = ""
+        startListeningAndHearSpeech()
+        controller.cancel()
+        joinCaptureThreads()
+        drainMain()
+    }
+
+    /** A new build of the same pack lands in the same directory: the old model must not go on. */
+    @Test
+    fun aPackReplacedInPlaceIsLoadedAgain() {
+        every { packs.activePack(any()) } returns installed("a".repeat(64))
+        dictateOnce()
+        dictateOnce()
+        assertWithMessage("the same pack is loaded once").that(factory.loaded).hasSize(1)
+
+        every { packs.activePack(any()) } returns installed("b".repeat(64))
+        dictateOnce()
+        assertThat(factory.loaded).hasSize(2)
+        assertWithMessage("the old model is freed").that(factory.loaded[0].closed).isTrue()
+    }
+
+    /** The pack is gone: the press says so and frees its model. */
+    @Test
+    fun aRemovedPacksModelIsFreedByThePressThatFindsNone() {
+        dictateOnce()
+        every { packs.activePack(any()) } returns null
+        controller.onKeyPressed()
+        runMainUntil(what = "the failure") { host.messages.isNotEmpty() }
+        assertThat(host.messages.single()).isEqualTo("need pack")
+        assertThat(factory.loaded.single().closed).isTrue()
+    }
+
+    // ── Out of memory (M-23) ────────────────────────────────────────────────────────────
+
+    /** An OutOfMemoryError is no Exception: it killed the keyboard instead of ending the load. */
+    @Test
+    fun runningOutOfMemoryWhileLoadingIsAFailedLoad() {
+        assertThat(failureMessageFor { factory.loadError = OutOfMemoryError("test") }).isEqualTo("pack unreadable")
+    }
+
+    @Test
+    fun runningOutOfMemoryInAPassIsAnEngineErrorAndFreesTheModel() {
+        assertThat(failureMessageFor { factory.acceptError = OutOfMemoryError("test") }).isEqualTo("engine error")
+        joinCaptureThreads()
+        drainMain()
+        assertThat(factory.loaded.single().closed).isTrue()
+    }
+
+    /** `finish()` counts the segment it closes; the log added one more. */
+    @Test
+    fun theLogCountsEachSegmentOnce() {
+        nextMic = { ScriptedMic(speechChunks(1.0), live = false) }
+        controller.onKeyPressed()
+        joinCaptureThreadsAfterStart()
+        drainMain()
+        verify(exactly = 1) { Log.i(any(), match<String> { it.startsWith("Voice period: 1 segment(s)") }) }
+    }
+
+    /** Settings removes or replaces the pack while its model waits for the next press. */
+    @Test
+    fun aModelWhosePackIsGoneIsFreedWhenThePacksChange() {
+        val pack = installed("a".repeat(64))
+        every { packs.activePack(any()) } returns pack
+        dictateOnce()
+
+        every { packs.installedPacks() } returns listOf(pack)
+        packListeners.single().invoke() // another pack was imported
+        drainMain()
+        assertThat(factory.loaded.single().closed).isFalse()
+
+        every { packs.installedPacks() } returns emptyList()
+        packListeners.single().invoke()
+        drainMain()
+        assertThat(factory.loaded.single().closed).isTrue()
+
+        controller.release()
+        assertWithMessage("the manager outlives the controller").that(packListeners).isEmpty()
+    }
+
+    /** A dictation under way keeps the model it started with. */
+    @Test
+    fun aPackChangeDoesNotTouchARunningDictation() {
+        startListeningAndHearSpeech()
+        every { packs.installedPacks() } returns emptyList()
+        packListeners.single().invoke()
+        drainMain()
+        assertThat(factory.loaded.single().closed).isFalse()
     }
 }
