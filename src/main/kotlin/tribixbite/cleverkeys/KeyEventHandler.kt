@@ -67,6 +67,13 @@ class KeyEventHandler(
      */
     var learningHooks: LearningHooks? = null
 
+    /**
+     * Told before a key ([endsBarPrompt]), a clipboard-pane paste or a custom short swipe edits the
+     * text or moves the caret: the service lets a running dictation keep its underlined
+     * words first, because the edit would replace them.
+     */
+    var onUserEdit: (() -> Unit)? = null
+
     /** Track last typed character and timestamp for double-space-to-period feature */
     private var lastTypedChar: Char = '\u0000'
     private var lastTypedTimestamp: Long = 0L
@@ -116,7 +123,7 @@ class KeyEventHandler(
     override fun key_down(key: KeyValue?, isSwipe: Boolean) {
         if (key == null) return
         // D4: the space-bar slider moves the caret on key down, before any key up.
-        if (key.getKind() == KeyValue.Kind.Slider) learningHooks?.dismissBarPrompt()
+        if (key.getKind() == KeyValue.Kind.Slider) onUserEditStarting()
 
         // Stop auto capitalisation when pressing some keys
         when (key.getKind()) {
@@ -148,7 +155,7 @@ class KeyEventHandler(
         // D4: any key that types, deletes, moves the caret, edits or submits ends a dismissable bar
         // prompt before it acts. Modifiers, compose and layout/pane events (Kind.Event other than
         // the IME action) change no text, so they leave it.
-        if (endsBarPrompt(key)) learningHooks?.dismissBarPrompt()
+        if (endsBarPrompt(key)) onUserEditStarting()
 
         when (key.getKind()) {
             KeyValue.Kind.Char -> sendText(key.getChar().toString(), isKeyRepeat)
@@ -285,6 +292,12 @@ class KeyEventHandler(
         updateMetaState(oldMods)
     }
 
+    /** The user is about to edit the text or move the caret: a dictation's tail and a bar prompt end first. */
+    private fun onUserEditStarting() {
+        onUserEdit?.invoke()
+        learningHooks?.dismissBarPrompt()
+    }
+
     /** Whether releasing [key] ends a dismissable bar prompt (see [key_up]). */
     private fun endsBarPrompt(key: KeyValue): Boolean = when (key.getKind()) {
         KeyValue.Kind.Modifier, KeyValue.Kind.Compose_pending -> false
@@ -303,7 +316,7 @@ class KeyEventHandler(
     override fun showClipboardMessage(message: String): Boolean = recv.showClipboardBarMessage(message)
 
     override fun paste_from_clipboard_pane(content: String) {
-        learningHooks?.dismissBarPrompt()
+        onUserEditStarting()
         // Exit clipboard search mode before pasting to target field
         // Otherwise send_text routes to search box instead of target
         if (recv.isClipboardSearchMode()) {
@@ -325,7 +338,7 @@ class KeyEventHandler(
         mediaPath: String,
         isPrivate: Boolean,
     ): Boolean {
-        learningHooks?.dismissBarPrompt()
+        onUserEditStarting()
         if (recv.isClipboardSearchMode()) {
             recv.exitClipboardSearchMode()
         }
@@ -1693,6 +1706,7 @@ class KeyEventHandler(
     override fun execute_suffix(suffix: String): Boolean {
         // A suffix rewrites the committed word and its auto-space in place: impossible in a
         // terminal-style (blind) field, where only appended text and key events arrive.
+        onUserEdit?.invoke()
         val success = canUseEditorActions() && !isTerminalStyleEditor() &&
             learningHooks?.appendSuffix(suffix) == true
         if (!success) recv.getContext()?.let { recv.showPrivateCopyFeedback(it.getString(R.string.dynamic_action_unavailable)) }
@@ -1706,6 +1720,7 @@ class KeyEventHandler(
      * when no inline field is active; the caller then commits it to the app as before.
      */
     override fun insert_inline_text(text: String): Boolean {
+        onUserEdit?.invoke() // also when the caller commits it to the app
         if (!isInlineFieldActive()) return false
         sendText(text)
         return true
@@ -1720,7 +1735,7 @@ class KeyEventHandler(
         val capturedEpoch = editorEpoch
         val inline = recv.isClipboardTagMode() || recv.isClipboardEditMode() || recv.isClipboardSearchMode() || recv.isEmojiPaneOpen() || recv.isGifPaneOpen()
         val success = !inline && ic != null && editor != null &&
-            tribixbite.cleverkeys.customization.DynamicTemplate.execute(template, context, ic, editor, onEditing = { learningHooks?.onExplicitEdit(); recv.onExplicitEditStarted() }) {
+            tribixbite.cleverkeys.customization.DynamicTemplate.execute(template, context, ic, editor, onEditing = { onUserEdit?.invoke(); learningHooks?.onExplicitEdit(); recv.onExplicitEditStarted() }) {
                 editorEpoch == capturedEpoch && recv.getCurrentInputConnection() === ic && recv.getCurrentEditorInfo() === editor
             }
         if (!success) recv.showPrivateCopyFeedback(context.getString(R.string.dynamic_action_unavailable))

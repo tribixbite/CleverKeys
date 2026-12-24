@@ -127,8 +127,14 @@ class GifGridManager(
         currentCategory = category
         currentSearchQuery = ""
         currentPage = 0
-        searchJob?.cancel() // a pending debounced search must not overwrite the category view
-        scope.launch { loadCategory(category) }
+        // One load at a time: a pending debounced search must not overwrite the category view,
+        // nor this load the results of a search typed right after it.
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            loadCategory(category)
+            // Not a search, so an earlier search's "No GIFs found" goes.
+            onResultsChanged?.invoke("", gifList.size)
+        }
     }
 
     /**
@@ -233,6 +239,13 @@ class GifGridManager(
         else (totalItems + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE
     }
 
+    /** A tap on [gif]'s cell: record the use, then hand it to [onGifSelected]. */
+    internal fun select(gif: Gif) {
+        // Not on this grid's scope: the callback closes the pane, which cancels it.
+        database.recordGifUsageAsync(gif.id)
+        onGifSelected?.invoke(gif)
+    }
+
     /**
      * Free the grid when its pane closes (`KeyboardReceiver.releaseGifGrid`): cancel the loads
      * and searches, empty the 32 MB thumbnail cache at once rather than when the collector finds
@@ -258,8 +271,7 @@ class GifGridManager(
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
                 val gif = gifList.getOrNull(pos) ?: return@setOnClickListener
-                scope.launch { database.recordGifUsage(gif.id) }
-                onGifSelected?.invoke(gif)
+                select(gif)
             }
             itemView.setOnLongClickListener { v ->
                 val pos = bindingAdapterPosition
@@ -271,6 +283,7 @@ class GifGridManager(
         }
 
         fun bind(gif: Gif) {
+            imageView.contentDescription = gif.getDisplayName()
             val thumbFile = File(context.filesDir, gif.getThumbnailPath())
 
             if (thumbFile.exists()) {
@@ -297,6 +310,7 @@ class GifGridManager(
                 )
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 adjustViewBounds = true
+                isFocusable = true // API 26+ derives it from the click listener; minSdk is lower
                 val pad = dpToPx(2)
                 setPadding(pad, pad, pad, pad)
             }

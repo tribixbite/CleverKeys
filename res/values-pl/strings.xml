@@ -254,6 +254,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Szukaj emoji…</string>
     <string name="emoji_close">Zamknij wybór emoji</string>
+    <string name="emoji_tab_recent">Ostatnio używane</string>
+    <string name="emoji_tab_smileys">Buźki</string>
+    <string name="emoji_tab_people">Ludzie</string>
+    <string name="emoji_tab_animals">Zwierzęta i przyroda</string>
+    <string name="emoji_tab_food">Jedzenie i napoje</string>
+    <string name="emoji_tab_travel">Podróże i miejsca</string>
+    <string name="emoji_tab_activities">Aktywności</string>
+    <string name="emoji_tab_objects">Przedmioty</string>
+    <string name="emoji_tab_symbols">Symbole</string>
+    <string name="emoji_tab_flags">Flagi</string>
+    <string name="emoji_tab_new">Nowe emoji</string>
+    <string name="emoji_tab_emoticons">Emotikony</string>
     <string name="emoji_no_results_query">Nie znaleziono emoji dla „%1$s”</string>
 
     <!-- GIF picker -->

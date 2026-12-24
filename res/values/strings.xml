@@ -341,6 +341,19 @@
          ══════════════════════════════════════════════════════════════════ -->
     <string name="emoji_search_hint">Search emoji…</string>
     <string name="emoji_close">Close emoji picker</string>
+    <!-- What TalkBack calls the emoji pane's category tabs (each shows an emoji only) -->
+    <string name="emoji_tab_recent">Recently used</string>
+    <string name="emoji_tab_smileys">Smileys</string>
+    <string name="emoji_tab_people">People</string>
+    <string name="emoji_tab_animals">Animals and nature</string>
+    <string name="emoji_tab_food">Food and drink</string>
+    <string name="emoji_tab_travel">Travel and places</string>
+    <string name="emoji_tab_activities">Activities</string>
+    <string name="emoji_tab_objects">Objects</string>
+    <string name="emoji_tab_symbols">Symbols</string>
+    <string name="emoji_tab_flags">Flags</string>
+    <string name="emoji_tab_new">New emoji</string>
+    <string name="emoji_tab_emoticons">Emoticons</string>
     <!-- %1$s = the search query with no matching emoji -->
     <string name="emoji_no_results_query">No emoji found for \"%1$s\"</string>
     <string name="gif_search_hint">Search GIFs…</string>

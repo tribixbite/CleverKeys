@@ -24,6 +24,7 @@ class VoiceTextPolicyTest {
                 is Commit -> { committed += op.text; composing = "" }
                 is SetComposing -> composing = op.text
                 ClearComposing -> composing = ""
+                VoiceTextOp.FinishComposing -> { committed += composing; composing = "" }
             }
         }
     }
@@ -249,5 +250,79 @@ class VoiceTextPolicyTest {
         assertThat(VoiceTextPlanner.isFirstPersonI("I’ll")).isTrue()
         assertThat(VoiceTextPlanner.isFirstPersonI("I've,")).isTrue()
         assertThat(VoiceTextPlanner.isFirstPersonI("It")).isFalse()
+    }
+
+    // ── The user edits while dictating (2026-12-24) ─────────────────────────────────────
+
+    /** A user's edit of the field: what the planner does before it, then the edit itself. */
+    private fun FakeEditor.userTypes(p: VoiceTextPlanner, typed: String) {
+        apply(p.onManualEdit())
+        committed += typed
+    }
+
+    /** What the controller does before each result: read the field again after an edit. */
+    private fun FakeEditor.hear(p: VoiceTextPlanner, h: SpeechHypothesis, segmentEnd: Boolean = false) {
+        if (p.contextStale) p.refreshContext(text)
+        apply(if (segmentEnd) p.onSegmentEnd(h) else p.onHypothesis(h))
+    }
+
+    @Test
+    fun anEditKeepsTheTailAndTheRestOfThePhraseFollowsIt() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, textBefore = "", trailingSpace = true)
+        ed.hear(p, partial("Buy some milk", 1))
+        assertThat(p.phraseOpen).isTrue()
+        ed.userTypes(p, " (2) ")
+        assertThat(ed.text).isEqualTo("Buy some milk (2) ")
+        // Until the segment ends nothing is underlined: the next key would replace it.
+        ed.hear(p, partial("Buy some milk and bread", 4))
+        assertThat(ed.text).isEqualTo("Buy some milk (2) and")
+        assertThat(ed.composing).isEmpty()
+        ed.hear(p, final("Buy some milk and bread."), segmentEnd = true)
+        assertThat(ed.text).isEqualTo("Buy some milk (2) and bread. ")
+        assertThat(p.phraseOpen).isFalse()
+        // The next segment underlines again.
+        ed.hear(p, partial("Then go", 1))
+        assertThat(ed.text).isEqualTo("Buy some milk (2) and bread. Then go")
+        assertThat(ed.composing).isEqualTo(" go")
+    }
+
+    @Test
+    fun anEditWithNothingMoreSpokenAddsNothing() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, textBefore = "", trailingSpace = true)
+        ed.hear(p, partial("Hello world", 1))
+        ed.userTypes(p, " ")
+        ed.hear(p, final("Hello world"))
+        assertThat(ed.text).isEqualTo("Hello world ")
+        assertThat(p.onCancel()).isEmpty()
+    }
+
+    /** The next segment's case and spacing follow what the user typed between the two. */
+    @Test
+    fun anEditBetweenSegmentsSetsTheNextOnesContext() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, textBefore = "")
+        ed.hear(p, final("Hello world."), segmentEnd = true)
+        ed.userTypes(p, " and")
+        ed.hear(p, final("Goodbye"))
+        assertThat(ed.text).isEqualTo("Hello world. and goodbye")
+    }
+
+    /** An editor that does not answer, and a blind field (never read), go on from the planner's own text. */
+    @Test
+    fun anEditInAFieldThatCannotBeReadKeepsTheWords() {
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, textBefore = "")
+        p.onHypothesis(partial("Hello world", 1))
+        assertThat(p.onManualEdit()).containsExactly(VoiceTextOp.FinishComposing)
+        p.refreshContext(null)
+        assertThat(p.contextStale).isFalse()
+        assertThat(p.onHypothesis(final("Hello world again"))).containsExactly(Commit(" again"))
+
+        val blind = VoiceTextPlanner(VoiceFieldKind.BLIND, textBefore = null)
+        blind.onHypothesis(partial("ls minus", 1))
+        assertThat(blind.onManualEdit()).isEmpty()
+        assertThat(blind.contextStale).isFalse()
+        assertThat(blind.onHypothesis(final("ls minus l"))).containsExactly(Commit(" minus l"))
     }
 }

@@ -252,6 +252,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Emoji zoeken…</string>
     <string name="emoji_close">Emojikiezer sluiten</string>
+    <string name="emoji_tab_recent">Recent gebruikt</string>
+    <string name="emoji_tab_smileys">Smileys</string>
+    <string name="emoji_tab_people">Mensen</string>
+    <string name="emoji_tab_animals">Dieren en natuur</string>
+    <string name="emoji_tab_food">Eten en drinken</string>
+    <string name="emoji_tab_travel">Reizen en plaatsen</string>
+    <string name="emoji_tab_activities">Activiteiten</string>
+    <string name="emoji_tab_objects">Objecten</string>
+    <string name="emoji_tab_symbols">Symbolen</string>
+    <string name="emoji_tab_flags">Vlaggen</string>
+    <string name="emoji_tab_new">Nieuwe emoji</string>
+    <string name="emoji_tab_emoticons">Emoticons</string>
     <string name="emoji_no_results_query">Geen emoji gevonden voor \"%1$s\"</string>
 
     <!-- GIF picker -->

@@ -631,6 +631,7 @@ class CleverKeysService : InputMethodService(),
         // Learning-system audit 2026-09-26 (W2/W5): the #110 backspace undos and Enter / the IME
         // action are only visible to KeyEventHandler; route them to the learn-funnel owner.
         _keyeventhandler.learningHooks = _suggestionHandler
+        _keyeventhandler.onUserEdit = { _voiceInput?.onManualEdit() }
         _mlDataCollector = _graph.mlDataCollector
         // Read right after the managers so its seed is the languages they were built with.
         _activeLanguageSync = _graph.activeLanguageSync
@@ -1063,6 +1064,9 @@ class CleverKeysService : InputMethodService(),
      */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        // The connection is the new editor's from here on, and one without an input view never
+        // reaches onStartInputView: a dictation ends here (FR-8).
+        if (!restarting) _voiceInput?.onFieldChanged()
         // Tile: a deferred show armed for another app's editor must not land here.
         if (_tileShow.hasPending) tileLog { "onStartInput ${attribute?.packageName} while a deferred show is armed" }
         _tileShow.onStartInput(attribute?.packageName)
@@ -2130,6 +2134,7 @@ class CleverKeysService : InputMethodService(),
         // Selection UI sees every callback, including ranges owned by a suffix
         // edit. Only manual/unowned movement reaches phrase and cursor tracking.
         _keyeventhandler.selection_updated(oldSelStart, newSelStart)
+        _voiceInput?.onSelectionChanged(newSelStart, newSelEnd, candidatesStart)
         if ((oldSelStart == oldSelEnd) != (newSelStart == newSelEnd)) {
             _keyboardView.set_selection_state(newSelStart != newSelEnd)
         }
@@ -2441,6 +2446,7 @@ class CleverKeysService : InputMethodService(),
         /** CTC-only unsmoothed trace (+ lift sample); null → CTC uses [swipePath]. */
         ctcTrace: RawSwipeTrace? = null,
     ) {
+        _voiceInput?.onManualEdit() // the swiped word would replace the dictation's underlined tail
         // v1.32.350: Delegated to InputCoordinator
         val ic = currentInputConnection
         val editorInfo = currentInputEditorInfo
@@ -2495,6 +2501,7 @@ class CleverKeysService : InputMethodService(),
      */
     fun onInlineFieldsClosed() {
         if (::_suggestionHandler.isInitialized) _suggestionHandler.onInlineFieldsClosed()
+        _voiceInput?.onInlineFieldsChanged()
     }
 
     /**
@@ -2504,6 +2511,12 @@ class CleverKeysService : InputMethodService(),
      */
     fun onInlineFieldOpened() {
         if (::_keyeventhandler.isInitialized) _keyeventhandler.onInlineFieldOpened()
+        _voiceInput?.onInlineFieldsChanged()
+    }
+
+    /** KeyboardReceiver: the emoji or GIF search took typing over ([onInlineFieldOpened] is the clipboard's). */
+    fun onInlineSearchOpened() {
+        _voiceInput?.onInlineFieldsChanged()
     }
 
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {

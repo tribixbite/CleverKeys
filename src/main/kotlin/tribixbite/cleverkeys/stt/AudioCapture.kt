@@ -19,6 +19,12 @@ interface PcmSource : AutoCloseable {
      * Returns the count (0 at the end of a finite source), or -1 on a device error.
      */
     fun read(buffer: FloatArray): Int
+
+    /**
+     * Release the device. Safe from any thread, during a blocked [read] (which it ends), more than
+     * once, and before [start], which then opens nothing. The device is released when it returns.
+     */
+    override fun close()
 }
 
 /** The microphone could not be opened (busy in a call, policy, permission revoked mid-way). */
@@ -45,10 +51,15 @@ class MicrophoneCapture(
      * of them releases it.
      */
     private val record = AtomicReference<AudioRecord?>(null)
+
+    /** Set by [close]: a [start] it overtook releases the recorder it opened. */
+    @Volatile
+    private var closed = false
     private var shorts = ShortArray(0)
 
     @SuppressLint("MissingPermission") // MicPermissionGate checked RECORD_AUDIO before any start()
     override fun start() {
+        if (closed) return
         val min = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) throw MicUnavailableException("getMinBufferSize=$min")
         val bytes = maxOf(min, sampleRate * 2 * BUFFER_SECONDS)
@@ -76,6 +87,7 @@ class MicrophoneCapture(
             throw MicUnavailableException("recorder did not start (microphone busy?)")
         }
         record.set(r)
+        if (closed) close()
     }
 
     override fun read(buffer: FloatArray): Int {
@@ -88,6 +100,7 @@ class MicrophoneCapture(
     }
 
     override fun close() {
+        closed = true
         record.getAndSet(null)?.let {
             try {
                 it.stop()
@@ -125,7 +138,7 @@ class MicrophoneCapture(
  * way (2026-10-31: endpointing lets a period run for minutes, so the total is no longer a memory
  * bound). Audio stays in memory only. Whenever the reader stops by itself it closes [inner] at
  * once (the microphone goes off even while the backlog is still being recognised), and [close]
- * closes it again, so [inner]'s `close()` must be idempotent and thread-safe.
+ * closes it again, which [PcmSource.close] allows.
  *
  * [read] keeps returning queued audio after [close], then 0 — the caller drains what was
  * spoken before stop was pressed. A device error ends the stream with -1 after the audio
@@ -145,18 +158,33 @@ class BufferedPcmSource(
 
     @Volatile
     private var running = false
+
+    /** Set by [close], for good: a [start] after it (or racing it) leaves nothing open. */
+    @Volatile
+    private var closed = false
+
+    @Volatile
     private var reader: Thread? = null
+    private val closeLock = Any()
 
     /** The queue head being consumed (or a sticky end marker), and how far into it. */
     private var carry: FloatArray? = null
     private var carryOffset = 0
 
     override fun start() {
+        if (closed) return // close() already ended the stream
         inner.start() // a refusal reaches the caller before any thread exists
-        running = true
-        reader = Thread(::readLoop, THREAD_NAME).apply {
-            isDaemon = true
-            start()
+        synchronized(closeLock) {
+            if (closed) {
+                // Closed while the device was opening, so close() may have found nothing to release.
+                inner.close()
+                return
+            }
+            running = true
+            reader = Thread(::readLoop, THREAD_NAME).apply {
+                isDaemon = true
+                start()
+            }
         }
     }
 
@@ -223,17 +251,21 @@ class BufferedPcmSource(
     }
 
     override fun close() {
-        if (!running && reader == null) {
+        closed = true
+        synchronized(closeLock) {
+            running = false
+            // Let the reader finish its current block (≤ blockSamples of audio, the last thing
+            // said before stop) before the recorder is released, so it never reads a released
+            // AudioRecord. A read that is stuck gets no longer than this.
+            val r = reader
+            r?.join(JOIN_MILLIS)
             inner.close()
-            return
+            r?.join(JOIN_MILLIS)
+            reader = null
+            // A reader still stuck in the device (or never started) will not end the stream; the
+            // consumer must not wait for it. After the reader's own end this one is never reached.
+            queue.put(END)
         }
-        running = false
-        // Let the reader finish its current block (≤ blockSamples of audio) before the recorder
-        // is released, so it never reads a released AudioRecord.
-        reader?.join(JOIN_MILLIS)
-        inner.close()
-        reader?.join(JOIN_MILLIS)
-        reader = null
     }
 
     companion object {
@@ -242,7 +274,7 @@ class BufferedPcmSource(
         /** 100 ms reads: low latency, and the reader re-checks [running] ten times a second. */
         const val DEFAULT_BLOCK_SAMPLES = 1_600
 
-        private const val JOIN_MILLIS = 1_000L
+        private const val JOIN_MILLIS = 500L
 
         private val END = FloatArray(0)
         private val ERROR = FloatArray(0)

@@ -441,8 +441,8 @@ class ClipboardManager(
                 // finish loading (Pixel r40).
                 paginationBar?.visibility = if (needsPagination && !tagMode) View.VISIBLE else View.GONE
                 pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
-                pagePrev?.alpha = if (clipboardHistoryView?.hasPreviousPage() == true) 1.0f else 0.3f
-                pageNext?.alpha = if (clipboardHistoryView?.hasNextPage() == true) 1.0f else 0.3f
+                PanePagerArrows.setAvailable(pagePrev, clipboardHistoryView?.hasPreviousPage() == true)
+                PanePagerArrows.setAvailable(pageNext, clipboardHistoryView?.hasNextPage() == true)
             }
         }
 

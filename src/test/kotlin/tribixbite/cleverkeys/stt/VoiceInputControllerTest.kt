@@ -20,8 +20,10 @@ import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.R
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -56,6 +58,7 @@ class VoiceInputControllerTest {
                 is VoiceTextOp.Commit -> { committed += op.text; composing = "" }
                 is VoiceTextOp.SetComposing -> composing = op.text
                 VoiceTextOp.ClearComposing -> composing = ""
+                VoiceTextOp.FinishComposing -> { committed += composing; composing = "" }
             }
         }
     }
@@ -79,13 +82,19 @@ class VoiceInputControllerTest {
         var voiceSettingsOpened = 0
         var appSettingsOpened = 0
         val appliedKinds = ArrayList<VoiceFieldKind>()
+        val ops = ArrayList<VoiceTextOp>()
+
+        /** The field a write reaches now ([VoiceHost.fieldToken]). */
+        var token: Any? = "field 1"
 
         override fun fieldKind() = kind
-        override fun textBefore(kind: VoiceFieldKind) = before
+        override fun fieldToken(kind: VoiceFieldKind) = token
+        override fun textBefore(kind: VoiceFieldKind) = before?.plus(field.committed)
         override fun trailingSpace() = false
         override fun apply(kind: VoiceFieldKind, ops: List<VoiceTextOp>): Boolean {
             if (!fieldAlive) return false
             appliedKinds += kind
+            this.ops += ops
             field.apply(ops)
             return true
         }
@@ -105,22 +114,25 @@ class VoiceInputControllerTest {
     }
 
     /** Partials say "hello world" with one stable word; a segment's final is all of it. */
-    private class FakeEngine(val failAccept: Boolean = false) : SpeechEngine {
+    private inner class FakeEngine(val failAccept: Boolean = false) : SpeechEngine {
         override val sampleRate = 16_000
         var closed = false
         var sessions = 0
         override fun newSession(): SpeechSession {
             sessions++
+            openSessions.opened()
             return object : SpeechSession {
                 @Volatile private var cancelled = false
                 override val isCancelled get() = cancelled
                 override fun accept(pcm: FloatArray): SpeechHypothesis {
                     if (failAccept) throw SpeechEngineException("inference failed")
+                    onAccept()
                     return SpeechHypothesis("hello world", 1, isFinal = false)
                 }
-                override fun finish() = SpeechHypothesis("hello world", 2, isFinal = true)
+                override fun finish() = SpeechHypothesis(finalText, finalText.split(" ").size, isFinal = true)
                 override fun cancel() { cancelled = true }
-                override fun close() = Unit
+                private val open = AtomicBoolean(true)
+                override fun close() { if (open.getAndSet(false)) openSessions.closed() }
             }
         }
         override fun memoryReport() = SpeechMemoryReport(0, 0, "fake")
@@ -144,7 +156,7 @@ class VoiceInputControllerTest {
      * paced like a real recorder, until closed; then 0. [startFailure] makes start() refuse,
      * [errorAfterScript] ends with a device error (-1) instead.
      */
-    private class ScriptedMic(
+    private inner open class ScriptedMic(
         private val script: List<FloatArray>,
         private val live: Boolean,
         private val startFailure: Exception? = null,
@@ -156,6 +168,7 @@ class VoiceInputControllerTest {
         override fun start() {
             startFailure?.let { throw it }
             started = true
+            openMics.opened()
         }
         override fun read(buffer: FloatArray): Int {
             if (next < script.size) {
@@ -169,8 +182,43 @@ class VoiceInputControllerTest {
             buffer.fill(0f, 0, 160)
             return 160
         }
-        override fun close() { closed = true }
+        private val counted = AtomicBoolean(false)
+        override fun close() {
+            closed = true
+            if (started && !counted.getAndSet(true)) openMics.closed()
+        }
     }
+
+    /** A recorder whose read never returns until it is closed (a call took the microphone, a Bluetooth stall). */
+    private inner class StalledMic : ScriptedMic(emptyList(), live = true) {
+        private val released = CountDownLatch(1)
+        override fun read(buffer: FloatArray): Int {
+            released.await()
+            return 0
+        }
+        override fun close() {
+            super.close()
+            released.countDown()
+        }
+    }
+
+    /** How many of something are open now, and the most there ever were. */
+    private class Gauge {
+        private var now = 0
+        var max = 0
+            private set
+        @Synchronized fun opened() { now++; max = maxOf(max, now) }
+        @Synchronized fun closed() { now-- }
+    }
+
+    private val openMics = Gauge()
+    private val openSessions = Gauge()
+
+    /** Runs inside every recognition pass, on the capture thread. */
+    @Volatile private var onAccept: () -> Unit = {}
+
+    /** What a segment's final says. */
+    @Volatile private var finalText = "hello world"
 
     // ── Harness ─────────────────────────────────────────────────────────────────────────
 
@@ -679,5 +727,244 @@ class VoiceInputControllerTest {
     private fun joinCaptureThreadsAfterStart() {
         runMainUntil(what = "the microphone to open") { synchronized(mics) { mics.isNotEmpty() } }
         joinCaptureThreads()
+    }
+
+    // ── The microphone's lifetime (audit 2026-12-24) ────────────────────────────────────
+
+    private fun waitFor(what: String, timeoutMs: Long = 1_000, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!done()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("not within $timeoutMs ms: $what")
+            Thread.sleep(5)
+        }
+    }
+
+    /**
+     * Start a period whose first recognition pass is held; returns the latch that lets it go on.
+     * Later passes are not held.
+     */
+    private fun startWithAPassInFlight(): CountDownLatch {
+        val entered = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        onAccept = {
+            entered.countDown()
+            go.await(10, TimeUnit.SECONDS)
+        }
+        controller.onKeyPressed()
+        runMainUntil(what = "a recognition pass") { entered.count == 0L }
+        return go
+    }
+
+    /** A read that never returns: cancel must still close the recorder, and the capture thread must end. */
+    @Test
+    fun cancelClosesAStalledMicrophoneAtOnce() {
+        nextMic = { StalledMic() }
+        controller.onKeyPressed()
+        runMainUntil(what = "the microphone to open") { synchronized(mics) { mics.any { it.started } } }
+        controller.cancel()
+        waitFor("the stalled recorder closed") { mics.single().closed }
+        joinCaptureThreads()
+        assertThat(Thread.getAllStackTraces().keys.none { it.name == "voice-capture" && it.isAlive }).isTrue()
+    }
+
+    /** The same when the service goes away: nothing else would ever close the recorder. */
+    @Test
+    fun releaseClosesAStalledMicrophone() {
+        nextMic = { StalledMic() }
+        controller.onKeyPressed()
+        runMainUntil(what = "the microphone to open") { synchronized(mics) { mics.any { it.started } } }
+        controller.release()
+        waitFor("the stalled recorder closed") { mics.single().closed }
+    }
+
+    /** Stop closes the microphone when it is pressed, not when the pass in flight has finished. */
+    @Test
+    fun stopClosesTheMicrophoneWhileAPassIsStillRunning() {
+        val go = startWithAPassInFlight()
+        controller.onKeyPressed()
+        try {
+            waitFor("the recorder closed on stop") { mics.single().closed }
+        } finally {
+            go.countDown()
+        }
+        runMainUntil(what = "the period to end") { controller.state == VoiceState.IDLE }
+        assertThat(host.field.committed).isEqualTo("Hello world")
+    }
+
+    /**
+     * Cancel and start again while the abandoned period is still inside a pass: the second
+     * microphone and session wait for the first to be gone, then hear speech.
+     */
+    @Test
+    fun aQuickRestartNeverOverlapsTwoMicrophonesOrSessions() {
+        val go = startWithAPassInFlight()
+        controller.cancel()
+        controller.onKeyPressed()
+        runMainUntil(what = "the second period") { controller.state == VoiceState.LISTENING }
+        Thread.sleep(150)
+        go.countDown()
+        runMainUntil(what = "words from the second period") { host.field.text.isNotEmpty() }
+        assertWithMessage("microphones open at once").that(openMics.max).isEqualTo(1)
+        assertWithMessage("sessions open at once").that(openSessions.max).isEqualTo(1)
+        assertThat(synchronized(mics) { mics.size }).isEqualTo(2)
+    }
+
+    /** A period cancelled before its microphone opened never opens it, nor says it is listening. */
+    @Test
+    fun aPeriodCancelledBeforeTheMicrophoneOpensNeverOpensIt() {
+        val go = startWithAPassInFlight()
+        drainMain()
+        controller.cancel()
+        controller.onKeyPressed()
+        runMainUntil(what = "the second period") { controller.state == VoiceState.LISTENING }
+        Thread.sleep(150)
+        controller.cancel()
+        go.countDown()
+        joinCaptureThreads()
+        drainMain()
+        assertWithMessage("the second microphone opened").that(mics[1].started).isFalse()
+        assertWithMessage("announced listening with no microphone open")
+            .that(host.announcements.count { it == "listening" }).isEqualTo(1)
+    }
+
+    /** Stop before the microphone opened ends the period (with nothing heard) without opening it. */
+    @Test
+    fun aPeriodStoppedBeforeTheMicrophoneOpensEndsWithoutOpeningIt() {
+        val go = startWithAPassInFlight()
+        controller.cancel()
+        controller.onKeyPressed()
+        runMainUntil(what = "the second period") { controller.state == VoiceState.LISTENING }
+        Thread.sleep(150)
+        controller.onKeyPressed()
+        go.countDown()
+        runMainUntil(what = "the second period to end") { controller.state == VoiceState.IDLE }
+        joinCaptureThreads()
+        assertWithMessage("the second microphone opened").that(mics[1].started).isFalse()
+        assertThat(host.field.text).isEmpty()
+        assertThat(host.listening).isFalse()
+    }
+
+    // ── Only the field the dictation started in (audit 2026-12-24) ──────────────────────
+
+    /** The connection is another field's before anyone said so: a late result writes nothing there. */
+    @Test
+    fun aResultForAnotherFieldIsDroppedAndEndsThePeriod() {
+        startListeningAndHearSpeech()
+        val before = host.ops.size
+        host.token = "field 2"
+        runMainUntil(what = "the period to end") { controller.state == VoiceState.IDLE }
+        joinCaptureThreads()
+        drainMain()
+        assertWithMessage("operations sent to the other field").that(host.ops.drop(before)).isEmpty()
+        assertThat(host.listening).isFalse()
+        assertThat(host.announcements.last()).isEqualTo("stopped")
+    }
+
+    /** The cross on another field: a clear there would delete that field's selection. */
+    @Test
+    fun cancelInAnotherFieldClearsNothingThere() {
+        startListeningAndHearSpeech()
+        val before = host.ops.size
+        host.token = "field 2"
+        controller.cancel()
+        assertWithMessage("operations sent to the other field").that(host.ops.drop(before)).isEmpty()
+        assertThat(controller.state).isEqualTo(VoiceState.IDLE)
+    }
+
+    /** The field changed while the model loaded: no microphone for a field nobody asked to dictate into. */
+    @Test
+    fun aFieldThatChangedWhileLoadingOpensNoMicrophone() {
+        val held = ArrayList<Runnable>()
+        val worker = mockk<Handler>(relaxed = true)
+        every { worker.post(any()) } answers { held += firstArg<Runnable>(); true }
+        controller.setField("worker", worker)
+        controller.onKeyPressed()
+        host.token = "field 2"
+        held.forEach { it.run() }
+        drainMain()
+        assertThat(controller.state).isEqualTo(VoiceState.IDLE)
+        assertThat(mics).isEmpty()
+        assertThat(host.listening).isFalse()
+    }
+
+    /**
+     * A key typed over the underlined words would replace them in the editor. They are kept as
+     * text first, the dictation goes on after what was typed, and the cross removes nothing.
+     */
+    @Test
+    fun aKeyTypedWhileListeningKeepsTheUnderlinedWords() {
+        finalText = "hello world again"
+        startListeningAndHearSpeech()
+        controller.onManualEdit()
+        host.field.apply(listOf(VoiceTextOp.Commit("."))) // the key: commitText replaces a composing span
+        assertThat(host.field.text).isEqualTo("Hello world.")
+        controller.onKeyPressed()
+        runMainUntil(what = "the period to end") { controller.state == VoiceState.IDLE }
+        assertThat(host.field.text).isEqualTo("Hello world. again")
+    }
+
+    /** The same while the last words are still being decoded after stop: none are lost or doubled. */
+    @Test
+    fun aKeyTypedRightAfterStopLosesNoWords() {
+        finalText = "hello world again"
+        startListeningAndHearSpeech()
+        controller.onKeyPressed()
+        controller.onManualEdit()
+        host.field.apply(listOf(VoiceTextOp.Commit("!")))
+        runMainUntil(what = "the period to end") { controller.state == VoiceState.IDLE }
+        assertThat(host.field.text).isEqualTo("Hello world! again")
+    }
+
+    /**
+     * The user selected text and the editor dropped the underline: the next words, or the clear
+     * of a cancel, would replace the selection. The period ends with no operation at all.
+     */
+    @Test
+    fun aSelectionMadeOverAnOpenTailEndsThePeriodWithoutAWrite() {
+        startListeningAndHearSpeech()
+        val before = host.ops.size
+        controller.onSelectionChanged(2, 5, -1)
+        assertThat(controller.state).isEqualTo(VoiceState.IDLE)
+        joinCaptureThreads()
+        drainMain()
+        assertThat(host.ops.drop(before)).isEmpty()
+        assertThat(host.announcements.last()).isEqualTo("stopped")
+    }
+
+    /** The dictation's own callbacks (a caret, or the editor still underlining the tail) end nothing. */
+    @Test
+    fun theDictationsOwnSelectionCallbacksDoNotEndIt() {
+        startListeningAndHearSpeech()
+        controller.onSelectionChanged(11, 11, 5)
+        controller.onSelectionChanged(11, 11, -1)
+        controller.onSelectionChanged(11, 14, 5)
+        assertThat(controller.state).isEqualTo(VoiceState.LISTENING)
+    }
+
+    /** Opening the clipboard, emoji or GIF search ends a dictation into the app, keeping its words. */
+    @Test
+    fun anInlineFieldTakingTypingOverEndsAnAppDictationKeepingItsWords() {
+        startListeningAndHearSpeech()
+        controller.onInlineFieldsChanged() // a pane closed or opened with typing still in the app
+        assertThat(controller.state).isEqualTo(VoiceState.LISTENING)
+        host.kind = VoiceFieldKind.INLINE
+        controller.onInlineFieldsChanged()
+        assertThat(controller.state).isEqualTo(VoiceState.IDLE)
+        assertThat(host.field.committed).isEqualTo("Hello world")
+        assertThat(host.field.composing).isEmpty()
+    }
+
+    /** A dictation into one inline field ends when another takes over, and not while it stays. */
+    @Test
+    fun anInlineDictationEndsWhenItsFieldGoes() {
+        host.kind = VoiceFieldKind.INLINE
+        startListeningAndHearSpeech()
+        controller.onInlineFieldsChanged()
+        assertThat(controller.state).isEqualTo(VoiceState.LISTENING)
+        host.token = "clipboard edit"
+        val before = host.ops.size
+        controller.onInlineFieldsChanged()
+        assertThat(controller.state).isEqualTo(VoiceState.IDLE)
+        assertThat(host.ops.drop(before)).isEmpty()
     }
 }

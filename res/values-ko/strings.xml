@@ -250,6 +250,18 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">이모지 검색…</string>
     <string name="emoji_close">이모지 선택기 닫기</string>
+    <string name="emoji_tab_recent">최근 사용</string>
+    <string name="emoji_tab_smileys">스마일리</string>
+    <string name="emoji_tab_people">사람</string>
+    <string name="emoji_tab_animals">동물 및 자연</string>
+    <string name="emoji_tab_food">음식 및 음료</string>
+    <string name="emoji_tab_travel">여행 및 장소</string>
+    <string name="emoji_tab_activities">활동</string>
+    <string name="emoji_tab_objects">사물</string>
+    <string name="emoji_tab_symbols">기호</string>
+    <string name="emoji_tab_flags">깃발</string>
+    <string name="emoji_tab_new">새 이모지</string>
+    <string name="emoji_tab_emoticons">이모티콘</string>
     <string name="emoji_no_results_query">\"%1$s\"에 대한 이모지를 찾을 수 없습니다</string>
 
     <!-- GIF Picker -->

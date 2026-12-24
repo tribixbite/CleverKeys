@@ -731,7 +731,12 @@ with the keyboard's own rules: active inline field (`KeyEventHandler.activeInlin
 PASSWORD (refused); `TerminalUtils.isTerminalApp` → BLIND (commitText of confirmed words only, no
 composing span, no read); else TEXT (composing tail + `commitText` of stable words). The pure
 `stt.VoiceTextPlanner` decides the ops (spacing/case from the text before the caret, read once;
-cancel = ClearComposing only). `onStartInputView`/`onFinishInputView`/`onWindowHidden` cancel.
+cancel = ClearComposing only). `onFinishInputView`/`onWindowHidden` cancel; `onStartInput` of a new
+editor and `onStartInputView` end it without a write. Each period is bound to the field it started in
+(`VoiceHost.fieldToken`), and what the user does meanwhile is reported to the controller: edits
+through `KeyEventHandler.onUserEdit` (a new key path that edits the app must go through
+`onUserEditStarting`, or the edit replaces the underlined words), swipes, selections, and inline
+fields opening or closing (spec FR-8, "Threads and the microphone").
 Dictation does not learn (it never enters `sendText`). Spec: `docs/specs/voice-input.md`.
 
 ## Inline fields and auto-capitalisation (2026-11-30, r37)

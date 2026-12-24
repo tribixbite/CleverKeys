@@ -580,4 +580,14 @@ class KeyboardReceiverPaneHostTest {
         // Below API 30 there is no WindowMetrics: displayMetrics is the only source.
         org.junit.Assert.assertEquals(606, SuggestionBarPane.calculateContentPaneHeight(ctx, 30, sdk = 29))
     }
+
+    /** The emoji and GIF searches take typing over like the clipboard's: a dictation must hear of it. */
+    @Test
+    fun openingTheEmojiOrGifSearchTellsTheService() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        verify(exactly = 1) { keyboard2.onInlineSearchOpened() }
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+        verify(exactly = 2) { keyboard2.onInlineSearchOpened() }
+    }
 }

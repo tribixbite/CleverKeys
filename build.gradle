@@ -1744,6 +1744,8 @@ tasks.register('runMockTests', JavaExec) {
     // learning aggression falls back to the default.
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
+    'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
+    'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
     'tribixbite.cleverkeys.VoiceInputBridgeTest',
@@ -2252,6 +2254,7 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
     // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
     'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
+    'tribixbite.cleverkeys.gif.GifGridManagerCallbacksTest',
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',

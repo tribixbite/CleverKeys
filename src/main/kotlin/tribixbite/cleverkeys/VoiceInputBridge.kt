@@ -60,6 +60,25 @@ internal class VoiceInputBridge(
 
     override fun trailingSpace(): Boolean = config()?.auto_space_after_suggestion ?: false
 
+    /**
+     * The app field: its connection (one per started input, so a new field has another even in the
+     * same view) and the editor's identity and input type. By value, except the connection.
+     */
+    private data class AppField(val connection: InputConnection, val packageName: String?, val fieldId: Int, val inputType: Int)
+
+    /** One of the keyboard's own fields, and which view or entry of it. */
+    private data class OwnField(val field: InlineField, val session: Long)
+
+    override fun fieldToken(kind: VoiceFieldKind): Any? = when (kind) {
+        VoiceFieldKind.INLINE -> inlineTarget()?.let { target -> target.state()?.let { OwnField(target.field, it.session) } }
+        VoiceFieldKind.TEXT, VoiceFieldKind.BLIND -> {
+            val ic = inputConnection()
+            val info = editorInfo()
+            if (ic == null || info == null) null else AppField(ic, info.packageName, info.fieldId, info.inputType)
+        }
+        VoiceFieldKind.PASSWORD -> null
+    }
+
     override fun apply(kind: VoiceFieldKind, ops: List<VoiceTextOp>): Boolean {
         if (ops.isEmpty()) return true
         return when (kind) {
@@ -71,6 +90,11 @@ internal class VoiceInputBridge(
 
     private fun applyToApp(kind: VoiceFieldKind, ops: List<VoiceTextOp>): Boolean {
         val ic = inputConnection() ?: return false
+        // Asked again on every write, whatever was true when the dictation started: never into a
+        // password field, nor into the app behind one of the keyboard's own fields. Dropping the
+        // underline writes nothing, so it stays allowed.
+        val writes = ops.any { it != VoiceTextOp.FinishComposing }
+        if (writes && (SuggestionBar.isPasswordField(editorInfo()) || inlineTarget() != null)) return false
         // Mutating IC calls report the IPC, not the editor (CLAUDE.md 2026-10-21), so their
         // results carry no information; only a missing connection means the field is gone.
         ic.beginBatchEdit()
@@ -84,6 +108,7 @@ internal class VoiceInputBridge(
                     ic.setComposingText("", 1)
                     ic.finishComposingText()
                 }
+                VoiceTextOp.FinishComposing -> if (kind == VoiceFieldKind.TEXT) ic.finishComposingText()
             }
         } finally {
             ic.endBatchEdit()

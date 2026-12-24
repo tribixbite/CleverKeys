@@ -256,6 +256,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Hledat emoji…</string>
     <string name="emoji_close">Zavřít výběr emoji</string>
+    <string name="emoji_tab_recent">Naposledy použité</string>
+    <string name="emoji_tab_smileys">Smajlíci</string>
+    <string name="emoji_tab_people">Lidé</string>
+    <string name="emoji_tab_animals">Zvířata a příroda</string>
+    <string name="emoji_tab_food">Jídlo a pití</string>
+    <string name="emoji_tab_travel">Cestování a místa</string>
+    <string name="emoji_tab_activities">Aktivity</string>
+    <string name="emoji_tab_objects">Předměty</string>
+    <string name="emoji_tab_symbols">Symboly</string>
+    <string name="emoji_tab_flags">Vlajky</string>
+    <string name="emoji_tab_new">Nová emoji</string>
+    <string name="emoji_tab_emoticons">Emotikony</string>
     <string name="emoji_no_results_query">Pro „%1$s“ nenalezeno žádné emoji</string>
 
     <!-- GIF picker -->

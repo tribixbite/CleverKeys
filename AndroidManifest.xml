@@ -184,6 +184,7 @@
          being typed in. -->
     <activity
         android:name="tribixbite.cleverkeys.stt.MicPermissionActivity"
+        android:launchMode="singleTop"
         android:exported="false"
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
         android:excludeFromRecents="true"
