@@ -781,7 +781,7 @@ class ReleasePackagingDriftTest {
         val models = listOf("lm", "lm_swipe") // the app opens their .cklm files only
         val sidecars = models.flatMap { dir ->
             File("src/main/assets/$dir").listFiles { f -> f.extension == "json" }.orEmpty().map { it.name }
-        }
+        }.distinct() // both directories have en and de
         assertThat(sidecars).isNotEmpty()
         assertThat(excluded).containsAtLeastElementsIn(sidecars + "clearurls.version")
         // The pattern matches a NAME anywhere under assets/: it must hit only these files.
