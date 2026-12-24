@@ -3793,6 +3793,34 @@ open class LearningFunnelBookkeepingTest {
 
     // ------------------------------------- test-gap item 2 (2026-11-28): the service's real gate
 
+    /**
+     * An out-of-dictionary word (a name) gets no usage count (D5), but it is still the newest commit:
+     * the per-key suffix edits it and its exact receipt rolls it back. With personalized learning on,
+     * the receipt named no vocabulary while the check expected one, so both were refused.
+     */
+    @Test
+    fun oovCommitWithPersonalizationEnabledAllowsAppendSuffixAndExactRollback() {
+        val vocabulary = useReceiptVocabulary()
+        seedLexicon("fix", "the")
+        editor.append("fix ")
+        handler.updateContext("fix")
+        swipe("glorpz", "cut")
+        assertWithMessage("the suffix edit ran").that(handler.appendSuffix("'s")).isTrue()
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix glorpz's ")
+        assertWithMessage("the suffixed word is the newest commit").that(learnWindow().last()).isEqualTo("glorpz's")
+
+        predictor.addWordToContext("zorpq", true)
+        val before = learnWindow().dropLast(1)
+        val handle = requireNotNull(predictor.latestLearningCommit())
+        assertWithMessage("replaceable").that(predictor.canReplaceLearningCommit(handle, true)).isTrue()
+        assertWithMessage("exact rollback").that(predictor.rollbackLearningCommit(handle, true)).isTrue()
+        assertWithMessage("window restored").that(learnWindow()).isEqualTo(before)
+        for (word in listOf("glorpz", "glorpz's", "zorpq")) {
+            assertWithMessage("no usage count for $word").that(vocabulary.getWordUsage(word)).isNull()
+        }
+        assertWithMessage("the dictionary word before it keeps its count").that(vocabulary.getWordUsage("fix")?.usageCount).isEqualTo(1)
+    }
+
     /** `fix ` + swipe `cat`, then the "Append 's" command: `fix cat's `, the receipt follows the suffix. */
     private fun possessiveCat() {
         useReceiptVocabulary()

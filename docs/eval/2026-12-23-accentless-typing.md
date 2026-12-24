@@ -67,3 +67,23 @@ The margin was chosen on this same table; there is no human typing data for thes
 
 `AccentlessTypingAutocorrectTest` runs over the shipped dictionaries of all six languages, so a list
 rebuild that exposes a word fails there. Before the fix: 752 of 752 French words failed.
+
+## 2026-12-24: distinct Cyrillic letters, and the lookup
+
+Step 6 took a typed `и` for a `й` without its breve, so a slip onto `и` became the `й` word (`неи` →
+`ней`, not `нет`). `AccentNormalizer.baseLetter` now keeps й, ї, ў, ѓ and ќ as letters of their own;
+`ё` typed `е` is still restored. `AccentlessTypingEval.measurePacks` types each neighbour-key slip onto
+`и`, `і` or `у` in the most frequent pack words, on the shipped boards:
+
+| Pack, words | Slips | Right before | Accent twin instead, before | Right after | Twin instead, after |
+|---|---|---|---|---|---|
+| ru, top 200 | 348 | 330 | 7 | 335 | 0 |
+| uk, top 200 | 427 | 408 | 5 | 411 | 0 |
+| ru, top 5,000 | 14,849 | 14,493 | 86 | not run | not run |
+| uk, top 5,000 | 20,495 | 19,835 | 129 | not run | not run |
+
+`measure()` over the 200 most frequent accentless forms of fr, de, es, it, pt and sv: every output is
+byte-identical before and after. The full lists were not run again after the change (hours on the
+phone; set `CK_ACCENTLESS_LIMIT`). The per-word times in `packs.tsv` were taken on a loaded machine and
+are not comparable; that the step no longer walks the list is pinned by counting passes
+(`theAccentStepMakesNoPassOverTheListPerWord`).

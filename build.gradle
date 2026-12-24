@@ -2251,6 +2251,7 @@ tasks.register('runMockTests', JavaExec) {
     // removing a shadowing custom word restores the BASE entry; proper-noun case map
     // cleared on full loads. Mock-tier (Objenesis + android.jar stubs), real private bodies.
     'tribixbite.cleverkeys.WordPredictorDictionaryUpdateTest',
+    'tribixbite.cleverkeys.DictionaryConcurrencySnapshotTest',
     // Contractions guard #4 (2026-08-29): the REPLACE-mode user-word guard is now CASE-TOTAL
     // via a read-side fold. Mock-tier because both SuggestionHandler and DictionaryManager
     // reach android.jar (Handler / SharedPreferences) even when allocated without constructors.

@@ -103,4 +103,59 @@ class CorrectionTargetsTest {
         // No language known yet: the behaviour before languages were consulted.
         assertThat(IWordCapital.apply("i", enabled = true, languages = emptySet())).isEqualTo("I")
     }
+
+    private fun twinView(vararg words: String) = CorrectionTargets(
+        lexicon = words.withIndex().associateTo(LinkedHashMap()) { (i, word) -> word to 1000 - i },
+        gate = CorrectionGate.OPEN, userWords = emptySet(), isAlias = { false }, maxFrequencyOf = { 1000 },
+    )
+
+    @Test
+    fun accentTwinsAreTheListsSpellingsWithTheMissingAccents() {
+        val view = twinView("idée", "élève", "élevé", "eleve", "deja", "déjà", "maïs", "mais", "œuvre", "straße")
+        assertThat(view.accentTwinsOf("idee")).containsExactly("idée")
+        assertThat(view.accentTwinsOf("deja")).containsExactly("déjà")
+        // List order, and a typed accent is never dropped or changed.
+        assertThat(view.accentTwinsOf("eleve")).containsExactly("élève", "élevé").inOrder()
+        assertThat(view.accentTwinsOf("elève")).containsExactly("élève")
+        assertThat(view.accentTwinsOf("élève")).isEmpty()
+        assertThat(view.accentTwinsOf("èleve")).isEmpty()
+        for (typed in listOf("maïs", "oeuvre", "strasse", "strase", "ide", "idees", "")) {
+            assertThat(view.accentTwinsOf(typed)).isEmpty()
+        }
+    }
+
+    @Test
+    fun cyrillicLettersWithTheirOwnKeyHaveNoTwin() {
+        val view = twinView("ней", "ещё", "зелёный", "їжа", "ќерка")
+        assertThat(view.accentTwinsOf("неи")).isEmpty()
+        assertThat(view.accentTwinsOf("іжа")).isEmpty()
+        assertThat(view.accentTwinsOf("керка")).isEmpty()
+        assertThat(view.accentTwinsOf("еще")).containsExactly("ещё")
+        assertThat(view.accentTwinsOf("зеленый")).containsExactly("зелёный")
+        assertThat(view.accentTwinsOf("зеленыи")).isEmpty()
+    }
+
+    /** A script without accented letters costs nothing per word: its index holds nothing. */
+    @Test
+    fun aListWithoutAccentedLettersHasAnEmptyIndex() {
+        val lists = mapOf(
+            "he" to listOf("שלום", "תודה"), "ar" to listOf("مرحبا", "آخر", "مؤمن"), "fa" to listOf("کتاب", "می\u200Cخواهم"),
+            "hi" to listOf("क़लम", "नमस्ते"), "en" to listOf("the", "don't"),
+        )
+        for ((_, words) in lists) {
+            assertThat(AccentTwinIndex.of(words.associateWith { 1 }.entries).size).isEqualTo(0)
+        }
+        assertThat(AccentTwinIndex.of(mapOf("idée" to 1, "the" to 2, "нет" to 3, "ней" to 4).entries).size).isEqualTo(1)
+    }
+
+    /** Words whose plain spellings share a String hash ("Aa"/"BB" shape) are told apart. */
+    @Test
+    fun aHashCollisionIsNoTwin() {
+        val a = "ébé"
+        val plain = "ebe"
+        val collision = "" + (plain[0] + 1) + (plain[1] - 31) + plain[2]
+        assertThat(collision.hashCode()).isEqualTo(plain.hashCode())
+        assertThat(twinView(a).accentTwinsOf(collision)).isEmpty()
+        assertThat(twinView(a).accentTwinsOf(plain)).containsExactly(a)
+    }
 }

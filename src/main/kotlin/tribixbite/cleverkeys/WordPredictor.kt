@@ -53,7 +53,7 @@ class WordPredictor : Predictor {
          *
          * 254 is the floor above "absent". The secondary path scores a hit as
          * `((255 - rank) * 4000) + 1000`, so this yields 5,000 — the same anchor
-         * [loadPrimaryContractionKeys] already gives a new alias in the primary dictionary,
+         * [loadContractionKeysIntoMaps] already gives a new alias in the primary dictionary,
          * and the bottom of the range real dictionary words occupy. An alias is therefore
          * REACHABLE by prefix search but can never outrank a real word of the language.
          */
@@ -505,6 +505,13 @@ class WordPredictor : Predictor {
     private val dictionary: AtomicReference<MutableMap<String, Int>> = AtomicReference(mutableMapOf())
     private val prefixIndex: AtomicReference<MutableMap<String, MutableSet<String>>> = AtomicReference(mutableMapOf())
 
+    // The prediction worker reads both maps without a lock while the main thread changes them, so a
+    // published map or prefix bucket is never written again: a writer edits copies ([LexiconEdit])
+    // or loads fresh maps, and publishes them under `synchronized(dictionary)`, which only writers
+    // take. [lexiconEdits] counts the publications and user-word edits, so a reload can tell that
+    // what it read from the stores meanwhile is out of date (guarded by the same lock).
+    private var lexiconEdits: Int = 0
+
     // Cached max dictionary frequency, used to scale the autocorrect frequency
     // floor (see FrequencyFloor). Recomputed lazily whenever the dictionary size
     // changes — covers initial load, language switch, and custom-word additions
@@ -915,8 +922,11 @@ class WordPredictor : Predictor {
         closed = true
         asyncLoader.close()
         stopObservingDictionaryChanges()
-        dictionary.set(mutableMapOf())
-        prefixIndex.set(mutableMapOf())
+        // Under the writers' lock, so an edit in progress on the worker cannot publish after this.
+        synchronized(dictionary) {
+            dictionary.set(mutableMapOf())
+            prefixIndex.set(mutableMapOf())
+        }
         publishSecondary(null, "none", emptySet())
         isLoadingState = false
         customAndUserWords = emptySet()
@@ -942,6 +952,58 @@ class WordPredictor : Predictor {
     }
 
     /**
+     * A copy-on-write edit of the serving maps: readers holding [baseWords] or [baseIndex] never see
+     * it. A map or prefix bucket is copied the first time something in it really changes (a copy of
+     * the list takes a few milliseconds and happens per dictionary edit, never per keystroke).
+     */
+    private class LexiconEdit(
+        private val baseWords: MutableMap<String, Int>,
+        private val baseIndex: MutableMap<String, MutableSet<String>>,
+    ) {
+        var words: MutableMap<String, Int> = baseWords
+            private set
+        var index: MutableMap<String, MutableSet<String>> = baseIndex
+            private set
+
+        fun put(word: String, frequency: Int) {
+            if (words[word] != frequency) ownWords()[word] = frequency
+            for (len in 1..min(PREFIX_INDEX_MAX_LENGTH, word.length)) {
+                val prefix = word.substring(0, len)
+                val bucket = index[prefix]
+                if (bucket == null || word !in bucket) ownBucket(prefix).add(word)
+            }
+        }
+
+        fun remove(word: String) {
+            if (word in words) ownWords().remove(word)
+            for (len in 1..min(PREFIX_INDEX_MAX_LENGTH, word.length)) {
+                val prefix = word.substring(0, len)
+                if (index[prefix]?.contains(word) != true) continue
+                val bucket = ownBucket(prefix)
+                bucket.remove(word)
+                if (bucket.isEmpty()) index.remove(prefix) // an empty bucket is not kept
+            }
+        }
+
+        private fun ownWords(): MutableMap<String, Int> {
+            if (words === baseWords) words = copyOf(baseWords)
+            return words
+        }
+
+        private fun ownBucket(prefix: String): MutableSet<String> {
+            if (index === baseIndex) index = copyOf(baseIndex)
+            val served = baseIndex[prefix]
+            val current = index[prefix]
+            if (current != null && current !== served) return current
+            return (if (served == null || current == null) HashSet<String>() else HashSet(served)).also { index[prefix] = it }
+        }
+
+        /** The same kind of map, so equal-frequency words keep their order. */
+        private fun <V> copyOf(map: Map<String, V>): MutableMap<String, V> =
+            if (map is LinkedHashMap) LinkedHashMap(map) else HashMap(map)
+    }
+
+    /**
      * Handle incremental dictionary updates.
      *
      * OPTIMIZATION: Updates dictionary and prefix index without full rebuild.
@@ -950,67 +1012,63 @@ class WordPredictor : Predictor {
      * @param removed Words to remove
      */
     private fun handleIncrementalUpdate(addedOrModified: Map<String, Int>, removed: Set<String>) {
-        var hasChanges = false
-        val dict = dictionary.get()
+        if (addedOrModified.isEmpty() && removed.isEmpty()) return
+        synchronized(dictionary) {
+            if (closed) return
+            val edit = LexiconEdit(dictionary.get(), prefixIndex.get())
 
-        // Remove words. C-3: a custom word that shadowed a base entry restores the base
-        // value instead of deleting it — the bundled word must survive the custom word.
-        if (removed.isNotEmpty()) {
-            val droppedOutright = mutableSetOf<String>()
-            for (word in removed) {
-                val lower = lookupKey(word)
-                val shadowedBase = shadowedBaseFrequencies.remove(lower)
-                if (shadowedBase != null) {
-                    dict[lower] = shadowedBase // stays prefix-reachable
-                } else {
-                    dict.remove(lower)
-                    droppedOutright.add(lower)
-                }
-                userWordOriginalCase.remove(lower)
-            }
-            if (droppedOutright.isNotEmpty()) {
-                removeFromPrefixIndex(droppedOutright)
-            }
-            customAndUserWords = customAndUserWords - removed.map { lookupKey(it) }.toSet()
-            hasChanges = true
-        }
-
-        // Add or modify words. C-2: the observer delivers STORED 1..255 values verbatim
-        // (provider FREQUENCY column / the pref value), so they must go through the same
-        // wave-U2 calibration as the three full-load paths — raw, they rank below the
-        // entire base dictionary. C-3: record a base entry we are about to overwrite.
-        // The words also join [customAndUserWords] so the disabled-word override and the
-        // autocorrect floor exemption see them without waiting for a full reload.
-        if (addedOrModified.isNotEmpty()) {
-            val (scaleFloor, scaleCeil) = baseFrequencySpanOf(dict)
-            val calibrated = HashMap<String, Int>(addedOrModified.size * 2)
-            for ((word, storedFreq) in addedOrModified) {
-                val lower = lookupKey(word)
-                val existing = dict[lower]
-                if (existing != null && lower !in customAndUserWords) {
-                    shadowedBaseFrequencies.putIfAbsent(lower, existing)
-                }
-                calibrated[lower] =
-                    UserWordFrequency.scaleOnto(storedFreq, scaleFloor, scaleCeil).roundToInt()
-                // Issue #72 mirror of the full-load paths: the observer delivers the spelling
-                // AS STORED, so a cased word serves its casing immediately instead of
-                // lowercase-until-the-next-full-load; a lowercase (re-)add clears any stale
-                // mapping, exactly as a full load's cleared map would leave it absent.
-                if (word != lower) {
-                    userWordOriginalCase[lower] = word
-                } else {
+            // Remove words. C-3: a custom word that shadowed a base entry restores the base
+            // value instead of deleting it — the bundled word must survive the custom word.
+            if (removed.isNotEmpty()) {
+                for (word in removed) {
+                    val lower = lookupKey(word)
+                    val shadowedBase = shadowedBaseFrequencies.remove(lower)
+                    if (shadowedBase != null) edit.put(lower, shadowedBase) else edit.remove(lower)
                     userWordOriginalCase.remove(lower)
                 }
+                customAndUserWords = customAndUserWords - removed.map { lookupKey(it) }.toSet()
             }
-            dict.putAll(calibrated)
-            addToPrefixIndex(calibrated.keys)
-            customAndUserWords = customAndUserWords + calibrated.keys
-            hasChanges = true
-        }
 
-        if (hasChanges) {
-            Log.i(TAG, "Incremental dictionary update: +${addedOrModified.size} words, -${removed.size} words")
+            // Add or modify words. C-2: the observer delivers STORED 1..255 values verbatim
+            // (provider FREQUENCY column / the pref value), so they must go through the same
+            // wave-U2 calibration as the full-load paths — raw, they rank below the
+            // entire base dictionary. C-3: record a base entry we are about to overwrite.
+            // The words also join [customAndUserWords] so the disabled-word override and the
+            // autocorrect floor exemption see them without waiting for a full reload.
+            if (addedOrModified.isNotEmpty()) {
+                val (scaleFloor, scaleCeil) = baseFrequencySpanOf(edit.words)
+                val calibrated = HashMap<String, Int>(addedOrModified.size * 2)
+                for ((word, storedFreq) in addedOrModified) {
+                    val lower = lookupKey(word)
+                    val existing = edit.words[lower]
+                    if (existing != null && lower !in customAndUserWords) {
+                        shadowedBaseFrequencies.putIfAbsent(lower, existing)
+                    }
+                    calibrated[lower] =
+                        UserWordFrequency.scaleOnto(storedFreq, scaleFloor, scaleCeil).roundToInt()
+                    // Issue #72 mirror of the full-load paths: the observer delivers the spelling
+                    // AS STORED, so a cased word serves its casing immediately instead of
+                    // lowercase-until-the-next-full-load; a lowercase (re-)add clears any stale
+                    // mapping, exactly as a full load's cleared map would leave it absent.
+                    if (word != lower) {
+                        userWordOriginalCase[lower] = word
+                    } else {
+                        userWordOriginalCase.remove(lower)
+                    }
+                }
+                for ((word, frequency) in calibrated) edit.put(word, frequency)
+                customAndUserWords = customAndUserWords + calibrated.keys
+            }
+            publish(edit)
         }
+        Log.i(TAG, "Incremental dictionary update: +${addedOrModified.size} words, -${removed.size} words")
+    }
+
+    /** Serve [edit]'s maps. Caller holds `synchronized(dictionary)`. */
+    private fun publish(edit: LexiconEdit) {
+        lexiconEdits++
+        dictionary.set(edit.words)
+        prefixIndex.set(edit.index)
     }
 
     /**
@@ -1110,34 +1168,72 @@ class WordPredictor : Predictor {
 
     /**
      * Reload custom words and user dictionary (called when Dictionary Manager makes changes)
-     * PERFORMANCE: Only reloads small dynamic sets, overwrites existing entries
-     * Also rebuilds prefix index to include new words
+     * PERFORMANCE: Only reloads small dynamic sets, overwrites existing entries. The bar's add runs
+     * this on the main thread after the preference listener applied the same word: then nothing
+     * differs and nothing is copied (before 2026-12-24 every call rebuilt the whole prefix index).
      *
      * v1.1.90: Filters UserDictionary by locale — the loaded dictionary's language
      * ([dictionaryLanguage]), not the Auto-Detect next-word language (Fable audit 2026-11-26).
+     *
+     * TODO: a word deleted from the stores since the last load stays in the maps here (the
+     * observer's incremental update is what removes it).
      */
     override fun reloadCustomAndUserWords() {
-        val language = dictionaryLanguage
-        context?.let {
-            // Issue #72: Clear proper noun case map before reloading
-            userWordOriginalCase.clear()
-            // v1.1.90: Pass the dictionary's language to filter by locale
-            val customWords = loadCustomAndUserWords(it, language)
-            // Persian/Kurdish lookup fold, as on the full-load paths: the reload wrote the user's
-            // words under their raw keys, so after a Dictionary Manager edit a fa/ckb user word
-            // typed with the other yeh/kaf was "unknown" until the next full load (follow-up
-            // review 2026-11-15). A no-op for every other language.
-            foldLoadedKeys(dictionary.get(), prefixIndex.get(), language)
-            // Track for disabled-word override check
-            customAndUserWords = customWords.mapTo(HashSet()) { w -> ArabicScriptFold.fold(w, language) }
-            // NOTE: Full rebuild needed here because we don't track which words were removed
-            // Future optimization: track previous custom words to compute diff (added/removed)
-            buildPrefixIndex()
-            lastReloadTime = System.currentTimeMillis()
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Reloaded ${customWords.size} custom/user words for '$language' + rebuilt prefix index")
+        val ctx = context ?: return
+        while (true) {
+            // The stores are read without the lock (a provider query must not hold up the main
+            // thread's edits); if an edit or a load was published meanwhile, read them again.
+            val readAt = synchronized(dictionary) { if (closed) return else lexiconEdits }
+            val language = dictionaryLanguage
+            val rows = readUserWordRows(ctx, language)
+            synchronized(dictionary) {
+                if (closed) return
+                if (lexiconEdits == readAt) {
+                    applyReloadedUserWords(rows, language)
+                    lastReloadTime = System.currentTimeMillis()
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                        Log.d(TAG, "Reloaded ${customAndUserWords.size} custom/user words for '$language'")
+                    }
+                    return
+                }
             }
         }
+    }
+
+    /** [reloadCustomAndUserWords]'s edit. Caller holds `synchronized(dictionary)`. */
+    private fun applyReloadedUserWords(rows: List<Pair<String, Int>>, language: String) {
+        val edit = LexiconEdit(dictionary.get(), prefixIndex.get())
+        // Wave U2: calibrate stored 1..255 user frequencies onto the serving map's base scale
+        // (stable across reloads — see baseFrequencySpanOf).
+        val (scaleFloor, scaleCeil) = baseFrequencySpanOf(edit.words)
+        // C-3: an entry for an already-custom word holds the CUSTOM value — never record that as
+        // a "base" frequency.
+        val previousUserWords = customAndUserWords
+        val userWords = HashSet<String>(rows.size * 2)
+        val originalCase = HashMap<String, String>()
+        for ((originalWord, storedFrequency) in rows) {
+            val lowerWord = originalWord.lowercase()
+            // Persian/Kurdish lookup fold, as on the full-load paths (follow-up review 2026-11-15);
+            // the word itself for every other language. A re-keyed word keeps the higher frequency
+            // of the two spellings, as ArabicScriptFold.foldDictionaryKeys does.
+            val key = ArabicScriptFold.fold(lowerWord, language)
+            val existing = edit.words[key]
+            if (existing != null && key !in userWords && key !in previousUserWords) {
+                shadowedBaseFrequencies.putIfAbsent(key, existing)
+            }
+            val calibrated = UserWordFrequency.scaleOnto(storedFrequency, scaleFloor, scaleCeil).roundToInt()
+            edit.put(key, if (key == lowerWord || existing == null) calibrated else max(existing, calibrated))
+            userWords.add(key)
+            // Issue #72: preserve the original case of proper nouns.
+            if (originalWord != lowerWord) originalCase[key] = originalWord
+        }
+        // Issue #72: exactly the casings read now, without a moment where a reader sees none.
+        userWordOriginalCase.keys.retainAll(originalCase.keys)
+        userWordOriginalCase.putAll(originalCase)
+        // Track for disabled-word override check. The same set stays the same instance: the
+        // correction view and its accent index are rebuilt when it changes.
+        if (userWords != previousUserWords) customAndUserWords = userWords
+        publish(edit)
     }
 
     /**
@@ -1661,11 +1757,9 @@ class WordPredictor : Predictor {
         // Supersede the previous identity BEFORE any sink can throw or be interrupted.
         exactLearningCommit = null
         val contextOwner = contextModel.takeIf { gates.master && gates.context && fieldAllowed }
-        // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It still
-        // joins the learn window, so no pair forms across it (its own pairs fail the n-gram gate).
-        val vocabularyOwner = personalizationEngine.takeIf {
-            gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)
-        }
+        // The store this commit may write to, by the same rule [matchingLearningCommit] checks it
+        // with; whether this WORD is counted is decided at the write below.
+        val vocabularyOwner = personalizationEngine.takeIf { gates.master && gates.vocabulary && fieldAllowed }
         var contextReceipt: ContextModel.CommitReceipt? = null
         var vocabularyReceipt: tribixbite.cleverkeys.personalization.UserVocabulary.IncrementReceipt? = null
         LearningGate.learnCommittedWord(
@@ -1678,8 +1772,13 @@ class WordPredictor : Predictor {
                 contextReceipt = contextOwner?.recordCommitWithReceipt(sequence, learnableWordPolicy::isLearnable)
             },
             recordWordUsage = { committed ->
-                vocabularyOwner?.recordWordTyped(committed)
-                vocabularyReceipt = vocabularyOwner?.latestIncrementReceipt()
+                // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It
+                // still joins the learn window, so no pair forms across it (its own pairs fail the
+                // n-gram gate). Its commit has no receipt, so a rollback takes no count back.
+                if (vocabularyOwner != null && learnableWordPolicy.isLearnable(committed)) {
+                    vocabularyOwner.recordWordTyped(committed)
+                    vocabularyReceipt = vocabularyOwner.latestIncrementReceipt()
+                }
             },
             fieldAllowsPersonalizedLearning = fieldAllowed
         )
@@ -2325,15 +2424,14 @@ class WordPredictor : Predictor {
     fun loadDictionary(context: Context, language: String) {
         if (closed) return
         asyncLoader.cancel()
-        dictionary.get().clear()
-        prefixIndex.get().clear()
-        // C-9 (2026-09-06 audit): the per-word user state describes the OUTGOING
-        // dictionary. Without these clears, language A's proper-noun casing kept
-        // rewriting language B's predictions (en "LaTeX" restyling fr "latex"), and
-        // stale shadow entries could restore a wrong-language base value.
-        userWordOriginalCase.clear()
-        shadowedBaseFrequencies.clear()
-        customAndUserWords = emptySet()
+        // Loaded beside the serving maps, like the async load: a reader keeps the previous list
+        // until this one is complete. C-9 (2026-09-06 audit): the per-word user state belongs to
+        // its dictionary, so it is collected here and replaced with it.
+        val loaded = mutableMapOf<String, Int>()
+        val loadedIndex = mutableMapOf<String, MutableSet<String>>()
+        val loadedCase = mutableMapOf<String, String>()
+        val loadedBaseFrequencies = mutableMapOf<String, Int>()
+        val loadedAliases = mutableMapOf<String, String>()
 
         var loadedBinary = false
 
@@ -2346,10 +2444,10 @@ class WordPredictor : Predictor {
             val dictFile = packManager.getDictionaryPath(language)
             if (dictFile != null) {
                 loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndexFromFile(
-                    dictFile, dictionary.get(), prefixIndex.get()
+                    dictFile, loaded, loadedIndex
                 )
                 if (loadedBinary) {
-                    Log.i(TAG, "Loaded dictionary from language pack: $language (${dictionary.get().size} words)")
+                    Log.i(TAG, "Loaded dictionary from language pack: $language (${loaded.size} words)")
                 }
             }
         } catch (e: Exception) {
@@ -2362,11 +2460,11 @@ class WordPredictor : Predictor {
             // Binary format includes pre-built prefix index, eliminating runtime computation
             val binaryFilename = "dictionaries/${language}_enhanced.bin"
             loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndex(
-                context, binaryFilename, dictionary.get(), prefixIndex.get()
+                context, binaryFilename, loaded, loadedIndex
             )
 
             if (loadedBinary) {
-                Log.i(TAG, "Loaded binary dictionary from assets with ${dictionary.get().size} words and ${prefixIndex.get().size} prefixes")
+                Log.i(TAG, "Loaded binary dictionary from assets with ${loaded.size} words and ${loadedIndex.size} prefixes")
             }
         }
 
@@ -2390,9 +2488,9 @@ class WordPredictor : Predictor {
                     val frequency = jsonDict.getInt(word)
                     // Frequency is 128-255, scale to 100-10000 range for better scoring
                     val scaledFreq = 100 + ((frequency - 128) / 127.0 * 9900).toInt()
-                    dictionary.get()[word] = scaledFreq
+                    loaded[word] = scaledFreq
                 }
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Loaded JSON dictionary: $jsonFilename with ${dictionary.get().size} words")
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Loaded JSON dictionary: $jsonFilename with ${loaded.size} words")
             } catch (e: Exception) {
                 // No JSON lexicon either — and there is no further fallback. The historical
                 // "${language}_enhanced.txt" branch was dead code: no *_enhanced.txt asset ever
@@ -2402,54 +2500,73 @@ class WordPredictor : Predictor {
             }
 
             // Build prefix index for fast lookup (only needed if JSON/text was loaded)
-            buildPrefixIndex()
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Built prefix index: ${prefixIndex.get().size} prefixes for ${dictionary.get().size} words")
+            addToPrefixIndexForMap(loaded.keys, loadedIndex)
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Built prefix index: ${loadedIndex.size} prefixes for ${loaded.size} words")
         }
 
         // D2: Swiss German spelling, on the shipped list only — BEFORE the user's words join
         // the map, so a custom `Straße` keeps its ß.
-        primarySwissSpelling = foldSwissSpelling(context, dictionary.get(), prefixIndex.get(), language)
+        val loadedSwissSpelling = foldSwissSpelling(context, loaded, loadedIndex, language)
 
         // Load custom words and user dictionary (additive to main dictionary)
-        // OPTIMIZATION v2: Use incremental prefix index updates instead of full rebuild
         // v1.1.90: Pass language to filter UserDictionary by locale
-        val customWords = loadCustomAndUserWords(context, language)
-        customAndUserWords = customWords  // Track for disabled-word override check
-
-        // Add custom words to prefix index (incremental update)
-        if (customWords.isNotEmpty()) {
-            if (loadedBinary) {
-                // Binary format: prefix index is pre-built, just add custom words
-                addToPrefixIndex(customWords)
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                    Log.d(TAG, "Added ${customWords.size} custom words to prefix index incrementally")
-                }
-            } else {
-                // JSON/text format: prefix index needs full rebuild anyway (includes custom words)
-                buildPrefixIndex()
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                    Log.d(TAG, "Built prefix index with custom words: ${prefixIndex.get().size} prefixes")
-                }
-            }
-        }
+        val customWords = loadCustomAndUserWordsIntoMap(context, loaded, language, loadedCase, loadedBaseFrequencies)
+        addToPrefixIndexForMap(customWords, loadedIndex)
 
         // v1.2.7: Load contraction keys (apostrophe-free forms) into primary dictionary
         // This allows typing "dont" or "cant" to find "don't" or "can't" in predictions
-        val contractionKeysAdded = loadPrimaryContractionKeys(context, language)
+        val contractionKeysAdded = loadContractionKeysIntoMaps(context, loaded, loadedIndex, language, loadedAliases)
         if (contractionKeysAdded > 0) {
             Log.i(TAG, "Added $contractionKeysAdded contraction keys to primary prefix index for '$language'")
         }
 
         // Persian/Kurdish lookup fold (decision (c)): keys are stored folded, like queries.
-        foldLoadedKeys(dictionary.get(), prefixIndex.get(), language)
-        customAndUserWords = customAndUserWords.mapTo(HashSet()) { ArabicScriptFold.fold(it, language) }
+        foldLoadedKeys(loaded, loadedIndex, language)
 
         // Which list words are another language's: autocorrect never corrects to them unless that
         // language is active too (CorrectionTargets).
-        wordOrigins = readWordOrigins(context, language)
+        val loadedOrigins = readWordOrigins(context, language)
+
+        synchronized(dictionary) {
+            if (closed) return
+            publishLoaded(
+                loaded, loadedIndex, customWords.mapTo(HashSet()) { ArabicScriptFold.fold(it, language) },
+                loadedCase, loadedBaseFrequencies, loadedAliases, loadedOrigins, language,
+            )
+            primarySwissSpelling = loadedSwissSpelling
+        }
 
         // Set the N-gram model language to match the dictionary
         setLanguage(language)
+    }
+
+    /**
+     * Serve a completely loaded dictionary with everything that describes it. The caller holds
+     * `synchronized(dictionary)`, hands the collections over, and never touches them again.
+     */
+    private fun publishLoaded(
+        words: MutableMap<String, Int>,
+        index: MutableMap<String, MutableSet<String>>,
+        userWords: Set<String>,
+        originalCase: Map<String, String>,
+        baseFrequencies: Map<String, Int>,
+        aliases: Map<String, String>,
+        origins: WordOrigins,
+        language: String,
+    ) {
+        lexiconEdits++
+        dictionary.set(words)
+        prefixIndex.set(index)
+        customAndUserWords = userWords
+        userWordOriginalCase.clear()
+        userWordOriginalCase.putAll(originalCase)
+        shadowedBaseFrequencies.clear()
+        shadowedBaseFrequencies.putAll(baseFrequencies)
+        contractionAliases = aliases
+        wordOrigins = origins
+        // With the maps, so a reload on the worker never pairs this list with the old language's
+        // words; [setLanguage] does the rest of the switch.
+        dictionaryLanguageOrNull = language
     }
 
     /**
@@ -2558,19 +2675,15 @@ class WordPredictor : Predictor {
                 // the large maps, then publish their accompanying user-word metadata.
 
                 // Replace the complete dictionary/index references without copying their entries.
-                @Suppress("UNCHECKED_CAST")
-                this@WordPredictor.dictionary.set(dictionary as MutableMap<String, Int>)
-                @Suppress("UNCHECKED_CAST")
-                this@WordPredictor.prefixIndex.set(prefixIndex as MutableMap<String, MutableSet<String>>)
-
-                customAndUserWords = loadedCustomWords
-                primarySwissSpelling = loadedSwissSpelling
-                userWordOriginalCase.clear()
-                userWordOriginalCase.putAll(loadedCase)
-                shadowedBaseFrequencies.clear()
-                shadowedBaseFrequencies.putAll(loadedBaseFrequencies)
-                contractionAliases = loadedAliases
-                wordOrigins = loadedOrigins
+                synchronized(this@WordPredictor.dictionary) {
+                    if (closed) return
+                    @Suppress("UNCHECKED_CAST")
+                    publishLoaded(
+                        dictionary as MutableMap<String, Int>, prefixIndex as MutableMap<String, MutableSet<String>>,
+                        loadedCustomWords, loadedCase, loadedBaseFrequencies, loadedAliases, loadedOrigins, language,
+                    )
+                    primarySwissSpelling = loadedSwissSpelling
+                }
 
                 // Set the N-gram model language
                 setLanguage(language)
@@ -2851,8 +2964,11 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * v1.2.7: Load contraction keys into provided maps (for async loading path).
-     * This variant accepts maps as parameters instead of using instance fields.
+     * v1.2.7: Load contraction keys (apostrophe-free forms) into the primary dictionary being
+     * loaded and its prefix index, for both the async and the synchronous load.
+     * This allows typing "dont" or "cant" to find "don't" or "can't" in typing predictions:
+     * the dictionary stores words with apostrophes ("can't"), and "cant" is not a prefix of
+     * "can'", so the apostrophe-free form is added as an alias of its own.
      *
      * @param context Android context
      * @param targetDict Dictionary map to add contraction aliases to
@@ -2895,10 +3011,10 @@ class WordPredictor : Predictor {
                     // Skip real English words that are also contraction bases
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
 
-                    // Base form is NOT a real word → create alias and add to dictionary.
-                    // Preserve existing freq (same fix as `loadPrimaryContractionKeys`
-                    // — see that function for rationale). The async loader path
-                    // would otherwise silently downgrade bare-form contractions.
+                    // Base form is NOT a real word (e.g., "dont", "im", "thats", "hes")
+                    // → create autocorrect alias and add to dictionary for predictions.
+                    // The frequency: the apostrophe form's if listed, else the bare form's own
+                    // (`hadnt` is listed at ≈ 789K; a plain 5000 silently downgraded it), else 5000.
                     aliases[withoutApostrophe] = withApostrophe
                     targetDict[withoutApostrophe] = targetDict[withApostrophe]
                         ?: targetDict[withoutApostrophe]
@@ -2917,93 +3033,6 @@ class WordPredictor : Predictor {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load contraction keys for '$language' (async)", e)
-        }
-        return count
-    }
-
-    /**
-     * v1.2.7: Load contraction keys (apostrophe-free forms) into PRIMARY dictionary's prefix index.
-     * This allows typing "dont" or "cant" to find "don't" or "can't" in typing predictions.
-     *
-     * The dictionary stores words with apostrophes ("can't"), but the prefix index is keyed
-     * by actual prefixes. When user types "cant", prefix lookup can't find "can't" because
-     * "cant" is not a prefix of "can'" (the apostrophe breaks the match).
-     *
-     * This method adds the apostrophe-free form as an alias in the prefix index.
-     *
-     * @param context Android context
-     * @param language Language code
-     * @return Number of contraction keys added
-     */
-    private fun loadPrimaryContractionKeys(context: Context, language: String): Int {
-        var count = 0
-        try {
-            // Try language pack first
-            val packManager = LanguagePackManager.getInstance(context)
-            val packFile = packManager.getContractionsPath(language)
-
-            val inputStream = if (packFile != null) {
-                packFile.inputStream()
-            } else {
-                // Try bundled assets
-                try {
-                    context.assets.open("dictionaries/contractions_$language.json")
-                } catch (e: Exception) {
-                    // No contractions file for this language - that's OK
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "No contractions file for primary language '$language'")
-                    return 0
-                }
-            }
-
-            run {
-                val currentDict = dictionary.get()
-                val currentPrefixIndex = prefixIndex.get()
-                val aliases = mutableMapOf<String, String>()
-
-                // Streaming parse — see [ContractionJsonReader].
-                ContractionJsonReader.forEachEntry(inputStream) { withoutApostrophe, withApostrophe ->
-                    // Skip real English words that also happen to be contraction bases
-                    // (e.g., "well" should stay "well", not autocorrect to "we'll")
-                    if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
-
-                    // Base form is NOT a real word (e.g., "dont", "im", "thats", "hes")
-                    // → create autocorrect alias and add to dictionary for predictions.
-                    //
-                    // Preserve any pre-existing frequency for the bare form (loaded
-                    // from the binary/JSON dict) rather than overwriting. The
-                    // previous `?: 5000` form was destructive: a bare form like
-                    // `hadnt` loaded from binary at ≈ 789K freq would be SILENTLY
-                    // DOWNGRADED to 5000 (since `currentDict[withApostrophe]` is
-                    // null — the apostrophe form is never in the dict). The fall-
-                    // through order is now: apostrophe-form freq if present →
-                    // existing bare-form freq if present → 5000 anchor. This
-                    // preserves both the binary-loaded ranking signal and the
-                    // beam-search ranking (OptimizedVocabulary normalizes to 0-1
-                    // and multiplied it by a frequency weight, so
-                    // higher input freq → slightly better ranking).
-                    aliases[withoutApostrophe] = withApostrophe
-                    currentDict[withoutApostrophe] = currentDict[withApostrophe]
-                        ?: currentDict[withoutApostrophe]
-                        ?: 5000
-
-                    // Add to prefix index so typing "don" finds "dont" → "don't"
-                    val maxLen = min(PREFIX_INDEX_MAX_LENGTH, withoutApostrophe.length)
-                    for (len in 1..maxLen) {
-                        val prefix = withoutApostrophe.substring(0, len)
-                        currentPrefixIndex.getOrPut(prefix) { HashSet() }.add(withoutApostrophe)
-                    }
-
-                    count++
-                }
-
-                contractionAliases = aliases
-            }
-
-            if (count > 0) {
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added $count contraction keys to primary prefix index for '$language'")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load primary contraction keys for '$language'", e)
         }
         return count
     }
@@ -3158,58 +3187,6 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * Build prefix index for fast word lookup during predictions
-     * Creates mapping from prefixes (1-3 chars) to sets of matching words
-     * Performance: Reduces 50k iterations per keystroke to ~100-500
-     */
-    private fun buildPrefixIndex() {
-        prefixIndex.get().clear()
-
-        for (word in dictionary.get().keys) {
-            // Index prefixes of length 1 to PREFIX_INDEX_MAX_LENGTH (3)
-            val maxLen = min(PREFIX_INDEX_MAX_LENGTH, word.length)
-            for (len in 1..maxLen) {
-                val prefix = word.substring(0, len)
-                prefixIndex.get().getOrPut(prefix) { HashSet() }.add(word)
-            }
-        }
-    }
-
-    /**
-     * Add words to prefix index (for incremental updates)
-     */
-    private fun addToPrefixIndex(words: Set<String>) {
-        for (word in words) {
-            val maxLen = min(PREFIX_INDEX_MAX_LENGTH, word.length)
-            for (len in 1..maxLen) {
-                val prefix = word.substring(0, len)
-                prefixIndex.get().getOrPut(prefix) { HashSet() }.add(word)
-            }
-        }
-    }
-
-    /**
-     * Remove words from prefix index (for incremental updates)
-     * OPTIMIZATION: Allows removing custom/user words without full rebuild
-     */
-    private fun removeFromPrefixIndex(words: Set<String>) {
-        for (word in words) {
-            val maxLen = min(PREFIX_INDEX_MAX_LENGTH, word.length)
-            for (len in 1..maxLen) {
-                val prefix = word.substring(0, len)
-                val prefixWords = prefixIndex.get()[prefix]
-                prefixWords?.let {
-                    it.remove(word)
-                    // Clean up empty prefix sets to save memory
-                    if (it.isEmpty()) {
-                        prefixIndex.get().remove(prefix)
-                    }
-                }
-            }
-        }
-    }
-
-    /**
      * Load custom and user words into a specific map instance.
      * Used during async loading to populate new map before atomic swap.
      *
@@ -3243,79 +3220,61 @@ class WordPredictor : Predictor {
         // already loaded into [targetMap] (see baseFrequencySpanOf).
         val (scaleFloor, scaleCeil) = baseFrequencySpanOf(targetMap)
 
-        try {
-            val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        for ((originalWord, frequency) in readUserWordRows(context, language)) {
+            checkDictionaryLoadInterrupted()
+            val lowerWord = originalWord.lowercase()
+            // C-3: a user word about to overwrite a BASE entry records the
+            // base value so deleting the user word can restore it.
+            if (lowerWord !in loadedWords) {
+                targetMap[lowerWord]?.let { baseFrequencies.putIfAbsent(lowerWord, it) }
+            }
+            // Write the CALIBRATED value to the target map, not dictionary
+            targetMap[lowerWord] =
+                UserWordFrequency.scaleOnto(frequency, scaleFloor, scaleCeil).roundToInt()
+            loadedWords.add(lowerWord)
+            // v1.2.7: Preserve original case for proper nouns (Issue #72)
+            if (originalWord != lowerWord) {
+                originalCase[lowerWord] = originalWord
+            }
+        }
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(TAG, "Loaded ${loadedWords.size} custom/user words for '$language' into new map")
+        }
 
-            // 1. Load custom words from SharedPreferences
+        return loadedWords
+    }
+
+    /**
+     * [language]'s own words as `(spelling as stored, stored frequency)`: the custom words
+     * (`custom_words_<language>`), then the Android user dictionary's rows, which win a tie by
+     * coming later. What cannot be read is logged and left out.
+     */
+    private fun readUserWordRows(context: Context, language: String): List<Pair<String, Int>> {
+        val rows = ArrayList<Pair<String, Int>>()
+        try {
             // v1.1.92: Use language-specific key (custom_words_${lang}) instead of legacy global key
-            val customWordsKey = LanguagePreferenceKeys.customWordsKey(language)
-            val customWordsJson = prefs.getString(customWordsKey, "{}") ?: "{}"
+            val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+            val customWordsJson = prefs.getString(LanguagePreferenceKeys.customWordsKey(language), "{}") ?: "{}"
             if (customWordsJson != "{}") {
                 try {
                     // Parse JSON map: {"word": frequency, ...}
                     val jsonObj = JSONObject(customWordsJson)
-                    val keys = jsonObj.keys()
-                    var customCount = 0
-                    while (keys.hasNext()) {
-                        checkDictionaryLoadInterrupted()
-                        val originalWord = keys.next()
-                        val lowerWord = originalWord.lowercase()
-                        val frequency = jsonObj.optInt(originalWord, 1000)
-                        // C-3: a custom word about to overwrite a BASE entry records the
-                        // base value so deleting the custom word can restore it.
-                        if (lowerWord !in loadedWords) {
-                            targetMap[lowerWord]?.let { baseFrequencies.putIfAbsent(lowerWord, it) }
-                        }
-                        // Write the CALIBRATED value to the target map, not dictionary
-                        targetMap[lowerWord] =
-                            UserWordFrequency.scaleOnto(frequency, scaleFloor, scaleCeil).roundToInt()
-                        loadedWords.add(lowerWord)
-                        // v1.2.7: Preserve original case for proper nouns (Issue #72)
-                        if (originalWord != lowerWord) {
-                            originalCase[lowerWord] = originalWord
-                        }
-                        customCount++
-                    }
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                        Log.d(TAG, "Loaded $customCount custom words for '$language' into new map")
-                    }
+                    for (word in jsonObj.keys()) rows.add(word to jsonObj.optInt(word, 1000))
                 } catch (e: JSONException) {
                     Log.e(TAG, "Failed to parse custom words JSON", e)
                 }
             }
-
-            // 2. Load Android user dictionary
             // The locale-filtered read lives in UserDictionaryWords (ARC-081) — the same rows
             // the swipe adapters now merge into their lexicons, so tap and swipe can never
             // disagree about which personal words exist. Its KDoc owns the filter rationale.
             // A failed read is null; the tap path loads it as empty, as it always has.
-            val userRows = UserDictionaryWords.read(context, language).orEmpty()
-            for ((originalWord, frequency) in userRows) {
-                checkDictionaryLoadInterrupted()
-                val lowerWord = originalWord.lowercase()
-                // C-3: same shadowed-base recording as the custom-words loop above.
-                if (lowerWord !in loadedWords) {
-                    targetMap[lowerWord]?.let { baseFrequencies.putIfAbsent(lowerWord, it) }
-                }
-                // Provider rows are 1..255 too — same calibration as the preference words.
-                targetMap[lowerWord] =
-                    UserWordFrequency.scaleOnto(frequency, scaleFloor, scaleCeil).roundToInt()
-                loadedWords.add(lowerWord)
-                // v1.2.7: Preserve original case for proper nouns (Issue #72)
-                if (originalWord != lowerWord) {
-                    originalCase[lowerWord] = originalWord
-                }
-            }
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Loaded ${userRows.size} user dictionary words for locale '$language' into new map")
-            }
+            rows.addAll(UserDictionaryWords.read(context, language).orEmpty())
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error loading custom/user words into new map", e)
+            Log.e(TAG, "Error reading custom/user words", e)
         }
-
-        return loadedWords
+        return rows
     }
 
     /**
@@ -3336,104 +3295,6 @@ class WordPredictor : Predictor {
                 targetIndex.getOrPut(prefix) { HashSet() }.add(word)
             }
         }
-    }
-
-    /**
-     * Load custom words and Android user dictionary into predictions
-     * Called during dictionary initialization for performance
-     *
-     * OPTIMIZATION v2: Returns the set of loaded words for incremental prefix index updates
-     *
-     * v1.1.90: Added language parameter to filter UserDictionary by locale.
-     * This prevents English words from appearing in French touch typing predictions.
-     *
-     * @param context Android context for accessing preferences and content providers
-     * @param language Language code to filter UserDictionary (e.g., "fr", "de")
-     * @return Set of words that were added to the dictionary
-     */
-    private fun loadCustomAndUserWords(context: Context, language: String = "en"): Set<String> {
-        val loadedWords = mutableSetOf<String>()
-        // C-3: on a RELOAD over the serving map, an entry for an already-custom word holds
-        // the CUSTOM value — never record that as a "base" frequency. Only a word that was
-        // not custom before this call can be shadowing a genuine base entry. On the
-        // loadDictionary path this set was reset to empty, so everything qualifies.
-        val previousUserWords = customAndUserWords
-        // Wave U2: calibrate stored 1..255 user frequencies onto the serving map's base
-        // scale (stable across reloads — see baseFrequencySpanOf).
-        val (scaleFloor, scaleCeil) = baseFrequencySpanOf(dictionary.get())
-
-        try {
-            val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
-
-            // 1. Load custom words from SharedPreferences
-            // v1.1.92: Use language-specific key (custom_words_${lang}) instead of legacy global key
-            val customWordsKey = LanguagePreferenceKeys.customWordsKey(language)
-            val customWordsJson = prefs.getString(customWordsKey, "{}") ?: "{}"
-            if (customWordsJson != "{}") {
-                try {
-                    // Parse JSON map: {"word": frequency, ...}
-                    val jsonObj = JSONObject(customWordsJson)
-                    val keys = jsonObj.keys()
-                    var customCount = 0
-                    while (keys.hasNext()) {
-                        val originalWord = keys.next()
-                        val lowerWord = originalWord.lowercase()
-                        val frequency = jsonObj.optInt(originalWord, 1000)
-                        // C-3: record a genuine base entry we are about to overwrite.
-                        if (lowerWord !in loadedWords && lowerWord !in previousUserWords) {
-                            dictionary.get()[lowerWord]?.let {
-                                shadowedBaseFrequencies.putIfAbsent(lowerWord, it)
-                            }
-                        }
-                        dictionary.get()[lowerWord] =
-                            UserWordFrequency.scaleOnto(frequency, scaleFloor, scaleCeil).roundToInt()
-                        loadedWords.add(lowerWord)  // Track loaded word
-                        // Issue #72: Preserve original case for proper nouns
-                        // Only store if word has uppercase (potential proper noun)
-                        if (originalWord != lowerWord) {
-                            userWordOriginalCase[lowerWord] = originalWord
-                        }
-                        customCount++
-                    }
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                        Log.d(TAG, "Loaded $customCount custom words for '$language'")
-                    }
-                } catch (e: JSONException) {
-                    Log.e(TAG, "Failed to parse custom words JSON", e)
-                }
-            }
-
-            // 2. Load Android user dictionary
-            // The locale-filtered read lives in UserDictionaryWords (ARC-081) — the same rows
-            // the swipe adapters now merge into their lexicons, so tap and swipe can never
-            // disagree about which personal words exist. Its KDoc owns the filter rationale.
-            // A failed read is null; the tap path loads it as empty, as it always has.
-            val userRows = UserDictionaryWords.read(context, language).orEmpty()
-            for ((originalWord, frequency) in userRows) {
-                val lowerWord = originalWord.lowercase()
-                // C-3: same shadowed-base recording as the custom-words loop above.
-                if (lowerWord !in loadedWords && lowerWord !in previousUserWords) {
-                    dictionary.get()[lowerWord]?.let {
-                        shadowedBaseFrequencies.putIfAbsent(lowerWord, it)
-                    }
-                }
-                // Provider rows are 1..255 too — same calibration as the preference words.
-                dictionary.get()[lowerWord] =
-                    UserWordFrequency.scaleOnto(frequency, scaleFloor, scaleCeil).roundToInt()
-                loadedWords.add(lowerWord)  // Track loaded word
-                // v1.2.7: Preserve original case for proper nouns (Issue #72)
-                if (originalWord != lowerWord) {
-                    userWordOriginalCase[lowerWord] = originalWord
-                }
-            }
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Loaded ${userRows.size} user dictionary words for locale '$language'")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error loading custom/user words", e)
-        }
-
-        return loadedWords
     }
 
     /**
@@ -4404,17 +4265,16 @@ class WordPredictor : Predictor {
      * missing from the typed word, or null. A typed accent is never dropped (`élève` typed `elève`
      * matches, `eleve` typed `élève` does not). Only spellings of the same length: `ß` has step 1.3;
      * TODO: `œ`/`æ` typed as two letters (`oeuvre`) go through the ranking as before.
-     * One pass over the list, as the sweep makes; nearly every word fails on its length or first letter.
+     * A lookup ([CorrectionTargets.accentTwinsOf]), not a pass over the list.
      */
     private fun primaryAccentTwin(lower: String, targets: CorrectionTargets): String? {
         val configFloor = config?.autocorrect_confidence_min_frequency ?: Defaults.AUTOCORRECT_MIN_FREQUENCY
         val frequencyFloor = FrequencyFloor.effective(configFloor, targets.maxFrequency)
         var best: String? = null
         var bestFrequency = -1
-        for ((word, frequency) in targets.sweepEntries()) {
-            if (word.length != lower.length || frequency <= bestFrequency) continue
-            if (!lower.indices.all { AccentNormalizer.isLetterOrItsBase(lower[it], word[it]) }) continue
-            if (word == lower || !targets.admits(word)) continue
+        for (word in targets.accentTwinsOf(lower)) {
+            val frequency = targets[word] ?: continue // not admitted for the active languages
+            if (frequency <= bestFrequency) continue
             if (disabledWords.isNotEmpty() && isWordDisabled(word)) continue
             if (frequency < frequencyFloor && word !in customAndUserWords) continue
             best = word

@@ -645,8 +645,9 @@ class SuggestionHandler(
     private var debugMode = false
     private var debugLogger: DebugLogger? = null
 
-    // Async prediction execution
-    private val predictionTasks = PredictionTaskRunner()
+    // Async prediction execution. Nothing reads the task's Future, so without the sink an
+    // exception in a prediction showed only as a bar that stopped updating.
+    private val predictionTasks = PredictionTaskRunner(onTaskError = { e -> Log.e(TAG, "Prediction task failed", e) })
 
     /**
      * Bar highlight == space commit (2026-10-11): `autoCorrect(word)` computed by the bar's
