@@ -809,6 +809,14 @@ Rules, each pinned in `ModifierKeyEventMetaStateTest`:
   (`showAppTheHeldModifiers`, run by `updateMetaState` at each modifier change and key);
 - a system or media key sent from behind the field carries `appMetaState`.
 
+**Chords the keyboard makes itself (2026-12-24).** `send_key_down_up(keyCode, metaState)` with a
+modifier the app has not seen go down (terminal word delete Ctrl+W, undo Ctrl+Z, select-word Ctrl+Shift+Right)
+presses it before the key and releases it after, in `MetaKey` order and reversed:
+`Ctrl↓ W↓ W↑ Ctrl↑`, the same four events a tapped Ctrl then `w` gives. A modifier the app already
+saw (held, latched, locked: in `appMetaState`) gets no second DOWN and no early UP, and a call with
+meta state 0 is still two events, a held Shift left alone. Do not release held modifiers around
+such a key: it would put Shift UP/DOWN pairs around every terminal Backspace.
+
 ## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
 
 The bottom-row Compose key also has arrow subkeys. A deferred tap must fall through to shared

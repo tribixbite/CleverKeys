@@ -430,10 +430,15 @@ class KeyEventHandler(
             if (!isInlineFieldActive()) postMetaDownToApp(key)
         } else {
             metaState = metaState and key.metaFlags.inv()
-            if ((appMetaState and key.metaFlags) == 0) return
-            appMetaState = appMetaState and key.metaFlags.inv()
-            postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
+            postMetaUpToApp(key)
         }
+    }
+
+    /** Sends [key]'s UP to the app if it saw its DOWN; the UP no longer carries the modifier. */
+    private fun postMetaUpToApp(key: MetaKey) {
+        if ((appMetaState and key.metaFlags) == 0) return
+        appMetaState = appMetaState and key.metaFlags.inv()
+        postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
     }
 
     /** Sends [key]'s DOWN to the app and records that it saw it (not recorded with no connection: nothing was seen). */
@@ -477,10 +482,23 @@ class KeyEventHandler(
         send_key_down_up(keyCode, if (isInlineFieldActive()) appMetaState else metaState)
     }
 
-    /** Ignores currently pressed system modifiers. */
+    /**
+     * Sends [keyCode] with exactly [metaState], whatever modifiers are held. A modifier in it that
+     * the app has not seen go down (a chord the keyboard makes itself: the terminal word delete's
+     * Ctrl+W, an undo's Ctrl+Z) is pressed before the key and released after it, as a hardware
+     * keyboard does. Without the pair a Flutter app (RustDesk) presses the modifier itself to match
+     * the key's meta state, and nothing ever releases it (audit 2026-12-24, H-10). A modifier the
+     * app already saw, held, latched or locked, gets no second DOWN and no early UP, and a key with
+     * no modifier in [metaState] is still two events.
+     */
     fun send_key_down_up(keyCode: Int, metaState: Int) {
+        val pressed = MetaKey.values().filter {
+            (metaState and it.metaFlags) != 0 && (appMetaState and it.metaFlags) == 0
+        }
+        pressed.forEach(::postMetaDownToApp)
         sendKeyevent(KeyEvent.ACTION_DOWN, keyCode, metaState)
         sendKeyevent(KeyEvent.ACTION_UP, keyCode, metaState)
+        pressed.asReversed().forEach(::postMetaUpToApp)
     }
 
     private fun sendKeyevent(eventAction: Int, eventCode: Int, metaState: Int) {
