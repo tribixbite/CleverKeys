@@ -119,13 +119,26 @@ class EmojiSearchManager {
             // Perform search
             val results = emojiGrid?.searchEmojis(query)
 
-            // Show/hide no results message
-            if (results == 0) {
+            // Show/hide no results message. While the keyword index loads, nothing found is not
+            // an answer yet: the grid stays empty and [repeatSearch] settles it.
+            if (results == 0 && !EmojiKeywordIndex.isLoading()) {
                 showNoResults(query)
             } else {
                 showGrid()
             }
         }
+    }
+
+    /**
+     * Search again for the query in the bar, if there is one: the keyword index or the emoji font
+     * finished loading after the query was set (the pane opens with the word before the cursor).
+     * @return false when the bar is empty, so the caller keeps its category
+     */
+    fun repeatSearch(): Boolean {
+        val query = searchInput?.text?.toString()
+        if (query.isNullOrBlank()) return false
+        onSearchQueryChanged(query)
+        return true
     }
 
     /**
