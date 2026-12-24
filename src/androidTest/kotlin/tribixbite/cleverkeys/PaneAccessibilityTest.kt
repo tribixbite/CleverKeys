@@ -6,8 +6,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.gif.GifCategory
@@ -19,6 +21,12 @@ import tribixbite.cleverkeys.gif.GifGroupButtonsBar
  */
 @RunWith(AndroidJUnit4::class)
 class PaneAccessibilityTest {
+
+    /** The clipboard pane's list reads the settings while it loads. */
+    @Before
+    fun setUp() {
+        TestConfigHelper.ensureConfigInitialized(InstrumentationRegistry.getInstrumentation().targetContext)
+    }
 
     private fun withPane(layout: Int, block: (ViewGroup) -> Unit) {
         ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
@@ -61,7 +69,10 @@ class PaneAccessibilityTest {
         assertNamedAndClickable(tabs)
         val grid = pane.findViewById<EmojiGridView>(R.id.emoji_grid)
         tabs[3].performClick()
-        assertEquals("the third group's emoji", Emoji.getEmojisByGroup(2).size, grid.adapter.count)
+        // The grid leaves out what this system cannot draw, so compare members, not the count.
+        val shown = (0 until grid.adapter.count).map { grid.adapter.getItem(it) }
+        assertTrue("the third group's emoji, not ${shown.size} others",
+            shown.isNotEmpty() && Emoji.getEmojisByGroup(2).toSet<Any?>().containsAll(shown))
     }
 
     @Test
