@@ -91,7 +91,7 @@ Additionally, support non-text clipboard content (images, videos, GIFs, PDFs) an
 ### Component Breakdown
 
 1. **`ClipboardManager.kt`**: Pane-level state (search mode, tag mode, current tab), tab switching, tab icon pulse animation, filter dialog orchestration.
-2. **`ClipboardHistoryView.kt`**: Entry list (`BaseAdapter`), inline edit mode, expand/collapse state (keyed by timestamp), pagination, per-entry actions.
+2. **`ClipboardHistoryView.kt`**: Entry list (`BaseAdapter`), inline edit mode, expand/collapse state (keyed by row id), pagination, per-entry actions.
 3. **`ClipboardHistoryService.kt`**: Singleton data layer. Handles `OnPrimaryClipChangedListener`, dispatches URI reads to IO, exposes CRUD with Boolean dedup return values.
 4. **`ClipboardDatabase.kt`**: SQLite with FTS4 for history (FTS4, NOT FTS5 — FTS5 is unavailable on Android). V4 added `mime_type`, `thumbnail_blob`, `media_path` to all three tables; tags are a JSON array in the `tags` TEXT column. **V5 (#156, private copy)** adds `is_private` (INTEGER NOT NULL DEFAULT 0) and `source_package` (TEXT) to all three tables via `ALTER TABLE ADD COLUMN` — non-destructive and O(1), existing rows default to not-private with no provenance. `is_private` is STICKY: once any copy marks a row private it stays private, and the dedupe merge ORs it while taking the most-recent non-null `source_package` (`migrateV4toV5`, `ClipboardDatabase.kt:244-258,287`).
 5. **`ClipboardMediaManager.kt`**: File I/O for media. MIME-aware thumbnail generation. Partitioned storage (`{id/1000}`). Orphan cleanup.
@@ -150,7 +150,7 @@ var onEditModeExited:  (() -> Unit)?
 ### State Management
 
 - **Pane-level** (`ClipboardManager`): `currentTab`, `searchMode`, `tagMode`, `tagEditText`, filter state (`tagFilter`, `tagMatchAll`, `statusFilter*`, `dateFilter*`)
-- **Entry-level** (`ClipboardHistoryView`): `editingOriginalContent` (non-null = editing), `editingInProgressText`, `expandedStates: Map<Long, Boolean>` (keyed by timestamp), `currentPage`, `paginatedHistory`
+- **Entry-level** (`ClipboardHistoryView`): `editingOriginalContent` (non-null = editing), `editingInProgressText`, `expandedStates: Map<Long, Boolean>` (keyed by row id), `currentPage`, `paginatedHistory`
 - **Persistence**: SQLite for data, SharedPreferences for settings. No in-memory-only state that would need rehydration.
 
 ### Modal Modes (Mutually Exclusive)
@@ -871,6 +871,37 @@ password-manager copy is never recorded; a restarted service / IME switch-back d
 re-record an observed clip on API 34 or 25; the persisted identity is never content;
 encode/decode). Device check: see `memory/todo.md` (October 7 afternoon).
 
+## Media copies, transactions and per-row writes (v2.0 audit, 2026-12-24)
+
+No schema change; rows written by older builds keep working as described.
+
+- **Pin / Add to To-dos of media compares the file, not its name.** Many apps call every copied
+  image `image.png`, so the second one used to be refused as already pinned. A media row is a
+  duplicate when the target table holds the same `media_path` or the same file hash; a text only
+  matches text rows. New copies store the file's SHA-256 as `content_hash`, as History does. Rows
+  older builds copied hold the hash of the name; they are recognised by `media_path`, and a backup
+  containing them is imported with the hash taken from the file name.
+- **Status and tags are written by row id** (`setTodoEntryStatus`, `setPinnedEntryTags`,
+  `setTodoEntryTags` take `rowId`; 0 falls back to the text).
+- **Lookups and the writes that depend on them share one transaction**: adding a clip or media,
+  clearing, expiry cleanup, both history limits.
+- **Threads.** The startup expiry rescue/cleanup runs on IO, and so does the By Size limit when
+  the capture is on the main thread (it asks the disk for every media file's size).
+- **Journal mode stays the platform's default.** A write-ahead log would keep deleted clippings
+  in the `-wal` file until a later checkpoint
+  (`ClipboardDatabaseTest#clearedHistoryTextIsNotLeftInTheDatabaseFiles`).
+- **Import**: a JSON `null` in an optional field counts as absent, and a v3+ row needs no legacy
+  `timestamp`.
+- **Media files**: partition names use ASCII digits in every locale; the file extension keeps only
+  `a-z0-9.` of the MIME subtype; a file that can be neither moved nor copied stores no row; the
+  orphan sweep also deletes `clip_*` partial copies older than an hour.
+- **History switch**: turning it on from Settings records the current clip and registers the
+  listener only while CleverKeys is the selected keyboard (`IMEStatusHelper.isDefaultIME`, which
+  covers ROMs that mask it, GH #211).
+- **Row messages** ("Copied to clipboard", a refused image paste, a failed share) show in the
+  pane's result line (`ClipboardManager.showPaneMessage`), because Android 13+ shows no Toast of an
+  input method.
+
 ## Swipe to delete a row (#175 part 2, 2026-10-21)
 
 **Request.** GH #175(2): "Fcitx supports swipe-to-delete (left/right) on clipboard items, which
@@ -1054,9 +1085,10 @@ media row, no duplicate), and, instrumented and not run yet,
   platform's.
 - While a PRIVATE entry is edited the field guards its text (`guardsPrivateText`, decisions in
   `PrivateTextGuard`, #156, 2026-12-19): the text classifier is `TextClassifier.NO_OP` (API 26+:
-  no Call / Open / Translate assist items, no smart selection), the selection toolbar hides every
-  item that carries an intent (PROCESS_TEXT: Translate, dictionaries) or belongs to the assist
-  group, a long press inside the selection (the platform's drag-out) is consumed, and a text drag
+  no Call / Open / Translate assist items, no smart selection), the selection toolbar keeps only
+  the platform editor's own items (an allowlist by id: a phone maker's action often carries no
+  intent, and Autofill sends the field to the autofill service), none that carries an intent
+  (PROCESS_TEXT: Translate, dictionaries) or belongs to the assist group, a long press inside the selection (the platform's drag-out) is consumed, and a text drag
   that starts anyway (a mouse) is cancelled at `ACTION_DRAG_STARTED`, before any drop. Ordinary
   entries keep the platform's toolbar, classifier and drag. Tests: `PrivateTextGuardTest`,
   `ClipboardEditCutFollowTest`, instrumented `ClipboardPrivateTextGuardFieldTest`; the long-press

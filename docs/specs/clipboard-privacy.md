@@ -243,7 +243,8 @@ restore.
 
 The PROCESS_TEXT activity is exported but ships disabled (`android:enabled="false"`); the settings
 toggle flips the component. It is strictly inbound (text in → local row + toast → `finish()` with
-`RESULT_CANCELED`), never returns a result, never reads a URI, is rate-limited, and records
+`RESULT_CANCELED`), never returns a result, never reads a URI, is rate-limited (before the
+"too large" message as well as before storing), and records
 kernel-attested provenance. See the design doc §6 for the full exported-surface analysis.
 
 ### Tests

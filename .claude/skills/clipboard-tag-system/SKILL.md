@@ -76,8 +76,8 @@ The new-tag `EditText` (`inputType = InputType.TYPE_NULL`) receives typed charac
 | Tab | Has tags? | Service method |
 |-----|-----------|----------------|
 | HISTORY | No | — |
-| PINNED | Yes | `service.setPinnedTags(content, tags)` |
-| TODOS | Yes | `service.setTodoTags(content, tags)` |
+| PINNED | Yes | `service.setPinnedTags(content, tags, rowId)` |
+| TODOS | Yes | `service.setTodoTags(content, tags, rowId)` |
 
 The tag button is only rendered in row 2 (secondary buttons) for pinned/todos tabs.
 
