@@ -56,6 +56,7 @@ class MicPermissionActivityRotationInstrumentedTest {
             }
             assertTrue("the dialog shows", dialogOf(first!!)?.isShowing == true)
 
+            instrumentation.addMonitor(monitor) // the wait above removed it
             onMain { first.recreate() }
             val second = instrumentation.waitForMonitorWithTimeout(monitor, 10_000L) as MicPermissionActivity?
             assertNotNull("the activity was recreated", second)

@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-12-06. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-12-24. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -31,6 +31,21 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 **agent** = doable from this box · **RTX** = needs the ML training box.
 
 ## Open now
+
+**Status 2026-12-24: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
+then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediation-plan.md) (ticked =
+done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items
+(Phase A) are on `main`, with the third translation read and the nightly API 37.2 run; the 85 of
+Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.4:
+- **device**: word delete with Ctrl in a terminal and other shortcut keys (H-10), back gesture at the
+  keyboard's edges (H-9), sliding off a repeating key (M-1), the pack import question (H-1), the layout
+  editor's intent question (H-2), dictation stop and field change (H-24, H-25), smoke test.
+- **maintainer**: may a test phone be rebooted for the check before the first unlock (H-6)? Go for the
+  rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
+  2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
+- **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
+  until the field is left (H-8); importing a backup does not ask about layout intents (H-2); GIF category
+  names are English in every language (H-28); the new strings had no second read.
 
 **Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
