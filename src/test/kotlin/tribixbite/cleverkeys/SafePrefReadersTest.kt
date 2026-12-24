@@ -73,6 +73,31 @@ class SafePrefReadersTest {
         assertThat(warnings.last()).contains("int")
     }
 
+    // ------------------------------------------------- the short-swipe distances (H-11)
+
+    /**
+     * Audit 2026-12-24 H-11: the calibration screen showed the defaults, not the saved distances,
+     * when it opened before the keyboard service had made a Config. It reads them with this.
+     */
+    @Test
+    fun readShortGestureThresholds_readsTheSavedPairWithoutAConfig() {
+        val saved = Config.readShortGestureThresholds(
+            TypedFakePreferences(mapOf("short_gesture_min_distance" to 35, "short_gesture_max_distance" to 90)))
+        assertThat(saved.min.v to saved.max.v).isEqualTo(35 to 90)
+
+        val none = Config.readShortGestureThresholds(empty)
+        assertThat(none.min.v to none.max.v)
+            .isEqualTo(Defaults.SHORT_GESTURE_MIN_DISTANCE to Defaults.SHORT_GESTURE_MAX_DISTANCE)
+    }
+
+    @Test
+    fun readShortGestureThresholds_clampsAndKeepsMinAtOrBelowMax() {
+        val out = Config.readShortGestureThresholds(
+            TypedFakePreferences(mapOf("short_gesture_min_distance" to 100_000, "short_gesture_max_distance" to -5)))
+        assertThat(out.max.v).isEqualTo(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.first)
+        assertThat(out.min.v).isAtMost(out.max.v)
+    }
+
     // ---------------------------------------------------------------- safeGetFloat
 
     @Test
