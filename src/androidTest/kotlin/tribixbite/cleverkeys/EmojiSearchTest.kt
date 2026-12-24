@@ -69,6 +69,42 @@ class EmojiSearchTest {
         }
     }
 
+    /**
+     * The first pane of a process searches for the word before the cursor while the index still
+     * loads; it said "No emoji found" until it was opened again (two phones, 2026-12-24).
+     */
+    @Test
+    fun aSearchMadeBeforeTheIndexLoadedIsRepeatedWhenItHas() {
+        TestConfigHelper.ensureConfigInitialized(context)
+        EmojiKeywordIndex.release()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val query = "Hello" // only the keyword index knows it
+        var early = -1
+        lateinit var pane: android.view.ViewGroup
+        androidx.test.core.app.ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val manager = EmojiSearchManager()
+                val themed = android.view.ContextThemeWrapper(activity, R.style.Dark)
+                pane = android.view.LayoutInflater.from(themed).inflate(R.layout.emoji_pane, null) as android.view.ViewGroup
+                val grid = pane.findViewById<EmojiGridView>(R.id.emoji_grid)
+                grid.setSearchManager(manager)
+                manager.initialize(pane)
+                manager.onPaneOpened(query)
+                early = grid.adapter.count
+                activity.setContentView(pane)
+            }
+            runBlocking { EmojiKeywordIndex.awaitReady() }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity {
+                org.junit.Assume.assumeTrue("the index loaded before the first search", early == 0)
+                val grid = pane.findViewById<EmojiGridView>(R.id.emoji_grid)
+                assertTrue("searched again: ${grid.adapter.count} shown", grid.adapter.count > 0)
+                assertEquals(android.view.View.VISIBLE, grid.visibility)
+                assertEquals(android.view.View.GONE, pane.findViewById<android.view.View>(R.id.emoji_no_results).visibility)
+            }
+        }
+    }
+
     @Test
     fun textEmoticonGroupRetainsAsciiFacesDespiteWholeStringGlyphProbe() {
         TestConfigHelper.ensureConfigInitialized(context)

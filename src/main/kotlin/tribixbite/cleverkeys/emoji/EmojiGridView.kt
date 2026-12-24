@@ -93,17 +93,36 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     private fun refilter() {
         post {
             glyphSupport.clear()
-            shownQuery?.let { searchEmojis(it) } ?: setEmojiGroup(shownGroup)
+            if (shownQuery != null) searchAgain() else setEmojiGroup(shownGroup)
         }
+    }
+
+    /** True when the last search ran before the keyword index was ready, so it missed most names. */
+    private var searchedWithoutIndex = false
+
+    /** The keyword index finished loading ([EmojiKeywordIndex.addLoadListener]; its loading thread). */
+    private val keywordIndexLoaded: () -> Unit = { repeatEarlySearch() }
+
+    private fun repeatEarlySearch() {
+        post { if (shownQuery != null && searchedWithoutIndex) searchAgain() }
+    }
+
+    /** Through the search manager, which also shows or hides "No emoji found". */
+    private fun searchAgain() {
+        if (searchManager?.repeatSearch() != true) shownQuery?.let { searchEmojis(it) }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (EmojiCompatGlyphs.isLoading()) EmojiCompat.get().registerInitCallback(emojiCompatLoaded)
+        EmojiKeywordIndex.addLoadListener(keywordIndexLoaded)
+        // A load that ended between the pane's first search and this call told nobody.
+        if (!EmojiKeywordIndex.isLoading()) repeatEarlySearch()
     }
 
     override fun onDetachedFromWindow() {
-        // EmojiCompat is a process singleton: never let it hold this view.
+        // EmojiCompat and the keyword index are process singletons: never let them hold this view.
+        EmojiKeywordIndex.removeLoadListener(keywordIndexLoaded)
         if (EmojiCompat.isConfigured()) EmojiCompat.get().unregisterInitCallback(emojiCompatLoaded)
         super.onDetachedFromWindow()
     }
@@ -139,6 +158,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
      */
     fun searchEmojis(query: String): Int {
         shownQuery = query
+        searchedWithoutIndex = !EmojiKeywordIndex.isReady()
         emojiArray = if (query.isBlank()) {
             getLastEmojis() // Show last used when empty
         } else {
