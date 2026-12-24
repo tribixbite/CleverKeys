@@ -106,7 +106,7 @@ dependencies {
   implementation "com.google.code.gson:gson:2.10.1"
 
   testImplementation "junit:junit:4.13.2"
-  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   testImplementation "org.robolectric:robolectric:4.11.1"
   testImplementation "androidx.test:core:1.5.0"
   testImplementation "io.mockk:mockk:1.13.8"
@@ -134,7 +134,7 @@ dependencies {
   androidTestImplementation "androidx.test:rules:1.7.0"
   androidTestImplementation "androidx.test.uiautomator:uiautomator:2.2.0"
   androidTestImplementation "androidx.test.espresso:espresso-core:3.7.0"
-  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   androidTestImplementation "org.mockito:mockito-android:5.5.0"
   androidTestImplementation "org.mockito:mockito-core:5.5.0"
   androidTestImplementation platform("androidx.compose:compose-bom:2024.06.00")
@@ -288,9 +288,11 @@ android {
     // exists only so the scanignore line F-Droid's checkupdates copies from the 1.5.0 recipe
     // blocks still matches a flagged file ("Non-exist"/"Unused scanignore path" each fail the
     // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
-    // Remove both (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
+    // Remove that entry and the file (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
     // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
-    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts"
+    // Then build metadata the app never opens: the ClearURLs pin and the sidecars of assets/lm/*.cklm
+    // (their provenance, read by StaticLmAssetDriftTest). Names match at any depth, so exact names only.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts:!clearurls.version:!en.json:!de.json:!fr.json:!it.json:!pt.json:!sv.json"
   }
 
   packaging {
@@ -2539,9 +2541,11 @@ tasks.register('buildKeyboardFont', Exec) {
 }
 
 tasks.register('genEmojis') {
-  def outFile = file("res/raw/emojis.txt")
-  if (outFile.exists() && outFile.length() > 1000) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/raw/emojis.txt")
+    if (outFile.exists() && outFile.length() > 1000) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.withType(Test).configureEach {
@@ -2549,14 +2553,18 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.register('genLayoutsList') {
-  def outFile = file("res/values/layouts.xml")
-  if (outFile.exists() && outFile.length() > 100) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/values/layouts.xml")
+    if (outFile.exists() && outFile.length() > 100) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('checkKeyboardLayouts') {
-  if (!file("res/values/layouts.xml").exists()) return
-  exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  doLast {
+    if (!file("res/values/layouts.xml").exists()) return
+    exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('generateBinaryDictionaries') {
@@ -2663,10 +2671,13 @@ tasks.register('generateComposeData') {
 }
 
 tasks.register('initDebugKeystore') {
-  if (!file("debug.keystore").exists()) {
+  doLast {
+    if (file("debug.keystore").exists()) return
     exec { commandLine "keytool", "-genkeypair", "-dname", "cn=d, ou=e, o=b, c=ug", "-alias", "debug", "-keypass", "debug0", "-keystore", "debug.keystore", "-keyalg", "rsa", "-storepass", "debug0", "-validity", "10000" }
   }
 }
+// AGP's check that the keystore exists has no order against preBuild, so give it one.
+tasks.matching { it.name.startsWith('validateSigning') }.configureEach { dependsOn 'initDebugKeystore' }
 
 // copyLayoutDefinitions copies ALL layout XMLs from src/main/layouts/ (including latn_qwerty_us.xml)
 // into build/generated/layouts/res/raw/ — no separate copyRawQwertyUS needed.
@@ -2680,70 +2691,6 @@ tasks.register("printR8Version") {
         } catch (Exception e) {
             println "R8 Version not found in classpath"
         }
-    }
-}
-
-// REPRODUCIBILITY: Normalize APK resource paths by removing -v4 suffixes
-// This fixes AAPT2 adding non-deterministic version qualifiers to resource paths
-tasks.register("normalizeApkPaths") {
-    description = "Normalize APK resource paths for reproducibility"
-    group = "build"
-
-    // Only run after release builds
-    mustRunAfter tasks.matching { it.name.startsWith("assemble") && it.name.contains("Release") }
-
-    doLast {
-        def apkDir = file("${buildDir}/outputs/apk/release")
-        if (!apkDir.exists()) {
-            println "No release APKs found to normalize"
-            return
-        }
-
-        def scriptPath = file("${projectDir}/scripts/normalize_apk.py")
-        if (!scriptPath.exists()) {
-            println "Warning: normalize_apk.py not found at ${scriptPath}"
-            return
-        }
-
-        // Get signing config
-        def keystorePath = System.env.RELEASE_KEYSTORE ?: file("debug.keystore").absolutePath
-        def keyAlias = System.env.RELEASE_KEY_ALIAS ?: "debug"
-        def storePass = System.env.RELEASE_KEYSTORE_PASSWORD ?: "debug0"
-        def keyPass = System.env.RELEASE_KEY_PASSWORD ?: "debug0"
-
-        apkDir.listFiles()?.findAll { it.name.endsWith(".apk") }?.each { apkFile ->
-            println "Normalizing: ${apkFile.name}"
-            def normalizedApk = new File(apkFile.parentFile, apkFile.name.replace(".apk", "_normalized.apk"))
-
-            try {
-                exec {
-                    commandLine "python3", scriptPath.absolutePath,
-                        apkFile.absolutePath,
-                        normalizedApk.absolutePath,
-                        "--sign",
-                        "--keystore", keystorePath,
-                        "--key-alias", keyAlias,
-                        "--store-pass", storePass,
-                        "--key-pass", keyPass
-                }
-
-                // Replace original with normalized
-                if (normalizedApk.exists()) {
-                    apkFile.delete()
-                    normalizedApk.renameTo(apkFile)
-                    println "Normalized: ${apkFile.name}"
-                }
-            } catch (Exception e) {
-                println "Warning: Failed to normalize ${apkFile.name}: ${e.message}"
-            }
-        }
-    }
-}
-
-// Hook normalization into release builds
-tasks.configureEach { task ->
-    if (task.name == "assembleRelease") {
-        task.finalizedBy("normalizeApkPaths")
     }
 }
 
