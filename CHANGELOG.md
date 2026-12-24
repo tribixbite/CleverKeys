@@ -21,6 +21,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)
 
+### Changed
+
+- Dictation pauses music and other sound while the microphone is open, and stops when Android
+  silences the microphone (a call, for example), keeping the words already spoken.
+- Removing a voice pack asks first.
+- Messages and the voice indicator show above an open emoji, GIF or clipboard pane; they were
+  hidden behind it. Messages about a clipboard entry show in the pane.
+- Files that are too large are refused with a message: layouts over 256 KB and URL rules over 1 MiB.
+  A GIF pack with an animation that cannot be copied is refused as a whole.
+- The clipboard size limit slider starts at 0, which means no limit.
+- Pasting a pinned entry with a gesture is refused while the phone is locked.
+- Adding an exact word from the bar follows "Auto-space after suggestion".
+- Leaving the Swipe Debug screen keeps a session that has gestures you have not saved.
+- The image loading library (Coil, with OkHttp and Okio) is gone; GIF thumbnails load without it.
+
+### Fixed
+
+- The minimized keyboard's button keeps clear of a navigation bar or camera cutout at the side.
+- Vibration settings also apply to customised short swipes and to the minimized keyboard.
+- A customised swipe for Home, End or an arrow keeps Shift, Ctrl and Alt, so it can select text.
+- Tapping a locked Shift or Ctrl to release it, then tapping again, no longer locks it again.
+- A macro stops when another app comes to the front.
+- Alt and Meta shortcuts no longer act as Ctrl shortcuts in the keyboard's own search fields.
+- Swipe performance statistics count again; password and private fields are left out.
+- Swipe Debug no longer records password fields or fields that ask not to be learned from, and a
+  delete can no longer be followed by a late write of the same data.
+- Deleting or re-casing a word in the user dictionary takes effect without a restart.
+- Voice packs are checked for size and shape before they load, a replaced pack is used at once,
+  and removing a pack frees its memory.
+- Replacing a GIF pack either succeeds or leaves the old one as it was.
+- Emoji: the pane opens on the first category when nothing was used yet, and its tabs follow the theme.
+- Clipboard: pinning or adding to To-dos works for two images with the same name, and changing one
+  entry's status or tags no longer changes another entry with the same text.
+- Clipboard: turning History on in Settings works at once, and rules still apply after you switch
+  keyboards. One bad field in a rules file costs only that field.
+- Backspace removes a whole emoji in the keyboard's search, tag and clip editing fields.
+- The clipboard tag panel is readable with light themes, a new wallpaper reaches Material You
+  keyboards, and an imported layout keeps the theme it carries.
+- One damaged entry no longer discards all customised short swipes.
+- Date patterns with a time zone type the date; they typed the pattern itself.
+- Layouts with invalid or zero key sizes are refused or drawn at a usable size.
+- The colour picker and the key spacing editor keep your draft when you turn the phone.
+- Settings keeps the voice section and the "export unencrypted" choice when you turn the phone.
+- "Forget learned data" is available when only suggestion choices or swipe corrections are stored,
+  and says so.
+- Reset also resets the inner screen's margins on foldables, and an imported value outside a
+  setting's range is brought into it.
+- A few percentages could not be chosen with the sliders (53 %, 59 % and 105 % among them).
+
 ---
 
 ## [2.0.0] - unreleased
