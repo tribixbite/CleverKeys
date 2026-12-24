@@ -65,5 +65,12 @@ class BackupPassphraseStoreInstrumentedTest {
         // "unset", so Settings can tell the user their stored password is unrecoverable
         // instead of silently presenting an empty field.
         assertTrue("the wrapped ciphertext must survive the key loss", store.hasPassphrase())
+        assertTrue("Settings must offer the recovery", store.isPassphraseUnreadable())
+
+        // Recovery: a new password replaces the unreadable one with a new key.
+        val replacement = "after-the-key-loss".toCharArray()
+        store.setPassphrase(replacement)
+        assertArrayEquals(replacement, store.getPassphrase())
+        assertFalse(store.isPassphraseUnreadable())
     }
 }

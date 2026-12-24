@@ -173,10 +173,22 @@ From the second pre-tag Fable audit; code in `backup/` and `BackupRestoreManager
   `intent.data` for every action, before the passphrase gate, with `HeadlessTargetGuard` (pure,
   canonical path, compared by whole components). Refused: a `file:` path inside dataDir, the
   device-protected dataDir, filesDir, cacheDir, noBackupFilesDir, codeCacheDir or the databases dir
-  (an unresolvable path fails closed), and a `content:` URI of the app's own providers. The toast is
+  (an unresolvable path fails closed), and a `content:` URI of the app's own providers, with or
+  without a user id before the authority. Settings runs the same check (`externalTargetVerdict`) on
+  a pack ZIP another app hands it. The toast is
   `backup_headless_private_target_refused`. `/sdcard/Download` and
   `/sdcard/Android/data/<pkg>/files` stay allowed. Residual: a symlink swapped in after the check.
   Test: `HeadlessTargetGuardTest`.
+- **JSON-list settings are checked before import** (2026-12-24): `layouts` must be a non-empty list
+  of layout names or layout objects, `custom_extra_keys` a list of key names
+  (`SettingsValidation.validateJsonBlob`); anything else is a skipped row in the preview and the
+  rest of the file imports. A stored list that is already damaged or empty reads as the System
+  layout / no extra keys, and an import can replace it.
+- **Unreadable backup password** (2026-12-24): when the Keystore key is lost, exports still fail
+  closed, and Settings → Backup password says so and lets the user set a new password or remove the
+  old one without typing it (`BackupPassphraseStore.isPassphraseUnreadable`). A key that still reads
+  the saved password is never deleted by a failed change.
+- **Headless failure toasts** use `IoFailureClassifier`'s localized reasons (no exception class names).
 - **Missing sections reported** (`90c55787f`): `FullBackupResult` / `DictionaryExportSummary`
   carry `failedSections` (`BackupSection`: CLIPBOARD, CLIPBOARD_MEDIA, LEARNED_DATA) and the
   clipboard's `oversizedSkipped`; `buildExportGapLines` renders them in every export dialog and the
