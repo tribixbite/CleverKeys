@@ -313,6 +313,12 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   memory-suite on the version-1 limiter (`cbd4bf1db`, Pixel 8 Pro): kill VERIFIED (PID override
   sets memory.high 30 MiB, reason 17, app records MEMORY_LIMITER, clipboard DB intact); tier4
   UNVERIFIED there (`manual -u` accepted but memory.high stayed >= 4096 MiB) and now says so.
+  2026-12-23, same phone (now 37.2), release build `fb04cfda1`, per-PID limits instead
+  (`manual <pid>`): the same 15 synthetic swipe sentences at none / 1024 / 160 / 96 MB / none were
+  15/15 exact each time, one pid throughout, no new exit record. The limiter raises memory.high
+  by about 100 MiB once it is hit (160 -> 260, 96 -> 196), so the low limits squeeze only for a
+  while (49 MiB swapped out at 96); swipe latency not measured. Rotation in the Google app the same
+  evening: keyboard kept 12/12. TODO: tier4 in memory-suite.sh should use the per-PID form.
   A1 phone budget rebased on three Pixel 8 Pro runs (224.6/224.7/224.6) -> 281 MiB. Note10+
   show/hide + rotation + heap lifecycle OK (3), growth 0. Gesture-setting translations done in
   21 locales (`ebd717896`, machine-reviewed only). F2 plan with benchmark and figures:
@@ -363,6 +369,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   and `settings_version_long_click_label` was checked against TalkBack's own template (de, ja,
   ro, tr changed; cs, in, nl open). Open leads and glossary questions: its §6, §8, §11. Still not
   a native review; M2 stays not decided.
+  2026-12-23: the second pass's 236 corrections are on `main` too (`50bc21c0d`, maintainer: yes).
   2026-12-23: newer models (GPT-6.3/6.2 Astra, Gemini 4 Carbon, Helium) checked for a third pass: NOT run.
   The one per-language comparison of current models (Lingo.dev, 15 of our 21 languages, judged by AI models,
   no confidence intervals) puts GPT-6.2 Astra 0.3 to 1.2 points of 100 above Fable 5.2 where Fable was our
