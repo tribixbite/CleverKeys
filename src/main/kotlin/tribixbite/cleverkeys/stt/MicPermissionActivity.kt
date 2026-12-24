@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.stt
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import android.widget.Toast
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.DirectBootAwarePreferences
 import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.startActivityFromKeyboard
 
 /**
  * A transparent activity that shows the system microphone prompt for the keyboard.
@@ -41,6 +43,9 @@ class MicPermissionActivity : Activity() {
      */
     private var rationaleBefore = false
 
+    /** The "blocked" explanation while it shows: this activity is invisible without it. */
+    private var blockedDialog: AlertDialog? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
@@ -53,12 +58,25 @@ class MicPermissionActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_CODE)
         } else {
             rationaleBefore = savedInstanceState.getBoolean(STATE_RATIONALE_BEFORE, false)
+            // The dialog went with the old instance; without it this one would cover the screen
+            // unseen. With Android's own prompt up there is nothing to show: its answer comes here.
+            if (savedInstanceState.getBoolean(STATE_EXPLAINING_BLOCKED, false)) explainBlocked()
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_RATIONALE_BEFORE, rationaleBefore)
+        outState.putBoolean(STATE_EXPLAINING_BLOCKED, blockedDialog != null)
+    }
+
+    override fun onDestroy() {
+        blockedDialog?.let {
+            it.setOnDismissListener(null) // closing it here is not the user's answer
+            it.dismiss()
+        }
+        blockedDialog = null
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -76,7 +94,7 @@ class MicPermissionActivity : Activity() {
 
     /** Android will not show the prompt again: the Settings explanation, offering App info. */
     private fun explainBlocked() {
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        blockedDialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(R.string.voice_permission_blocked_title)
             .setMessage(R.string.voice_permission_blocked_steps)
             .setPositiveButton(R.string.voice_open_app_settings) { _, _ ->
@@ -90,7 +108,10 @@ class MicPermissionActivity : Activity() {
                 }
             }
             .setNegativeButton(R.string.common_cancel, null)
-            .setOnDismissListener { close() }
+            .setOnDismissListener {
+                blockedDialog = null
+                close()
+            }
             .show()
     }
 
@@ -117,13 +138,14 @@ class MicPermissionActivity : Activity() {
     companion object {
         private const val REQUEST_CODE = 0x5717
         private const val STATE_RATIONALE_BEFORE = "rationale_before"
+        private const val STATE_EXPLAINING_BLOCKED = "explaining_blocked"
 
         /** Boolean: turn voice input on when the permission is granted. */
         const val EXTRA_ENABLE = "tribixbite.cleverkeys.stt.ENABLE_ON_GRANT"
 
         /** Start from a non-activity context (the keyboard service). */
         fun start(context: Context, enableOnGrant: Boolean) {
-            context.startActivity(
+            context.startActivityFromKeyboard(
                 Intent(context, MicPermissionActivity::class.java)
                     .putExtra(EXTRA_ENABLE, enableOnGrant)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)

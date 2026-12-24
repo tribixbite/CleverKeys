@@ -245,6 +245,33 @@ class ServiceTileAndMinimizeTest {
         assertWithMessage("no minimized style left").that(harness.get<KeyboardMinimizer<View>>("_minimizer").style).isNull()
     }
 
+    /**
+     * Audit 2026-12-24 H-7: the minimizer keeps its minimized VIEW after an expand, so a check on
+     * that view stopped the pane cap for good once the keyboard had been minimized once.
+     */
+    @Test
+    fun paneHeightCapResumesAfterMinimizeAndExpand() {
+        keyboardShown()
+        every { harness.keyboardView.measuredHeight } returns 800
+        every { harness.resources.configuration } returns ObjenesisStd().newInstance(android.content.res.Configuration::class.java)
+        every { harness.resources.displayMetrics } returns
+            ObjenesisStd().newInstance(android.util.DisplayMetrics::class.java).apply {
+                density = 2f; widthPixels = 1_080; heightPixels = 2_400
+            }
+        val update = CleverKeysService::class.java.getDeclaredMethod("updatePaneHeightCap").apply { isAccessible = true }
+
+        service.minimizeKeyboard(MinimizedStyle.BAR)
+        update.invoke(service)
+        assertWithMessage("no cap while minimized").that(harness.get<Int>("_lastPaneHeightCap")).isEqualTo(-1)
+
+        service.onFinishInputView(true) // expands
+        update.invoke(service)
+        harness.runPosted()
+        val cap = harness.get<Int>("_lastPaneHeightCap")
+        assertWithMessage("the full keyboard is back: the pane is capped again").that(cap).isGreaterThan(0)
+        verify(exactly = 1) { harness.receiver.setPaneHeightCap(cap) }
+    }
+
     @Test
     fun theTilesShowBringsTheFullKeyboardBackAndAnOrdinaryShowDoesNot() {
         keyboardShown()

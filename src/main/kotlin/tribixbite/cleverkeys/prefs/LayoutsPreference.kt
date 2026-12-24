@@ -334,7 +334,10 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                     NamedLayout(obj)
                 }
             } else {
-                val jsonObj = obj as JSONObject
+                // A JSONException, which the list loader reports as an unreadable list; a cast
+                // failure went past it and crashed the keyboard and Settings on every start.
+                val jsonObj = obj as? JSONObject
+                    ?: throw JSONException("expected a layout, got ${obj.javaClass.simpleName}")
                 val language = LayoutLanguageBinding.normalizeEntry(optionalString(jsonObj, LANGUAGE_FIELD))
                 val theme = LayoutThemeBinding.normalizeEntry(optionalString(jsonObj, THEME_FIELD))
                 val geometry = LayoutKeyGeometry.normalizeEntry(optionalObject(jsonObj, LayoutKeyGeometry.JSON_FIELD))
@@ -470,7 +473,9 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
             val themes = mutableListOf<String?>()
             val geometry = mutableListOf<Map<KeyGeometryField, Float>>()
             val embedded = mutableListOf<tribixbite.cleverkeys.theme.ThemeSpec?>()
-            for (l in loadFromPreferences(KEY, prefs, DEFAULT, SERIALIZER) ?: DEFAULT) {
+            // An unreadable or empty list falls back too: the layout switch divides by its size.
+            val stored = loadFromPreferences(KEY, prefs, DEFAULT, SERIALIZER)?.takeIf { it.isNotEmpty() }
+            for (l in stored ?: DEFAULT) {
                 val data = when (l) {
                     is NamedLayout -> layoutOfString(res, l.name)
                     is CustomLayout -> l.parsed

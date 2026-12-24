@@ -254,6 +254,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Buscar emoji…</string>
     <string name="emoji_close">Fechar seletor de emojis</string>
+    <string name="emoji_tab_recent">Usados recentemente</string>
+    <string name="emoji_tab_smileys">Carinhas</string>
+    <string name="emoji_tab_people">Pessoas</string>
+    <string name="emoji_tab_animals">Animais e natureza</string>
+    <string name="emoji_tab_food">Comidas e bebidas</string>
+    <string name="emoji_tab_travel">Viagens e lugares</string>
+    <string name="emoji_tab_activities">Atividades</string>
+    <string name="emoji_tab_objects">Objetos</string>
+    <string name="emoji_tab_symbols">Símbolos</string>
+    <string name="emoji_tab_flags">Bandeiras</string>
+    <string name="emoji_tab_new">Novos emojis</string>
+    <string name="emoji_tab_emoticons">Emoticons</string>
     <string name="emoji_no_results_query">Nenhum emoji encontrado para \"%1$s\"</string>
 
     <!-- GIF picker -->
@@ -808,6 +820,7 @@
     <string name="backup_password_change_dialog_title">Alterar senha de backup</string>
     <string name="backup_password_remove_dialog_title">Remover senha de backup</string>
     <string name="backup_password_remove_dialog_body">O backup/restauração por automação deixará de funcionar, e novas exportações só serão não criptografadas pela exceção manual. Digite a senha atual para confirmar.</string>
+    <string name="backup_password_remove_unreadable_body">A senha salva não pode mais ser lida neste dispositivo, por isso não é solicitada. Sem senha, o backup/restauração por automação deixa de funcionar e novas exportações não são criptografadas. Backups criados com a senha antiga ainda precisam dela.</string>
     <string name="backup_password_current_label">Senha atual</string>
     <string name="backup_password_new_label">Nova senha</string>
     <string name="backup_password_confirm_label">Confirmar senha</string>
@@ -1049,6 +1062,9 @@
     <string name="layout_manager_custom_desc">Criar um layout de teclado personalizado usando o formato XML</string>
     <string name="layout_manager_create_custom">Criar layout personalizado</string>
     <string name="layout_manager_editor_title">Editor de layout personalizado</string>
+    <string name="layout_manager_intents_title">Teclas que iniciam outros aplicativos</string>
+    <string name="layout_manager_intents_message">Pressionar estas teclas inicia os seguintes intents. Salve somente se você confiar na origem deste layout.</string>
+    <string name="layout_manager_intents_save">Salvar mesmo assim</string>
     <string name="layout_manager_xml_label">XML do layout</string>
     <string name="layout_manager_import_xml">Importar XML</string>
     <string name="layout_manager_export_xml">Exportar XML</string>
@@ -1500,6 +1516,12 @@
     <string name="gif_replace_dialog_title">Pacote já instalado</string>
     <string name="gif_replace_dialog_body">“%1$s” já está instalado. Substituí-lo pelo arquivo selecionado? (Reimportar um pacote reconstruído atualiza os GIFs.)</string>
     <string name="gif_replace_dialog_confirm">Substituir</string>
+    <string name="pack_share_confirm_title">Importar este pacote?</string>
+    <string name="pack_share_confirm_body_language">Outro app enviou um pacote de idioma ao CleverKeys: %1$s. Importe-o somente se confiar na origem.</string>
+    <string name="pack_share_confirm_body_voice">Outro app enviou um pacote de voz ao CleverKeys: %1$s. Importe-o somente se confiar na origem.</string>
+    <string name="pack_share_confirm_body_gif">Outro app enviou um pacote de GIF ao CleverKeys: %1$s. Importe-o somente se confiar na origem.</string>
+    <string name="pack_share_confirm_replaces">Ele substitui o pacote instalado %1$s.</string>
+    <string name="pack_share_confirm_import">Importar</string>
     <string name="gif_toast_pack_removed">Pacote de GIF removido</string>
     <string name="gif_toast_all_removed">Todos os dados de GIF removidos</string>
     <string name="privacy_error_loading_data">Erro ao carregar os dados: %1$s</string>
@@ -1510,13 +1532,7 @@
     <string name="backup_headless_throttled">Ação de backup limitada — tente novamente em instantes</string>
     <string name="backup_headless_plaintext_rejected">Falha na importação: backups sem criptografia não são aceitos via automação — use o botão Importar do aplicativo</string>
     <string name="backup_headless_invalid_base64">Dados base64 inválidos: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">dados de backup malformados</string>
     <string name="backup_headless_reason_unreadable">arquivo ilegível</string>
-    <string name="backup_headless_reason_access_denied">acesso negado</string>
-    <string name="backup_headless_reason_io">erro de E/S</string>
-    <string name="backup_headless_reason_invalid_input">entrada inválida</string>
-    <string name="backup_headless_reason_see_logcat">veja o logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Dicionários exportados: %1$d palavras personalizadas + %2$d desativadas</string>
     <string name="backup_headless_dict_export_failed">Falha ao exportar o dicionário: %1$s</string>
@@ -1847,7 +1863,7 @@
     <string name="short_swipe_intent_app_not_found">Aplicativo não encontrado para o intent</string>
     <string name="short_swipe_intent_permission_denied">Permissão negada para o intent</string>
     <string name="short_swipe_intent_missing_target">O intent precisa ter uma ação ou um nome de pacote</string>
-    <string name="short_swipe_intent_package_missing">Pacote não instalado: %1$s</string>
+    <string name="short_swipe_intent_own_app">Um intent não pode abrir o próprio CleverKeys nem suas ações internas. Atribua o comando correspondente.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI inválida (sem esquema): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Falha ao ler o item fixado</string>
     <string name="intent_preset_open_browser">Abrir navegador</string>

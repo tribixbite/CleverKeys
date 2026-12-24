@@ -1050,7 +1050,7 @@ src/main/kotlin/tribixbite/cleverkeys/swipe/ctc/
 ├── CtcCkdtLexicon.kt     # CKDT .bin → (word, 255−rank) frequency pairs
 ├── CtcAzProjection.kt    # accent/joiner projection onto a–z + canonical display map
 ├── CtcContractionKeys.kt # alias-key injection at the MIN_FREQ floor
-├── CtcGreekOrthography.kt# final-sigma repair (Greek has been ROUTED since 2026-08-30)
+├── CtcGreekOrthography.kt# final-sigma repair, applied by the CKDT readers for `el` files
 ├── CtcFeaturizer.kt      # resampler.cpp port: 60Hz→fixed64, layout tensors, 4/3 aspect
 ├── CtcBeamDecoder.kt     # greedy CTC + single-stream Viterbi trie beam  (the core)
 └── CtcSwipeDecoder.kt    # facade: featurizer → CtcEmissionModel → beam

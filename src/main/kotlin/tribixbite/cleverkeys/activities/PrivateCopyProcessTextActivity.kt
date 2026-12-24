@@ -177,7 +177,10 @@ class PrivateCopyProcessTextActivity : Activity() {
                 Toast.makeText(applicationContext, R.string.private_copy_toast, Toast.LENGTH_SHORT).show()
             }
         } else {
-            Log.w(TAG, "Private copy: service unavailable, entry not stored")
+            // The parser enforced the service's own size limit above, so what is left is a refused
+            // database write (or no service). Reported like every failure here, never gated.
+            Log.w(TAG, "Private copy: entry not stored")
+            Toast.makeText(applicationContext, R.string.private_copy_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 

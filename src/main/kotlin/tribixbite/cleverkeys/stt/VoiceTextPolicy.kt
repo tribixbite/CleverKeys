@@ -35,6 +35,12 @@ sealed interface VoiceTextOp {
 
     /** Remove the composing span's text without committing it (cancel, or empty final). */
     data object ClearComposing : VoiceTextOp
+
+    /**
+     * Keep the composing span's text as ordinary text (its underline goes). Never inserts or
+     * deletes anything, so it is safe wherever the caret or the selection is by now.
+     */
+    data object FinishComposing : VoiceTextOp
 }
 
 /**
@@ -63,18 +69,36 @@ sealed interface VoiceTextOp {
  *  - **Stability**: stable words are committed as they arrive; in TEXT fields the pending tail
  *    is composing text. BLIND and INLINE fields receive stable words only (append-only).
  *  - **Cancel** drops the composing tail; committed words stay (they were the user's to keep).
+ *  - **The user edits by hand** ([onManualEdit]): the composing tail becomes committed text, and the
+ *    rest of the segment is appended word by word like in a blind field (a new composing span would
+ *    be replaced by the user's next key). Spacing and case then follow the text as it is after the
+ *    edit ([refreshContext]).
  */
 class VoiceTextPlanner(
     private val kind: VoiceFieldKind,
-    private val textBefore: String?,
+    private var textBefore: String?,
     private val matchSentenceCase: Boolean = true,
     private val trailingSpace: Boolean = false,
 ) {
     /** Words of the current segment's hypothesis already committed to the field. */
     private var committedWords = 0
 
-    /** True once anything was committed in the current segment. */
+    /** The word of the current segment that follows [segmentContext] directly. */
+    private var contextWord = 0
+
+    /** Words shown in the composing span: the segment's words from [committedWords] on. */
+    private var composingText = ""
+    private var composingWords = 0
+
+    /** True once words were committed after [segmentContext] (in this segment, since the last edit). */
     private var segmentSent = false
+
+    /** The user edited the field in this segment: no composing span until the next one. */
+    private var appendOnly = false
+
+    /** The user edited the field: [segmentContext] no longer ends where the caret is. */
+    var contextStale = false
+        private set
 
     /** True while a composing span holds text. */
     private var composing = false
@@ -84,6 +108,9 @@ class VoiceTextPlanner(
 
     /** The text before the current segment: null only for a blind field before any commit. */
     private var segmentContext: String? = textBefore
+
+    /** Words of the phrase being spoken are in the field and more of it may follow. */
+    val phraseOpen: Boolean get() = !finished && (committedWords > 0 || composing)
 
     /** True once the final hypothesis was applied; later calls are no-ops. */
     var finished = false
@@ -100,10 +127,12 @@ class VoiceTextPlanner(
         val stable = hypothesis.stableWordCount.coerceIn(0, words.size)
         val ops = ArrayList<VoiceTextOp>(3)
         commitThrough(words, stable, ops)
-        if (kind == VoiceFieldKind.TEXT) {
+        if (kind == VoiceFieldKind.TEXT && !appendOnly) {
             val pending = words.size - committedWords
             if (pending > 0) {
-                ops += VoiceTextOp.SetComposing(joinFrom(words, committedWords, words.size))
+                composingText = joinFrom(words, committedWords, words.size)
+                composingWords = pending
+                ops += VoiceTextOp.SetComposing(composingText)
                 composing = true
             } else if (composing) {
                 ops += VoiceTextOp.ClearComposing
@@ -121,9 +150,41 @@ class VoiceTextPlanner(
         if (finished || kind == VoiceFieldKind.PASSWORD) return emptyList()
         val ops = finalOps(casedWords(hypothesis))
         committedWords = 0
+        contextWord = 0
         segmentSent = false
+        appendOnly = false
         segmentContext = if (textBefore == null && written.isEmpty()) null else (textBefore ?: "") + written
         return ops
+    }
+
+    /**
+     * The user is about to edit the field: the operations that keep the composing tail as ordinary
+     * text. Its words count as committed from here on, so they are never written twice.
+     */
+    fun onManualEdit(): List<VoiceTextOp> {
+        if (finished || kind == VoiceFieldKind.PASSWORD) return emptyList()
+        contextStale = kind != VoiceFieldKind.BLIND // a blind field is never read
+        appendOnly = true
+        if (!composing) return emptyList()
+        written.append(composingText)
+        committedWords += composingWords
+        segmentSent = true
+        composing = false
+        return listOf(VoiceTextOp.FinishComposing)
+    }
+
+    /**
+     * After [onManualEdit]: [before] is the field's text before the caret now, or null when the
+     * editor did not answer (the planner then goes on from its own text).
+     */
+    fun refreshContext(before: String?) {
+        contextStale = false
+        if (before == null) return
+        textBefore = before
+        written.setLength(0)
+        segmentContext = before
+        contextWord = committedWords
+        segmentSent = false
     }
 
     /** The operations that abandon the session: the composing tail goes, commits stay. */
@@ -168,14 +229,14 @@ class VoiceTextPlanner(
 
     /**
      * Words [from, to) joined with spaces, with the separator the field needs before them:
-     * a space between this segment's pieces, or before its first piece when the text before
-     * it ends in a non-space character.
+     * a space between this segment's pieces, or before the piece that follows [segmentContext]
+     * when that ends in a non-space character.
      */
     private fun joinFrom(words: List<String>, from: Int, to: Int): String {
         val body = words.subList(from, to).joinToString(" ")
         val lead = when {
-            from > 0 -> " "
-            !segmentSent && needsLeadingSpace(body) -> " "
+            from > contextWord -> " "
+            needsLeadingSpace(body) -> " "
             else -> ""
         }
         return lead + body

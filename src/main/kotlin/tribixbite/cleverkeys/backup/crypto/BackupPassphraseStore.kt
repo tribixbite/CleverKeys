@@ -93,6 +93,19 @@ open class BackupPassphraseStore(
     open fun hasPassphrase(): Boolean =
         prefs.contains(PREF_CIPHERTEXT)
 
+    /**
+     * `true` when a passphrase is saved but cannot be unwrapped any more (Keystore key lost or
+     * invalidated). Nobody can type a password the app is unable to compare, so Settings then
+     * offers to replace or remove it without asking for it. Uses the Keystore: not for the main
+     * thread.
+     */
+    open fun isPassphraseUnreadable(): Boolean {
+        if (!hasPassphrase()) return false
+        val stored = getPassphrase() ?: return true
+        Arrays.fill(stored, '\u0000')
+        return false
+    }
+
     /** Current at-rest protection, suitable for Settings and headless diagnostics. */
     open fun protectionState(): ProtectionState {
         if (!hasPassphrase()) return ProtectionState.NOT_SET
@@ -145,7 +158,7 @@ open class BackupPassphraseStore(
             val editor = prefs.edit()
             if (sdkInt >= Build.VERSION_CODES.M) {
                 val wrapped = try {
-                    wrapWithKeystore(plaintextBytes)
+                    wrapReplacingDeadKey(plaintextBytes)
                 } catch (e: Exception) {
                     Log.e(TAG, "Keystore wrap failed; refusing insecure persistence", e)
                     throw StorageUnavailableException(
@@ -188,8 +201,7 @@ open class BackupPassphraseStore(
             .remove(PREF_WRAPPED)
             .apply()
         try {
-            val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-            if (ks.containsAlias(KEY_ALIAS)) ks.deleteEntry(KEY_ALIAS)
+            deleteWrapKey()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to delete Keystore wrapping key (ignored): ${e.message}")
         }
@@ -197,14 +209,35 @@ open class BackupPassphraseStore(
 
     // ── Keystore wrap/unwrap ────────────────────────────────────────────────
 
-    private data class Wrapped(val ciphertext: ByteArray, val iv: ByteArray)
+    protected class Wrapped(val ciphertext: ByteArray, val iv: ByteArray)
+
+    /**
+     * [wrapWithKeystore], and once more with a new key when the present one can neither wrap nor
+     * read the saved passphrase: such a key (invalidated, or damaged) would refuse every new
+     * password too. A key that still reads the saved passphrase is never deleted.
+     */
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun wrapReplacingDeadKey(plaintext: ByteArray): Wrapped = try {
+        wrapWithKeystore(plaintext)
+    } catch (e: Exception) {
+        if (hasPassphrase() && !isPassphraseUnreadable()) throw e
+        Log.w(TAG, "Keystore wrapping key unusable; replacing it", e)
+        deleteWrapKey()
+        wrapWithKeystore(plaintext)
+    }
+
+    /** Delete the wrapping key, if there is one. Open like the wrap calls: a JVM test has no Keystore. */
+    protected open fun deleteWrapKey() {
+        val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+        if (ks.containsAlias(KEY_ALIAS)) ks.deleteEntry(KEY_ALIAS)
+    }
 
     /**
      * Wrap [plaintext] with the Keystore AES-GCM key. The caller gates API 23 and
      * converts any provider error into a fail-closed [StorageUnavailableException].
      */
     @RequiresApi(Build.VERSION_CODES.M)
-    private fun wrapWithKeystore(plaintext: ByteArray): Wrapped {
+    protected open fun wrapWithKeystore(plaintext: ByteArray): Wrapped {
         val key = getOrCreateWrapKey()
         val cipher = Cipher.getInstance(AES_GCM_TRANSFORM)
         cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -213,7 +246,7 @@ open class BackupPassphraseStore(
         return Wrapped(ciphertext, iv)
     }
 
-    private fun unwrapWithKeystore(ciphertext: ByteArray, iv: ByteArray): ByteArray {
+    protected open fun unwrapWithKeystore(ciphertext: ByteArray, iv: ByteArray): ByteArray {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val key = ks.getKey(KEY_ALIAS, null) as? SecretKey
             ?: throw IllegalStateException("Keystore wrapping key '$KEY_ALIAS' not found")

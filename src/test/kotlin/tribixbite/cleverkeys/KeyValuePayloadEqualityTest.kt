@@ -38,4 +38,13 @@ class KeyValuePayloadEqualityTest {
         assertThat(a).isEqualTo(b)
         assertThat(a.hashCode()).isEqualTo(b.hashCode())
     }
+
+    @Test
+    fun equalIntentPayloadsAreEqualAndHashAlike() {
+        val a = KeyValue.IntentFormat("{}", "go")
+        val b = KeyValue.IntentFormat("{}", "go")
+        assertThat(a).isEqualTo(b)
+        assertThat(a.hashCode()).isEqualTo(b.hashCode())
+        assertThat(a).isNotEqualTo(KeyValue.IntentFormat("{\"name\":\"x\"}", "go"))
+    }
 }

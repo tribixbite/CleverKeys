@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.backup
 
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.JsonParser
 import org.junit.Test
@@ -1434,5 +1435,67 @@ class SettingsImportPlanBuilderTest {
         val skipped = plan.parseSkippedKeys.single { it.key == "custom_words_en" }
         assertThat(skipped.kind).isEqualTo(SkipKind.INVALID_VALUE)
         assertThat(plan.legacyDictionary!!.perLanguage.keys).containsExactly("fr")
+    }
+
+    // ── Structure of the JSON-list settings ──────────────────────────────────
+
+    private fun planFor(key: String, rawValue: String, current: Map<String, Any?> = emptyMap()) =
+        SettingsImportPlanBuilder.fromJson("""{"preferences":{"$key":$rawValue,"i":42}}""", current, screen)
+
+    /**
+     * `layouts` and `custom_extra_keys` were imported whatever they held; an element of the wrong
+     * type then threw in the keyboard and in Settings on every start, so nothing in the app could
+     * undo it. They are visible skipped rows now, and the rest of the file still imports.
+     */
+    @Test
+    fun aMalformedLayoutOrExtraKeyListIsSkippedAndTheRestImports() {
+        val malformed = listOf(
+            "layouts" to "[123]", "layouts" to "[null]", "layouts" to "[true]", "layouts" to "[[]]",
+            "layouts" to "[]", "layouts" to "[\"\"]", "layouts" to """{"not":"a list"}""",
+            "layouts" to """["latn_qwerty_us",123]""",
+            "layouts" to """[{"kind":7}]""", "layouts" to """[{"kind":"custom"}]""",
+            "layouts" to """[{"kind":"custom","xml":null}]""", "layouts" to """[{"kind":"named","name":{}}]""",
+            "layouts" to "\"[123]\"", "layouts" to "\"{not-json\"", "layouts" to "\"\"", "layouts" to "5",
+            "custom_extra_keys" to "[123]", "custom_extra_keys" to "[null]", "custom_extra_keys" to "[{}]",
+            "custom_extra_keys" to "\"{not-json\"", "custom_extra_keys" to "{}",
+            "extra_keys" to "\"{not-json\"",
+        )
+        for ((key, raw) in malformed) {
+            val plan = planFor(key, raw)
+            assertWithMessage("$key=$raw").that(plan.changes.map { it.key }).containsExactly("i")
+            val skip = plan.parseSkippedKeys.single { it.key == key }
+            assertWithMessage("$key=$raw").that(skip.kind).isAnyOf(SkipKind.INVALID_VALUE, SkipKind.UNREADABLE)
+        }
+    }
+
+    /** Every form the app has written, native or as a JSON string (old exports), still imports. */
+    @Test
+    fun everyLayoutAndExtraKeyFormTheAppWritesStillImports() {
+        val valid = listOf(
+            "layouts" to """["latn_qwerty_us","system"]""",
+            "layouts" to """[{"kind":"system"}]""",
+            "layouts" to """[{"kind":"custom","xml":"<keyboard/>","origin":"latn_qwerty_us"}]""",
+            "layouts" to """[{"kind":"named","name":"latn_qwerty_us","language":7,"theme":{},"key_geometry":3}]""",
+            // No kind: the reader falls back to the System layout, so nothing breaks.
+            "layouts" to """[{"name":"latn_qwerty_us"}]""",
+            // The reader shows a kind of a newer version as the System layout.
+            "layouts" to """[{"kind":"some_future_kind"}]""",
+            "layouts" to "\"[\\\"latn_qwerty_us\\\"]\"",
+            "custom_extra_keys" to """["ctrl","é"]""", "custom_extra_keys" to "[]",
+            "custom_extra_keys" to "\"[\\\"ctrl\\\"]\"",
+            "extra_keys" to "{}", "extra_keys" to "[]",
+        )
+        for ((key, raw) in valid) {
+            assertWithMessage("$key=$raw").that(planFor(key, raw).changes.map { it.key }).containsExactly(key, "i")
+        }
+    }
+
+    /** A device whose stored list is already damaged must be able to import a good one over it. */
+    @Test
+    fun aDamagedStoredListDoesNotStopAnImportThatReplacesIt() {
+        val plan = planFor("layouts", """["latn_qwerty_us"]""", current = mapOf("layouts" to "{not-json"))
+        val change = plan.changes.single { it.key == "layouts" }
+        assertThat(change.current).isEqualTo(PrefValue.JsonBlob("{not-json"))
+        assertThat(change.type).isEqualTo(ChangeType.MODIFIED)
     }
 }

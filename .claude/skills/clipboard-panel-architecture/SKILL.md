@@ -135,6 +135,9 @@ Key routing into the field, the Home/End/Document keys, undo and shortcuts are i
 
 - **State**: `editingOriginalContent: String?` (non-null = active)
 - **Enter**: edit button → `edit_entry(pos)`
+- **A private field outlives its edit until its row is bound again**: its `textMenuHandler` is bound
+  with the privacy it had (`boundPrivate`) and swallows every action once the session is over;
+  `cancelEdit()` rebinds at once, Save and Delete wait for the reload (`endEdit(rebindNow)`).
 - **Exit**: Save/cancel → `cancelEdit()` / `save_edit()`. These are the ONLY ends of a session,
   plus its row going. Pane close etc. SUSPEND it (Persistent edits below).
 - **UI lock**: `onEditModeEntered` dims tabs, search, pagination; search mode is cleared and tab

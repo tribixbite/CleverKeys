@@ -129,4 +129,90 @@ class PackArchiveKindTest {
         override fun read(): Int = super.read().also { if (it >= 0) count++ }
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
     }
+
+    /** A ZIP of [bombBytes] zeros (which deflate about 1000:1) followed by a language manifest. */
+    private fun zerosThenManifest(bombBytes: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zos ->
+            zos.putNextEntry(ZipEntry("bomb.bin"))
+            val zeros = ByteArray(1024 * 1024)
+            var left = bombBytes
+            while (left > 0) {
+                val n = minOf(left, zeros.size.toLong()).toInt()
+                zos.write(zeros, 0, n)
+                left -= n
+            }
+            zos.closeEntry()
+            zos.putNextEntry(ZipEntry("manifest.json"))
+            zos.write(languageManifest.toByteArray())
+            zos.closeEntry()
+        }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun anArchiveThatExpandsPastEveryImportersCapIsAbandoned() {
+        val cap = tribixbite.cleverkeys.gif.GifPackManager.MAX_PACK_BYTES
+        val bomb = zerosThenManifest(cap + 4L * 1024 * 1024)
+        assertThat(bomb.size).isLessThan(2 * 1024 * 1024) // a tiny file
+        assertThat(classify(bomb)).isEqualTo(PackArchiveKind.TOO_LARGE)
+        val result = runBlocking { SharedPackStep.forKind(PackArchiveKind.TOO_LARGE) { error("must not import") } }
+        val failure = (result as SharedPackStep.NotAPack).result.failure
+        assertThat((failure as PackImportFailure.Io).reason)
+            .isEqualTo(tribixbite.cleverkeys.IoFailureReason.TOO_LARGE)
+    }
+
+    @Test
+    fun theSkippedBytesOfAllEntriesCountTogetherAndADirectoryEntrysDataToo() {
+        val kib = ByteArray(1024)
+        val bytes = zip("a" to kib, "b" to kib, "c/" to kib, "manifest.json" to languageManifest.toByteArray())
+        fun at(cap: Long) = PackArchiveKind.inspect(ByteArrayInputStream(bytes), cap).kind
+        assertThat(at(3 * 1024L)).isEqualTo(PackArchiveKind.LANGUAGE)
+        assertThat(at(3 * 1024L - 1)).isEqualTo(PackArchiveKind.TOO_LARGE)
+    }
+
+    /**
+     * A voice pack holds up to 142 MB of models today and may be re-zipped with its manifest last
+     * (file managers sort by name): it must still be recognised.
+     */
+    @Test
+    fun aReZippedVoicePackWithItsManifestAfterTheModelsIsStillAVoicePack() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zos ->
+            zos.setLevel(1)
+            zos.putNextEntry(ZipEntry("voice/encoder.ort"))
+            val block = ByteArray(1024 * 1024)
+            repeat(150) { zos.write(block) }
+            zos.closeEntry()
+            zos.putNextEntry(ZipEntry("voice/manifest.json"))
+            zos.write(voiceManifest.toByteArray())
+            zos.closeEntry()
+        }
+        assertThat(classify(out.toByteArray())).isEqualTo(PackArchiveKind.VOICE)
+    }
+
+    @Test
+    fun inspectionNamesThePackForTheConfirmation() {
+        fun inspect(manifest: String) =
+            PackArchiveKind.inspect(ByteArrayInputStream(zip("manifest.json" to manifest.toByteArray())))
+        assertThat(inspect(gifManifest)).isEqualTo(PackInspection(PackArchiveKind.GIF, "Discord 01", "discord-01"))
+        assertThat(inspect(languageManifest)).isEqualTo(PackInspection(PackArchiveKind.LANGUAGE, "Deutsch", "de"))
+        assertThat(inspect(voiceManifest)).isEqualTo(PackInspection(PackArchiveKind.VOICE, "English", "moonshine-en"))
+        // No usable name: the id is shown.
+        assertThat(inspect("""{"code":"de","name":7}""").name).isEqualTo("de")
+    }
+
+    @Test
+    fun anUntrustedPackNameCannotReshapeTheConfirmation() {
+        val hostile = org.json.JSONObject().put("code", "de").put("name", "A\n\u202EB" + "x".repeat(5_000)).toString()
+        val name = PackArchiveKind.inspect(ByteArrayInputStream(zip("manifest.json" to hostile.toByteArray()))).name
+        assertThat(name).startsWith("A Bxx")
+        assertThat(name.length).isAtMost(PackArchiveKind.MAX_DISPLAY_NAME_CHARS)
+    }
+
+    @Test
+    fun aDeeplyNestedManifestIsRefusedNotACrash() {
+        val deep = "{\"a\":" + "[".repeat(60_000) + "]".repeat(4)
+        assertThat(PackArchiveKind.forManifest(deep)).isEqualTo(PackArchiveKind.UNKNOWN)
+    }
 }

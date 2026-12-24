@@ -50,17 +50,23 @@ object ClipboardCatchUp {
      */
     const val REPEAT_WINDOW_MS = 500L
 
-    /** One captured set event: its set time (0 without one) and the hash of its item keys. */
-    data class CapturedSet(val setAtMillis: Long, val contentHash: Int)
+    /**
+     * One captured set event: its set time (0 without one) and the hash of its item keys, null for
+     * a sensitive clip refused from its description, whose content was never read.
+     */
+    data class CapturedSet(val setAtMillis: Long, val contentHash: Int?)
 
     /**
      * Whether [current] repeats [previous]: the same content set again less than
      * [REPEAT_WINDOW_MS] later, by set time. Without set times (API 24-25) nothing is a repeat.
+     * After an unread sensitive clip any set in the window counts as its repeat: whether it holds
+     * the same text is unknown, and a person cannot copy something else that fast.
      */
     fun isRepeatedSet(previous: CapturedSet?, current: CapturedSet): Boolean {
         if (previous == null || previous.setAtMillis <= 0 || current.setAtMillis <= 0) return false
         val gap = current.setAtMillis - previous.setAtMillis
-        return current.contentHash == previous.contentHash && gap in 0 until REPEAT_WINDOW_MS
+        val sameContent = previous.contentHash == null || current.contentHash == previous.contentHash
+        return sameContent && gap in 0 until REPEAT_WINDOW_MS
     }
 
     /**

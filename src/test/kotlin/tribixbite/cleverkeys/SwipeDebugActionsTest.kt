@@ -12,6 +12,10 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
+import tribixbite.cleverkeys.ml.gesture.GestureOutcome
+import tribixbite.cleverkeys.ml.gesture.GestureSession
+import tribixbite.cleverkeys.ml.gesture.LateDecodeFilter
+import tribixbite.cleverkeys.ml.gesture.RecordedGesture
 
 /**
  * Pins v1.1.81's "Swipe Debug tool redesigned with copy/save actions" — the toolbar of
@@ -177,5 +181,64 @@ class SwipeDebugActionsTest {
             .that(body).contains("\"swipe_debug_\$timestamp.txt\"")
         assertWithMessage("EXTRA_TITLE is what pre-names the document")
             .that(body).contains("Intent.EXTRA_TITLE")
+    }
+
+    // =========================================================================
+    // Undo during a recorded session (audit H-31)
+    // =========================================================================
+
+    private fun field(name: String) = activityClass.getDeclaredField(name).apply { isAccessible = true }
+
+    private fun call(name: String, vararg args: Any) {
+        val method = activityClass.declaredMethods.single { it.name == name }.apply { isAccessible = true }
+        try {
+            method.invoke(activity, *args)
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            // onDecodedWord's late branch ends in appendLog -> runOnUiThread, an android.jar stub.
+            if (e.cause?.message != "Stub!") throw e
+        }
+    }
+
+    /** A running session with [pendingWord]'s press waiting for its decode, or no pending press. */
+    private fun startRecordedSession(pendingWordPress: Boolean) {
+        val session = mockk<GestureSession>(relaxed = true)
+        every { session.isFinished } returns false
+        every { session.current } returns null // renderSession then stops before the prompt views
+        every { session.undo() } returns true
+        field("heldSession").set(activity, session)
+        field("lateDecodes").set(activity, LateDecodeFilter())
+        field("uiHandler").set(activity, mockk<android.os.Handler>(relaxed = true))
+        for (view in listOf("sessionPanel", "donePanel")) field(view).set(activity, mockk<android.view.View>(relaxed = true))
+        field("sessionStatus").set(activity, mockk<android.widget.TextView>(relaxed = true))
+        field("inputText").set(activity, mockk<android.widget.EditText>(relaxed = true))
+        if (pendingWordPress) {
+            val gesture = RecordedGesture(org.json.JSONObject(), GestureOutcome.WORD_SWIPE, null, 0.0)
+            val pendingClass = Class.forName("${activityClass.name}\$PendingGesture")
+            val pending = pendingClass.declaredConstructors.first().apply { isAccessible = true }.newInstance(gesture)
+            field("pending").set(activity, pending)
+        }
+    }
+
+    @Test
+    fun undoingAWordPressBeforeItsDecodeLandsKeepsTheDecodeOutOfTheNextPrompt() {
+        startRecordedSession(pendingWordPress = true)
+
+        call("undoLast")
+        call("onDecodedWord", "hello") // the undone press's result
+
+        assertWithMessage("the undone press's decode must not wait for the next press")
+            .that(field("lastDecodedWord").get(activity)).isNull()
+    }
+
+    @Test
+    fun undoForgetsADecodeThatWasWaitingForItsPress() {
+        startRecordedSession(pendingWordPress = false)
+        call("onDecodedWord", "hello")
+        assertWithMessage("a decode that beat its press waits").that(field("lastDecodedWord").get(activity)).isNotNull()
+
+        call("undoLast")
+
+        assertWithMessage("undo cleared the field, so the word is gone with it")
+            .that(field("lastDecodedWord").get(activity)).isNull()
     }
 }

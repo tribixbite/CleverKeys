@@ -7,7 +7,11 @@ import android.database.DefaultDatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -249,6 +253,12 @@ class GifDatabase private constructor(private val appContext: Context) {
             Log.w(TAG, "recordGifUsage failed for $gifId: ${e.message}")
         }
     }
+
+    /**
+     * [recordGifUsage] that outlives the caller: the tap that uses a GIF also closes the pane, and
+     * with it the grid's own coroutines, before the write had started.
+     */
+    fun recordGifUsageAsync(gifId: Long): Job = usageScope.launch { recordGifUsage(gifId) }
 
     /**
      * Get a single GIF by ID.
@@ -725,6 +735,9 @@ class GifDatabase private constructor(private val appContext: Context) {
     }
 
     companion object {
+        /** Lives as long as the process: usage writes nothing waits for ([recordGifUsageAsync]). */
+        private val usageScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         private const val TAG = "GifDatabase"
         const val DATABASE_NAME = "gifs_v5.db"
         const val DATABASE_VERSION = 5

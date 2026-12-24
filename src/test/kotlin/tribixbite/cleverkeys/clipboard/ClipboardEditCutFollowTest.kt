@@ -14,8 +14,10 @@ import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import tribixbite.cleverkeys.ClipboardHistoryView
 import tribixbite.cleverkeys.TextActionLauncher
 import tribixbite.cleverkeys.clipboard.ClipboardEditorRowFixture.Companion.entry
+import tribixbite.cleverkeys.clipboard.ClipboardEditorRowFixture.Companion.setField
 
 /**
  * What a cut or copy INSIDE the clipboard editor leaves on Android's clipboard after Save.
@@ -211,6 +213,51 @@ class ClipboardEditCutFollowTest {
         rowFixture.view.cancelEdit()
         rowFixture.render()
         assertWithMessage("bound outside the edit, the recycled field guards nothing").that(guardWrites.lastOrNull()).isFalse()
+    }
+
+    /**
+     * #156: after ✕ the field stays on screen, its toolbar maybe open, until the row is bound
+     * again. The edit is over then, so the handler left the toolbar's Copy, Cut and Share to the
+     * platform, which asks nothing.
+     */
+    @Test
+    fun aPrivateFieldStillOnScreenAfterTheEditEndedGivesNothingAway() {
+        val outbound = listOf(android.R.id.copy, android.R.id.cut, android.R.id.shareText, PrivateTextGuard.TEXT_ASSIST_ID)
+        for (end in listOf<(ClipboardHistoryView) -> Unit>({ it.cancelEdit() }, { it.suspendEdit() })) {
+            val handler = withEditFieldMock(private = true)
+            services.systemClip = "meet at 5"
+            openAndSelectTheOrg()
+            end(rowFixture.view)  // the row is not bound again yet
+
+            for (id in outbound) {
+                assertWithMessage("action $id is taken from the platform").that(handler()?.invoke(id)).isTrue()
+            }
+            assertWithMessage("nothing reached Android's clipboard").that(services.systemClip).isEqualTo("meet at 5")
+            assertWithMessage("no selection is left for the toolbar").that(rowFixture.selectionStart).isEqualTo(rowFixture.selectionEnd)
+            assertWithMessage("the field still guards its text").that(guardWrites.last()).isTrue()
+        }
+    }
+
+    /** The same when another, ordinary row's edit has begun before the private field was bound again. */
+    @Test
+    fun aPrivateFieldIsStillGuardedOnceAnOrdinaryRowIsEdited() {
+        val handler = withEditFieldMock(private = true)
+        openAndSelectTheOrg()
+        rowFixture.view.cancelEdit()
+        rowFixture.view.setField("paginatedHistory", listOf(entry("ordinary")))
+        rowFixture.view.edit_entry(0)
+
+        assertThat(handler()?.invoke(android.R.id.shareText)).isTrue()
+    }
+
+    /** ✕ puts the row back at once, not when the reload lands; Save waits for the reload's new text. */
+    @Test
+    fun cancelBindsTheRowAgainWithoutWaitingForTheReload() {
+        rowFixture.view.edit_entry(0)
+        rowFixture.render()
+        val before = rowFixture.dataChanges
+        rowFixture.view.cancelEdit()
+        assertThat(rowFixture.dataChanges).isEqualTo(before + 1)
     }
 
     @Test

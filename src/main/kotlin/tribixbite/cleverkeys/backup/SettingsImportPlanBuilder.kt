@@ -354,9 +354,9 @@ object SettingsImportPlanBuilder {
             val canonical = when {
                 element.isJsonObject || element.isJsonArray -> element.toString()
                 element.isJsonPrimitive && element.asJsonPrimitive.isString ->
-                    JsonParser.parseString(element.asString).toString()
-                else -> return null
-            }
+                    canonicalJson(element.asString)
+                else -> null
+            } ?: return null
             return PrefValue.JsonBlob(canonical)
         }
         if (!element.isJsonPrimitive) return null
@@ -457,10 +457,23 @@ object SettingsImportPlanBuilder {
         return rounded.coerceIn(range.first, range.last)
     }
 
+    /** [raw] in Gson's own spelling, or null when it is not JSON. */
+    private fun canonicalJson(raw: String): String? = try {
+        JsonParser.parseString(raw).toString()
+    } catch (e: JsonParseException) {
+        null
+    }
+
+    /**
+     * A JSON-list setting as stored on this device. One that is not JSON any more is kept as it is,
+     * so it compares as different and an import can replace it.
+     */
+    internal fun storedJsonBlob(raw: String): PrefValue.JsonBlob = PrefValue.JsonBlob(canonicalJson(raw) ?: raw)
+
     private fun currentToPrefValue(value: Any?, isJsonBlob: Boolean): PrefValue {
         if (value == null) return PrefValue.Unset
         return when {
-            isJsonBlob && value is String -> PrefValue.JsonBlob(JsonParser.parseString(value).toString())
+            isJsonBlob && value is String -> storedJsonBlob(value)
             value is Boolean -> PrefValue.Bool(value)
             value is Int -> PrefValue.IntV(value)
             value is Float -> PrefValue.FloatV(value)

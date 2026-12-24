@@ -131,4 +131,25 @@ class WordPredictorSecondaryUserWordsTest {
         assertEquals(emptySet<String>(), WordPredictor.secondaryDisabledSet(emptySet(), "{}"))
         assertEquals(setOf("x"), WordPredictor.secondaryDisabledSet(setOf("x"), "not json"))
     }
+
+    /**
+     * Audit H-16: `disabled_words_el` holds the Greek pack's old `λόγοσ`; the loaded list now says
+     * `λόγος`, which must stay disabled, as the primary language and as the secondary one.
+     */
+    @Test
+    fun aGreekWordDisabledUnderThePacksOldSpellingStaysDisabled() {
+        val prefs = MockSharedPreferences()
+        prefs.edit().putStringSet(LanguagePreferenceKeys.disabledWordsKey("el"), setOf("λόγοσ")).commit()
+        mockkStatic(DirectBootAwarePreferences::class)
+        every { DirectBootAwarePreferences.get_shared_preferences(any()) } returns prefs
+        predictor.setField("context", io.mockk.mockk<android.content.Context>(relaxed = true))
+        predictor.setField("dictionaryLanguageOrNull", "el")
+
+        WordPredictor::class.java.getDeclaredMethod("loadDisabledWords").apply { isAccessible = true }.invoke(predictor)
+        assertTrue("primary", predictor.isWordDisabled("λόγος"))
+
+        val secondary = WordPredictor::class.java.getDeclaredMethod("readSecondaryDisabledWords", String::class.java)
+            .apply { isAccessible = true }.invoke(predictor, "el") as Set<*>
+        assertTrue("secondary", secondary.contains("λόγος"))
+    }
 }

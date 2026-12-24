@@ -178,6 +178,40 @@ class ServiceFieldStartTest {
         verify(exactly = 0) { voice.release() }
     }
 
+    /**
+     * Audit 2026-12-24: the connection is the new editor's from `onStartInput` on, and an editor
+     * without an input view never reaches `onStartInputView`.
+     */
+    @Test
+    fun aNewEditorReleasesTheDictationBeforeItsViewStarts() {
+        val voice = mockk<VoiceInputController>(relaxed = true)
+        harness.set("_voiceInput", voice)
+
+        service.onStartInput(ImeServiceHarness.editor(InputType.TYPE_CLASS_TEXT), true)
+        verify(exactly = 0) { voice.onFieldChanged() }
+        service.onStartInput(ImeServiceHarness.editor(InputType.TYPE_CLASS_TEXT), false)
+        verify(exactly = 1) { voice.onFieldChanged() }
+        verify(exactly = 0) { voice.cancel() }
+    }
+
+    /** What the user does to the field while dictating reaches the dictation (audit 2026-12-24). */
+    @Test
+    fun selectionsSwipesAndInlineFieldsReachTheDictation() {
+        val voice = mockk<VoiceInputController>(relaxed = true)
+        harness.set("_voiceInput", voice)
+
+        service.onUpdateSelection(5, 5, 2, 7, -1, -1)
+        verify(exactly = 1) { voice.onSelectionChanged(2, 7, -1) }
+
+        service.handleSwipeTyping(emptyList(), emptyList(), emptyList())
+        verify(exactly = 1) { voice.onManualEdit() }
+
+        service.onInlineFieldOpened()
+        service.onInlineSearchOpened()
+        service.onInlineFieldsClosed()
+        verify(exactly = 3) { voice.onInlineFieldsChanged() }
+    }
+
     companion object {
         @JvmStatic
         @BeforeClass

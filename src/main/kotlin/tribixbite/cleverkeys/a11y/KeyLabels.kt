@@ -48,12 +48,13 @@ object KeyLabels {
             KeyValue.Kind.Editing -> describeEditing(kv, getString)
             KeyValue.Kind.Slider -> describeSlider(kv, getString)
             KeyValue.Kind.Compose_pending -> getString(R.string.key_descr_compose)
-            // String/Macro/Timestamp: the payload symbol IS meaningful user text
+            // String/Macro/Timestamp/Intent: the payload symbol IS meaningful user text
             // (a snippet/emoticon/timestamp preview). Non-font, so echo it.
             KeyValue.Kind.String,
             KeyValue.Kind.Macro,
             KeyValue.Kind.Template,
-            KeyValue.Kind.Timestamp -> kv.getString().ifEmpty { null }
+            KeyValue.Kind.Timestamp,
+            KeyValue.Kind.Intent -> kv.getString().ifEmpty { null }
             else -> null
         }
 

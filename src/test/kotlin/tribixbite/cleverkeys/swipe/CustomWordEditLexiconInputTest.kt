@@ -87,4 +87,16 @@ class CustomWordEditLexiconInputTest {
         // The raise leaves swipe priorities untouched.
         assertThat(after.priorityJson).isEqualTo("""{"adb":2,"wet":1}""")
     }
+
+    /** Audit H-16: `disabled_words_el` may hold the Greek pack's old `λόγοσ`; the lexicon now says `λόγος`. */
+    @Test
+    fun aGreekWordDisabledUnderThePacksOldSpellingIsLeftOutOfTheLexicon() {
+        val prefs = MockSharedPreferences().apply {
+            edit().putStringSet(LanguagePreferenceKeys.disabledWordsKey("el"), setOf("λόγοσ")).commit()
+            edit().putStringSet(LanguagePreferenceKeys.disabledWordsKey("en"), setOf("λόγοσ")).commit()
+        }
+
+        assertThat(UserLexiconInputs.read(prefs, "el").disabled).contains("λόγος")
+        assertThat(UserLexiconInputs.read(prefs, "en").disabled).containsExactly("λόγοσ")
+    }
 }

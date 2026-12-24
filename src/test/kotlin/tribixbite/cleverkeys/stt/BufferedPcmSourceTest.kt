@@ -288,4 +288,70 @@ class BufferedPcmSourceTest {
         const val TICK_MILLIS = 10L
         const val SLOW_CONSUMER_MILLIS = 25L
     }
+
+    /**
+     * Audit 2026-12-24: a device read that never returns (a call or a Bluetooth stall), not even
+     * after the recorder was closed, left the consumer blocked on the empty queue for good, and
+     * with it everything it holds. After [BufferedPcmSource.close] the consumer always gets an end.
+     */
+    @Test(timeout = 20_000)
+    fun closeEndsTheConsumersReadWhenTheDeviceReadNeverReturns() {
+        val never = java.util.concurrent.CountDownLatch(1)
+        val closed = java.util.concurrent.CountDownLatch(1)
+        val source = BufferedPcmSource(object : PcmSource {
+            override fun start() = Unit
+            override fun read(buffer: FloatArray): Int {
+                never.await()
+                return 0
+            }
+            override fun close() = closed.countDown()
+        }, maxSamples = 10_000)
+        source.start()
+        val result = java.util.concurrent.LinkedBlockingQueue<Int>()
+        val consumer = Thread { result.put(source.read(FloatArray(100))) }.apply { isDaemon = true; start() }
+        try {
+            source.close()
+            assertThat(closed.count).isEqualTo(0)
+            assertWithMessage("the blocked read's result").that(result.poll(3, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(0)
+        } finally {
+            never.countDown()
+            consumer.interrupt()
+        }
+    }
+
+    /** Closed before (or while) it starts: the device is not left open, and the stream is at its end. */
+    @Test(timeout = 20_000)
+    fun aSourceClosedBeforeItStartsOpensNothing() {
+        val open = AtomicInteger(0)
+        val source = BufferedPcmSource(object : PcmSource {
+            override fun start() { open.incrementAndGet() }
+            override fun read(buffer: FloatArray): Int = buffer.size
+            override fun close() = Unit
+        }, maxSamples = 10_000)
+        source.close()
+        source.start()
+        assertWithMessage("recorder starts after close").that(open.get()).isEqualTo(0)
+        assertThat(source.read(FloatArray(10))).isEqualTo(0)
+    }
+
+    /** Everything the device produced before close is still delivered, the block being read included. */
+    @Test(timeout = 20_000)
+    fun closeFromAnotherThreadKeepsTheAudioSpokenBeforeIt() {
+        val mic = RingMic(chunks = 1_000)
+        val source = BufferedPcmSource(mic, maxSamples = 10_000_000, blockSamples = CHUNK)
+        source.start()
+        Thread.sleep(TICK_MILLIS * 10L)
+        val producedBefore = mic.produced.get()
+        val closers = List(2) { Thread { source.close() }.apply { start() } }
+        closers.forEach { it.join() }
+        var got = 0
+        val buf = FloatArray(CHUNK * 7)
+        while (true) {
+            val n = source.read(buf)
+            if (n <= 0) break
+            got += n
+        }
+        assertThat(producedBefore).isGreaterThan(0)
+        assertThat(got).isAtLeast(producedBefore)
+    }
 }

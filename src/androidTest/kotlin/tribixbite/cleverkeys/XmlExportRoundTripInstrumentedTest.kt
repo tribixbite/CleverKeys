@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.customization.ActionType
-import tribixbite.cleverkeys.customization.IntentDefinition
 import tribixbite.cleverkeys.customization.ShortSwipeMapping
 import tribixbite.cleverkeys.customization.SwipeDirection
 import tribixbite.cleverkeys.customization.XmlLayoutExporter
@@ -45,7 +44,7 @@ class XmlExportRoundTripInstrumentedTest {
         assertEquals(text, at(SwipeDirection.NW).getMacro().single().getString())
         assertEquals("Dear {cursor},\n{selection}", at(SwipeDirection.N).getTemplateFormat().template)
         assertEquals("yyyy-MM-dd 'at' HH:mm", at(SwipeDirection.NE).getTimestampFormat().pattern)
-        assertEquals(IntentDefinition.INTENT_PREFIX + json, at(SwipeDirection.W).getMacro().single().getString())
+        assertEquals(json, at(SwipeDirection.W).getIntentFormat().json)
         assertEquals(KeyValue.Kind.Keyevent, at(SwipeDirection.E).getKind())
         assertEquals(61, at(SwipeDirection.E).getKeyevent())
         assertEquals(KeyValue.getKeyByName("copy"), at(SwipeDirection.SW))

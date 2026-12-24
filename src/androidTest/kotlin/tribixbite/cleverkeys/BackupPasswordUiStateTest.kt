@@ -159,6 +159,37 @@ class BackupPasswordUiStateTest {
         }
     }
 
+    /**
+     * The Keystore key is gone, so the saved password can never be compared: Set and Remove must
+     * work without it (both answered "incorrect password" for ever).
+     */
+    @Test
+    fun aPasswordThatCannotBeReadIsReplacedAndRemovedWithoutTypingIt() {
+        val store = BackupPassphraseStore(InstrumentationRegistry.getInstrumentation().targetContext)
+        fun loseTheKey() {
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                .deleteEntry(BackupPassphraseStore.KEY_ALIAS)
+            compose.activityRule.scenario.recreate()
+        }
+        val unreadable = hasText(text(IoFailureReason.BACKUP_PASSWORD_UNREADABLE.messageRes))
+        openBackupSection()
+        setPassword("ui-state-test-passphrase")
+
+        loseTheKey()
+        compose.waitUntil(IME_SETTLE_TIMEOUT_MS) { compose.onAllNodes(unreadable).fetchSemanticsNodes().isNotEmpty() }
+        setPassword("a-second-test-passphrase")
+        compose.onNode(unreadable).assertDoesNotExist()
+        check(String(store.getPassphrase()!!) == "a-second-test-passphrase")
+
+        loseTheKey()
+        compose.waitUntil(IME_SETTLE_TIMEOUT_MS) { compose.onAllNodes(unreadable).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText(text(R.string.backup_password_remove)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.backup_password_current_label)).assertDoesNotExist()
+        compose.onNode(inDialog(text(R.string.backup_password_remove)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        check(!store.hasPassphrase())
+    }
+
     private companion object {
         /** Long enough for a slow IME hide animation on a loaded phone; a real miss still fails. */
         const val IME_SETTLE_TIMEOUT_MS = 5_000L

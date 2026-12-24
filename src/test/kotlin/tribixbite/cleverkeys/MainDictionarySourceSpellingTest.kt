@@ -206,4 +206,34 @@ class MainDictionarySourceSpellingTest {
         assertThat(disabled().getAllWords().map { it.word }).containsExactly("straße")
         assertThat(disabled().searchWords("straß").map { it.word }).containsExactly("straße")
     }
+
+    /**
+     * Audit H-16: the Greek pack stored `λόγοσ`, so that is what an earlier Disable saved. The
+     * list now shows `λόγος`; the stored entry must still disable that row, and Enable remove it.
+     */
+    @Test
+    fun aGreekWordDisabledUnderThePacksOldSpellingStaysDisabledAndCanBeEnabled() = runBlocking<Unit> {
+        mockkStatic(android.os.Trace::class)
+        every { android.os.Trace.beginSection(any()) } returns Unit
+        every { android.os.Trace.endSection() } returns Unit
+        val pack = java.io.File.createTempFile("langpack-el", ".bin")
+        try {
+            pack.writeBytes(DictionaryTestFiles.v2Pack("el", listOf("λογοσ" to 3, "θαλασσα" to 5)))
+            val packs = mockk<LanguagePackManager>()
+            every { packs.getDictionaryPath("el") } returns pack
+            every { LanguagePackManager.getInstance(any()) } returns packs
+            val disabled = DisabledDictionarySource(prefs, "el")
+            disabled.setWordEnabled("λογοσ", false)
+            val source = MainDictionarySource(context, disabled, "el")
+
+            assertThat(source.getAllWords().map { it.word }).containsExactly("λογος", "θαλασσα")
+            assertThat(source.row("λογος").enabled).isFalse()
+
+            source.toggleWord("λογος", true)
+
+            assertThat(disabled.getDisabledWords()).isEmpty()
+        } finally {
+            pack.delete()
+        }
+    }
 }

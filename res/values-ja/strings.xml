@@ -249,6 +249,18 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">絵文字を検索…</string>
     <string name="emoji_close">絵文字ピッカーを閉じる</string>
+    <string name="emoji_tab_recent">最近使用した絵文字</string>
+    <string name="emoji_tab_smileys">スマイリー</string>
+    <string name="emoji_tab_people">人</string>
+    <string name="emoji_tab_animals">動物と自然</string>
+    <string name="emoji_tab_food">食べ物と飲み物</string>
+    <string name="emoji_tab_travel">旅行と場所</string>
+    <string name="emoji_tab_activities">アクティビティ</string>
+    <string name="emoji_tab_objects">物</string>
+    <string name="emoji_tab_symbols">記号</string>
+    <string name="emoji_tab_flags">旗</string>
+    <string name="emoji_tab_new">新しい絵文字</string>
+    <string name="emoji_tab_emoticons">顔文字</string>
     <string name="emoji_no_results_query">\"%1$s\" に一致する絵文字が見つかりません</string>
 
     <!-- GIF Picker -->
@@ -803,6 +815,7 @@
     <string name="backup_password_change_dialog_title">バックアップパスワードを変更</string>
     <string name="backup_password_remove_dialog_title">バックアップパスワードを削除</string>
     <string name="backup_password_remove_dialog_body">自動化バックアップ/復元は動作しなくなり、新しいエクスポートは手動のオプトアウトによる非暗号化のみになります。確認のため現在のパスワードを入力してください。</string>
+    <string name="backup_password_remove_unreadable_body">保存されたパスワードはこの端末で読み取れなくなったため、入力は求められません。パスワードがないと自動化バックアップ/復元は動作せず、新しいエクスポートは暗号化されません。以前のパスワードで作成したバックアップには、引き続きそのパスワードが必要です。</string>
     <string name="backup_password_current_label">現在のパスワード</string>
     <string name="backup_password_new_label">新しいパスワード</string>
     <string name="backup_password_confirm_label">パスワードの確認</string>
@@ -1044,6 +1057,9 @@
     <string name="layout_manager_custom_desc">XML 形式でカスタムキーボードレイアウトを作成</string>
     <string name="layout_manager_create_custom">カスタムレイアウトを作成</string>
     <string name="layout_manager_editor_title">カスタムレイアウトエディター</string>
+    <string name="layout_manager_intents_title">他のアプリを起動するキー</string>
+    <string name="layout_manager_intents_message">これらのキーを押すと次のインテントが起動します。このレイアウトの入手元を信頼できる場合のみ保存してください。</string>
+    <string name="layout_manager_intents_save">このまま保存</string>
     <string name="layout_manager_xml_label">レイアウト XML</string>
     <string name="layout_manager_import_xml">XML をインポート</string>
     <string name="layout_manager_export_xml">XML をエクスポート</string>
@@ -1473,6 +1489,12 @@
     <string name="gif_replace_dialog_title">パックはインストール済みです</string>
     <string name="gif_replace_dialog_body">「%1$s」はすでにインストールされています。選択したファイルで置き換えますか？(再構築したパックを再インポートすると、その GIF が更新されます。)</string>
     <string name="gif_replace_dialog_confirm">置き換え</string>
+    <string name="pack_share_confirm_title">このパックをインポートしますか？</string>
+    <string name="pack_share_confirm_body_language">別のアプリから CleverKeys に言語パックが送られました: %1$s。入手元を信頼できる場合にのみインポートしてください。</string>
+    <string name="pack_share_confirm_body_voice">別のアプリから CleverKeys に音声パックが送られました: %1$s。入手元を信頼できる場合にのみインポートしてください。</string>
+    <string name="pack_share_confirm_body_gif">別のアプリから CleverKeys にGIF パックが送られました: %1$s。入手元を信頼できる場合にのみインポートしてください。</string>
+    <string name="pack_share_confirm_replaces">インストール済みのパック「%1$s」を置き換えます。</string>
+    <string name="pack_share_confirm_import">インポート</string>
     <string name="gif_toast_pack_removed">GIF パックを削除しました</string>
     <string name="gif_toast_all_removed">すべての GIF データを削除しました</string>
     <string name="privacy_error_loading_data">データの読み込みエラー: %1$s</string>
@@ -1483,13 +1505,7 @@
     <string name="backup_headless_throttled">バックアップ操作が制限されました — しばらくしてからもう一度お試しください</string>
     <string name="backup_headless_plaintext_rejected">インポートに失敗しました: 自動化では平文バックアップは受け付けられません — アプリの「インポート」ボタンを使用してください</string>
     <string name="backup_headless_invalid_base64">無効な base64 データ: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s(%2$s)</string>
-    <string name="backup_headless_reason_malformed">バックアップデータの形式が不正</string>
     <string name="backup_headless_reason_unreadable">ファイルを読み込めません</string>
-    <string name="backup_headless_reason_access_denied">アクセスが拒否されました</string>
-    <string name="backup_headless_reason_io">I/O エラー</string>
-    <string name="backup_headless_reason_invalid_input">無効な入力</string>
-    <string name="backup_headless_reason_see_logcat">logcat を参照</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">辞書をエクスポートしました: カスタム %1$d + 無効化 %2$d</string>
     <string name="backup_headless_dict_export_failed">辞書のエクスポートに失敗しました: %1$s</string>
@@ -1768,7 +1784,7 @@
     <string name="short_swipe_intent_app_not_found">インテントの対象アプリが見つかりません</string>
     <string name="short_swipe_intent_permission_denied">インテントの権限が拒否されました</string>
     <string name="short_swipe_intent_missing_target">インテントにはアクションまたはパッケージ名のどちらかが必要です</string>
-    <string name="short_swipe_intent_package_missing">パッケージがインストールされていません: %1$s</string>
+    <string name="short_swipe_intent_own_app">インテントで CleverKeys 自体やその内部アクションを開くことはできません。代わりに対応するコマンドを割り当ててください。</string>
     <string name="short_swipe_intent_uri_no_scheme">無効な URI(スキームがありません): %1$s</string>
     <string name="short_swipe_pinned_read_failed">ピン留めした項目を読み込めませんでした</string>
     <string name="intent_preset_open_browser">ブラウザーを開く</string>

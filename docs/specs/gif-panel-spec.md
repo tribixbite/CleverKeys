@@ -18,7 +18,10 @@ differs from the plan in three ways:
   manager, no `pack_index.json` discovery and no GitHub-Releases fetch in the app. A ZIP shared
   to or opened with Settings is first classified by its `manifest.json` without extracting it
   (`ui/settings/io/PackArchiveKind.kt`, 2026-12-09): a voice or language pack goes to its own
-  import, a ZIP without a recognisable manifest is refused unread. Import order (2026-12-09):
+  import, a ZIP without a recognisable manifest is refused unread. The entries before the manifest
+  are expanded only up to the largest importer's cap (512 MiB). A ZIP from another app is imported
+  only after the user confirms a prompt naming the pack and the installed pack it would replace
+  (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. Import order (2026-12-09):
   thumbnails are copied first, then the rows go in one transaction (`GifDatabase.swapInPack`) that
   also removes the pack being replaced, so a failed replacement keeps the installed pack; only
   after the commit are the replaced pack's orphaned files deleted.
@@ -27,6 +30,14 @@ differs from the plan in three ways:
   connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
   The category tabs are platform `Button`s: AppCompat widgets log a ThemeUtils error per
   instance in the IME's non-AppCompat theme (`ImePaneWidgetClassesTest`).
+- **Grid** (2026-12-24, `GifGridManagerCallbacksTest`): a tap records the use on
+  `GifDatabase`'s own scope (`recordGifUsageAsync`), because the same tap closes the pane and
+  cancels the grid's coroutines. `onResultsChanged` fires for category loads too (empty query), so
+  "No GIFs found" goes when a tab is tapped; the tab's load and a search cancel each other.
+- **Accessibility** (2026-12-24, `PaneAccessibilityJvmTest`, `PaneAccessibilityTest`): tabs act on
+  a click (a tap clicks them), each GIF cell and page arrow has a name, an arrow with no page is
+  disabled. The page bar is 48dp high on screens at least 480dp tall and 28dp in landscape, where
+  the whole pane is about 120dp. The category names are English (`GifCategory.displayName`).
 
 As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,

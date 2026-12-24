@@ -566,7 +566,7 @@ signature of the GitHub binary onto its build and verifies it. Reproduce that lo
    `ENABLE_VERBOSE_LOGGING` and so changes the dex), then
    `scripts/gradle-guard.sh clean assembleRelease --no-build-cache` with
    `GRADLE_GUARD_XMX=2048m GRADLE_GUARD_METASPACE=1024m` (do NOT use `build-on-termux.sh`: it
-   exports `LOCAL_BUILD=true` and signs with a throwaway key).
+   exports `LOCAL_BUILD=true` unless told otherwise and signs with a throwaway key).
 3. JDK 17 on Termux: the `openjdk-17` package's libs carry a RUNPATH into java-21's lib dir and
    die with `JNU_GetStringPlatformCharsStrict`; export `JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk`
    AND `LD_LIBRARY_PATH=$JAVA_HOME/lib`.
@@ -596,11 +596,12 @@ onnxruntime AAR's, CRC for CRC). Rebuilt with `local.properties` `sdk.dir` point
 directory of symlinks to every SDK entry except `ndk/` (and `ANDROID_HOME`/`ANDROID_SDK_ROOT`/
 `ANDROID_NDK*` unset), the local APK was byte-identical to CI's (24,378,999 B, sha256
 `40ca5be8…69a8e`) and `apksigcopier compare <CI apk signed with a throwaway key> --unsigned
-<local apk>` exited 0. So: hide the NDK for this check, and the release depends on CI and
-F-Droid both NOT having that NDK version. `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
-would remove the dependency (not done: a build-config change is the maintainer's call; it must
-give the same bytes as today's unstripped build, check with a dry run). TODO(maintainer):
-decide before the final v2.0.0 tag (todo.md release gate M7).
+<local apk>` exited 0. Since 2026-12-24 `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
+(build.gradle, pinned by `ReleasePackagingDriftTest`) packages the libraries as the AAR has them on
+every machine: `stripReleaseDebugSymbols` on this box, NDK 27.0.12077973 installed, left both
+arm64 onnxruntime libraries equal to the AAR's (sha256). So hiding the NDK should no longer be needed; the bytes CI and F-Droid produce are
+expected to stay what they were, since neither stripped anything. TODO(maintainer): confirm with a
+dry run (compare with CI's unsigned artifact) before the final v2.0.0 tag (todo.md release gate M7).
 
 `normalizeApkPaths` finds nothing to rename and copies the APK unchanged (it does not sign it).
 `release.yml` signs the gradle output directly with `apksigner`; there is no `inplace-fix.py`

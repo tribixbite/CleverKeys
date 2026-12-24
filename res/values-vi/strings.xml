@@ -278,6 +278,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Tìm emoji…</string>
     <string name="emoji_close">Đóng bộ chọn emoji</string>
+    <string name="emoji_tab_recent">Dùng gần đây</string>
+    <string name="emoji_tab_smileys">Mặt cười</string>
+    <string name="emoji_tab_people">Con người</string>
+    <string name="emoji_tab_animals">Động vật và thiên nhiên</string>
+    <string name="emoji_tab_food">Đồ ăn và đồ uống</string>
+    <string name="emoji_tab_travel">Du lịch và địa điểm</string>
+    <string name="emoji_tab_activities">Hoạt động</string>
+    <string name="emoji_tab_objects">Đồ vật</string>
+    <string name="emoji_tab_symbols">Ký hiệu</string>
+    <string name="emoji_tab_flags">Cờ</string>
+    <string name="emoji_tab_new">Emoji mới</string>
+    <string name="emoji_tab_emoticons">Biểu tượng cảm xúc dạng chữ</string>
     <string name="emoji_no_results_query">Không tìm thấy emoji cho \"%1$s\"</string>
 
     <!-- GIF picker -->
@@ -767,6 +779,7 @@
     <string name="backup_password_not_set_desc">Chưa đặt. Bắt buộc cho xuất/nhập bằng tự động hóa (am start); mã hóa mọi bản sao lưu.</string>
     <string name="backup_password_remove">Xóa</string>
     <string name="backup_password_remove_dialog_body">Sao lưu/khôi phục bằng tự động hóa sẽ ngừng hoạt động, và các bản xuất mới chỉ có thể không mã hóa qua bước xác nhận thủ công. Nhập mật khẩu hiện tại để xác nhận.</string>
+    <string name="backup_password_remove_unreadable_body">Không thể đọc mật khẩu đã lưu trên thiết bị này nữa nên bạn không cần nhập mật khẩu đó. Khi không có mật khẩu, sao lưu/khôi phục bằng tự động hóa sẽ ngừng hoạt động và các bản xuất mới không được mã hóa. Các bản sao lưu tạo bằng mật khẩu cũ vẫn cần mật khẩu đó.</string>
     <string name="backup_password_remove_dialog_title">Xóa mật khẩu sao lưu</string>
     <string name="backup_password_set">Đặt mật khẩu</string>
     <string name="backup_password_set_dialog_title">Đặt mật khẩu sao lưu</string>
@@ -1042,6 +1055,9 @@
     <string name="layout_manager_custom_desc">Tạo bố cục bàn phím tùy chỉnh bằng định dạng XML</string>
     <string name="layout_manager_drag_desc">Kéo để sắp xếp lại</string>
     <string name="layout_manager_editor_title">Trình soạn bố cục tùy chỉnh</string>
+    <string name="layout_manager_intents_title">Phím khởi chạy ứng dụng khác</string>
+    <string name="layout_manager_intents_message">Nhấn các phím này sẽ khởi chạy những intent sau. Chỉ lưu nếu bạn tin tưởng nguồn của bố cục này.</string>
+    <string name="layout_manager_intents_save">Vẫn lưu</string>
     <string name="layout_manager_export_xml">Xuất XML</string>
     <string name="layout_manager_import_xml">Nhập XML</string>
     <string name="layout_manager_item_index">Bố cục %1$d</string>
@@ -1502,6 +1518,12 @@
     <string name="gif_replace_dialog_title">Gói đã được cài</string>
     <string name="gif_replace_dialog_body">\'%1$s\' đã được cài. Thay thế bằng tệp đã chọn? (Nhập lại một gói đã dựng lại sẽ cập nhật các GIF của nó.)</string>
     <string name="gif_replace_dialog_confirm">Thay thế</string>
+    <string name="pack_share_confirm_title">Nhập gói này?</string>
+    <string name="pack_share_confirm_body_language">Một ứng dụng khác đã gửi một gói ngôn ngữ đến CleverKeys: %1$s. Chỉ nhập nếu bạn tin tưởng nguồn của gói.</string>
+    <string name="pack_share_confirm_body_voice">Một ứng dụng khác đã gửi một gói giọng nói đến CleverKeys: %1$s. Chỉ nhập nếu bạn tin tưởng nguồn của gói.</string>
+    <string name="pack_share_confirm_body_gif">Một ứng dụng khác đã gửi một gói GIF đến CleverKeys: %1$s. Chỉ nhập nếu bạn tin tưởng nguồn của gói.</string>
+    <string name="pack_share_confirm_replaces">Gói này thay thế gói đã cài %1$s.</string>
+    <string name="pack_share_confirm_import">Nhập</string>
     <string name="gif_toast_pack_removed">Đã xóa gói GIF</string>
     <string name="gif_toast_all_removed">Đã xóa mọi dữ liệu GIF</string>
     <string name="privacy_error_loading_data">Lỗi khi tải dữ liệu: %1$s</string>
@@ -1512,13 +1534,7 @@
     <string name="backup_headless_throttled">Thao tác sao lưu bị giới hạn — hãy thử lại sau giây lát</string>
     <string name="backup_headless_plaintext_rejected">Nhập thất bại: không chấp nhận bản sao lưu văn bản thuần qua tự động hóa — hãy dùng nút Nhập trong ứng dụng</string>
     <string name="backup_headless_invalid_base64">Dữ liệu base64 không hợp lệ: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">dữ liệu sao lưu sai định dạng</string>
     <string name="backup_headless_reason_unreadable">không đọc được tệp</string>
-    <string name="backup_headless_reason_access_denied">bị từ chối truy cập</string>
-    <string name="backup_headless_reason_io">lỗi I/O</string>
-    <string name="backup_headless_reason_invalid_input">đầu vào không hợp lệ</string>
-    <string name="backup_headless_reason_see_logcat">xem logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Đã xuất từ điển: %1$d tùy chỉnh + %2$d bị tắt</string>
     <string name="backup_headless_dict_export_failed">Xuất từ điển thất bại: %1$s</string>
@@ -1797,7 +1813,7 @@
     <string name="short_swipe_intent_app_not_found">Không tìm thấy ứng dụng cho intent</string>
     <string name="short_swipe_intent_permission_denied">Intent bị từ chối quyền</string>
     <string name="short_swipe_intent_missing_target">Intent phải có action hoặc package name</string>
-    <string name="short_swipe_intent_package_missing">Chưa cài gói: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent không thể mở chính CleverKeys hoặc các action nội bộ của nó. Hãy gán lệnh tương ứng thay thế.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI không hợp lệ (thiếu scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Không đọc được mục đã ghim</string>
     <string name="intent_preset_open_browser">Mở trình duyệt</string>

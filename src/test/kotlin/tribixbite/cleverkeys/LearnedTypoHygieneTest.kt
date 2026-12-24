@@ -166,7 +166,7 @@ class LearnedTypoHygieneTest {
         val src = File("src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt").readText()
         assertTrue(src.contains("contextOwner?.recordCommitWithReceipt(sequence, learnableWordPolicy::isLearnable)"))
         assertTrue("the vocabulary write gate",
-            src.contains("gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)"))
+            src.contains("if (vocabularyOwner != null && learnableWordPolicy.isLearnable(committed)) {\n                    vocabularyOwner.recordWordTyped(committed)"))
         assertTrue(src.contains("override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)"))
         // Maintainer 2026-11-29: stored learning is never deleted for a word not in a dictionary.
         assertFalse(Regex("""purge""", RegexOption.IGNORE_CASE).containsMatchIn(src))

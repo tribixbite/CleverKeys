@@ -276,6 +276,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Caută emoji…</string>
     <string name="emoji_close">Închide selectorul de emoji</string>
+    <string name="emoji_tab_recent">Folosite recent</string>
+    <string name="emoji_tab_smileys">Fețe zâmbitoare</string>
+    <string name="emoji_tab_people">Persoane</string>
+    <string name="emoji_tab_animals">Animale și natură</string>
+    <string name="emoji_tab_food">Mâncare și băutură</string>
+    <string name="emoji_tab_travel">Călătorii și locuri</string>
+    <string name="emoji_tab_activities">Activități</string>
+    <string name="emoji_tab_objects">Obiecte</string>
+    <string name="emoji_tab_symbols">Simboluri</string>
+    <string name="emoji_tab_flags">Steaguri</string>
+    <string name="emoji_tab_new">Emoji noi</string>
+    <string name="emoji_tab_emoticons">Emoticoane</string>
     <string name="emoji_no_results_query">Niciun emoji găsit pentru „%1$s”</string>
 
     <!-- GIF picker -->
@@ -831,6 +843,7 @@
     <string name="backup_password_change_dialog_title">Schimbă parola pentru backup</string>
     <string name="backup_password_remove_dialog_title">Elimină parola pentru backup</string>
     <string name="backup_password_remove_dialog_body">Backupul/restaurarea prin automatizare nu vor mai funcționa, iar exporturile noi vor fi necriptate doar prin renunțarea manuală la criptare. Introduceți parola curentă pentru a confirma.</string>
+    <string name="backup_password_remove_unreadable_body">Parola salvată nu mai poate fi citită pe acest dispozitiv, de aceea nu este cerută. Fără parolă, backupul/restaurarea prin automatizare nu mai funcționează, iar exporturile noi nu sunt criptate. Backupurile create cu parola veche au în continuare nevoie de ea.</string>
     <string name="backup_password_current_label">Parola curentă</string>
     <string name="backup_password_new_label">Parolă nouă</string>
     <string name="backup_password_confirm_label">Confirmă parola</string>
@@ -1077,6 +1090,9 @@
     <string name="layout_manager_custom_desc">Creează un aranjament de tastatură personalizat folosind formatul XML</string>
     <string name="layout_manager_create_custom">Creează aranjament personalizat</string>
     <string name="layout_manager_editor_title">Editor de aranjamente personalizate</string>
+    <string name="layout_manager_intents_title">Taste care pornesc alte aplicații</string>
+    <string name="layout_manager_intents_message">Apăsarea acestor taste pornește următoarele intenturi. Salvați numai dacă aveți încredere în sursa acestui aranjament.</string>
+    <string name="layout_manager_intents_save">Salvează oricum</string>
     <string name="layout_manager_xml_label">XML-ul aranjamentului</string>
     <string name="layout_manager_import_xml">Importă XML</string>
     <string name="layout_manager_export_xml">Exportă XML</string>
@@ -1527,6 +1543,12 @@
     <string name="gif_replace_dialog_title">Pachet deja instalat</string>
     <string name="gif_replace_dialog_body">„%1$s” este deja instalat. Îl înlocuiți cu fișierul selectat? (Reimportarea unui pachet reconstruit îi actualizează GIF-urile.)</string>
     <string name="gif_replace_dialog_confirm">Înlocuiește</string>
+    <string name="pack_share_confirm_title">Importați acest pachet?</string>
+    <string name="pack_share_confirm_body_language">Altă aplicație a trimis către CleverKeys un pachet de limbă: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_body_voice">Altă aplicație a trimis către CleverKeys un pachet vocal: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_body_gif">Altă aplicație a trimis către CleverKeys un pachet GIF: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_replaces">Înlocuiește pachetul instalat %1$s.</string>
+    <string name="pack_share_confirm_import">Importă</string>
     <string name="gif_toast_pack_removed">Pachet GIF eliminat</string>
     <string name="gif_toast_all_removed">Toate datele GIF au fost eliminate</string>
     <string name="privacy_error_loading_data">Eroare la încărcarea datelor: %1$s</string>
@@ -1537,13 +1559,7 @@
     <string name="backup_headless_throttled">Acțiune de backup limitată – reîncercați în câteva momente</string>
     <string name="backup_headless_plaintext_rejected">Import eșuat: backupurile în text simplu nu sunt acceptate prin automatizare – folosiți butonul Import din aplicație</string>
     <string name="backup_headless_invalid_base64">Date base64 invalide: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">date de backup cu format nevalid</string>
     <string name="backup_headless_reason_unreadable">fișier ilizibil</string>
-    <string name="backup_headless_reason_access_denied">acces refuzat</string>
-    <string name="backup_headless_reason_io">eroare I/O</string>
-    <string name="backup_headless_reason_invalid_input">date de intrare invalide</string>
-    <string name="backup_headless_reason_see_logcat">vedeți logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Dicționare exportate: %1$d personalizate + %2$d dezactivate</string>
     <string name="backup_headless_dict_export_failed">Exportul dicționarului a eșuat: %1$s</string>
@@ -1874,7 +1890,7 @@
     <string name="short_swipe_intent_app_not_found">Aplicația pentru intent nu a fost găsită</string>
     <string name="short_swipe_intent_permission_denied">Permisiune refuzată pentru intent</string>
     <string name="short_swipe_intent_missing_target">Intentul trebuie să aibă fie o acțiune, fie un nume de pachet</string>
-    <string name="short_swipe_intent_package_missing">Pachetul nu este instalat: %1$s</string>
+    <string name="short_swipe_intent_own_app">Un intent nu poate deschide CleverKeys și nici acțiunile sale interne. Atribuiți în schimb comanda corespunzătoare.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI invalid (lipsește schema): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Citirea intrării fixate a eșuat</string>
     <string name="intent_preset_open_browser">Deschide browserul</string>

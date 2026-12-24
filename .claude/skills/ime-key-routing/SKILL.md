@@ -736,7 +736,12 @@ with the keyboard's own rules: active inline field (`KeyEventHandler.activeInlin
 PASSWORD (refused); `TerminalUtils.isTerminalApp` → BLIND (commitText of confirmed words only, no
 composing span, no read); else TEXT (composing tail + `commitText` of stable words). The pure
 `stt.VoiceTextPlanner` decides the ops (spacing/case from the text before the caret, read once;
-cancel = ClearComposing only). `onStartInputView`/`onFinishInputView`/`onWindowHidden` cancel.
+cancel = ClearComposing only). `onFinishInputView`/`onWindowHidden` cancel; `onStartInput` of a new
+editor and `onStartInputView` end it without a write. Each period is bound to the field it started in
+(`VoiceHost.fieldToken`), and what the user does meanwhile is reported to the controller: edits
+through `KeyEventHandler.onUserEdit` (a new key path that edits the app must go through
+`onUserEditStarting`, or the edit replaces the underlined words), swipes, selections, and inline
+fields opening or closing (spec FR-8, "Threads and the microphone").
 Dictation does not learn (it never enters `sendText`). Spec: `docs/specs/voice-input.md`.
 
 ## Inline fields and auto-capitalisation (2026-11-30, r37)
@@ -837,6 +842,14 @@ Rules, each pinned in `ModifierKeyEventMetaStateTest`:
 - a modifier still held or locked when the field closes goes DOWN to the app before the next key
   (`showAppTheHeldModifiers`, run by `updateMetaState` at each modifier change and key);
 - a system or media key sent from behind the field carries `appMetaState`.
+
+**Chords the keyboard makes itself (2026-12-24).** `send_key_down_up(keyCode, metaState)` with a
+modifier the app has not seen go down (terminal word delete Ctrl+W, undo Ctrl+Z, select-word Ctrl+Shift+Right)
+presses it before the key and releases it after, in `MetaKey` order and reversed:
+`Ctrl↓ W↓ W↑ Ctrl↑`, the same four events a tapped Ctrl then `w` gives. A modifier the app already
+saw (held, latched, locked: in `appMetaState`) gets no second DOWN and no early UP, and a call with
+meta state 0 is still two events, a held Shift left alone. Do not release held modifiers around
+such a key: it would put Shift UP/DOWN pairs around every terminal Backspace.
 
 ## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
 

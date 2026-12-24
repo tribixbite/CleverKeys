@@ -252,6 +252,18 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">Meklēt emocijzīmes…</string>
     <string name="emoji_close">Aizvērt emocijzīmju atlasītāju</string>
+    <string name="emoji_tab_recent">Nesen lietotās</string>
+    <string name="emoji_tab_smileys">Smaidiņi</string>
+    <string name="emoji_tab_people">Cilvēki</string>
+    <string name="emoji_tab_animals">Dzīvnieki un daba</string>
+    <string name="emoji_tab_food">Ēdieni un dzērieni</string>
+    <string name="emoji_tab_travel">Ceļojumi un vietas</string>
+    <string name="emoji_tab_activities">Aktivitātes</string>
+    <string name="emoji_tab_objects">Priekšmeti</string>
+    <string name="emoji_tab_symbols">Simboli</string>
+    <string name="emoji_tab_flags">Karogi</string>
+    <string name="emoji_tab_new">Jaunās emocijzīmes</string>
+    <string name="emoji_tab_emoticons">Teksta emocijzīmes</string>
     <string name="emoji_no_results_query">Vaicājumam \"%1$s\" nav atrasta neviena emocijzīme</string>
 
     <!-- GIF Picker -->
@@ -819,6 +831,7 @@
     <string name="backup_password_change_dialog_title">Mainīt dublējuma paroli</string>
     <string name="backup_password_remove_dialog_title">Noņemt dublējuma paroli</string>
     <string name="backup_password_remove_dialog_body">Automatizācijas dublēšana/atjaunošana pārstās darboties, un jauni eksporti būs nešifrēti tikai ar manuālu atteikšanos. Apstiprināšanai ievadiet pašreizējo paroli.</string>
+    <string name="backup_password_remove_unreadable_body">Saglabāto paroli šajā ierīcē vairs nevar nolasīt, tāpēc tā netiek prasīta. Bez paroles automatizācijas dublēšana/atjaunošana pārstāj darboties un jauni eksporti netiek šifrēti. Dublējumiem, kas izveidoti ar veco paroli, tā joprojām ir vajadzīga.</string>
     <string name="backup_password_current_label">Pašreizējā parole</string>
     <string name="backup_password_new_label">Jaunā parole</string>
     <string name="backup_password_confirm_label">Apstipriniet paroli</string>
@@ -1060,6 +1073,9 @@
     <string name="layout_manager_custom_desc">Izveidot pielāgotu tastatūras izkārtojumu XML formātā</string>
     <string name="layout_manager_create_custom">Izveidot pielāgotu izkārtojumu</string>
     <string name="layout_manager_editor_title">Pielāgotā izkārtojuma redaktors</string>
+    <string name="layout_manager_intents_title">Taustiņi, kas palaiž citas lietotnes</string>
+    <string name="layout_manager_intents_message">Nospiežot šos taustiņus, tiek palaisti tālāk norādītie nolūki (intent). Saglabājiet tikai tad, ja uzticaties šī izkārtojuma avotam.</string>
+    <string name="layout_manager_intents_save">Tomēr saglabāt</string>
     <string name="layout_manager_xml_label">Izkārtojuma XML</string>
     <string name="layout_manager_import_xml">Importēt XML</string>
     <string name="layout_manager_export_xml">Eksportēt XML</string>
@@ -1511,6 +1527,12 @@
     <string name="gif_replace_dialog_title">Pakotne jau instalēta</string>
     <string name="gif_replace_dialog_body">“%1$s” jau ir instalēta. Vai aizstāt to ar atlasīto failu? (Atkārtoti importējot pārbūvētu pakotni, tiek atjaunināti tās GIF.)</string>
     <string name="gif_replace_dialog_confirm">Aizstāt</string>
+    <string name="pack_share_confirm_title">Vai importēt šo pakotni?</string>
+    <string name="pack_share_confirm_body_language">Cita lietotne nosūtīja CleverKeys valodas pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_body_voice">Cita lietotne nosūtīja CleverKeys balss pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_body_gif">Cita lietotne nosūtīja CleverKeys GIF pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_replaces">Tā aizstāj instalēto pakotni %1$s.</string>
+    <string name="pack_share_confirm_import">Importēt</string>
     <string name="gif_toast_pack_removed">GIF pakotne noņemta</string>
     <string name="gif_toast_all_removed">Visi GIF dati noņemti</string>
     <string name="privacy_error_loading_data">Kļūda, ielādējot datus: %1$s</string>
@@ -1521,13 +1543,7 @@
     <string name="backup_headless_throttled">Dublēšanas darbība ierobežota — mēģiniet vēlreiz pēc brīža</string>
     <string name="backup_headless_plaintext_rejected">Importēšana neizdevās: nešifrēti dublējumi netiek pieņemti automatizācijā — izmantojiet lietotnes pogu Importēt</string>
     <string name="backup_headless_invalid_base64">Nederīgi base64 dati: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">bojāti dublējuma dati</string>
     <string name="backup_headless_reason_unreadable">failu nevar nolasīt</string>
-    <string name="backup_headless_reason_access_denied">piekļuve liegta</string>
-    <string name="backup_headless_reason_io">I/O kļūda</string>
-    <string name="backup_headless_reason_invalid_input">nederīga ievade</string>
-    <string name="backup_headless_reason_see_logcat">skatiet logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Vārdnīcas eksportētas: %1$d pielāgoti + %2$d atspējoti</string>
     <string name="backup_headless_dict_export_failed">Vārdnīcas eksportēšana neizdevās: %1$s</string>
@@ -1858,7 +1874,7 @@
     <string name="short_swipe_intent_app_not_found">Nolūkam (intent) nav atrasta lietotne</string>
     <string name="short_swipe_intent_permission_denied">Nolūkam (intent) liegta atļauja</string>
     <string name="short_swipe_intent_missing_target">Nolūkam (intent) jābūt norādītai darbībai vai pakotnes nosaukumam</string>
-    <string name="short_swipe_intent_package_missing">Pakotne nav instalēta: %1$s</string>
+    <string name="short_swipe_intent_own_app">Nolūks (intent) nevar atvērt pašu CleverKeys vai tā iekšējās darbības. Tā vietā piešķiriet atbilstošo komandu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nederīgs URI (trūkst shēmas): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Neizdevās nolasīt piesprausto ierakstu</string>
     <string name="intent_preset_open_browser">Atvērt pārlūku</string>

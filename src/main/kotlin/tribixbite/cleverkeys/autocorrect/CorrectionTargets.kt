@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.autocorrect
 
+import tribixbite.cleverkeys.AccentNormalizer
 import java.io.BufferedReader
 
 /**
@@ -210,6 +211,17 @@ class CorrectionTargets(
      */
     fun sweepEntries(): Set<Map.Entry<String, Int>> = lexicon.entries
 
+    /** Built at the first question; the view lives as long as its list, words and gate do. */
+    private val accentTwins: AccentTwinIndex by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        AccentTwinIndex.of(sweepEntries())
+    }
+
+    /**
+     * The list words, admitted or not, that spell [typed] (lowercase) letter for letter but for
+     * accents missing from [typed], in list order; never [typed] itself. The caller asks [admits].
+     */
+    fun accentTwinsOf(typed: String): List<String> = accentTwins.twinsOf(typed)
+
     /**
      * Whether [word] is in the list at all, admitted or not. For KEEP decisions only (an inflection
      * stem or possessive base that makes the typed word a word): never a correction target.
@@ -229,5 +241,58 @@ class CorrectionTargets(
         !lexicon.containsKey(word) -> null
         isAlias(word) -> gate.aliasSource
         else -> gate.origins.originOf(word)?.let { gate.originSources[it] } ?: gate.nativeSource
+    }
+}
+
+/**
+ * A list's accented words by their spelling without accents ([AccentNormalizer.baseLetter] per
+ * letter), so "which words is `idee` missing accents of" is a lookup. Before it, every word typed
+ * with no exact match walked the whole list and ran Unicode decomposition per non-ASCII first
+ * letter: thousands per keystroke for a Hebrew, Arabic or Persian list, which has no such word at
+ * all and whose index is empty.
+ *
+ * Compact because a list holds up to ~20,000 accented words: the words, plus one sorted long each
+ * (hash of the plain spelling, then the word's position), found by binary search. A hash collision
+ * is ruled out by comparing the letters.
+ */
+internal class AccentTwinIndex private constructor(private val words: Array<String>, private val keys: LongArray) {
+
+    /** Number of accented words indexed. */
+    val size: Int get() = words.size
+
+    /** The words [typed] is missing accents of, in list order; never [typed] itself. */
+    fun twinsOf(typed: String): List<String> {
+        if (keys.isEmpty()) return emptyList()
+        val hash = plainHash(typed)
+        var at = keys.binarySearch(hash.toLong() shl 32).let { if (it >= 0) it else -it - 1 }
+        var out: ArrayList<String>? = null
+        while (at < keys.size && (keys[at] shr 32).toInt() == hash) {
+            val word = words[keys[at].toInt()]
+            if (word != typed && word.length == typed.length &&
+                word.indices.all { AccentNormalizer.isLetterOrItsBase(typed[it], word[it]) }
+            ) {
+                (out ?: ArrayList<String>(2).also { out = it }).add(word)
+            }
+            at++
+        }
+        return out ?: emptyList()
+    }
+
+    companion object {
+        /** One pass over [entries]; a word without accented letters costs a comparison per letter. */
+        fun of(entries: Set<Map.Entry<String, Int>>): AccentTwinIndex {
+            val words = ArrayList<String>()
+            for ((word, _) in entries) if (word.any { AccentNormalizer.baseLetter(it) != it }) words.add(word)
+            val keys = LongArray(words.size) { (plainHash(words[it]).toLong() shl 32) or it.toLong() }
+            keys.sort()
+            return AccentTwinIndex(words.toTypedArray(), keys)
+        }
+
+        /** String hash of [word] with every letter replaced by its base. */
+        private fun plainHash(word: String): Int {
+            var hash = 0
+            for (c in word) hash = 31 * hash + AccentNormalizer.baseLetter(c).code
+            return hash
+        }
     }
 }

@@ -37,8 +37,12 @@ class DictionaryManager(private val context: Context) {
     // Use DirectBootAwarePreferences for consistency with CustomDictionarySource
     private val prefs: SharedPreferences = DirectBootAwarePreferences.get_shared_preferences(context)
     private val gson = Gson()
-    private val userWords = mutableSetOf<String>()
-    private var currentLanguage: String = "en"
+    // Replaced, never changed ([mutateUserWords]): the prediction worker reads both without a lock.
+    @Volatile private var userWords: Set<String> = emptySet()
+    @Volatile private var currentLanguage: String = "en"
+
+    /** The case-folded [folded] view of the exact set [source]. */
+    private class FoldedUserWords(val source: Set<String>, val folded: Set<String>)
 
     /**
      * Case-folded shadow of [userWords] — a READ-SIDE view, never the storage.
@@ -48,11 +52,11 @@ class DictionaryManager(private val context: Context) {
      * exists so [isUserWordIgnoringCase] can answer "did the user claim ANY casing of this
      * string?" as a set lookup, without changing what is stored, added, removed or written back.
      *
-     * `null` means "not computed" — which is also the state of a freshly allocated instance —
-     * so [mutateUserWords] can invalidate by assignment and the worst case of a missed read is a
-     * rebuild, never a stale answer.
+     * It names the set it was made from, so it is stale as soon as [mutateUserWords] publishes
+     * another one, even when a reader stores it after that. `null` means "not computed", which is
+     * also the state of a freshly allocated instance.
      */
-    private var foldedUserWordsCache: Set<String>? = null
+    @Volatile private var foldedUserWordsCache: FoldedUserWords? = null
 
     init {
         // Pre-v1.1.86 GLOBAL custom_words/disabled_words → the per-language `_en` keys.
@@ -322,7 +326,8 @@ class DictionaryManager(private val context: Context) {
     }
 
     /**
-     * Mutate [userWords] and drop the derived case-folded view, together.
+     * Publish a changed copy of [userWords]; a set a reader holds never changes, and the derived
+     * case-folded view of the old one is stale from then on. The lock is the writers' only.
      *
      * Every write to the set goes through here so the two cannot drift. A new write site that
      * skipped it would leave [isUserWordIgnoringCase] describing the previous contents —
@@ -331,15 +336,16 @@ class DictionaryManager(private val context: Context) {
      * pins this structurally.
      */
     private fun mutateUserWords(block: MutableSet<String>.() -> Unit) {
-        userWords.block()
-        foldedUserWordsCache = null
+        synchronized(this) { userWords = LinkedHashSet(userWords).apply(block) }
     }
 
     /** The case-folded view, rebuilt on first read after any mutation. */
-    private fun foldedUserWords(): Set<String> =
-        foldedUserWordsCache
-            ?: userWords.mapTo(HashSet<String>(userWords.size)) { it.lowercase(Locale.ROOT) }
-                .also { foldedUserWordsCache = it }
+    private fun foldedUserWords(): Set<String> {
+        val words = userWords
+        foldedUserWordsCache?.let { if (it.source === words) return it.folded }
+        return words.mapTo(HashSet<String>(words.size * 2)) { it.lowercase(Locale.ROOT) }
+            .also { foldedUserWordsCache = FoldedUserWords(words, it) }
+    }
 
     /**
      * Get the custom words key for current language.
@@ -356,9 +362,8 @@ class DictionaryManager(private val context: Context) {
         // An unreadable list shows no words in RAM and stays on disk as it is.
         val stored = readStoredWordMap(getCustomWordsKey()).orEmpty()
 
-        // Clear + repopulate is ONE mutation as far as the folded view is concerned: it is
-        // invalidated once, at the end, so a language switch cannot leave the previous
-        // language's words visible to the contraction guard.
+        // Clear + repopulate is ONE mutation: readers see the previous language's words or this
+        // one's, never an empty set in between.
         mutateUserWords {
             clear()
             addAll(stored.keys)

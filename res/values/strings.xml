@@ -341,6 +341,19 @@
          ══════════════════════════════════════════════════════════════════ -->
     <string name="emoji_search_hint">Search emoji…</string>
     <string name="emoji_close">Close emoji picker</string>
+    <!-- What TalkBack calls the emoji pane's category tabs (each shows an emoji only) -->
+    <string name="emoji_tab_recent">Recently used</string>
+    <string name="emoji_tab_smileys">Smileys</string>
+    <string name="emoji_tab_people">People</string>
+    <string name="emoji_tab_animals">Animals and nature</string>
+    <string name="emoji_tab_food">Food and drink</string>
+    <string name="emoji_tab_travel">Travel and places</string>
+    <string name="emoji_tab_activities">Activities</string>
+    <string name="emoji_tab_objects">Objects</string>
+    <string name="emoji_tab_symbols">Symbols</string>
+    <string name="emoji_tab_flags">Flags</string>
+    <string name="emoji_tab_new">New emoji</string>
+    <string name="emoji_tab_emoticons">Emoticons</string>
     <!-- %1$s = the search query with no matching emoji -->
     <string name="emoji_no_results_query">No emoji found for \"%1$s\"</string>
     <string name="gif_search_hint">Search GIFs…</string>
@@ -1127,6 +1140,7 @@
     <string name="backup_password_change_dialog_title">Change Backup Password</string>
     <string name="backup_password_remove_dialog_title">Remove Backup Password</string>
     <string name="backup_password_remove_dialog_body">Automation backup/restore will stop working, and new exports will be unencrypted only via the manual opt-out. Enter the current password to confirm.</string>
+    <string name="backup_password_remove_unreadable_body">The saved password can no longer be read on this device, so it is not asked for. Without a password, automation backup/restore stops working and new exports are not encrypted. Backups made with the old password still need it.</string>
     <string name="backup_password_current_label">Current password</string>
     <string name="backup_password_new_label">New password</string>
     <string name="backup_password_confirm_label">Confirm password</string>
@@ -1455,6 +1469,9 @@
     <string name="layout_manager_custom_desc">Create a custom keyboard layout using XML format</string>
     <string name="layout_manager_create_custom">Create Custom Layout</string>
     <string name="layout_manager_editor_title">Custom Layout Editor</string>
+    <string name="layout_manager_intents_title">Keys that start other apps</string>
+    <string name="layout_manager_intents_message">Pressing these keys starts the following intents. Save only if you trust where this layout came from.</string>
+    <string name="layout_manager_intents_save">Save anyway</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">Import XML</string>
     <string name="layout_manager_export_xml">Export XML</string>
@@ -1943,6 +1960,13 @@
     <string name="gif_replace_dialog_title">Pack already installed</string>
     <string name="gif_replace_dialog_body">\'%1$s\' is already installed. Replace it with the selected file? (Re-importing a rebuilt pack updates its GIFs.)</string>
     <string name="gif_replace_dialog_confirm">Replace</string>
+    <!-- A pack ZIP another app opened with or shared to Settings: asked before anything is imported. -->
+    <string name="pack_share_confirm_title">Import this pack?</string>
+    <string name="pack_share_confirm_body_language">Another app sent a language pack to CleverKeys: %1$s. Import it only if you trust where it came from.</string>
+    <string name="pack_share_confirm_body_voice">Another app sent a voice pack to CleverKeys: %1$s. Import it only if you trust where it came from.</string>
+    <string name="pack_share_confirm_body_gif">Another app sent a GIF pack to CleverKeys: %1$s. Import it only if you trust where it came from.</string>
+    <string name="pack_share_confirm_replaces">It replaces the installed pack %1$s.</string>
+    <string name="pack_share_confirm_import">Import</string>
     <string name="gif_toast_pack_removed">GIF pack removed</string>
     <string name="gif_toast_all_removed">All GIF data removed</string>
     <string name="privacy_error_loading_data">Error loading data: %1$s</string>
@@ -1953,13 +1977,7 @@
     <string name="backup_headless_throttled">Backup action throttled — try again in a moment</string>
     <string name="backup_headless_plaintext_rejected">Import failed: plaintext backups are not accepted via automation — use the app\'s Import button</string>
     <string name="backup_headless_invalid_base64">Invalid base64 data: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">malformed backup data</string>
     <string name="backup_headless_reason_unreadable">file not readable</string>
-    <string name="backup_headless_reason_access_denied">access denied</string>
-    <string name="backup_headless_reason_io">I/O error</string>
-    <string name="backup_headless_reason_invalid_input">invalid input</string>
-    <string name="backup_headless_reason_see_logcat">see logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Dictionaries exported: %1$d custom + %2$d disabled</string>
     <string name="backup_headless_dict_export_failed">Dict export failed: %1$s</string>
@@ -2268,7 +2286,7 @@
     <string name="short_swipe_intent_app_not_found">App not found for intent</string>
     <string name="short_swipe_intent_permission_denied">Permission denied for intent</string>
     <string name="short_swipe_intent_missing_target">Intent must have either an action or a package name</string>
-    <string name="short_swipe_intent_package_missing">Package not installed: %1$s</string>
+    <string name="short_swipe_intent_own_app">An intent cannot open CleverKeys itself or its internal actions. Assign the matching command instead.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid URI (missing scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Failed to read pinned entry</string>
     <string name="intent_preset_open_browser">Open Browser</string>

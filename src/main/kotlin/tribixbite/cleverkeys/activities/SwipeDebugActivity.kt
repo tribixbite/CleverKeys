@@ -779,7 +779,13 @@ class SwipeDebugActivity : Activity() {
     /** Forget a pending press (undo, abandon, switching activity) and its scheduled settle. */
     private fun dropPending() {
         uiHandler.removeCallbacks(finalizeRunnable)
+        val dropped = pending
         pending = null
+        // A dropped word press still gets its decode: owe it, so that it is not taken for the
+        // next press's (as finalizePending does for one that timed out).
+        if (dropped != null && dropped.gesture.outcome == GestureOutcome.WORD_SWIPE && dropped.decodedWord == null) {
+            lateDecodes.pressTimedOut(android.os.SystemClock.uptimeMillis())
+        }
     }
 
     private fun skipPrompt() {
@@ -799,6 +805,9 @@ class SwipeDebugActivity : Activity() {
         } else if (!session.undo()) {
             return
         }
+        // The field is emptied below, and with it whatever an earlier decode typed there.
+        lastDecodedWord = null
+        lateDecodes.fieldCleared()
         inputText.setText("")
         sessionStatus.setText(R.string.debug_session_hint)
         renderSession()

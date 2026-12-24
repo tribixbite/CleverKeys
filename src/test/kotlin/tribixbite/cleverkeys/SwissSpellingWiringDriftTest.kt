@@ -30,9 +30,11 @@ class SwissSpellingWiringDriftTest {
             .substringBefore("    override fun loadDictionaryAsync(")
         assertOrder(
             "sync load", sync,
-            "primarySwissSpelling = foldSwissSpelling(context, dictionary.get(), prefixIndex.get(), language)",
-            "loadCustomAndUserWords(context, language)",
+            "loadedSwissSpelling = foldSwissSpelling(context, loaded, loadedIndex, language)",
+            "loadCustomAndUserWordsIntoMap(context, loaded, language,",
         )
+        assertWithMessage("the sync load publishes the flag with the maps it describes")
+            .that(sync).contains("primarySwissSpelling = loadedSwissSpelling")
         val async = predictor.substringAfter("override fun onLoadCustomWords(").substringBefore("override fun onLoadComplete(")
         assertOrder(
             "async load", async,

@@ -25,11 +25,25 @@ on:
     branches: [main, develop]
     paths:
       - 'src/main/**'
+      # Packaged from outside src/main (build.gradle sourceSets.main and its generator tasks);
+      # pinned by ReleasePackagingDriftTest.instrumentedFullWorkflowWatchesAllPackagedAppRoots.
+      - 'AndroidManifest.xml'
+      - 'res/**'
+      - 'assets/**'
+      - 'srcs/compose/**'
+      - 'scripts/generate_compose_bin.py'
+      - 'scripts/generate_settings_search_index.py'
+      - 'NOTICE'
+      - 'LICENSE'
+      - 'LICENSES/**'
       - 'src/androidTest/**'
       - 'src/androidTestModels/**'
       - 'build.gradle'
       - 'gradle/**'
       - 'gradle.lockfile'
+      - 'gradle.properties'
+      - 'settings.gradle'
+      - 'proguard-rules.pro'
       - '.github/scripts/emulator-ci.sh'
       - '.github/workflows/instrumented-full.yml'
       - 'scripts/fetch-test-voice-pack.sh'

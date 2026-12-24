@@ -659,6 +659,45 @@ class PointersSubkeyPopoverTest {
 
     // ------------------------------------------------------------------ harness
 
+    /**
+     * Audit 2026-12-24 M-2: `close()` (the view left its window) only cancelled the startup load;
+     * a hold's timer still fired, typing into whatever field was focused by then.
+     */
+    @Test
+    fun closeClearsPointersDismissesPopoverAndRemovesAllHandlerMessages() {
+        injectScope()
+        hold()
+        assertNotNull(handler.shown)
+
+        pointers.close()
+
+        assertTrue("no finger is left on a detached view", ptrs.isEmpty())
+        assertTrue("the popover is dismissed", handler.dismissed)
+        verify { longPress.removeCallbacksAndMessages(null) }
+    }
+
+    /**
+     * Minimizing the keyboard detaches the same view that an expand attaches again, and every
+     * `setInputView` does so too: what the user latched or locked is not a finger and stays.
+     */
+    @Test
+    fun closeKeepsWhatTheUserLatchedOrLocked() {
+        injectScope()
+        val shift = KeyboardData.Key.EMPTY.withKeyValue(0, KeyValue.getKeyByName("shift"))
+        val latched = Pointers.Pointer(-1, shift, shift.keys[0], 0f, 0f, noMods(), Pointers.FLAG_P_LATCHED, snap())
+        ptrs.add(latched)
+        hold(snap = snap(popover = false))
+        assertEquals("the hold is repeating", 1, handler.holds.size)
+
+        pointers.close()
+
+        assertEquals(listOf(latched), ptrs.toList())
+    }
+
+    /** The constructor's scope, which [allocate] skipped. */
+    private fun injectScope() = setField(pointers, "scope",
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()))
+
     private class RecordingHandler : Pointers.IPointerEventHandler {
         val ups = mutableListOf<KeyValue?>()
         val holds = mutableListOf<KeyValue>()

@@ -105,7 +105,7 @@ class ClipboardHistoryViewStateGuardsTest {
 
         view.pin_entry(1)  // list shrank to 1 between render and click dispatch
 
-        verify(exactly = 0) { service.pinEntry(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { service.pinEntry(any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { service.unpinEntry(any()) }
     }
 
@@ -115,8 +115,26 @@ class ClipboardHistoryViewStateGuardsTest {
 
         view.todo_entry(1)
 
-        verify(exactly = 0) { service.addToTodo(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { service.addToTodo(any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { service.removeFromTodo(any()) }
+    }
+
+    /** #156: a copy takes the ROW's marker and source, never only what a lookup by its text finds. */
+    @Test
+    fun pinAndTodoPassTheRowsPrivacyAndSource() {
+        val secret = ClipboardEntry(content = "  secret\n", timestamp = 5L, isPrivate = true, sourcePackage = "com.bank")
+
+        for (tab in listOf(ClipboardTab.HISTORY, ClipboardTab.TODOS)) {
+            buildView(entries = listOf(secret), tab = tab)
+            view.pin_entry(0)
+        }
+        verify(exactly = 2) { service.pinEntry("  secret\n", 5L, any(), any(), any(), true, "com.bank") }
+
+        for (tab in listOf(ClipboardTab.HISTORY, ClipboardTab.PINNED)) {
+            buildView(entries = listOf(secret), tab = tab)
+            view.todo_entry(0)
+        }
+        verify(exactly = 2) { service.addToTodo("  secret\n", 5L, any(), any(), any(), true, "com.bank") }
     }
 
     @Test

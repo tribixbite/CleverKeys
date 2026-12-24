@@ -256,6 +256,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Hledat emoji…</string>
     <string name="emoji_close">Zavřít výběr emoji</string>
+    <string name="emoji_tab_recent">Naposledy použité</string>
+    <string name="emoji_tab_smileys">Smajlíci</string>
+    <string name="emoji_tab_people">Lidé</string>
+    <string name="emoji_tab_animals">Zvířata a příroda</string>
+    <string name="emoji_tab_food">Jídlo a pití</string>
+    <string name="emoji_tab_travel">Cestování a místa</string>
+    <string name="emoji_tab_activities">Aktivity</string>
+    <string name="emoji_tab_objects">Předměty</string>
+    <string name="emoji_tab_symbols">Symboly</string>
+    <string name="emoji_tab_flags">Vlajky</string>
+    <string name="emoji_tab_new">Nová emoji</string>
+    <string name="emoji_tab_emoticons">Emotikony</string>
     <string name="emoji_no_results_query">Pro „%1$s“ nenalezeno žádné emoji</string>
 
     <!-- GIF picker -->
@@ -810,6 +822,7 @@
     <string name="backup_password_change_dialog_title">Změnit heslo zálohy</string>
     <string name="backup_password_remove_dialog_title">Odebrat heslo zálohy</string>
     <string name="backup_password_remove_dialog_body">Automatizovaná záloha/obnovení přestane fungovat a nové exporty budou nešifrované jen přes ruční výjimku. Pro potvrzení zadejte aktuální heslo.</string>
+    <string name="backup_password_remove_unreadable_body">Uložené heslo už na tomto zařízení nelze přečíst, proto se nevyžaduje. Bez hesla přestane automatizovaná záloha/obnovení fungovat a nové exporty nebudou šifrované. Zálohy vytvořené se starým heslem ho budou dál vyžadovat.</string>
     <string name="backup_password_current_label">Aktuální heslo</string>
     <string name="backup_password_new_label">Nové heslo</string>
     <string name="backup_password_confirm_label">Potvrdit heslo</string>
@@ -1051,6 +1064,9 @@
     <string name="layout_manager_custom_desc">Vytvořte vlastní rozložení klávesnice ve formátu XML</string>
     <string name="layout_manager_create_custom">Vytvořit vlastní rozložení</string>
     <string name="layout_manager_editor_title">Editor vlastních rozložení</string>
+    <string name="layout_manager_intents_title">Klávesy, které spouštějí jiné aplikace</string>
+    <string name="layout_manager_intents_message">Stisknutím těchto kláves se spustí následující intenty. Uložte jen tehdy, pokud důvěřujete zdroji tohoto rozložení.</string>
+    <string name="layout_manager_intents_save">Přesto uložit</string>
     <string name="layout_manager_xml_label">XML rozložení</string>
     <string name="layout_manager_import_xml">Importovat XML</string>
     <string name="layout_manager_export_xml">Exportovat XML</string>
@@ -1513,6 +1529,12 @@
     <string name="gif_replace_dialog_title">Balíček je již nainstalován</string>
     <string name="gif_replace_dialog_body">„%1$s“ je již nainstalován. Nahradit jej vybraným souborem? (Opětovný import znovu sestaveného balíčku aktualizuje jeho GIFy.)</string>
     <string name="gif_replace_dialog_confirm">Nahradit</string>
+    <string name="pack_share_confirm_title">Importovat tento balíček?</string>
+    <string name="pack_share_confirm_body_language">Jiná aplikace poslala do CleverKeys jazykový balíček: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_body_voice">Jiná aplikace poslala do CleverKeys hlasový balíček: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_body_gif">Jiná aplikace poslala do CleverKeys balíček GIF: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
+    <string name="pack_share_confirm_replaces">Nahradí nainstalovaný balíček %1$s.</string>
+    <string name="pack_share_confirm_import">Importovat</string>
     <string name="gif_toast_pack_removed">Balíček GIF odebrán</string>
     <string name="gif_toast_all_removed">Všechna data GIF odstraněna</string>
     <string name="privacy_error_loading_data">Chyba při načítání dat: %1$s</string>
@@ -1523,13 +1545,7 @@
     <string name="backup_headless_throttled">Akce zálohy omezena — zkuste to za chvíli znovu</string>
     <string name="backup_headless_plaintext_rejected">Import se nezdařil: nešifrované zálohy nejsou přes automatizaci přijímány — použijte tlačítko Importovat v aplikaci</string>
     <string name="backup_headless_invalid_base64">Neplatná data base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">poškozená data zálohy</string>
     <string name="backup_headless_reason_unreadable">soubor nelze přečíst</string>
-    <string name="backup_headless_reason_access_denied">přístup odepřen</string>
-    <string name="backup_headless_reason_io">chyba I/O</string>
-    <string name="backup_headless_reason_invalid_input">neplatný vstup</string>
-    <string name="backup_headless_reason_see_logcat">viz logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Slovníky exportovány: %1$d vlastních + %2$d zakázaných</string>
     <string name="backup_headless_dict_export_failed">Export slovníku se nezdařil: %1$s</string>
@@ -1886,7 +1902,7 @@
     <string name="short_swipe_intent_app_not_found">Aplikace pro intent nebyla nalezena</string>
     <string name="short_swipe_intent_permission_denied">Oprávnění pro intent bylo odepřeno</string>
     <string name="short_swipe_intent_missing_target">Intent musí mít akci nebo název balíčku</string>
-    <string name="short_swipe_intent_package_missing">Balíček není nainstalován: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent nemůže otevřít samotný CleverKeys ani jeho interní akce. Přiřaďte místo něj odpovídající příkaz.</string>
     <string name="short_swipe_intent_uri_no_scheme">Neplatné URI (chybí schéma): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Připnutou položku se nepodařilo přečíst</string>
     <string name="intent_preset_open_browser">Otevřít prohlížeč</string>

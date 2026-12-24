@@ -93,6 +93,9 @@ class KeyboardReceiver(
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
 
+    /** Autofill chips are on the suggestion bar ([setInlineChipsShowing]). */
+    private var inlineChipsShowing: Boolean = false
+
     /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
     private var paneLayoutSuspended: Boolean = false
 
@@ -256,7 +259,30 @@ class KeyboardReceiver(
             return
         }
 
-        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
+    }
+
+    /**
+     * The strip's height with no pane open: [suggestionBarHeight], which is 0 with predictions and
+     * swipe typing off (#148), or the full strip while autofill chips are on it.
+     */
+    private fun restingStripHeight(): Int =
+        if (inlineChipsShowing && suggestionBarHeight == 0) SuggestionBarPane.stripHeightPx(context) else suggestionBarHeight
+
+    /**
+     * Autofill chips appeared on the suggestion bar or left it. With predictions and swipe typing
+     * off the strip is collapsed, and the chips were laid out in 0 px (audit 2026-12-24, H-8): it
+     * opens for them and collapses after them. An open pane keeps [topPane]; its close
+     * ([hideContentPane]) reads the same height.
+     */
+    fun setInlineChipsShowing(showing: Boolean) {
+        if (inlineChipsShowing == showing) return
+        inlineChipsShowing = showing
+        if (suggestionBarHeight != 0 || isContentPaneShowing) return
+        val top = topPane ?: return
+        val content = contentPaneContainer ?: return
+        val scroll = scrollView ?: return
+        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
     }
 
     /**
@@ -389,7 +415,7 @@ class KeyboardReceiver(
                 val intent = Intent(context, SettingsActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                context.startActivityFromKeyboard(intent)
             }
 
             KeyValue.Event.SWITCH_TEXT -> showTextLayout(layoutManager.clearSpecialLayout())
@@ -483,6 +509,7 @@ class KeyboardReceiver(
                         handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
                     }
                 }
+                keyboard2.onInlineSearchOpened()
             }
 
             KeyValue.Event.SWITCH_CLIPBOARD -> {
@@ -594,7 +621,7 @@ class KeyboardReceiver(
                     // #149: primary delivery is the locally-shipped media via commitContent;
                     // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
                     insertGif(gif)
-                    // Record usage and close GIF pane
+                    // Close the GIF pane (the grid recorded the use before calling this)
                     handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
                 }
 
@@ -609,6 +636,7 @@ class KeyboardReceiver(
                 val searchInput = gifPaneView.findViewById<EditText>(R.id.gif_search_input)
                 gifSearchInput = searchInput
                 gifSearchActive = true
+                keyboard2.onInlineSearchOpened()
                 searchInput?.requestFocus()
                 val searchClear = gifPaneView.findViewById<ImageButton>(R.id.gif_search_clear)
                 val noResults = gifPaneView.findViewById<TextView>(R.id.gif_no_results)
@@ -648,12 +676,13 @@ class KeyboardReceiver(
                 val pageNext = gifPaneView.findViewById<TextView>(R.id.gif_page_next)
                 // ◀/▶ swap under RTL, where the bar lays "previous" out on the right.
                 PanePagerArrows.apply(pagePrev, pageNext)
+                PanePagerArrows.fitBar(paginationBar)
 
                 gifGrid?.onPaginationChanged = { needsPagination, currentPage, totalPages ->
                     paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
                     pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
-                    pagePrev?.alpha = if (gifGrid.hasPreviousPage()) 1.0f else 0.3f
-                    pageNext?.alpha = if (gifGrid.hasNextPage()) 1.0f else 0.3f
+                    PanePagerArrows.setAvailable(pagePrev, gifGrid.hasPreviousPage())
+                    PanePagerArrows.setAvailable(pageNext, gifGrid.hasNextPage())
                 }
 
                 pagePrev?.setOnClickListener { gifGrid?.previousPage() }

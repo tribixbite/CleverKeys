@@ -106,8 +106,9 @@ object NextWordPredictor {
      * @property fieldAllowsPersonalizedLearning the active field did not set
      *   `IME_FLAG_NO_PERSONALIZED_LEARNING`. Carried so the static tier's dictionary filter
      *   ([Predictor.isInDictionary]) can keep learned selection history out of incognito
-     *   fields too — that filter is otherwise gated by the master pref alone. `useLearned`
-     *   implies it.
+     *   fields too — that filter is otherwise gated by the master pref alone. `useLearned` does
+     *   NOT imply it: "Learned Next-Word in Private Fields" opens the learned tier in an incognito
+     *   field (G3, 2026-11-29; until 2026-12-24 this class refused that state and threw).
      */
     data class TierGate(
         val showStatic: Boolean,
@@ -116,7 +117,6 @@ object NextWordPredictor {
     ) {
         init {
             require(!useLearned || showStatic) { "learned tier without the static-tier guards" }
-            require(!useLearned || fieldAllowsPersonalizedLearning) { "learned tier in an incognito field" }
         }
 
         companion object {

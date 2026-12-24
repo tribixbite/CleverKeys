@@ -121,16 +121,19 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
         init {
             text = EmojiCompatGlyphs.process(category.icon)
             contentDescription = category.displayName
-            setOnTouchListener(this)
-        }
-
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            if (tapDetector.feed(event.action, event.x, event.y)) {
+            // TalkBack, Switch Access and a keyboard click the tab; only a finger touches it.
+            isFocusable = true
+            setOnClickListener {
                 // Notify search clear callback
                 onCategorySelected?.invoke()
                 // Notify category change callback
                 onCategoryChanged?.invoke(category)
             }
+            setOnTouchListener(this)
+        }
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            if (tapDetector.feed(event.action, event.x, event.y)) performClick()
             return true
         }
     }

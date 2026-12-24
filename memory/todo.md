@@ -372,7 +372,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   2026-12-23: the second pass's 236 corrections are on `main` too (`50bc21c0d`, maintainer: yes).
   2026-12-23 third round (record §12): no newer model is measurably better at our languages, but
   mixing vendors helps, so cs de hu pl zh-rCN got the Gemini 4 Neon read the other 16 had: 91 fixes
-  plus 6 matching strings, on `develop` only. Maintainer to decide whether they go on `main`.
+  plus 6 matching strings; on `main` too since 2026-12-24 (maintainer: yes).
 - **M4** maintainer + agent: the tag sequence, checklist §3. The RC1 run (47578415267) exercised
   every job of `release.yml`, `setup-android` (`1d6d46c1e`) and the `runMockTests` gate included;
   only the tag-only branches are unexercised (tag-vs-`build.gradle` check, the `FROM=HEAD^`

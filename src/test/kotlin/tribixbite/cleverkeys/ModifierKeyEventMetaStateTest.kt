@@ -280,6 +280,109 @@ class ModifierKeyEventMetaStateTest {
         }
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Chords the keyboard synthesises (audit 2026-12-24, H-10)
+    // ---------------------------------------------------------------------------------------
+
+    private fun sequence() = sent.map { Triple(it.action, it.code, it.meta) }
+
+    private fun chord(code: Int, meta: Int) {
+        handler.send_key_down_up(code, meta)
+    }
+
+    /**
+     * A chord no held modifier explains (delete_last_word's Ctrl+Backspace in a terminal): the app
+     * sees Ctrl go down first and up last, as from a hardware keyboard. Without the pair Flutter
+     * pressed Ctrl itself from the meta state and nothing ever released it.
+     */
+    @Test
+    fun aSynthesisedChordPressesAndReleasesItsModifierAroundTheKey() {
+        chord(KeyEvent.KEYCODE_W, CTRL_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_W, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, 0),
+        ).inOrder()
+        verify(exactly = 1) { autocap.event_sent(any(), any()) }
+    }
+
+    @Test
+    fun aTwoModifierChordNestsItsModifiers() {
+        chord(KeyEvent.KEYCODE_Z, CTRL_BITS or SHIFT_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_Z, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, 0),
+        ).inOrder()
+    }
+
+    /** Latched and locked modifiers alike: the app saw their DOWN, so the sequence is the old one. */
+    @Test
+    fun aModifierTheAppAlreadySawIsNeitherPressedAgainNorReleasedByAChord() {
+        handler.mods_changed(mods(ctrl))
+        sent.clear()
+
+        chord(KeyEvent.KEYCODE_A, CTRL_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A, CTRL_BITS),
+        ).inOrder()
+
+        sent.clear()
+        handler.mods_changed(Pointers.Modifiers.EMPTY)
+        assertWithMessage("its own release still reaches the app").that(sequence())
+            .containsExactly(Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, 0))
+    }
+
+    @Test
+    fun aChordKeepsAModifierTheUserHolds() {
+        handler.mods_changed(mods(shift))
+        sent.clear()
+
+        chord(KeyEvent.KEYCODE_V, CTRL_BITS or SHIFT_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_V, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, SHIFT_BITS),
+        ).inOrder()
+    }
+
+    /** Plain keys, a held Shift included, keep today's two events: terminals count on them. */
+    @Test
+    fun aKeyWithoutModifiersSendsOnlyItself() {
+        handler.mods_changed(mods(shift))
+        sent.clear()
+        chord(KeyEvent.KEYCODE_DEL, 0)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL, 0),
+        ).inOrder()
+    }
+
+    /** No connection: nobody saw the DOWN, so nothing is recorded as held in the app. */
+    @Test
+    fun aChordWithNoConnectionLeavesNoModifierBehind() {
+        every { handler["postKeyEvent"](any<Int>(), any<Int>(), any<Int>()) } answers { false }
+        chord(KeyEvent.KEYCODE_W, CTRL_BITS)
+        every { handler["postKeyEvent"](any<Int>(), any<Int>(), any<Int>()) } answers {
+            sent += Sent(arg(0), arg(1), arg(2))
+            true
+        }
+
+        chord(KeyEvent.KEYCODE_A, 0)
+        assertThat(sequence().map { it.second }).containsExactly(KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_A)
+    }
+
     private fun Any.setField(name: String, value: Any?) {
         var type: Class<*>? = javaClass
         var field: Field? = null

@@ -254,6 +254,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Szukaj emoji…</string>
     <string name="emoji_close">Zamknij wybór emoji</string>
+    <string name="emoji_tab_recent">Ostatnio używane</string>
+    <string name="emoji_tab_smileys">Buźki</string>
+    <string name="emoji_tab_people">Ludzie</string>
+    <string name="emoji_tab_animals">Zwierzęta i przyroda</string>
+    <string name="emoji_tab_food">Jedzenie i napoje</string>
+    <string name="emoji_tab_travel">Podróże i miejsca</string>
+    <string name="emoji_tab_activities">Aktywności</string>
+    <string name="emoji_tab_objects">Przedmioty</string>
+    <string name="emoji_tab_symbols">Symbole</string>
+    <string name="emoji_tab_flags">Flagi</string>
+    <string name="emoji_tab_new">Nowe emoji</string>
+    <string name="emoji_tab_emoticons">Emotikony</string>
     <string name="emoji_no_results_query">Nie znaleziono emoji dla „%1$s”</string>
 
     <!-- GIF picker -->
@@ -820,6 +832,7 @@
     <string name="backup_password_change_dialog_title">Zmień hasło kopii zapasowej</string>
     <string name="backup_password_remove_dialog_title">Usunąć hasło kopii zapasowej?</string>
     <string name="backup_password_remove_dialog_body">Tworzenie i przywracanie kopii zapasowych przez automatyzację przestanie działać, a nowe eksporty będą nieszyfrowane tylko po ręcznym wyłączeniu szyfrowania. Wpisz bieżące hasło, aby potwierdzić.</string>
+    <string name="backup_password_remove_unreadable_body">Zapisanego hasła nie można już odczytać na tym urządzeniu, dlatego nie trzeba go podawać. Bez hasła kopie zapasowe i przywracanie przez automatyzację przestaną działać, a nowe eksporty nie będą szyfrowane. Kopie utworzone ze starym hasłem nadal go wymagają.</string>
     <string name="backup_password_current_label">Bieżące hasło</string>
     <string name="backup_password_new_label">Nowe hasło</string>
     <string name="backup_password_confirm_label">Potwierdź hasło</string>
@@ -1061,6 +1074,9 @@
     <string name="layout_manager_custom_desc">Utwórz własny układ klawiatury w formacie XML</string>
     <string name="layout_manager_create_custom">Utwórz własny układ</string>
     <string name="layout_manager_editor_title">Edytor własnego układu</string>
+    <string name="layout_manager_intents_title">Klawisze uruchamiające inne aplikacje</string>
+    <string name="layout_manager_intents_message">Naciśnięcie tych klawiszy uruchamia poniższe intencje. Zapisz tylko wtedy, gdy ufasz źródłu tego układu.</string>
+    <string name="layout_manager_intents_save">Zapisz mimo to</string>
     <string name="layout_manager_xml_label">XML układu</string>
     <string name="layout_manager_import_xml">Importuj XML</string>
     <string name="layout_manager_export_xml">Eksportuj XML</string>
@@ -1523,6 +1539,12 @@
     <string name="gif_replace_dialog_title">Pakiet już zainstalowany</string>
     <string name="gif_replace_dialog_body">„%1$s” jest już zainstalowany. Zastąpić go wybranym plikiem? (Ponowny import przebudowanego pakietu aktualizuje jego GIF-y.)</string>
     <string name="gif_replace_dialog_confirm">Zastąp</string>
+    <string name="pack_share_confirm_title">Zaimportować ten pakiet?</string>
+    <string name="pack_share_confirm_body_language">Inna aplikacja przesłała do CleverKeys pakiet językowy: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_body_voice">Inna aplikacja przesłała do CleverKeys pakiet głosowy: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_body_gif">Inna aplikacja przesłała do CleverKeys pakiet GIF: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
+    <string name="pack_share_confirm_replaces">Zastąpi zainstalowany pakiet %1$s.</string>
+    <string name="pack_share_confirm_import">Importuj</string>
     <string name="gif_toast_pack_removed">Usunięto pakiet GIF</string>
     <string name="gif_toast_all_removed">Usunięto wszystkie dane GIF</string>
     <string name="privacy_error_loading_data">Błąd wczytywania danych: %1$s</string>
@@ -1533,13 +1555,7 @@
     <string name="backup_headless_throttled">Akcja kopii zapasowej ograniczona — spróbuj ponownie za chwilę</string>
     <string name="backup_headless_plaintext_rejected">Import nie powiódł się: nieszyfrowane kopie zapasowe nie są przyjmowane przez automatyzację — użyj przycisku Importuj w aplikacji</string>
     <string name="backup_headless_invalid_base64">Nieprawidłowe dane base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">uszkodzone dane kopii zapasowej</string>
     <string name="backup_headless_reason_unreadable">nie można odczytać pliku</string>
-    <string name="backup_headless_reason_access_denied">odmowa dostępu</string>
-    <string name="backup_headless_reason_io">błąd we/wy</string>
-    <string name="backup_headless_reason_invalid_input">nieprawidłowe dane wejściowe</string>
-    <string name="backup_headless_reason_see_logcat">zobacz logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Wyeksportowano słowniki: %1$d własnych + %2$d wyłączonych</string>
     <string name="backup_headless_dict_export_failed">Eksport słownika nie powiódł się: %1$s</string>
@@ -1896,7 +1912,7 @@
     <string name="short_swipe_intent_app_not_found">Nie znaleziono aplikacji dla intencji</string>
     <string name="short_swipe_intent_permission_denied">Odmowa uprawnień dla intencji</string>
     <string name="short_swipe_intent_missing_target">Intencja musi mieć akcję lub nazwę pakietu</string>
-    <string name="short_swipe_intent_package_missing">Pakiet nie jest zainstalowany: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intencja nie może otworzyć samego CleverKeys ani jego akcji wewnętrznych. Przypisz zamiast niej odpowiednie polecenie.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nieprawidłowy URI (brak schematu): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Nie udało się odczytać przypiętego wpisu</string>
     <string name="intent_preset_open_browser">Otwórz przeglądarkę</string>

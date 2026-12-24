@@ -194,6 +194,28 @@ class GifGridPagingInstrumentedTest {
                 assertEquals("Love page 1 after the switch from Funny page 2", love1, shownIds(grid))
                 assertEquals("adapter items on Love", love1.size, adapterCount(recycler))
                 assertEquals("page controls on Love", Triple(pages(GifCategory.LOVE) > 1, 1, pages(GifCategory.LOVE)), pagination.last())
+
+                // An empty search, then a tab as the pane does it (the search box is cleared first):
+                // the last result reported is the category's, so "No GIFs found" goes; each cell
+                // says which GIF it is (audit 2026-12-24).
+                val results = mutableListOf<Pair<String, Int>>()
+                instrumentation.runOnMainSync {
+                    grid.onResultsChanged = { query, count -> results += query to count }
+                    grid.search("zzqqxxnosuchgif")
+                }
+                awaitIdle(grid, "an empty search")
+                assertEquals("the empty search", "zzqqxxnosuchgif" to 0, results.last())
+                instrumentation.runOnMainSync {
+                    grid.search("")
+                    grid.setCategory(GifCategory.LOVE)
+                }
+                awaitIdle(grid, "Love after the search")
+                assertEquals("the category's result", "" to love1.size, results.last())
+                var unnamed = -1
+                instrumentation.runOnMainSync {
+                    unnamed = (0 until recycler.childCount).count { i -> recycler.getChildAt(i).let { it.contentDescription.isNullOrBlank() || !it.isFocusable } }
+                }
+                assertEquals("cells without a name or focus", 0, unnamed)
             } finally {
                 instrumentation.runOnMainSync { grid.destroy() }
             }

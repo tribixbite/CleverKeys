@@ -248,6 +248,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Cari emoji…</string>
     <string name="emoji_close">Tutup pemilih emoji</string>
+    <string name="emoji_tab_recent">Terakhir digunakan</string>
+    <string name="emoji_tab_smileys">Smiley</string>
+    <string name="emoji_tab_people">Orang</string>
+    <string name="emoji_tab_animals">Hewan dan alam</string>
+    <string name="emoji_tab_food">Makanan dan minuman</string>
+    <string name="emoji_tab_travel">Perjalanan dan tempat</string>
+    <string name="emoji_tab_activities">Aktivitas</string>
+    <string name="emoji_tab_objects">Objek</string>
+    <string name="emoji_tab_symbols">Simbol</string>
+    <string name="emoji_tab_flags">Bendera</string>
+    <string name="emoji_tab_new">Emoji baru</string>
+    <string name="emoji_tab_emoticons">Emotikon</string>
     <string name="emoji_no_results_query">Tidak ada emoji ditemukan untuk \"%1$s\"</string>
 
     <!-- GIF picker -->
@@ -816,6 +828,7 @@
     <string name="backup_password_change_dialog_title">Ubah Kata Sandi Cadangan</string>
     <string name="backup_password_remove_dialog_title">Hapus Kata Sandi Cadangan</string>
     <string name="backup_password_remove_dialog_body">Cadangkan/pulihkan otomatis akan berhenti bekerja, dan ekspor baru hanya bisa tak terenkripsi melalui opsi manual. Masukkan kata sandi saat ini untuk konfirmasi.</string>
+    <string name="backup_password_remove_unreadable_body">Kata sandi yang tersimpan tidak dapat dibaca lagi di perangkat ini, jadi tidak diminta. Tanpa kata sandi, cadangkan/pulihkan otomatis berhenti bekerja dan ekspor baru tidak dienkripsi. Cadangan yang dibuat dengan kata sandi lama tetap memerlukannya.</string>
     <string name="backup_password_current_label">Kata sandi saat ini</string>
     <string name="backup_password_new_label">Kata sandi baru</string>
     <string name="backup_password_confirm_label">Konfirmasi kata sandi</string>
@@ -1057,6 +1070,9 @@
     <string name="layout_manager_custom_desc">Buat tata letak keyboard kustom menggunakan format XML</string>
     <string name="layout_manager_create_custom">Buat Tata Letak Kustom</string>
     <string name="layout_manager_editor_title">Editor Tata Letak Kustom</string>
+    <string name="layout_manager_intents_title">Tombol yang membuka aplikasi lain</string>
+    <string name="layout_manager_intents_message">Menekan tombol-tombol ini menjalankan intent berikut. Simpan hanya jika Anda memercayai asal tata letak ini.</string>
+    <string name="layout_manager_intents_save">Tetap simpan</string>
     <string name="layout_manager_xml_label">XML Tata Letak</string>
     <string name="layout_manager_import_xml">Impor XML</string>
     <string name="layout_manager_export_xml">Ekspor XML</string>
@@ -1486,6 +1502,12 @@
     <string name="gif_replace_dialog_title">Paket sudah terpasang</string>
     <string name="gif_replace_dialog_body">\'%1$s\' sudah terpasang. Ganti dengan file yang dipilih? (Mengimpor ulang paket yang dibangun ulang akan memperbarui GIF-nya.)</string>
     <string name="gif_replace_dialog_confirm">Ganti</string>
+    <string name="pack_share_confirm_title">Impor paket ini?</string>
+    <string name="pack_share_confirm_body_language">Aplikasi lain mengirim paket bahasa ke CleverKeys: %1$s. Impor hanya jika Anda memercayai sumbernya.</string>
+    <string name="pack_share_confirm_body_voice">Aplikasi lain mengirim paket suara ke CleverKeys: %1$s. Impor hanya jika Anda memercayai sumbernya.</string>
+    <string name="pack_share_confirm_body_gif">Aplikasi lain mengirim paket GIF ke CleverKeys: %1$s. Impor hanya jika Anda memercayai sumbernya.</string>
+    <string name="pack_share_confirm_replaces">Paket ini menggantikan paket terpasang %1$s.</string>
+    <string name="pack_share_confirm_import">Impor</string>
     <string name="gif_toast_pack_removed">Paket GIF dihapus</string>
     <string name="gif_toast_all_removed">Semua data GIF dihapus</string>
     <string name="privacy_error_loading_data">Gagal memuat data: %1$s</string>
@@ -1496,13 +1518,7 @@
     <string name="backup_headless_throttled">Aksi cadangan dibatasi — coba lagi sebentar lagi</string>
     <string name="backup_headless_plaintext_rejected">Impor gagal: cadangan tanpa enkripsi tidak diterima melalui otomatisasi — gunakan tombol Impor di aplikasi</string>
     <string name="backup_headless_invalid_base64">Data base64 tidak valid: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">data cadangan rusak</string>
     <string name="backup_headless_reason_unreadable">file tidak dapat dibaca</string>
-    <string name="backup_headless_reason_access_denied">akses ditolak</string>
-    <string name="backup_headless_reason_io">kesalahan I/O</string>
-    <string name="backup_headless_reason_invalid_input">input tidak valid</string>
-    <string name="backup_headless_reason_see_logcat">lihat logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Kamus diekspor: %1$d kustom + %2$d dinonaktifkan</string>
     <string name="backup_headless_dict_export_failed">Ekspor kamus gagal: %1$s</string>
@@ -1781,7 +1797,7 @@
     <string name="short_swipe_intent_app_not_found">Aplikasi untuk intent tidak ditemukan</string>
     <string name="short_swipe_intent_permission_denied">Izin ditolak untuk intent</string>
     <string name="short_swipe_intent_missing_target">Intent harus memiliki action atau nama paket</string>
-    <string name="short_swipe_intent_package_missing">Paket tidak terpasang: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent tidak dapat membuka CleverKeys sendiri atau action internalnya. Tetapkan perintah yang sesuai sebagai gantinya.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI tidak valid (skema tidak ada): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Gagal membaca entri yang disematkan</string>
     <string name="intent_preset_open_browser">Buka Browser</string>

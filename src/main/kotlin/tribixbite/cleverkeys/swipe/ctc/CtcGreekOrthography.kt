@@ -1,14 +1,14 @@
 package tribixbite.cleverkeys.swipe.ctc
 
 /**
- * Greek final-sigma repair for CTC lexicons.
+ * Greek final-sigma repair, applied to every Greek word list when it is loaded.
  *
  * ## The defect this exists for
  *
  * Greek writes sigma two ways: `σ` everywhere except word-finally, where orthography requires
  * `ς`. They are distinct codepoints and — decisively for swipe — **distinct keys in different
- * rows** on `grek_qwerty`. The bundled `langpack-el` stores word-final sigma as `σ`, affecting
- * **25.7 % of the pack** (`CleverKeys-ML/ctc/PHASE_O.md` §1.3).
+ * rows** on `grek_qwerty`. The published `langpack-el` stores word-final sigma as `σ`: 10,097 of
+ * its 39,860 words (25.3 %) as of 2026-12-24, none with `ς`.
  *
  * Left unrepaired, a Greek swipe is scored against the wrong key in the wrong row for one word
  * in four, while the *user* swipes to `ς` because that is where Greek orthography puts it. Every
@@ -23,6 +23,14 @@ package tribixbite.cleverkeys.swipe.ctc
  * regeneration cannot reach. Applying it to an already-correct pack is a no-op, so the two
  * remedies compose rather than conflict.
  *
+ * ## Where it runs
+ *
+ * In the three readers of the dictionary format, keyed on the file's own language code
+ * ([repairFor]): `CkdtDictionaryReader` (both swipe engines, the contraction scanner),
+ * `BinaryDictionaryParser` (tap typing) and `BinaryDictionaryLoader` (the secondary language, the
+ * Dictionary Manager). So the word that is swiped, suggested, typed and listed has one spelling.
+ * Words disabled under the old spelling stay disabled ([withRepairedSpellings]).
+ *
  * ## Scope
  *
  * Word-final only. A `σ` anywhere else is correct and must be left alone: `σσ` (as in `θάλασσα`)
@@ -30,6 +38,29 @@ package tribixbite.cleverkeys.swipe.ctc
  * defect this fixes.
  */
 object CtcGreekOrthography {
+
+    private const val GREEK = "el"
+
+    /** Whether word lists of [language] are repaired. */
+    fun appliesTo(language: String?): Boolean = language.equals(GREEK, ignoreCase = true)
+
+    /** [word] as a list of [language] should hold it: [repairFinalSigma] for Greek, else unchanged. */
+    fun repairFor(language: String?, word: String): String =
+        if (appliesTo(language)) repairFinalSigma(word) else word
+
+    /**
+     * [disabled] (`disabled_words_<language>`) plus the correct spelling of every entry saved
+     * under the pack's old one: disabling a word stored it as the list spelled it, `λόγοσ`.
+     * Returns the same instance when there is nothing to add.
+     */
+    fun withRepairedSpellings(language: String?, disabled: Set<String>): Set<String> {
+        if (!appliesTo(language) || disabled.none { it.endsWith(SIGMA) }) return disabled
+        return disabled.flatMapTo(LinkedHashSet()) { listOf(it, repairFinalSigma(it)) }
+    }
+
+    /** The old spelling a stored entry may name the repaired [word] by, or null when it had none. */
+    fun oldSpelling(language: String?, word: String): String? =
+        if (appliesTo(language) && word.endsWith(FINAL_SIGMA)) word.dropLast(1) + SIGMA else null
 
     /** GREEK SMALL LETTER SIGMA — correct everywhere except word-finally. */
     const val SIGMA = 'σ'

@@ -248,6 +248,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Emoji ara…</string>
     <string name="emoji_close">Emoji seçiciyi kapat</string>
+    <string name="emoji_tab_recent">Son kullanılanlar</string>
+    <string name="emoji_tab_smileys">Gülen yüzler</string>
+    <string name="emoji_tab_people">İnsanlar</string>
+    <string name="emoji_tab_animals">Hayvanlar ve doğa</string>
+    <string name="emoji_tab_food">Yiyecek ve içecek</string>
+    <string name="emoji_tab_travel">Seyahat ve yerler</string>
+    <string name="emoji_tab_activities">Etkinlikler</string>
+    <string name="emoji_tab_objects">Nesneler</string>
+    <string name="emoji_tab_symbols">Simgeler</string>
+    <string name="emoji_tab_flags">Bayraklar</string>
+    <string name="emoji_tab_new">Yeni emojiler</string>
+    <string name="emoji_tab_emoticons">İfade simgeleri</string>
     <string name="emoji_no_results_query">\"%1$s\" için emoji bulunamadı</string>
 
     <!-- GIF picker -->
@@ -814,6 +826,7 @@
     <string name="backup_password_change_dialog_title">Yedek Parolasını Değiştir</string>
     <string name="backup_password_remove_dialog_title">Yedek Parolasını Kaldır</string>
     <string name="backup_password_remove_dialog_body">Otomasyonla yedekleme/geri yükleme çalışmayı durduracak ve yeni dışa aktarmalar yalnızca elle şifre dışı bırakma yoluyla şifresiz olacak. Onaylamak için mevcut parolayı girin.</string>
+    <string name="backup_password_remove_unreadable_body">Kayıtlı parola artık bu cihazda okunamıyor, bu yüzden sorulmuyor. Parola olmadan otomasyonla yedekleme/geri yükleme çalışmaz ve yeni dışa aktarmalar şifrelenmez. Eski parolayla oluşturulan yedekler için o parola hâlâ gereklidir.</string>
     <string name="backup_password_current_label">Mevcut parola</string>
     <string name="backup_password_new_label">Yeni parola</string>
     <string name="backup_password_confirm_label">Parolayı doğrula</string>
@@ -1059,6 +1072,9 @@
     <string name="layout_manager_custom_desc">XML biçimini kullanarak özel bir klavye düzeni oluştur</string>
     <string name="layout_manager_create_custom">Özel Düzen Oluştur</string>
     <string name="layout_manager_editor_title">Özel Düzen Düzenleyici</string>
+    <string name="layout_manager_intents_title">Başka uygulamaları başlatan tuşlar</string>
+    <string name="layout_manager_intents_message">Bu tuşlara basmak aşağıdaki intent\'leri başlatır. Yalnızca bu düzenin kaynağına güveniyorsanız kaydedin.</string>
+    <string name="layout_manager_intents_save">Yine de kaydet</string>
     <string name="layout_manager_xml_label">Düzen XML\'i</string>
     <string name="layout_manager_import_xml">XML İçe Aktar</string>
     <string name="layout_manager_export_xml">XML Dışa Aktar</string>
@@ -1498,6 +1514,12 @@
     <string name="gif_replace_dialog_title">Paket zaten yüklü</string>
     <string name="gif_replace_dialog_body">\'%1$s\' zaten yüklü. Seçilen dosyayla değiştirilsin mi? (Yeniden oluşturulmuş bir paketi tekrar içe aktarmak GIF\'lerini günceller.)</string>
     <string name="gif_replace_dialog_confirm">Değiştir</string>
+    <string name="pack_share_confirm_title">Bu paket içe aktarılsın mı?</string>
+    <string name="pack_share_confirm_body_language">Başka bir uygulama CleverKeys\'e bir dil paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_body_voice">Başka bir uygulama CleverKeys\'e bir ses paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_body_gif">Başka bir uygulama CleverKeys\'e bir GIF paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="pack_share_confirm_replaces">Yüklü %1$s paketinin yerini alır.</string>
+    <string name="pack_share_confirm_import">İçe Aktar</string>
     <string name="gif_toast_pack_removed">GIF paketi kaldırıldı</string>
     <string name="gif_toast_all_removed">Tüm GIF verisi kaldırıldı</string>
     <string name="privacy_error_loading_data">Veriler yüklenirken hata: %1$s</string>
@@ -1508,13 +1530,7 @@
     <string name="backup_headless_throttled">Yedekleme işlemi sınırlandı — birazdan tekrar deneyin</string>
     <string name="backup_headless_plaintext_rejected">İçe aktarma başarısız: düz metin yedekler otomasyonla kabul edilmez — uygulamadaki İçe Aktar düğmesini kullanın</string>
     <string name="backup_headless_invalid_base64">Geçersiz base64 verisi: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">hatalı biçimli yedek verisi</string>
     <string name="backup_headless_reason_unreadable">dosya okunamıyor</string>
-    <string name="backup_headless_reason_access_denied">erişim reddedildi</string>
-    <string name="backup_headless_reason_io">G/Ç hatası</string>
-    <string name="backup_headless_reason_invalid_input">geçersiz girdi</string>
-    <string name="backup_headless_reason_see_logcat">logcat\'e bakın</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Sözlükler dışa aktarıldı: %1$d özel + %2$d devre dışı</string>
     <string name="backup_headless_dict_export_failed">Sözlük dışa aktarma başarısız: %1$s</string>
@@ -1819,7 +1835,7 @@
     <string name="short_swipe_intent_app_not_found">Intent için uygulama bulunamadı</string>
     <string name="short_swipe_intent_permission_denied">Intent için izin reddedildi</string>
     <string name="short_swipe_intent_missing_target">Intent\'in bir eylemi veya paket adı olmalıdır</string>
-    <string name="short_swipe_intent_package_missing">Paket yüklü değil: %1$s</string>
+    <string name="short_swipe_intent_own_app">Bir intent CleverKeys\'in kendisini veya dahili eylemlerini açamaz. Bunun yerine ilgili komutu atayın.</string>
     <string name="short_swipe_intent_uri_no_scheme">Geçersiz URI (şema eksik): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Sabitlenmiş kayıt okunamadı</string>
     <string name="intent_preset_open_browser">Tarayıcıyı Aç</string>

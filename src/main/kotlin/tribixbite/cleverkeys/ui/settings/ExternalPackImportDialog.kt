@@ -1,0 +1,58 @@
+package tribixbite.cleverkeys.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.ui.settings.io.PackArchiveKind
+import tribixbite.cleverkeys.ui.settings.io.confirmExternalPackImport
+
+/**
+ * Asks before a pack ZIP from another app is imported: what it claims to be and which installed
+ * pack it replaces. Shown while `pendingExternalPackImport` is set (ViewModel state, so a rotation
+ * keeps it); anything but the confirm button drops the file.
+ */
+@Composable
+internal fun SettingsActivity.ExternalPackImportDialog() {
+    val pending = pendingExternalPackImport ?: return
+    val body = when (pending.kind) {
+        PackArchiveKind.LANGUAGE -> R.string.pack_share_confirm_body_language
+        PackArchiveKind.VOICE -> R.string.pack_share_confirm_body_voice
+        else -> R.string.pack_share_confirm_body_gif
+    }
+    AlertDialog(
+        onDismissRequest = { pendingExternalPackImport = null },
+        title = { Text(stringResource(R.string.pack_share_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(body, pending.name))
+                pending.replacesName?.let {
+                    Text(
+                        stringResource(R.string.pack_share_confirm_replaces, it),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                pendingExternalPackImport = null
+                confirmExternalPackImport(pending)
+            }) {
+                Text(stringResource(R.string.pack_share_confirm_import))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { pendingExternalPackImport = null }) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}

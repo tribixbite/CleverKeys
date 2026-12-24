@@ -13,8 +13,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import tribixbite.cleverkeys.backup.HeadlessPayloadLimits
+import tribixbite.cleverkeys.backup.HeadlessTargetGuard
 import tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore
 import tribixbite.cleverkeys.backup.crypto.EncryptedBackupFormat
+import tribixbite.cleverkeys.backup.externalTargetVerdict
 
 /**
  * Headless backup/restore Intent target.
@@ -174,10 +176,8 @@ class BackupRestoreActivity : ComponentActivity() {
         if (isKnownBackupAction) {
             val target = intent.data
             if (target != null) {
-                val verdict = tribixbite.cleverkeys.backup.HeadlessTargetGuard.check(
-                    target.scheme, target.path, target.authority, privateStorageRoots(), ownProviderAuthorities(),
-                )
-                if (verdict != tribixbite.cleverkeys.backup.HeadlessTargetGuard.Verdict.ALLOWED) {
+                val verdict = externalTargetVerdict(target)
+                if (verdict != HeadlessTargetGuard.Verdict.ALLOWED) {
                     android.util.Log.w(TAG, "Headless $action rejected: target refused ($verdict) [$caller]")
                     Toast.makeText(this, R.string.backup_headless_private_target_refused, Toast.LENGTH_LONG).show()
                     finish()
@@ -283,35 +283,6 @@ class BackupRestoreActivity : ComponentActivity() {
     }
 
     /**
-     * The app's private directories a headless target may not be inside
-     * ([tribixbite.cleverkeys.backup.HeadlessTargetGuard]): the credential- and
-     * device-protected data dirs and the standard dirs below them (listed too, in case a
-     * device places one elsewhere). External storage (`/sdcard/Android/data/<pkg>`) is not
-     * private and stays a valid target.
-     */
-    private fun privateStorageRoots(): List<java.io.File> {
-        val de = runCatching { createDeviceProtectedStorageContext() }.getOrNull()
-        return listOfNotNull(
-            runCatching { dataDir }.getOrNull(),
-            de?.let { runCatching { it.dataDir }.getOrNull() },
-            filesDir, cacheDir, noBackupFilesDir, codeCacheDir,
-            runCatching { getDatabasePath("x").parentFile }.getOrNull(),
-            de?.let { runCatching { it.filesDir }.getOrNull() },
-        )
-    }
-
-    /** Authorities of this app's own content providers (its FileProvider serves private files). */
-    private fun ownProviderAuthorities(): Set<String> {
-        val declared = runCatching {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PROVIDERS)
-                .providers.orEmpty().flatMap { it.authority.orEmpty().split(';') }
-        }.getOrDefault(emptyList())
-        // The manifest's FileProvider authority, also when the package query fails.
-        return (declared + "$packageName.fileprovider").filter { it.isNotBlank() }.toSet()
-    }
-
-    /**
      * ARC-032: who drove this headless invocation, for the log line only.
      *
      * Two sources, deliberately reported separately because they have DIFFERENT trust:
@@ -351,25 +322,15 @@ class BackupRestoreActivity : ComponentActivity() {
      * foreground. Echoing attacker-chosen bytes there is a display-surface the caller
      * should not get for free.
      *
-     * So the toast gets the exception CLASS plus a short static reason. The full message
-     * and stack trace still go to logcat at every call site — developer-visible, not
-     * shoulder-visible. Counts and output paths are unaffected: they are our own data.
-     * The reason is a localized string resource; the class name is a technical token and
-     * stays as-is in every locale.
+     * So the toast gets the shared classifier's localized reason ([IoFailureClassifier], as the
+     * in-app import and export do). It used to add the exception's class name, which R8 renames
+     * in the release build, and its own short reason table missed a wrong password, a newer
+     * format and Gson's failures. The full message and stack trace still go to logcat at every
+     * call site — developer-visible, not shoulder-visible. Counts and output paths are
+     * unaffected: they are our own data.
      */
-    private fun sanitizedFailureLabel(e: Throwable): String {
-        val kind = e::class.java.simpleName.ifEmpty { "Exception" }
-        // Ordered: FileNotFoundException before its IOException supertype.
-        val reason = when (e) {
-            is org.json.JSONException -> R.string.backup_headless_reason_malformed
-            is java.io.FileNotFoundException -> R.string.backup_headless_reason_unreadable
-            is SecurityException -> R.string.backup_headless_reason_access_denied
-            is java.io.IOException -> R.string.backup_headless_reason_io
-            is IllegalArgumentException -> R.string.backup_headless_reason_invalid_input
-            else -> R.string.backup_headless_reason_see_logcat
-        }
-        return getString(R.string.backup_headless_failure_label, kind, getString(reason))
-    }
+    private fun sanitizedFailureLabel(e: Throwable): String =
+        getString(IoFailureClassifier.classify(e).messageRes)
 
     /**
      * Toast the actual output path so headless callers see a real file location.
@@ -413,7 +374,11 @@ class BackupRestoreActivity : ComponentActivity() {
             return null
         }
         return try {
-            val decoded = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            val decoded = try {
+                android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) {
+                throw ClassifiedIoException(IoFailureReason.INVALID_FORMAT, "json_base64 is not base64", e)
+            }
             if (HeadlessPayloadLimits.decodedExceedsCap(decoded.size)) {
                 android.util.Log.w(
                     TAG,

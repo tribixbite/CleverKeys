@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.swipe
 
 import android.content.SharedPreferences
 import tribixbite.cleverkeys.LanguagePreferenceKeys
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /**
  * The personal-dictionary preference values one language's merged swipe lexicon is derived
@@ -17,7 +18,7 @@ import tribixbite.cleverkeys.LanguagePreferenceKeys
  * like adding one.
  *
  * @property customJson `custom_words_<lang>` JSON (`{}` when absent).
- * @property disabled `disabled_words_<lang>`.
+ * @property disabled `disabled_words_<lang>`, for Greek with the repaired spelling of each entry too.
  * @property priorityJson `swipe_priority_<lang>` JSON (empty when absent).
  */
 internal data class UserLexiconInputs(
@@ -32,8 +33,10 @@ internal data class UserLexiconInputs(
          */
         fun read(prefs: SharedPreferences, lang: String): UserLexiconInputs = UserLexiconInputs(
             customJson = prefs.getString(LanguagePreferenceKeys.customWordsKey(lang), "{}") ?: "{}",
-            disabled = prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey(lang), emptySet())
-                ?: emptySet(),
+            disabled = CtcGreekOrthography.withRepairedSpellings(
+                lang,
+                prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey(lang), emptySet()) ?: emptySet(),
+            ),
             priorityJson = prefs.getString(LanguagePreferenceKeys.swipePriorityKey(lang), "") ?: "",
         )
     }

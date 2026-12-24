@@ -118,10 +118,10 @@ class LayoutSubkeyBuiltInLayoutsTest {
         assertThat(XmlAttributeMapper.layoutValue(
             ShortSwipeMapping("a", SwipeDirection.N, "1", ActionType.COMMAND, "paste_pinned_1")
         )).isNull()
-        // Since 2026-10-30 an intent can live in a layout: KeyEventHandler starts the string key
+        // Since 2026-10-30 an intent can live in a layout: KeyEventHandler starts the intent key
         // `label:intent:'…'` parses to (KeyEventHandlerLayoutIntentTest).
         val intent = readBack(ShortSwipeMapping("a", SwipeDirection.N, "x", ActionType.INTENT, "{}"))!!
-        assertThat(intent.getMacro().single().getString()).isEqualTo(IntentDefinition.INTENT_PREFIX + "{}")
+        assertThat(intent.getIntentFormat().json).isEqualTo("{}")
     }
 
     /** [mapping]'s layout value written into a one-key layout and read back by the parser. */

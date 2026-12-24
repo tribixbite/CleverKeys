@@ -248,6 +248,18 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">搜索表情…</string>
     <string name="emoji_close">关闭表情选择器</string>
+    <string name="emoji_tab_recent">最近使用</string>
+    <string name="emoji_tab_smileys">笑脸</string>
+    <string name="emoji_tab_people">人物</string>
+    <string name="emoji_tab_animals">动物和自然</string>
+    <string name="emoji_tab_food">食物和饮料</string>
+    <string name="emoji_tab_travel">旅行和地点</string>
+    <string name="emoji_tab_activities">活动</string>
+    <string name="emoji_tab_objects">物品</string>
+    <string name="emoji_tab_symbols">符号</string>
+    <string name="emoji_tab_flags">旗帜</string>
+    <string name="emoji_tab_new">新表情</string>
+    <string name="emoji_tab_emoticons">颜文字</string>
     <string name="emoji_no_results_query">未找到与“%1$s”匹配的表情</string>
 
     <!-- GIF picker -->
@@ -737,6 +749,7 @@
     <string name="backup_password_not_set_desc">未设置。自动化（am start）导出/导入必需；会加密所有备份。</string>
     <string name="backup_password_remove">移除</string>
     <string name="backup_password_remove_dialog_body">自动化备份/恢复将停止工作，新的导出只能通过手动确认以未加密方式进行。请输入当前密码以确认。</string>
+    <string name="backup_password_remove_unreadable_body">此设备已无法读取保存的密码，因此不会要求输入。没有密码时，自动化备份/恢复将停止工作，新的导出也不会加密。使用旧密码创建的备份仍需要该密码。</string>
     <string name="backup_password_remove_dialog_title">移除备份密码</string>
     <string name="backup_password_set">设置密码</string>
     <string name="backup_password_set_dialog_title">设置备份密码</string>
@@ -1012,6 +1025,9 @@
     <string name="layout_manager_custom_desc">使用 XML 格式创建自定义键盘布局</string>
     <string name="layout_manager_drag_desc">拖动以重新排序</string>
     <string name="layout_manager_editor_title">自定义布局编辑器</string>
+    <string name="layout_manager_intents_title">会启动其他应用的按键</string>
+    <string name="layout_manager_intents_message">按下这些按键会启动以下 Intent。仅在信任此布局的来源时才保存。</string>
+    <string name="layout_manager_intents_save">仍然保存</string>
     <string name="layout_manager_export_xml">导出 XML</string>
     <string name="layout_manager_import_xml">导入 XML</string>
     <string name="layout_manager_item_index">布局 %1$d</string>
@@ -1472,6 +1488,12 @@
     <string name="gif_replace_dialog_title">包已安装</string>
     <string name="gif_replace_dialog_body">“%1$s”已安装。要用所选文件替换它吗？（重新导入重建后的包会更新其中的 GIF。）</string>
     <string name="gif_replace_dialog_confirm">替换</string>
+    <string name="pack_share_confirm_title">导入此包？</string>
+    <string name="pack_share_confirm_body_language">另一个应用向 CleverKeys 发送了语言包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_body_voice">另一个应用向 CleverKeys 发送了语音包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_body_gif">另一个应用向 CleverKeys 发送了GIF 包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_replaces">它将替换已安装的包“%1$s”。</string>
+    <string name="pack_share_confirm_import">导入</string>
     <string name="gif_toast_pack_removed">已移除 GIF 包</string>
     <string name="gif_toast_all_removed">已移除所有 GIF 数据</string>
     <string name="privacy_error_loading_data">加载数据出错：%1$s</string>
@@ -1482,13 +1504,7 @@
     <string name="backup_headless_throttled">备份操作过于频繁——请稍后再试</string>
     <string name="backup_headless_plaintext_rejected">导入失败：自动化方式不接受明文备份——请使用应用内的“导入”按钮</string>
     <string name="backup_headless_invalid_base64">base64 数据无效：%1$s</string>
-    <string name="backup_headless_failure_label">%1$s（%2$s）</string>
-    <string name="backup_headless_reason_malformed">备份数据格式有误</string>
     <string name="backup_headless_reason_unreadable">文件无法读取</string>
-    <string name="backup_headless_reason_access_denied">访问被拒绝</string>
-    <string name="backup_headless_reason_io">I/O 错误</string>
-    <string name="backup_headless_reason_invalid_input">输入无效</string>
-    <string name="backup_headless_reason_see_logcat">请查看 logcat</string>
     <string name="backup_headless_result_with_path">%1$s：%2$s</string>
     <string name="backup_headless_dict_exported">已导出词典：%1$d 个自定义 + %2$d 个禁用</string>
     <string name="backup_headless_dict_export_failed">词典导出失败：%1$s</string>
@@ -1767,7 +1783,7 @@
     <string name="short_swipe_intent_app_not_found">找不到 Intent 对应的应用</string>
     <string name="short_swipe_intent_permission_denied">Intent 权限被拒绝</string>
     <string name="short_swipe_intent_missing_target">Intent 必须包含 action 或 package name</string>
-    <string name="short_swipe_intent_package_missing">未安装软件包：%1$s</string>
+    <string name="short_swipe_intent_own_app">Intent 不能打开 CleverKeys 本身或其内部 action。请改为分配相应的命令。</string>
     <string name="short_swipe_intent_uri_no_scheme">URI 无效（缺少 scheme）：%1$s</string>
     <string name="short_swipe_pinned_read_failed">读取已固定条目失败</string>
     <string name="intent_preset_open_browser">打开浏览器</string>

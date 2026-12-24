@@ -54,6 +54,10 @@ emoji_pane.xml (LinearLayout, VERTICAL)
     └── EmojiView (TextView per cell)
 ```
 
+The category tabs act through `setOnClickListener` (TalkBack and Switch Access cannot touch) and are
+named by `EmojiGroupButtonsBar.GROUP_LABELS`, in the order of the groups in `res/raw/emojis.txt`:
+regrouping the emoji means updating that list (`PaneAccessibilityJvmTest`).
+
 ### Long-Press Tooltip
 The tooltip uses programmatic view creation (not XML) to avoid resource lookup issues in IME context:
 ```kotlin

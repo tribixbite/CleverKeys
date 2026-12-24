@@ -319,6 +319,14 @@ android {
       // two would silently disagree. Pinned by
       // ReleasePackagingDriftTest.nativeLibrariesAreDeflatedForASmallerDownload.
       useLegacyPackaging = true
+
+      // REPRODUCIBILITY (2026-12-24): package the libraries byte for byte as the AAR has them.
+      // AGP runs stripReleaseDebugSymbols only where its exact default NDK is installed; elsewhere
+      // it packages them unstripped. The rc.3 comparison (2026-12-20) differed in exactly the two
+      // onnxruntime libraries for that reason. CI and F-Droid have no such NDK, so their APKs do
+      // not change. Pinned by
+      // ReleasePackagingDriftTest.nativeLibrariesSkipNonDeterministicNdkStripping.
+      keepDebugSymbols += "**/*.so"
     }
     resources {
       // REPRODUCIBILITY: Exclude non-deterministic files
@@ -1027,6 +1035,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.backup.HeadlessPayloadLimitsTest',
     // Pre-tag audit 2026-11-28: headless targets inside the app's private storage are refused.
     'tribixbite.cleverkeys.backup.HeadlessTargetGuardTest',
+    // Only the keyboard service runs before the first unlock; no activity does.
+    'tribixbite.cleverkeys.DirectBootManifestTest',
     'tribixbite.cleverkeys.backup.ShortSwipeDiffTest',
     // Saga 2026-10-25: custom (DIY) themes in the backup — section rules and the import preview.
     'tribixbite.cleverkeys.backup.CustomThemeBackupTest',
@@ -1735,6 +1745,8 @@ tasks.register('runMockTests', JavaExec) {
     // learning aggression falls back to the default.
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
+    'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
+    'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
     'tribixbite.cleverkeys.VoiceInputBridgeTest',
@@ -2001,6 +2013,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.customization.ShortSwipeRuntimeKeyCodeTest',
     'tribixbite.cleverkeys.ShortSwipeLabelTextTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyBuiltInLayoutsTest',
+    'tribixbite.cleverkeys.customization.LayoutIntentsTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyEditorTest',
     'tribixbite.cleverkeys.customization.XmlLayoutExporterSlotTest',
     // 2026-10-30: Export XML file → import keeps every action; layout intent keys run.
@@ -2218,6 +2231,8 @@ tasks.register('runMockTests', JavaExec) {
     // commits the case-preserved URL / local media, never the legacy dead link.
     'tribixbite.cleverkeys.KeyboardReceiverPaneHostTest',
     'tribixbite.cleverkeys.KeyboardReceiverEventRoutingTest',
+    // The lock-screen keyboard survives a refused activity start.
+    'tribixbite.cleverkeys.KeyboardActivityStartTest',
     'tribixbite.cleverkeys.KeyboardReceiverInlineFieldsTest',
     // Audit W2 (2026-09-07): A-2 — the keyboard view is late-bound behind a provider on
     // every wiring/coordinator seam (structural + provider-consultation pins); A-1 — the
@@ -2242,6 +2257,7 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
     // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
     'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
+    'tribixbite.cleverkeys.gif.GifGridManagerCallbacksTest',
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',
@@ -2250,6 +2266,7 @@ tasks.register('runMockTests', JavaExec) {
     // removing a shadowing custom word restores the BASE entry; proper-noun case map
     // cleared on full loads. Mock-tier (Objenesis + android.jar stubs), real private bodies.
     'tribixbite.cleverkeys.WordPredictorDictionaryUpdateTest',
+    'tribixbite.cleverkeys.DictionaryConcurrencySnapshotTest',
     // Contractions guard #4 (2026-08-29): the REPLACE-mode user-word guard is now CASE-TOTAL
     // via a read-side fold. Mock-tier because both SuggestionHandler and DictionaryManager
     // reach android.jar (Handler / SharedPreferences) even when allocated without constructors.
@@ -2314,6 +2331,8 @@ tasks.register('runMockTests', JavaExec) {
     // Review 2026-10-07: continuous-swipe session lifecycle (lost final segment, cancel scope,
     // touch-down cost).
     'tribixbite.cleverkeys.Keyboard2ViewContinuousLifecycleTest',
+    // Audit 2026-12-24 H-9: the back-gesture exclusion rect in view-local coordinates.
+    'tribixbite.cleverkeys.Keyboard2ViewGestureExclusionTest',
     // Audit 2026-09-06 W7 (H-5): modify_layout's cache is keyed on layout IDENTITY, not
     // the nullable name — two same-named/unnamed custom layouts can no longer be served
     // each other's modified boards. Runs on the android.util.LruCache test-source shadow.

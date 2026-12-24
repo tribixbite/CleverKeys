@@ -1062,7 +1062,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // Pin from history (COPY — history entry stays)
                 val svc = service ?: return
                 val added = svc.pinEntry(entry.content, entry.timestamp,
-                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath)
+                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath,
+                    entry.isPrivate, entry.sourcePackage)
                 onItemAddedToTab?.invoke(ClipboardTab.PINNED, if (added) 1 else 3)
             }
             ClipboardTab.PINNED -> {
@@ -1073,7 +1074,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // Pin todo item (can be both pinned and todo)
                 val svc = service ?: return
                 val added = svc.pinEntry(entry.content, entry.timestamp,
-                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath)
+                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath,
+                    entry.isPrivate, entry.sourcePackage)
                 onItemAddedToTab?.invoke(ClipboardTab.PINNED, if (added) 1 else 3)
             }
         }
@@ -1093,7 +1095,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // Add to todos (COPY — original entry stays)
                 val svc = service ?: return
                 val added = svc.addToTodo(entry.content, entry.timestamp,
-                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath)
+                    entry.mimeType, entry.thumbnailBlob, entry.mediaPath,
+                    entry.isPrivate, entry.sourcePackage)
                 // Single pulse = added, triple pulse = already exists
                 onItemAddedToTab?.invoke(ClipboardTab.TODOS, if (added) 1 else 3)
             }
@@ -1124,7 +1127,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         // Always exit edit mode when deleting — the entry being edited is removed,
         // and list positions shift. Without this, isEditing() stays true and blocks all UI.
         if (isEditing()) {
-            cancelEdit()
+            endEdit(rebindNow = false)  // the deleted row would show once more before the reload
         }
         // Same per-tab service path as the swipe's deferred delete (media files cleaned up there),
         // by the row's id: a content key also matched a same-named row of the other kind.
@@ -1190,7 +1193,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         when (service?.editEntryContent(oldContent, newContent, currentTab, editingRowId)) {
             is EditEntryResult.Success -> {
                 // Timestamp key doesn't change when content is edited — no migration needed
-                cancelEdit()
+                endEdit(rebindNow = false)  // the loaded row still holds the old text: wait for the reload
             }
             // D-7: every failure keeps the edit session ALIVE. The old path Toasted (invisible
             // inside the IME window — .claude/skills/ime-visual-feedback/SKILL.md) and then unconditionally
@@ -1211,7 +1214,15 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     }
 
     /** Discard edits and exit edit mode: the session ENDS (Cancel, a save, a delete). */
-    fun cancelEdit() {
+    fun cancelEdit() = endEdit(rebindNow = true)
+
+    /**
+     * End the edit session. [rebindNow]: bind the rows again at once from what is loaded, so the
+     * edit field goes without waiting for the reload (which reads the database); otherwise it
+     * stays until the reload lands. A private entry's field guards its text until then either way
+     * ([onEditFieldMenuItem], ClipboardEditField.guardsPrivateText).
+     */
+    private fun endEdit(rebindNow: Boolean) {
         if (editingOriginalContent == null) return
         clearEditState()
         service?.setEditDraftRow(null, 0)  // the session is over: its row may be pruned again
@@ -1219,12 +1230,16 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         onEditModeExited?.invoke()
         // ...and to forget the suspended copy of this session: only ✓ / ✕ (or the row going) end it.
         onEditDraftEnded?.invoke()
+        if (rebindNow) clipboardAdapter.notifyDataSetChanged()
         // Reload data to pick up any changes that were suppressed during edit
         loadDataAsync()
     }
 
     /** Drop every piece of edit state and the field's listeners (shared by cancel and suspend). */
     private fun clearEditState() {
+        // A private field stays on screen until its row is bound again: leave it no selection,
+        // which also closes its text toolbar (looked up while the session is still live).
+        val privateField = if (editingIsPrivate) activeEditingEditText else null
         editingOriginalContent = null
         editingRowId = 0
         pendingEditSelection = null
@@ -1246,6 +1261,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         }
         editingTextWatcher = null
         editingEditText = null
+        privateField?.let { it.setSelection(it.selectionEnd.coerceAtLeast(0)) }
     }
 
     // ── Persistent edits (maintainer 2026-11-29) ─────────────────────────
@@ -2055,8 +2071,13 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * classifier's assist item on a PRIVATE entry is swallowed (API 26–27 send it here; the field
      * also hides it and the PROCESS_TEXT items, ClipboardEditField.guardsPrivateText). Everything
      * else (select all, an ordinary entry's assist item) stays the platform's: false.
+     *
+     * [boundPrivate]: the field was bound for a PRIVATE entry's edit. Once that edit is over the
+     * field may still be on screen, its row not bound again yet, and there is nothing left to ask
+     * with: every action is swallowed, so none falls through to the platform's own.
      */
-    private fun onEditFieldMenuItem(id: Int): Boolean {
+    private fun onEditFieldMenuItem(id: Int, boundPrivate: Boolean): Boolean {
+        if (boundPrivate && !editingIsPrivate) return true
         if (!isEditing()) return false
         return when (id) {
             android.R.id.cut -> {
@@ -3141,7 +3162,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 (editField as? ClipboardEditField)?.selectionListener = { _, end -> onEditFieldSelectionChanged(end) }
                 // The field's text toolbar (long press, double tap, the Paste bubble) cuts, copies
                 // and pastes through the editor's own paths ([onEditFieldMenuItem]).
-                (editField as? ClipboardEditField)?.textMenuHandler = { id -> onEditFieldMenuItem(id) }
+                val boundPrivate = editingIsPrivate
+                (editField as? ClipboardEditField)?.textMenuHandler = { id -> onEditFieldMenuItem(id, boundPrivate) }
                 // A private entry's selection leaves the IME only through those confirmations:
                 // no other app's toolbar action, no text classifier, no drag out (#156).
                 (editField as? ClipboardEditField)?.guardsPrivateText = editingIsPrivate

@@ -160,6 +160,9 @@ fun globalConfigOrNull(): Config?   // the null-safe accessor
 
 Preferences are obtained through `DirectBootAwarePreferences`, not a hardcoded
 `getSharedPreferences("cleverkeys_prefs", …)`, so they are readable before first unlock.
+Only the keyboard service runs before then: no activity is `directBootAware` (they open
+credential-encrypted stores), so Android refuses to start Settings on the lock screen and the
+keyboard's own starts ignore that (`startActivityFromKeyboard`, `DirectBootManifestTest`).
 
 Saving is **not** a `Config` method. The settings UI uses an extension:
 

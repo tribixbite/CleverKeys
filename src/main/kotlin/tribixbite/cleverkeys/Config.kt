@@ -1895,13 +1895,9 @@ class Config private constructor(
             .coerceIn(SettingsRanges.FINGER_OCCLUSION_OFFSET)
 
         short_gestures_enabled = safeGetBoolean(_prefs, "short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
-        // Clamped into what the import accepts, then min <= max (robustness audit 2026-12-10, S5/S6).
-        short_gesture_max_distance = PercentOfKey(safeGetIntIn(_prefs, "short_gesture_max_distance",
-            Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE))
-        short_gesture_min_distance = PercentOfKey(SettingsRanges.consistentShortGestureMin(
-            safeGetIntIn(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE,
-                SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE),
-            short_gesture_max_distance.v))
+        val shortGesture = readShortGestureThresholds(_prefs)
+        short_gesture_min_distance = shortGesture.min
+        short_gesture_max_distance = shortGesture.max
         // GH #147/#87: read after BOTH inputs above. The mode overrides word swipes rather
         // than coexisting with them (see the field KDoc), so the live swipe_typing_enabled —
         // which every swipe consumer reads — is the preference minus this mode.
@@ -2463,6 +2459,23 @@ class Config private constructor(
 
         @JvmStatic
         fun globalPrefs(): SharedPreferences = globalConfig()._prefs
+
+        /** The short-swipe zone, both ends in % of the touched key's diagonal. */
+        data class ShortGestureThresholds(val min: PercentOfKey, val max: PercentOfKey)
+
+        /**
+         * The saved short-swipe distances, clamped into what the import accepts, then min <= max
+         * (robustness audit 2026-12-10, S5/S6). The one reader of both keys: [refresh], and the
+         * calibration screen, which can open before the keyboard service made a [Config].
+         */
+        fun readShortGestureThresholds(prefs: SharedPreferences): ShortGestureThresholds {
+            val max = safeGetIntIn(prefs, "short_gesture_max_distance",
+                Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE)
+            val min = safeGetIntIn(prefs, "short_gesture_min_distance",
+                Defaults.SHORT_GESTURE_MIN_DISTANCE, SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE)
+            return ShortGestureThresholds(
+                PercentOfKey(SettingsRanges.consistentShortGestureMin(min, max)), PercentOfKey(max))
+        }
 
         /**
          * THE recovery chain behind [safeGetInt], [safeGetFloat], [safeGetBoolean], [safeGetString]

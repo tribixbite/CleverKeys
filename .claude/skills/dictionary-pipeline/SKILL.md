@@ -98,7 +98,9 @@ Gotchas encoded in the script:
   column in `de_words.txt`); review artifact `cleverkeys-dictgen-de-sharp-s.txt`. The tap eval's
   population grows with a lexicon change: compare pairs with `STATIC_LM_EVAL_TARGETS_IN`. And Greek final
   sigma ς→σ (whole el stream + shipped pack are σ-final; the AOSP el oracle is
-  remapped to match — see `load_aosp`).
+  remapped to match — see `load_aosp`). The app respells an `el` file while reading it
+  (`CtcGreekOrthography.repairFor` in the three CKDT readers) and honours words disabled under the
+  old spelling; republishing the pack itself with ς is open.
 - fr/it contraction maps are ~22–26k elision-expansion tables → demoted to
   positive-evidence-only (`FUNC_FORCEKEEP_MAX`); small maps (en/nl/de) still
   force-keep.

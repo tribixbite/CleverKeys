@@ -3,12 +3,11 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
-import android.view.MotionEvent
-import android.view.View
 import android.view.ViewGroup
 import android.annotation.SuppressLint
 import android.widget.Button
 import android.widget.LinearLayout
+import androidx.annotation.StringRes
 
 /**
  * Horizontal bar displaying emoji group category buttons.
@@ -64,22 +63,33 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
         context: Context,
         private val groupId: Int,
         symbol: String
-    ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0),
-        View.OnTouchListener {
+    ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0) {
 
         init {
             text = EmojiCompatGlyphs.process(symbol)
-            setOnTouchListener(this)
-        }
-
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            if (event.action != MotionEvent.ACTION_DOWN) {
-                return false
+            tabLabel(groupId)?.let { contentDescription = context.getString(it) }
+            isFocusable = true
+            // A click, not a touch listener: TalkBack and Switch Access can only click.
+            setOnClickListener {
+                // Clear search when category is selected
+                searchManager?.onCategorySelected()
+                getEmojiGrid().setEmojiGroup(groupId)
             }
-            // Clear search when category is selected
-            searchManager?.onCategorySelected()
-            getEmojiGrid().setEmojiGroup(groupId)
-            return true
         }
+    }
+
+    companion object {
+        /** The tabs' names, in the order of the groups in `res/raw/emojis.txt`. */
+        private val GROUP_LABELS = intArrayOf(
+            R.string.emoji_tab_smileys, R.string.emoji_tab_people, R.string.emoji_tab_animals,
+            R.string.emoji_tab_food, R.string.emoji_tab_travel, R.string.emoji_tab_activities,
+            R.string.emoji_tab_objects, R.string.emoji_tab_symbols, R.string.emoji_tab_flags,
+            R.string.emoji_tab_new, R.string.emoji_tab_emoticons,
+        )
+
+        /** What TalkBack calls the tab of [groupId]; null for a group added without a name. */
+        @StringRes
+        private fun tabLabel(groupId: Int): Int? =
+            if (groupId == EmojiGridView.GROUP_LAST_USE) R.string.emoji_tab_recent else GROUP_LABELS.getOrNull(groupId)
     }
 }

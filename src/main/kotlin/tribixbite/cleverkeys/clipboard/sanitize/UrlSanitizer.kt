@@ -47,6 +47,9 @@ internal class RulesetUrlSanitizer(private val ruleset: Ruleset) : UrlSanitizer 
         private val URL_PATTERN: java.util.regex.Pattern = java.util.regex.Pattern.compile(
             "https?://[^\\s<>]+[^\\s<>\".,;:!?)]"
         )
+
+        /** How often the providers are gone over for one URL: a link wrapped in 4 redirectors. */
+        private const val MAX_PASSES = 5
     }
 
     // Per-provider compiled rule patterns, fixed at construction.
@@ -84,43 +87,71 @@ internal class RulesetUrlSanitizer(private val ruleset: Ruleset) : UrlSanitizer 
         return out.toString()
     }
 
+    /**
+     * Clean one URL. A redirection puts another URL in its place, one that providers earlier in the
+     * ruleset (globalRules' `utm_*` is the 10th of the 207 shipped, most redirectors come after it)
+     * have not seen, so the providers are gone over again until no redirection applies, at most
+     * [MAX_PASSES] times. Without that a wrapped link kept its target's trackers, and cleaning the
+     * result again changed it.
+     */
     private fun sanitizeOne(url: String): String {
         var current = url
+        // A rewrite to a template is applied once per URL: its result may match its own pattern
+        // (a custom "open through a proxy" rule) and would be wrapped again on every pass. An
+        // unwrapped target is a part of the URL it came from, so that kind always comes to an end.
+        val templatesUsed = HashSet<RedirectionRule>()
 
-        // Iterate providers in declaration order. globalRules (if present) matches first.
-        // Each matching provider applies its full rule set; we don't break — multiple
-        // providers can chain (matches ClearURLs upstream behavior).
-        for (provider in ruleset.providers.values) {
-            if (!provider.urlPattern.containsMatchIn(current)) continue
-            if (provider.exceptions.any { it.containsMatchIn(current) }) continue
-            if (provider.completeProvider) continue   // explicit disable
+        for (pass in 1..MAX_PASSES) {
+            var redirected = false
 
-            // Apply redirections first (host swap / chained redirect bypass)
-            for (redir in provider.redirections) {
-                val match = redir.pattern.find(current) ?: continue
-                current = if (redir.replacement != null) {
-                    // Our extension: explicit replacement template
-                    redir.pattern.replaceFirst(current, redir.replacement)
-                } else {
-                    // Upstream: group(1) is the new URL. The bundled rules capture
-                    // percent-ENCODED targets (e.g. facebook `u=(https?%3A%2F%2F[^&]*)`),
-                    // so mirror upstream ClearURLs' decodeURL: percent-decode until stable.
-                    match.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() }
-                        ?.let { percentDecodeUntilStable(it) } ?: current
+            // Iterate providers in declaration order. Each matching provider applies its full rule
+            // set; we don't break — multiple providers can chain (matches ClearURLs upstream).
+            for (provider in ruleset.providers.values) {
+                if (!provider.urlPattern.containsMatchIn(current)) continue
+                if (provider.exceptions.any { it.containsMatchIn(current) }) continue
+                if (provider.completeProvider) continue   // explicit disable
+
+                // Apply redirections first (host swap / chained redirect bypass)
+                for (redir in provider.redirections) {
+                    if (redir in templatesUsed) continue
+                    val target = redirect(current, redir) ?: continue
+                    if (redir.replacement != null) templatesUsed += redir
+                    if (target != current) redirected = true
+                    current = target
                 }
+
+                // Apply rawRules (regex strip from URL string)
+                for (raw in provider.rawRules) {
+                    current = raw.replace(current, "")
+                }
+
+                // Apply rules (regex-based query-param strip)
+                val rulePatterns = compiledRules[provider] ?: emptyList()
+                current = stripQueryParams(current, rulePatterns)
             }
 
-            // Apply rawRules (regex strip from URL string)
-            for (raw in provider.rawRules) {
-                current = raw.replace(current, "")
-            }
-
-            // Apply rules (regex-based query-param strip)
-            val rulePatterns = compiledRules[provider] ?: emptyList()
-            current = stripQueryParams(current, rulePatterns)
+            if (!redirected) break
         }
 
         return current
+    }
+
+    /** What [rule] makes of [url]; null when its pattern does not match or its template cannot run. */
+    private fun redirect(url: String, rule: RedirectionRule): String? {
+        val match = rule.pattern.find(url) ?: return null
+        if (rule.replacement != null) {
+            // Our extension: explicit replacement template. RulesetParser drops templates the regex
+            // engine refuses; one that still fails must not take the keyboard down over a copy.
+            return try {
+                rule.pattern.replaceFirst(url, rule.replacement)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        // Upstream: group(1) is the new URL. The bundled rules capture percent-ENCODED targets
+        // (e.g. facebook `u=(https?%3A%2F%2F[^&]*)`), so mirror upstream ClearURLs' decodeURL:
+        // percent-decode until stable.
+        return match.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { percentDecodeUntilStable(it) }
     }
 
     /**

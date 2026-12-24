@@ -16,6 +16,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.BackupRestoreActivity
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
@@ -54,7 +57,14 @@ internal fun SettingsActivity.BackupPasswordBlock() {
     var protectionState by remember { mutableStateOf(backupPassphraseStore.protectionState()) }
     var showSetDialog by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
-    var isChange by remember { mutableStateOf(false) }
+    // A saved password this device can no longer read (its Keystore key is gone). It cannot be
+    // checked against what the user types, so Set and Remove work without it then; before, both
+    // answered "incorrect password" for ever and every export failed. Asks the Keystore, hence
+    // off the main thread; re-read after each Set/Remove.
+    var unreadable by remember { mutableStateOf(false) }
+    LaunchedEffect(hasPassphrase) {
+        unreadable = hasPassphrase && withContext(Dispatchers.IO) { backupPassphraseStore.isPassphraseUnreadable() }
+    }
     var allowIntentPassphrase by remember {
         mutableStateOf(prefs.getBoolean(BackupRestoreActivity.PREF_ALLOW_INTENT_PASSPHRASE, false))
     }
@@ -65,7 +75,14 @@ internal fun SettingsActivity.BackupPasswordBlock() {
         modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_password")),
     )
 
-    if (hasPassphrase) {
+    if (hasPassphrase && unreadable) {
+        Text(
+            text = stringResource(R.string.io_error_backup_password_unreadable),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+    } else if (hasPassphrase) {
         Text(
             text = stringResource(BackupRestoreActivity.protectionStateLabelRes(protectionState)),
             fontSize = 12.sp,
@@ -86,12 +103,12 @@ internal fun SettingsActivity.BackupPasswordBlock() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedButton(
-            onClick = { isChange = false; showSetDialog = true },
+            onClick = { showSetDialog = true },
             modifier = Modifier.weight(1f),
         ) {
             Text(
                 stringResource(
-                    if (hasPassphrase) R.string.backup_password_change
+                    if (hasPassphrase && !unreadable) R.string.backup_password_change
                     else R.string.backup_password_set
                 )
             )
@@ -135,12 +152,19 @@ internal fun SettingsActivity.BackupPasswordBlock() {
 
     if (showSetDialog) {
         BackupPasswordSetDialog(
-            isChange = hasPassphrase,
+            isChange = hasPassphrase && !unreadable,
             onDismiss = { showSetDialog = false },
             onConfirm = { newPass ->
+                // Readable after all (the Keystore was only busy): ask for the password again.
+                if (unreadable && !backupPassphraseStore.isPassphraseUnreadable()) {
+                    java.util.Arrays.fill(newPass, ' ')
+                    unreadable = false
+                    return@BackupPasswordSetDialog getString(R.string.backup_password_error_incorrect)
+                }
                 try {
                     backupPassphraseStore.setPassphrase(newPass)
                     backupPasswordSet = true
+                    unreadable = false
                     protectionState = backupPassphraseStore.protectionState()
                     showSetDialog = false
                     null
@@ -168,14 +192,19 @@ internal fun SettingsActivity.BackupPasswordBlock() {
 
     if (showRemoveDialog) {
         BackupPasswordRemoveDialog(
+            askCurrent = !unreadable,
             onDismiss = { showRemoveDialog = false },
             onConfirm = { candidate ->
                 val stored = backupPassphraseStore.getPassphrase()
-                val ok = stored != null && stored.contentEquals(candidate)
+                // Without a readable password there is nothing to compare; when it turns out to be
+                // readable after all, the dialog asks for it.
+                val ok = if (stored == null) unreadable else stored.contentEquals(candidate)
+                if (stored != null) unreadable = false
                 stored?.let { java.util.Arrays.fill(it, ' ') }
                 if (ok) {
                     backupPassphraseStore.clear()
                     backupPasswordSet = false
+                    unreadable = false
                     protectionState = backupPassphraseStore.protectionState()
                     showRemoveDialog = false
                 }
@@ -288,11 +317,13 @@ private fun BackupPasswordSetDialog(
 }
 
 /**
- * Remove dialog: requires typing the current password. Warns that automation
- * backup/restore will stop working (design §9).
+ * Remove dialog: requires typing the current password, unless [askCurrent] is false because the
+ * saved one can no longer be read. Warns that automation backup/restore will stop working
+ * (design §9).
  */
 @Composable
 private fun BackupPasswordRemoveDialog(
+    askCurrent: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (CharArray) -> Boolean,
 ) {
@@ -312,22 +343,27 @@ private fun BackupPasswordRemoveDialog(
         text = {
             Column {
                 Text(
-                    stringResource(R.string.backup_password_remove_dialog_body),
+                    stringResource(
+                        if (askCurrent) R.string.backup_password_remove_dialog_body
+                        else R.string.backup_password_remove_unreadable_body
+                    ),
                     fontSize = 12.sp,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = current,
-                    onValueChange = { current = it; error = null },
-                    label = { Text(stringResource(R.string.backup_password_current_label)) },
-                    singleLine = true,
-                    visualTransformation = transform,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = show, onCheckedChange = { show = it })
-                    Text(stringResource(R.string.backup_password_show), fontSize = 13.sp)
+                if (askCurrent) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = current,
+                        onValueChange = { current = it; error = null },
+                        label = { Text(stringResource(R.string.backup_password_current_label)) },
+                        singleLine = true,
+                        visualTransformation = transform,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = show, onCheckedChange = { show = it })
+                        Text(stringResource(R.string.backup_password_show), fontSize = 13.sp)
+                    }
                 }
                 error?.let {
                     Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)

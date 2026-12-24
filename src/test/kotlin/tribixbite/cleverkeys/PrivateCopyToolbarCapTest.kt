@@ -10,6 +10,7 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -125,6 +126,16 @@ class PrivateCopyToolbarCapTest {
             .that(storedClips).isEmpty()
         assertWithMessage("the message names the selection's size and the STORED limit (KB)")
             .that(tooLargeMessages).containsExactly(200 to 64)
+    }
+
+    @Test
+    fun `a selection the service could not store is reported, not passed over in silence`() {
+        every { ClipboardHistoryService.privateCopy(any(), any(), any()) } returns false
+
+        launchWith("secret")
+
+        verify(exactly = 1) { Toast.makeText(any(), R.string.private_copy_unavailable, any()) }
+        verify(exactly = 0) { Toast.makeText(any(), R.string.private_copy_toast, any()) }
     }
 
     @Test
