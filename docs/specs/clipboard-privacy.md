@@ -226,6 +226,13 @@ clipboard entirely.
 
 Dedup is sticky: `is_private` ORs across duplicate copies; `source_package` most-recent-non-null wins.
 
+Pin and Add to To-dos take the marker and source from the ROW being copied, and
+`ClipboardDatabase.pinEntry` / `addTodoEntry` OR in any private row with the same text
+(`getPrivateMarker`: exact text, then trimmed). They store the text verbatim, like an edit does, so
+a private row edited to start or end with whitespace keeps both its text and its marker.
+`historyEntryIsPrivate`, asked before a saved edit is put on Android's clipboard, considers text
+rows only and answers private when any row with the text is; an unreadable answer counts as private.
+
 ### Export policy (option B)
 
 `exportToJSON(includePrivate)` excludes private entries from **plaintext** exports (counted in the

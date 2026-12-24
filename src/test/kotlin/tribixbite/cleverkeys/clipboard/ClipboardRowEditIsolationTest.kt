@@ -13,6 +13,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -51,6 +52,8 @@ class ClipboardRowEditIsolationTest {
         val content: String,
         val mediaPath: String? = null,
         val contentHash: String = content.hashCode().toString(),
+        val isPrivate: Boolean = false,
+        val sourcePackage: String? = null,
     ) {
         val mimeType: String get() = if (mediaPath == null) ClipboardEntry.MIME_TEXT_PLAIN else "image/png"
     }
@@ -67,6 +70,10 @@ class ClipboardRowEditIsolationTest {
 
     private lateinit var database: ClipboardDatabase
     private lateinit var service: ClipboardHistoryService
+    private lateinit var clipboard: ClipboardManager
+
+    /** Every row [ClipboardDatabase] inserted: its table and the columns it put. */
+    private val inserted = mutableListOf<Pair<String, Map<String, Any?>>>()
 
     /** A media file name as in the Saga report; the text row holds the same name. */
     private val name = "17960000000000000000000000015206.png"
@@ -101,7 +108,7 @@ class ClipboardRowEditIsolationTest {
         // The follow-the-system-clipboard step after a History edit: not under test here.
         every { database.historyEntryIsPrivate(any()) } returns false
 
-        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        clipboard = mockk(relaxed = true)
         every { clipboard.primaryClip } returns null
         val identity = object : UrlSanitizer {
             override fun process(text: String): String = text
@@ -231,13 +238,96 @@ class ClipboardRowEditIsolationTest {
         assertThat(row("pinned_entries", second.id)).isEqualTo(Row(second.id, "a b"))
     }
 
+    // ─── #156: the edited row's privacy decides whether Save writes Android's clipboard ───
+
+    /** Let the real privacy lookup run over the fake tables (the setup answers "not private"). */
+    private fun useTheRealPrivacyLookup() {
+        every { database.historyEntryIsPrivate(any()) } answers { callOriginal() }
+    }
+
+    @Test
+    fun `saving a private row whose new text is an older image's name never writes Android's clipboard`() {
+        useTheRealPrivacyLookup()
+        rows("clipboard_entries") += Row(nextId++, "photo.png", path, contentHash = "sha256-of-the-file")
+        val draft = Row(nextId++, "draft", isPrivate = true).also { rows("clipboard_entries") += it }
+
+        // Android's clipboard is empty (setup), so an ordinary row's save would fill it.
+        assertThat(service.editEntryContent("draft", "photo.png", ClipboardTab.HISTORY, draft.id)).isEqualTo(EditEntryResult.Success)
+
+        assertThat(row("clipboard_entries", draft.id).content).isEqualTo("photo.png")
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+    }
+
+    @Test
+    fun `saving an ordinary row still fills Android's empty clipboard`() {
+        useTheRealPrivacyLookup()
+        val draft = add("clipboard_entries", "draft")
+
+        service.editEntryContent("draft", "final", ClipboardTab.HISTORY, draft.id)
+
+        verify(exactly = 1) { clipboard.setPrimaryClip(any()) }
+    }
+
+    @Test
+    fun `a text counts as private when any History text row holding it is private`() {
+        useTheRealPrivacyLookup()
+        rows("clipboard_entries") += Row(nextId++, "same", isPrivate = false)
+        rows("clipboard_entries") += Row(nextId++, "same", isPrivate = true)
+        add("clipboard_entries", "ordinary")
+
+        assertThat(database.historyEntryIsPrivate("same")).isTrue()
+        assertThat(database.historyEntryIsPrivate("ordinary")).isFalse()
+        assertThat(database.historyEntryIsPrivate("never stored")).isNull()
+    }
+
+    // ─── #156: Pin / Add to To-dos of an edited row ───
+
+    @Test
+    fun `pin and to-do copies of a whitespace-edited private row keep its text, marker and source`() {
+        useTheRealPrivacyLookup()
+        val secret = Row(nextId++, "secret", isPrivate = true, sourcePackage = "com.bank").also { rows("clipboard_entries") += it }
+        val edited = "  secret\n"
+        service.editEntryContent("secret", edited, ClipboardTab.HISTORY, secret.id)
+
+        // Without the row's marker passed in: the database finds it itself.
+        assertThat(service.pinEntry(edited)).isTrue()
+        assertThat(service.addToTodo(edited)).isTrue()
+
+        assertThat(inserted.map { it.first }).containsExactly("pinned_entries", "todo_entries").inOrder()
+        for ((table, columns) in inserted) {
+            assertWithMessage("$table text").that(columns["content"]).isEqualTo(edited)
+            assertWithMessage("$table hash").that(columns["content_hash"]).isEqualTo(edited.hashCode().toString())
+            assertWithMessage("$table private").that(columns["is_private"]).isEqualTo(1)
+            assertWithMessage("$table source").that(columns["source_package"]).isEqualTo("com.bank")
+        }
+    }
+
+    @Test
+    fun `an ordinary row never hides a private row with the same text from the marker lookup`() {
+        rows("clipboard_entries") += Row(nextId++, "same", isPrivate = false)
+        rows("clipboard_entries") += Row(nextId++, "same", isPrivate = true, sourcePackage = "com.bank")
+
+        assertThat(database.getPrivateMarker("same")).isEqualTo(true to "com.bank")
+    }
+
+    @Test
+    fun `an entry already pinned with exactly this text is a duplicate, an ordinary copy stays ordinary`() {
+        add("pinned_entries", " a")
+        assertThat(database.isPinned(" a")).isTrue()
+        assertThat(service.pinEntry(" a")).isFalse()
+        assertThat(inserted).isEmpty()
+
+        assertThat(service.pinEntry("a")).isTrue()
+        assertThat(inserted.single().second["is_private"]).isEqualTo(0)
+    }
+
     // ─── The fake SQLite layer ───
 
     /**
      * Interprets `SELECT <cols> FROM <table> WHERE <conds> [ORDER BY <terms>] [LIMIT n]` and
      * `update(table, values, <conds>, args)` (values from [ClipboardDatabase.contentEditValues]),
-     * where a cond is `col = ?`, `col != ?`, `col IS NULL` or `col IS NOT NULL` joined by AND, and
-     * an ORDER BY term is a column or `col IS [NOT] NULL`. Transactions are accepted. Anything
+     * where a cond is `col = ?`, `col != ?`, `col != 0`, `col IS NULL` or `col IS NOT NULL` joined by AND, and
+     * an ORDER BY term is a column (optionally DESC) or `col IS [NOT] NULL`. Transactions are accepted. Anything
      * else fails the test, so an unexpected statement cannot hide.
      */
     private fun fakeSqlite(): SQLiteDatabase {
@@ -249,7 +339,14 @@ class ClipboardRowEditIsolationTest {
         every { sqlite.inTransaction() } answers { inTransaction }
         every { sqlite.rawQuery(any(), any()) } answers {
             val sql = firstArg<String>().replace(Regex("\\s+"), " ").trim()
-            select(sql, secondArg<Array<String>?>() ?: emptyArray())
+            if (sql.startsWith("SELECT MAX(position)")) cursorOf(listOf(arrayOf<Any?>(null)))
+            else select(sql, secondArg<Array<String>?>() ?: emptyArray())
+        }
+        // Pin / Add to To-dos build their ContentValues in place (android/content/ContentValues.kt).
+        every { sqlite.insert(any(), any(), any()) } answers {
+            val values = thirdArg<ContentValues>()
+            inserted += firstArg<String>() to values.keySet().associateWith { values.get(it) }
+            inserted.size.toLong()
         }
         every { sqlite.update(any(), any(), any(), any()) } answers {
             val table = rows(firstArg())
@@ -274,7 +371,11 @@ class ClipboardRowEditIsolationTest {
         if (orderBy.isNotEmpty()) {
             val terms = orderBy.split(',').map { it.trim() }
             result = result.sortedWith { a, b ->
-                terms.asSequence().map { compareValues(orderKey(a, it), orderKey(b, it)) }.firstOrNull { it != 0 } ?: 0
+                terms.asSequence().map { term ->
+                    val key = term.removeSuffix(" DESC")
+                    val order = compareValues(orderKey(a, key), orderKey(b, key))
+                    if (key == term) order else -order
+                }.firstOrNull { it != 0 } ?: 0
             }
         }
         if (limit.isNotEmpty()) result = result.take(limit.toInt())
@@ -296,8 +397,8 @@ class ClipboardRowEditIsolationTest {
         "content_hash" -> row.contentHash
         "media_path" -> row.mediaPath
         "mime_type" -> row.mimeType
-        "is_private" -> 0
-        "source_package" -> null
+        "is_private" -> if (row.isPrivate) 1 else 0
+        "source_package" -> row.sourcePackage
         else -> error("unexpected column: $name")
     }
 
@@ -305,6 +406,7 @@ class ClipboardRowEditIsolationTest {
         var next = 0
         val conds = where.split(" AND ").map { it.trim() }.map { cond ->
             when {
+                cond.endsWith(" != 0") -> { row: Row -> column(row, cond.removeSuffix(" != 0")) != 0 }
                 cond.endsWith(" != ?") -> {
                     val col = cond.removeSuffix(" != ?")
                     val arg = args[next++]

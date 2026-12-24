@@ -579,15 +579,19 @@ class ClipboardDatabase private constructor(context: Context) :
     }
 
     /**
-     * Whether the History row for [content] is private (#156), or null when there is none. Read
-     * before an edited row's text is put on Android's clipboard: a private row's never is.
+     * Whether a History TEXT row holding exactly [content] is private (#156), or null when there
+     * is none or it cannot be read (callers treat null as private). Read before an edited row's
+     * text is put on Android's clipboard: a private row's never is. When several rows hold the
+     * text, one private row makes the answer true. It used to take the first row with this content
+     * of any kind, so an older image named like the text answered for a private row (2026-12-24).
      */
     fun historyEntryIsPrivate(content: String?): Boolean? {
         if (content.isNullOrBlank()) return null
         return try {
             readableDatabase.rawQuery(
-                "SELECT $COLUMN_IS_PRIVATE FROM $TABLE_CLIPBOARD WHERE $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(resolveContentKey(TABLE_CLIPBOARD, content))
+                "SELECT $COLUMN_IS_PRIVATE FROM $TABLE_CLIPBOARD WHERE $COLUMN_CONTENT = ? AND $COLUMN_MEDIA_PATH IS NULL " +
+                    "ORDER BY $COLUMN_IS_PRIVATE DESC LIMIT 1",
+                arrayOf(content)
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) != 0 else null }
         } catch (e: Exception) {
             Log.e(TAG, "Error reading a history entry's privacy: ${e.message}")
@@ -802,6 +806,9 @@ class ClipboardDatabase private constructor(context: Context) :
      * The original history entry (if any) is unaffected — COPY semantics.
      * Carries v4 media fields (mime_type, thumbnail_blob, media_path) when pinning media.
      *
+     * [content] is stored exactly as given: an edited row keeps its leading and trailing
+     * whitespace (UT-4), and a copy of it holds the same text.
+     *
      * @param content The text content to pin (or display name for media)
      * @param createdTimestamp Original clipboard copy time (defaults to now)
      * @param mimeType MIME type of the entry (default text/plain)
@@ -818,18 +825,13 @@ class ClipboardDatabase private constructor(context: Context) :
         sourcePackage: String? = null
     ): Boolean {
         if (content.isNullOrBlank()) return false
-        val trimmedContent = content.trim()
-        val contentHash = trimmedContent.hashCode().toString()
+        val contentHash = content.hashCode().toString()
         return try {
             val db = writableDatabase
             // Check if already pinned
-            val alreadyPinned = db.rawQuery(
-                "SELECT 1 FROM $TABLE_PINNED WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentHash, trimmedContent)
-            ).use { it.moveToFirst() }
-            if (alreadyPinned) {
+            if (holdsContent(db, TABLE_PINNED, content)) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                    Log.d(TAG, "Already pinned (len=${trimmedContent.length})")
+                    Log.d(TAG, "Already pinned (len=${content.length})")
                 }
                 return false
             }
@@ -838,11 +840,11 @@ class ClipboardDatabase private constructor(context: Context) :
             // row onto the pinned copy at the DATA layer. Look up the source row's marker and
             // sticky-merge it with any explicitly-passed args: is_private ORs (once private, stays
             // private); source_package is explicit-if-given else the source row's provenance.
-            val (sourceIsPrivate, sourceProvenance) = getPrivateMarker(trimmedContent)
+            val (sourceIsPrivate, sourceProvenance) = getPrivateMarker(content)
             val mergedPrivate = PrivateClipMergeRule.mergeIsPrivate(sourceIsPrivate, isPrivate)
             val mergedSource = PrivateClipMergeRule.mergeSourcePackage(sourceProvenance, sourcePackage)
             val values = ContentValues().apply {
-                put(COLUMN_CONTENT, trimmedContent)
+                put(COLUMN_CONTENT, content)
                 put(COLUMN_CONTENT_HASH, contentHash)
                 put(COLUMN_CREATED_TIMESTAMP, createdTimestamp)
                 put(COLUMN_PINNED_TIMESTAMP, System.currentTimeMillis())
@@ -856,7 +858,7 @@ class ClipboardDatabase private constructor(context: Context) :
             }
             val result = db.insert(TABLE_PINNED, null, values)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Pinned entry (len=${trimmedContent.length}, id=$result, pos=$position)")
+                Log.d(TAG, "Pinned entry (len=${content.length}, id=$result, pos=$position)")
             }
             result != -1L
         } catch (e: Exception) {
@@ -876,23 +878,26 @@ class ClipboardDatabase private constructor(context: Context) :
      * #156: look up the private-copy marker (is_private, source_package) for [content] across
      * all three tables, so pin/todo COPY operations preserve privacy provenance. Prefers the
      * history row; falls back to pinned/todo. Returns (isPrivate=false, source=null) if not found.
+     *
+     * Looks only for PRIVATE rows, by the exact text and then its trimmed form (a capture is stored
+     * trimmed, an edited row verbatim), so neither an ordinary row with the same text nor an
+     * edit's whitespace hides the marker.
      */
     fun getPrivateMarker(content: String?): Pair<Boolean, String?> {
         if (content.isNullOrBlank()) return Pair(false, null)
-        val trimmedContent = content.trim()
-        val contentHash = trimmedContent.hashCode().toString()
+        val keys = listOf(content, content.trim()).distinct()
         return try {
             val db = readableDatabase
             for (table in arrayOf(TABLE_CLIPBOARD, TABLE_PINNED, TABLE_TODO)) {
-                db.rawQuery(
-                    "SELECT $COLUMN_IS_PRIVATE, $COLUMN_SOURCE_PACKAGE FROM $table " +
-                        "WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
-                    arrayOf(contentHash, trimmedContent)
-                ).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val isPrivate = cursor.getInt(0) != 0
-                        val source = if (cursor.isNull(1)) null else cursor.getString(1)
-                        if (isPrivate) return Pair(true, source)
+                for (key in keys) {
+                    db.rawQuery(
+                        "SELECT $COLUMN_SOURCE_PACKAGE FROM $table " +
+                            "WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? AND $COLUMN_IS_PRIVATE != 0 LIMIT 1",
+                        arrayOf(key.hashCode().toString(), key)
+                    ).use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            return Pair(true, if (cursor.isNull(0)) null else cursor.getString(0))
+                        }
                     }
                 }
             }
@@ -906,16 +911,18 @@ class ClipboardDatabase private constructor(context: Context) :
         }
     }
 
+    /** Whether [table] holds a row with exactly [content] (the duplicate rule of Pin / Add to To-dos). */
+    private fun holdsContent(db: SQLiteDatabase, table: String, content: String): Boolean =
+        db.rawQuery(
+            "SELECT 1 FROM $table WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
+            arrayOf(content.hashCode().toString(), content)
+        ).use { it.moveToFirst() }
+
     /** Check if content exists in pinned_entries */
     fun isPinned(content: String?): Boolean {
         if (content.isNullOrBlank()) return false
-        val trimmedContent = content.trim()
-        val contentHash = trimmedContent.hashCode().toString()
         return try {
-            readableDatabase.rawQuery(
-                "SELECT 1 FROM $TABLE_PINNED WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentHash, trimmedContent)
-            ).use { it.moveToFirst() }
+            holdsContent(readableDatabase, TABLE_PINNED, content)
         } catch (e: Exception) {
             Log.e(TAG, "Error checking pinned status: ${e.message}")
             false
@@ -1019,6 +1026,8 @@ class ClipboardDatabase private constructor(context: Context) :
      * The original history entry (if any) is unaffected — COPY semantics.
      * Carries v4 media fields when adding media as todo.
      *
+     * [content] is stored exactly as given, as for [pinEntry].
+     *
      * @param content The text content to add as todo (or display name for media)
      * @param createdTimestamp Original clipboard copy time (defaults to now)
      * @param mimeType MIME type of the entry (default text/plain)
@@ -1035,18 +1044,13 @@ class ClipboardDatabase private constructor(context: Context) :
         sourcePackage: String? = null
     ): Boolean {
         if (content.isNullOrBlank()) return false
-        val trimmedContent = content.trim()
-        val contentHash = trimmedContent.hashCode().toString()
+        val contentHash = content.hashCode().toString()
         return try {
             val db = writableDatabase
             // Check if already a todo
-            val alreadyTodo = db.rawQuery(
-                "SELECT 1 FROM $TABLE_TODO WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentHash, trimmedContent)
-            ).use { it.moveToFirst() }
-            if (alreadyTodo) {
+            if (holdsContent(db, TABLE_TODO, content)) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                    Log.d(TAG, "Already a todo (len=${trimmedContent.length})")
+                    Log.d(TAG, "Already a todo (len=${content.length})")
                 }
                 return false
             }
@@ -1054,11 +1058,11 @@ class ClipboardDatabase private constructor(context: Context) :
             // #156: COPY semantics — the private marker travels from the source (history/other)
             // row onto the todo copy at the DATA layer. Sticky-merge the source row's marker with
             // any explicitly-passed args (see pinEntry for the identical rationale).
-            val (sourceIsPrivate, sourceProvenance) = getPrivateMarker(trimmedContent)
+            val (sourceIsPrivate, sourceProvenance) = getPrivateMarker(content)
             val mergedPrivate = PrivateClipMergeRule.mergeIsPrivate(sourceIsPrivate, isPrivate)
             val mergedSource = PrivateClipMergeRule.mergeSourcePackage(sourceProvenance, sourcePackage)
             val values = ContentValues().apply {
-                put(COLUMN_CONTENT, trimmedContent)
+                put(COLUMN_CONTENT, content)
                 put(COLUMN_CONTENT_HASH, contentHash)
                 put(COLUMN_CREATED_TIMESTAMP, createdTimestamp)
                 put(COLUMN_ADDED_TIMESTAMP, System.currentTimeMillis())
@@ -1073,7 +1077,7 @@ class ClipboardDatabase private constructor(context: Context) :
             }
             val result = db.insert(TABLE_TODO, null, values)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Added todo (len=${trimmedContent.length}, id=$result, pos=$position)")
+                Log.d(TAG, "Added todo (len=${content.length}, id=$result, pos=$position)")
             }
             result != -1L
         } catch (e: Exception) {
@@ -1326,13 +1330,8 @@ class ClipboardDatabase private constructor(context: Context) :
     /** Check if content exists in todo_entries */
     fun isTodo(content: String?): Boolean {
         if (content.isNullOrBlank()) return false
-        val trimmedContent = content.trim()
-        val contentHash = trimmedContent.hashCode().toString()
         return try {
-            readableDatabase.rawQuery(
-                "SELECT 1 FROM $TABLE_TODO WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentHash, trimmedContent)
-            ).use { it.moveToFirst() }
+            holdsContent(readableDatabase, TABLE_TODO, content)
         } catch (e: Exception) {
             Log.e(TAG, "Error checking todo status: ${e.message}")
             false

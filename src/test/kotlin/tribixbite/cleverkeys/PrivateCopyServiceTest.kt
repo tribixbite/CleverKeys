@@ -54,6 +54,7 @@ class PrivateCopyServiceTest {
     @Test
     fun privateCopy_delegatesToAddPrivateClip_withTextAndProvenance() {
         val service = mockk<ClipboardHistoryService>(relaxed = true)
+        every { service.addPrivateClip(any(), any()) } returns ClipboardHistoryService.StoreOutcome.STORED
         val ctx = mockk<Context>(relaxed = true)
         mockkObject(ClipboardHistoryService.Companion)
         every { ClipboardHistoryService.get_service(any()) } returns service
@@ -70,6 +71,7 @@ class PrivateCopyServiceTest {
     @Test
     fun privateCopy_nullProvenance_stillDelegates() {
         val service = mockk<ClipboardHistoryService>(relaxed = true)
+        every { service.addPrivateClip(any(), any()) } returns ClipboardHistoryService.StoreOutcome.STORED
         val ctx = mockk<Context>(relaxed = true)
         mockkObject(ClipboardHistoryService.Companion)
         every { ClipboardHistoryService.get_service(any()) } returns service

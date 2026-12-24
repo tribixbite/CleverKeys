@@ -71,7 +71,21 @@ object RulesetParser {
     private fun parseRedirection(pattern: String, replacement: String?): RedirectionRule? {
         // Malformed redirection pattern — drop the rule, caller filters via mapNotNull.
         val regex = try { Regex(pattern, RegexOption.IGNORE_CASE) } catch (_: Exception) { return null }
+        if (replacement != null && !isUsableTemplate(pattern, replacement)) return null
         return RedirectionRule(regex, replacement)
+    }
+
+    /**
+     * Whether [replacement] is a template the regex engine accepts for [pattern]: a `$2` without a
+     * second group, a bare `$` or a trailing backslash throws, but only once a URL matches. The
+     * engine itself decides (its rules differ between platforms): the pattern gets an empty
+     * alternative, so it matches the empty text and the template is run with every group unset.
+     */
+    private fun isUsableTemplate(pattern: String, replacement: String): Boolean = try {
+        Regex("$pattern|").replaceFirst("", replacement)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     /**

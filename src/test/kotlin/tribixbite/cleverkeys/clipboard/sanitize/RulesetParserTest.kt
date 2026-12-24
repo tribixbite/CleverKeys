@@ -194,4 +194,20 @@ class RulesetParserTest {
         assertThat(merged.providers["p"]!!.urlPattern.pattern).isEqualTo("^https?://example\\.com")
         assertThat(merged.providers["p"]!!.rules).containsExactly("a", "b").inOrder()
     }
+
+    @Test
+    fun malformedReplacementTemplates_dropThatRuleKeepTheOthers() {
+        // The regex engine rejects these when the rule first MATCHES, long after the import.
+        fun rules(vararg templates: String) = RulesetParser.fromJson(
+            """{"providers":{"p":{"urlPattern":".*","redirections":[""" +
+                templates.joinToString(",") { """{"pattern":"^https://a\\.com/(?<rest>.*)","replacement":${com.google.gson.JsonPrimitive(it)}}""" } +
+                "]}}}"
+        ).providers["p"]!!.redirections.map { it.replacement }
+
+        val d = "$"
+        assertThat(rules("https://b.com/${d}2", "https://b.com/$d", "https://b.com/\\", "https://b.com/${d}x", "https://b.com/$d{none}")).isEmpty()
+        // `$12` with one group is group 1 and a literal 2; `\\$` is a literal dollar.
+        val valid = listOf("https://b.com/${d}1", "https://b.com/${d}0", "https://b.com/${d}12", "https://b.com/$d{rest}", "https://b.com/\\$d", "https://b.com/")
+        assertThat(rules(*valid.toTypedArray(), "https://b.com/${d}2")).containsExactlyElementsIn(valid).inOrder()
+    }
 }
