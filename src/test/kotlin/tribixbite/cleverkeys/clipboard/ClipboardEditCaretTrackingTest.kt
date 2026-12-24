@@ -89,4 +89,18 @@ class ClipboardEditCaretTrackingTest {
         assertWithMessage("Home put the caret at 0; the re-bind keeps it there")
             .that(rowFixture.selectionEnd).isEqualTo(0)
     }
+
+    /** v2.0 audit M-36: the editor's backspace deleted one UTF-16 unit and left half an emoji. */
+    @Test
+    fun backspaceEditTextRemovesWholeSurrogatePair() {
+        rowFixture.view.edit_entry(0)
+        rowFixture.render()
+        rowFixture.userPlacesCaret(0)
+        rowFixture.view.insertEditText("a\uD83D\uDE00")
+
+        rowFixture.view.backspaceEditText()
+
+        assertWithMessage("the emoji goes whole").that(rowFixture.text).isEqualTo("a$url")
+        assertWithMessage("the caret").that(rowFixture.selectionEnd).isEqualTo(1)
+    }
 }

@@ -17,12 +17,15 @@ import io.mockk.CapturingSlot
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -148,7 +151,7 @@ class ClipboardMediaDeleteAffordanceTest {
         view.setField("currentTab", tab)
         view.setField("editingOriginalContent", editingContent)
         // D-6: play-badge animation memo (Objenesis skips the field initializer)
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         // GH #175(2): the rows' TalkBack "Delete" delegate; the android.jar stub constructor throws.
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
 
@@ -436,6 +439,78 @@ class ClipboardMediaDeleteAffordanceTest {
         render()
 
         verify(exactly = 1) { service.isMediaAnimated("clipboard_media/007/anim.gif", "image/gif") }
+    }
+
+    // ----------------------------------- v2.0 audit L-20: per-row state, disk reads, messages
+
+    /** An import or a fast copy can give two rows one timestamp; state keyed by it was shared. */
+    @Test
+    fun rowsWithTheSameTimestampKeepTheirOwnPlayBadge() {
+        val rows = listOf("anim", "still").map { mediaEntry(mime = "image/gif", mediaPath = "clipboard_media/007/$it.gif") }
+        every { service.isMediaAnimated("clipboard_media/007/anim.gif", any()) } returns true
+        every { service.isMediaAnimated("clipboard_media/007/still.gif", any()) } returns false
+        buildView(rows, ClipboardTab.HISTORY)
+
+        render(0)
+        verify(exactly = 1) { playBadge.visibility = View.VISIBLE }
+        render(1)
+
+        verify(exactly = 1) { playBadge.visibility = View.VISIBLE }
+        verify(exactly = 1) { playBadge.visibility = View.GONE }
+    }
+
+    @Test
+    fun rowsWithTheSameTimestampExpandOneByOne() {
+        val rows = listOf(41L, 42L).map { id ->
+            spyk(ClipboardEntry(content = "image $id", timestamp = 5L, mimeType = "image/png", rowId = id)) {
+                every { getFormattedText(any()) } returns mockk<Spannable>(relaxed = true)
+            }
+        }
+        expandedStates[41L] = true
+        buildView(rows, ClipboardTab.HISTORY)
+
+        render(1)
+        verify(exactly = 0) { deleteRow.visibility = View.VISIBLE }
+        render(0)
+        verify(exactly = 1) { deleteRow.visibility = View.VISIBLE }
+    }
+
+    /** Attached to a window, the file header is read off the thread that draws the row. */
+    @Test
+    fun anAttachedPaneReadsTheAnimationHeaderOffTheDrawingThread() {
+        val entry = mediaEntry(mime = "image/gif", mediaPath = "clipboard_media/007/anim.gif")
+        val readOn = java.util.concurrent.CompletableFuture<Thread>()
+        every { service.isMediaAnimated(any(), any()) } answers { readOn.complete(Thread.currentThread()); true }
+        val shown = java.util.concurrent.CountDownLatch(1)
+        every { playBadge.visibility = View.VISIBLE } answers { shown.countDown() }
+        var tag: Any? = null
+        every { playBadge.tag = any() } answers { tag = firstArg() }
+        every { playBadge.tag } answers { tag }
+        buildView(listOf(entry), ClipboardTab.HISTORY)
+        view.setField("viewScope", CoroutineScope(Dispatchers.Unconfined))
+
+        render()
+
+        assertThat(readOn.get(5, java.util.concurrent.TimeUnit.SECONDS)).isNotSameInstanceAs(Thread.currentThread())
+        assertWithMessage("the badge appears once the header is read")
+            .that(shown.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+    }
+
+    /** Android 13+ shows no Toast of an input method, so a refused image paste said nothing. */
+    @Test
+    fun aRefusedMediaPasteSaysSoInThePane() {
+        val entry = mediaEntry(mediaPath = "clipboard_media/007/a.png")
+        buildView(listOf(entry), ClipboardTab.HISTORY)
+        val context = view.context
+        every { context.getString(R.string.clipboard_paste_media_unsupported) } returns "not accepted here"
+        mockkObject(ClipboardHistoryService.Companion)
+        every { ClipboardHistoryService.pasteMedia(any(), any(), any()) } returns false
+        val messages = mutableListOf<String>()
+        view.onPaneMessage = { messages += it }
+
+        view.paste_entry(0)
+
+        assertThat(messages).containsExactly("not accepted here")
     }
 
     // ------------------------------------------------------------------ helpers

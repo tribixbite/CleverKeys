@@ -86,7 +86,7 @@ internal class ClipboardEditorRowFixture(
         view.setField("paginatedHistory", entries)
         view.setField("expandedStates", mutableMapOf<Long, Boolean>())
         view.setField("currentTab", tab)
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         val adapterClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$ClipboardEntriesAdapter")
         adapter = spyk(objenesis.newInstance(adapterClass) as BaseAdapter)

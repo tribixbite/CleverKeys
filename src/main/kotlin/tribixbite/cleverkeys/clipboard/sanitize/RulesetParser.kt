@@ -1,7 +1,10 @@
 package tribixbite.cleverkeys.clipboard.sanitize
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 
 /**
  * Pure JSON → Ruleset parser. ClearURLs format with our RedirectionRule
@@ -17,7 +20,7 @@ object RulesetParser {
 
     internal fun fromJson(jsonString: String): Ruleset {
         val root = JsonParser.parseString(jsonString).asJsonObject
-        val providersObj = root.getAsJsonObject("providers")
+        val providersObj = root.get("providers") as? JsonObject
             ?: return Ruleset(emptyMap())
 
         val out = LinkedHashMap<String, Provider>()
@@ -29,20 +32,29 @@ object RulesetParser {
         return Ruleset(out)
     }
 
+    /**
+     * This element's text when it is a string, number or boolean (a rule written `123` is the
+     * parameter "123"); null when absent, JSON null, an object or an array, whose Gson accessors throw.
+     */
+    private fun JsonElement?.textOrNull(): String? = (this as? JsonPrimitive)?.asString
+
+    /** The elements of the array [key]; none when it is absent, JSON null or no array. */
+    private fun JsonObject.elements(key: String): Iterable<JsonElement> = get(key) as? JsonArray ?: emptyList()
+
     private fun parseProvider(obj: JsonObject): Provider? {
-        val urlPatternStr = obj.get("urlPattern")?.asString ?: return null
+        val urlPatternStr = obj.get("urlPattern").textOrNull() ?: return null
         val urlPattern = try { Regex(urlPatternStr, RegexOption.IGNORE_CASE) }
             // Malformed urlPattern regex — drop entire provider; no useful matching possible.
             catch (_: Exception) { return null }
 
-        val rules = obj.getAsJsonArray("rules")?.mapNotNull { it.asString } ?: emptyList()
+        val rules = obj.elements("rules").mapNotNull { it.textOrNull() }
 
-        val rawRules = obj.getAsJsonArray("rawRules")?.mapNotNull {
+        val rawRules = obj.elements("rawRules").mapNotNull {
             // Malformed rawRule regex — drop just this entry, keep the rest of the provider.
-            try { Regex(it.asString) } catch (_: Exception) { null }
-        } ?: emptyList()
+            try { it.textOrNull()?.let(::Regex) } catch (_: Exception) { null }
+        }
 
-        val redirections = obj.getAsJsonArray("redirections")?.mapNotNull {
+        val redirections = obj.elements("redirections").mapNotNull {
             // Two encodings allowed: bare string (upstream) or {pattern, replacement}.
             when {
                 it.isJsonPrimitive && it.asJsonPrimitive.isString ->
@@ -50,20 +62,20 @@ object RulesetParser {
                 it.isJsonObject -> {
                     val redirObj = it.asJsonObject
                     parseRedirection(
-                        pattern = redirObj.get("pattern")?.asString ?: return@mapNotNull null,
-                        replacement = redirObj.get("replacement")?.asString,
+                        pattern = redirObj.get("pattern").textOrNull() ?: return@mapNotNull null,
+                        replacement = redirObj.get("replacement").textOrNull(),
                     )
                 }
                 else -> null
             }
-        } ?: emptyList()
+        }
 
-        val exceptions = obj.getAsJsonArray("exceptions")?.mapNotNull {
+        val exceptions = obj.elements("exceptions").mapNotNull {
             // Malformed exception regex — drop just this entry, keep the rest of the provider.
-            try { Regex(it.asString, RegexOption.IGNORE_CASE) } catch (_: Exception) { null }
-        } ?: emptyList()
+            try { it.textOrNull()?.let { p -> Regex(p, RegexOption.IGNORE_CASE) } } catch (_: Exception) { null }
+        }
 
-        val completeProvider = obj.get("completeProvider")?.asBoolean ?: false
+        val completeProvider = (obj.get("completeProvider") as? JsonPrimitive)?.asBoolean ?: false
 
         return Provider(urlPattern, rules, rawRules, redirections, exceptions, completeProvider)
     }

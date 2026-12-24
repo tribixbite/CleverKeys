@@ -370,7 +370,7 @@ session kept. Tests: `ClipboardEditPagesTest` (pure), `ClipboardPagedEditViewTes
 
 ## Expand/Collapse State
 
-- Tracked by **timestamp**: `expandedStates: MutableMap<Long, Boolean>` (not position or content)
+- Tracked by **row id** (`expandedKey`): `expandedStates: MutableMap<Long, Boolean>` (not position, content, or timestamp, which imported rows can share)
 - Single tap on text/chevron toggles expansion
 - Expanded: up to 20,000 chars / 1,000 lines (maxLines=MAX_VALUE) + secondary buttons, and
   "Showing the first N of M characters…" when that cut the entry. Collapsed: single line, no
@@ -518,7 +518,7 @@ Follow the tag panel pattern:
   Never cache a reference to a scrap view's widgets without a guard (`../ime-key-routing/SKILL.md`
   § ListView Scrap View Architecture).
 - **Row identity**: never track a row by list position (it changes when entries are added,
-  deleted or filtered). Expand state keys on timestamp, the edited row on rowId/content, the
+  deleted or filtered). Expand state keys on the row id, the edited row on rowId/content, the
   selection on rowId.
 
 ## URL Sanitization (Chunk 3, v1.4.0+)

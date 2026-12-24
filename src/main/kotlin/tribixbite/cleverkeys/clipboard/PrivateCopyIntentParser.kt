@@ -1,6 +1,6 @@
 package tribixbite.cleverkeys.clipboard
 
-import java.nio.charset.StandardCharsets
+import tribixbite.cleverkeys.ClipboardSizePolicy
 
 /**
  * #156 Private copy — pure-JVM validation for the PROCESS_TEXT selection-toolbar entry point.
@@ -23,8 +23,11 @@ object PrivateCopyIntentParser {
     sealed class Result {
         /** Accept: [text] is the trimmed, size-checked payload to store privately. */
         data class Accept(val text: String) : Result()
-        /** Reject with a machine-readable [reason] (logging only; no UI channel to the caller). */
-        data class Reject(val reason: Reason) : Result()
+        /**
+         * Reject with a machine-readable [reason] (logging only; no UI channel to the caller).
+         * [byteLength]: the text's UTF-8 size for [Reason.OVER_CAP], else 0.
+         */
+        data class Reject(val reason: Reason, val byteLength: Long = 0) : Result()
     }
 
     /** Why a launch was rejected. */
@@ -53,8 +56,9 @@ object PrivateCopyIntentParser {
         val trimmed = str.trim()
         if (trimmed.isEmpty()) return Result.Reject(Reason.BLANK)
         if (maxBytes > 0) {
-            val bytes = trimmed.toByteArray(StandardCharsets.UTF_8).size
-            if (bytes > maxBytes) return Result.Reject(Reason.OVER_CAP)
+            // Counted without encoding: this text is over the cap exactly when it is large.
+            val bytes = ClipboardSizePolicy.utf8Bytes(trimmed)
+            if (bytes > maxBytes) return Result.Reject(Reason.OVER_CAP, bytes)
         }
         return Result.Accept(trimmed)
     }

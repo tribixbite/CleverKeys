@@ -48,4 +48,13 @@ class ClipboardEditCaretTest {
         assertThat(ClipboardEditCaret.stepForward(url, wrapAt)).isEqualTo(wrapAt + 1)
         assertThat(ClipboardEditCaret.stepBack(url, wrapAt + 1)).isEqualTo(wrapAt)
     }
+
+    /** v2.0 audit M-36: a backspace in the search and tag fields left half an emoji. */
+    @Test
+    fun dropLastCodePointRemovesWholeEmojiSurrogatePair() {
+        assertThat(ClipboardEditCaret.dropLastCodePoint("hi\uD83D\uDE00")).isEqualTo("hi")
+        assertThat(ClipboardEditCaret.dropLastCodePoint("\uD83D\uDE00")).isEmpty()
+        assertThat(ClipboardEditCaret.dropLastCodePoint("abc")).isEqualTo("ab")
+        assertThat(ClipboardEditCaret.dropLastCodePoint("")).isEmpty()
+    }
 }

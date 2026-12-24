@@ -142,6 +142,47 @@ class KeyboardReceiverInlineFieldsTest {
         verify(exactly = 2) { gifInput.setText(any<CharSequence>()) }
     }
 
+    /** A text box whose content follows setText, for the managers' own fields. */
+    private fun statefulBox(initial: String): Pair<EditText, () -> String> {
+        var text = initial
+        val box = mockk<EditText>(relaxed = true)
+        every { box.text } answers { editable(text) }
+        every { box.setText(any<CharSequence>()) } answers { text = firstArg<CharSequence>().toString() }
+        return box to { text }
+    }
+
+    /** v2.0 audit M-36: every inline field's backspace took half of an emoji's surrogate pair. */
+    @Test
+    fun inlineSearchAndTagBackspaceRemovesWholeSurrogatePair() {
+        val typed = "cat\uD83D\uDE00"
+
+        openGifPane()
+        gifText = typed
+        receiver.backspaceGifSearch()
+        assertThat(gifText).isEqualTo("cat")
+
+        val (emojiBox, emojiText) = statefulBox(typed)
+        val emoji = objenesis.newInstance(EmojiSearchManager::class.java)
+        emoji.setField("searchInput", emojiBox)
+        emoji.backspaceSearch()
+        assertThat(emojiText()).isEqualTo("cat")
+
+        val clipboard = objenesis.newInstance(ClipboardManager::class.java)
+        val (tagBox, tagText) = statefulBox(typed)
+        clipboard.setField("tagEditText", tagBox)
+        clipboard.backspaceFromTag()
+        assertThat(tagText()).isEqualTo("cat")
+
+        val searchBox = mockk<android.widget.TextView>(relaxed = true)
+        var searchText = typed
+        every { searchBox.text } answers { searchText }
+        every { searchBox.text = any() } answers { searchText = firstArg<CharSequence>().toString() }
+        clipboard.setField("clipboardSearchBox", searchBox)
+        clipboard.setField("clipboardHistoryView", mockk<ClipboardHistoryView>(relaxed = true))
+        clipboard.deleteFromSearch()
+        assertThat(searchText).isEqualTo("cat")
+    }
+
     /** Closing the GIF pane ends its routing: typing no longer lands in the detached box. */
     @Test
     fun afterTheGifPaneClosesItsSearchBoxTakesNoTyping() {

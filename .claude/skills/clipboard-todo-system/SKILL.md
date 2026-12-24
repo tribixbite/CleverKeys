@@ -41,7 +41,7 @@ rows are `ClipboardEntry` objects carrying `todoStatus`.
 ### Cycle Button (status icon, row 2)
 
 Cycles through all three states forward: `active → planned → completed → active`
-(`ClipboardHistoryView.cycleTodoStatus(entry)` → `service.setTodoStatus(entry.content, next)` →
+(`ClipboardHistoryView.cycleTodoStatus(entry)` → `service.setTodoStatus(entry.content, next, entry.rowId)` →
 `loadDataAsync()`). An unknown status value goes to `active`.
 
 ### Done Button (quick toggle)
@@ -122,9 +122,9 @@ filter dialog).
 
 ## Common Gotchas
 
-- **`setTodoStatus()` uses content as key:** Like tags, status mutations key on content. Dedup at add-time (`addToTodo`) keeps content unique per table.
+- **`setTodoStatus()` writes the row id:** like tags, a status change goes to `entry.rowId` (0 falls back to the content). Content is not unique per table: two images can share a display name, and a text can equal one.
 - **`loadDataAsync()` after status change:** Required to pick up the new status and re-filter. `applyFilter(resetView=false)` preserves page + expand state so the user's place is kept.
-- **Expand state survives status change:** the expand map is keyed by timestamp.
+- **Expand state survives status change:** the expand map is keyed by row id.
 
 ## Related Skills
 - `../clipboard-panel-architecture/SKILL.md` — 3-tab layout, button column structure

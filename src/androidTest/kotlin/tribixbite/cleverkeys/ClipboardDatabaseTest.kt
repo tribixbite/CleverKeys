@@ -1893,4 +1893,66 @@ class ClipboardDatabaseTest {
         assertEquals(false, db.historyEntryIsPrivate("ordinary"))
         assertNull(db.historyEntryIsPrivate("never stored"))
     }
+
+    // =========================================================================
+    // v2.0 audit M-39 / L-19 / L-20
+    // =========================================================================
+
+    @Test
+    fun setTodoStatusAndTagsByRowIdDoNotMutateSameNamedMediaRow() {
+        val image = "clipboard_media/001/${"a1".repeat(32)}.png"
+        db.addTodoEntry("photo.png")
+        db.addTodoEntry("photo.png", mimeType = "image/png", mediaPath = image)
+        db.pinEntry("photo.png")
+        db.pinEntry("photo.png", mimeType = "image/png", mediaPath = image)
+        val todoText = db.getTodoEntries().single { it.mediaPath == null }
+        val pinnedText = db.getPinnedEntries().single { it.mediaPath == null }
+
+        assertTrue(db.setTodoEntryStatus("photo.png", TodoEntry.STATUS_COMPLETED, todoText.rowId))
+        assertTrue(db.setTodoEntryTags("photo.png", listOf("work"), todoText.rowId))
+        assertTrue(db.setPinnedEntryTags("photo.png", listOf("home"), pinnedText.rowId))
+
+        val todos = db.getTodoEntries().associateBy { it.mediaPath }
+        assertEquals(TodoEntry.STATUS_COMPLETED, todos.getValue(null).todoStatus)
+        assertEquals(listOf("work"), todos.getValue(null).tags)
+        assertEquals(TodoEntry.STATUS_ACTIVE, todos.getValue(image).todoStatus)
+        assertEquals(emptyList<String>(), todos.getValue(image).tags)
+        val pins = db.getPinnedEntries().associateBy { it.mediaPath }
+        assertEquals(listOf("home"), pins.getValue(null).tags)
+        assertEquals(emptyList<String>(), pins.getValue(image).tags)
+    }
+
+    @Test
+    fun importFromJsonHandlesNullMediaPathSourcePackageAndV3TimestampsWithoutLegacyTimestamp() {
+        val row = """{"content":"x","created_timestamp":1000,"pinned_timestamp":2000,"added_timestamp":2000,
+            "position":1.0,"media_path":null,"source_package":null}"""
+        val counts = db.importFromJSON(JSONObject(
+            """{"export_version":3,"pinned_entries":[$row],"todo_entries":[$row]}"""))
+
+        assertEquals("pinned rows added", 1, counts[1])
+        assertEquals("to-do rows added", 1, counts[2])
+        for (entry in listOf(db.getPinnedEntries().single(), db.getTodoEntries().single())) {
+            assertNull(entry.mediaPath)
+            assertNull(entry.sourcePackage)
+            assertEquals(2000L, entry.timestamp)
+        }
+        assertEquals(1000L, db.getPinnedEntriesFull().single().createdTimestamp)
+    }
+
+    /**
+     * Clear history removes the text from the database's files too, not only from the list. This
+     * holds with the platform's journal mode (secure delete, journal emptied at commit); a
+     * write-ahead log keeps deleted rows on disk until a later checkpoint.
+     */
+    @Test
+    fun clearedHistoryTextIsNotLeftInTheDatabaseFiles() {
+        val marker = "ck-cleared-${System.nanoTime()}"
+        db.addClipboardEntry(marker, futureExpiry)
+        db.clearAllEntries().getOrThrow()
+
+        val file = context.getDatabasePath("clipboard_history.db")
+        val holding = file.parentFile!!.listFiles { f -> f.name.startsWith(file.name) }!!
+            .filter { String(it.readBytes(), Charsets.ISO_8859_1).contains(marker) }
+        assertEquals("files still holding the cleared text", emptyList<String>(), holding.map { it.name })
+    }
 }

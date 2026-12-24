@@ -35,12 +35,13 @@ internal data class ClipboardPaneFilters(
 
 /**
  * The inline tag panel open on an entry, carried across a rotation (Pixel r40): the entry's
- * [content] (it is looked up again on the reopen, for its current tags) and the [typedTag] typed
- * into the new-tag field but not added yet.
+ * [content] and [rowId] (it is looked up again on the reopen, for its current tags) and the
+ * [typedTag] typed into the new-tag field but not added yet.
  */
 internal data class ClipboardTagPanelState(
     val content: String,
     val typedTag: String,
+    val rowId: Long = 0,
 )
 
 /**

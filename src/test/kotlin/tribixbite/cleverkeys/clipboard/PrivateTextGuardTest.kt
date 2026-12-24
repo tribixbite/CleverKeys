@@ -51,6 +51,18 @@ class PrivateTextGuardTest {
         }
     }
 
+    /** v2.0 audit L-20: a maker's own item (Samsung's, Xiaomi's) carries no intent and an unknown id. */
+    @Test
+    fun unknownOemActionWithoutIntentIsHiddenByAllowlist() {
+        assertThat(PrivateTextGuard.isOutbound(0x7f0a1234, Menu.NONE, hasIntent = false)).isTrue()
+        assertWithMessage("Autofill hands the field to the autofill service")
+            .that(PrivateTextGuard.isOutbound(android.R.id.autofill, Menu.NONE, hasIntent = false)).isTrue()
+        for (id in listOf(android.R.id.undo, android.R.id.redo, android.R.id.pasteAsPlainText, android.R.id.replaceText)) {
+            assertWithMessage("item $id edits the field only")
+                .that(PrivateTextGuard.isOutbound(id, Menu.NONE, hasIntent = false)).isFalse()
+        }
+    }
+
     /**
      * The toolbar of a private entry shows no outbound item. Without the hiding, the PROCESS_TEXT
      * item fired its intent with the selection: the Editor runs it before any callback.

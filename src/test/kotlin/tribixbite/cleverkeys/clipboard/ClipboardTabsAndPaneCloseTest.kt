@@ -262,6 +262,27 @@ class ClipboardTabsAndPaneCloseTest {
         verify { line.visibility = View.GONE }
     }
 
+    /** v2.0 audit L-20: a row's message takes the result line, and leaves a newer line alone. */
+    @Test
+    fun aRowMessageShowsInTheResultLineAndClearsOnlyItself() {
+        val mgr = manager()
+        val line = mockk<TextView>(relaxed = true)
+        val timers = mutableListOf<Runnable>()
+        every { line.postDelayed(capture(timers), any()) } returns true
+        mgr.setField("bulkFeedback", line)
+
+        mgr.showPaneMessage("Copied")
+        verify(exactly = 1) { line.visibility = View.VISIBLE }
+        assertThat(mgr.bulkFeedbackText()?.toString()).isEqualTo("Copied")
+        mgr.showPaneMessage("Not accepted here")
+        timers[0].run()
+        assertWithMessage("the first timer leaves the newer line")
+            .that(mgr.bulkFeedbackText()?.toString()).isEqualTo("Not accepted here")
+        timers[1].run()
+
+        assertThat(mgr.bulkFeedbackText()).isNull()
+    }
+
     @Test
     fun exitingSelectionClearsTheBulkResultLine() {
         val mgr = manager()

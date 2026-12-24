@@ -210,4 +210,40 @@ class RulesetParserTest {
         val valid = listOf("https://b.com/${d}1", "https://b.com/${d}0", "https://b.com/${d}12", "https://b.com/$d{rest}", "https://b.com/\\$d", "https://b.com/")
         assertThat(rules(*valid.toTypedArray(), "https://b.com/${d}2")).containsExactlyElementsIn(valid).inOrder()
     }
+
+    // ─── v2.0 audit L-19: one bad field costs only itself ───
+
+    @Test
+    fun jsonNullAndWrongTypedFieldsSkipEntryInsteadOfThrowing() {
+        val rs = RulesetParser.fromJson("""{"providers": {
+            "null pattern": {"urlPattern": null, "rules": ["a"]},
+            "object pattern": {"urlPattern": {}, "rules": ["a"]},
+            "partly bad": {
+                "urlPattern": "^https://bad\\.example",
+                "rules": ["utm", null, {"x": 1}, ["y", "z"], "ref"],
+                "rawRules": "not-an-array",
+                "redirections": [{"pattern": null, "replacement": "x"}, {"pattern": "^a", "replacement": null}, null, 7],
+                "exceptions": {"no": "array"},
+                "completeProvider": null
+            },
+            "nulls": {"urlPattern": "^b", "rules": null, "rawRules": null, "redirections": null, "exceptions": null, "completeProvider": []},
+            "good": {"urlPattern": "^https://good\\.example", "rules": ["id"], "completeProvider": true}
+        }}""")
+
+        assertThat(rs.providers.keys).containsExactly("partly bad", "nulls", "good").inOrder()
+        val partly = rs.providers.getValue("partly bad")
+        assertThat(partly.rules).containsExactly("utm", "ref").inOrder()
+        assertThat(partly.rawRules).isEmpty()
+        assertThat(partly.redirections.map { it.pattern.pattern to it.replacement }).containsExactly("^a" to null)
+        assertThat(partly.exceptions).isEmpty()
+        assertThat(partly.completeProvider).isFalse()
+        assertThat(rs.providers.getValue("nulls").rules).isEmpty()
+        assertThat(rs.providers.getValue("good").completeProvider).isTrue()
+    }
+
+    @Test
+    fun aProvidersFieldOfTheWrongTypeHoldsNoProviders() {
+        assertThat(RulesetParser.fromJson("""{"providers": null}""").providers).isEmpty()
+        assertThat(RulesetParser.fromJson("""{"providers": ["x"]}""").providers).isEmpty()
+    }
 }

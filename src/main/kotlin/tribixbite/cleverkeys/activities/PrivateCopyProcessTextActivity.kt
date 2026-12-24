@@ -127,32 +127,34 @@ class PrivateCopyProcessTextActivity : Activity() {
         val maxBytes = maxSizeKb * 1024
         val processText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
         val result = PrivateCopyIntentParser.parse(intent?.action, processText, maxBytes)
-        if (result !is PrivateCopyIntentParser.Result.Accept) {
-            val reason = (result as PrivateCopyIntentParser.Result.Reject).reason
-            Log.w(TAG, "Private copy rejected: $reason")
-            // Finding 10: give the user visible feedback for the OVER_CAP path. Entry point A (IME
-            // key) surfaces the service's "too large" toast; the toolbar path previously dropped
-            // silently (Log.w only) — a user selecting oversized text perceived silent data loss.
-            // Mirror the service's message (size + limit in KB) so both entry points behave alike.
-            if (reason == PrivateCopyIntentParser.Reason.OVER_CAP) {
-                val sizeKb = (processText?.toString()?.trim()
-                    ?.toByteArray(Charsets.UTF_8)?.size ?: 0) / 1024
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.private_copy_too_large, sizeKb, maxSizeKb),
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-            return
-        }
+        val rejected = result as? PrivateCopyIntentParser.Result.Reject
+        if (rejected != null) Log.w(TAG, "Private copy rejected: ${rejected.reason}")
+        // Nothing to store and nothing to say: these launches do not count against the limit below.
+        if (rejected != null && rejected.reason != PrivateCopyIntentParser.Reason.OVER_CAP) return
 
-        // Rate limit per calling package (anti-annoyance; not a security boundary — design §6.5).
+        // Rate limit per calling package, before anything is stored OR shown: the "too large"
+        // message below used to come first, so a flooding app could show it without end
+        // (anti-annoyance; not a security boundary — design §6.5).
         // getCallingPackage() is non-null and kernel-attested only for startActivityForResult
         // launches (which the real selection toolbar uses); "direct-launch" otherwise.
         val callerPkg = callingPackage ?: DIRECT_LAUNCH
         if (!rateLimiter.tryAcquire(callerPkg)) {
             Log.w(TAG, "Private copy rate-limited for caller: $callerPkg")
             return  // Drop silently — no toast, don't give a flooding app a UI channel.
+        }
+
+        if (result !is PrivateCopyIntentParser.Result.Accept) {
+            // Finding 10: give the user visible feedback for the OVER_CAP path. Entry point A (IME
+            // key) surfaces the service's "too large" toast; the toolbar path previously dropped
+            // silently (Log.w only) — a user selecting oversized text perceived silent data loss.
+            // Mirror the service's message (size + limit in KB) so both entry points behave alike.
+            val sizeKb = ((rejected?.byteLength ?: 0) / 1024).toInt()
+            Toast.makeText(
+                applicationContext,
+                getString(R.string.private_copy_too_large, sizeKb, maxSizeKb),
+                Toast.LENGTH_LONG
+            ).show()
+            return
         }
 
         // Store privately. Uses applicationContext so the singleton service outlives this activity.

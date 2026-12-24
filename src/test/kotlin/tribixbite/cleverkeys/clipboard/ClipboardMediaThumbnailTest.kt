@@ -2,18 +2,21 @@ package tribixbite.cleverkeys.clipboard
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.io.OutputStream
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import tribixbite.cleverkeys.ClipboardMediaManager
-import java.io.OutputStream
 
 /**
  * Pixel checklist run 2026-10-25: copying an image of 80 px or less (a 64×64 image in Chrome)
@@ -81,5 +84,22 @@ class ClipboardMediaThumbnailTest {
         verify(exactly = 1) { large.recycle() }
         verify(exactly = 1) { scaled.recycle() }
         verify(exactly = 0) { large.compress(any(), any(), any()) }
+    }
+
+    /** v2.0 audit M-38: a PDF whose first page does not open leaked its renderer and descriptor. */
+    @Test
+    fun decodePdfThumbnailClosesPfdAndRendererOnOpenPageFailure() {
+        val descriptor = mockk<ParcelFileDescriptor>(relaxed = true)
+        mockkStatic(ParcelFileDescriptor::class)
+        every { ParcelFileDescriptor.open(any(), any()) } returns descriptor
+        mockkConstructor(PdfRenderer::class)
+        every { anyConstructed<PdfRenderer>().getPageCount() } returns 1
+        every { anyConstructed<PdfRenderer>().openPage(0) } throws IllegalStateException("broken page")
+        every { anyConstructed<PdfRenderer>().close() } returns Unit
+
+        assertWithMessage("no thumbnail").that(manager.generateThumbnail("/tmp/broken.pdf", "application/pdf")).isNull()
+
+        verify(exactly = 1) { anyConstructed<PdfRenderer>().close() }
+        verify(atLeast = 1) { descriptor.close() }
     }
 }

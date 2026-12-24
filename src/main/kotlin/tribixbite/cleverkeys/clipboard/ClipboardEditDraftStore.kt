@@ -174,6 +174,15 @@ class ClipboardEditDraftStore(private val file: File) {
 
         /** File name inside `noBackupFilesDir`. */
         const val FILE_NAME = "clipboard_edit_draft.bin"
+
+        /**
+         * The one thread that writes and deletes the draft file, for the whole process: every
+         * keyboard service instance has its own keeper, and the clipboard service deletes the
+         * file too, so their operations must be in one queue (v2.0 audit M-37).
+         */
+        val ioExecutor: Executor by lazy {
+            Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-edit-draft").apply { isDaemon = true } }
+        }
     }
 }
 
@@ -190,12 +199,13 @@ class ClipboardEditDraftStore(private val file: File) {
  */
 class ClipboardEditDraftKeeper(
     private val store: ClipboardEditDraftStore?,
-    private val ioExecutor: Executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "clipboard-edit-draft").apply { isDaemon = true }
-    },
+    private val ioExecutor: Executor = ClipboardEditDraftStore.ioExecutor,
 ) {
     private var draft: ClipboardEditDraft? = null
     private var diskChecked = store == null
+
+    /** Whether memory holds a private draft, the kind with no disk copy. */
+    val holdsPrivateDraft: Boolean get() = draft?.isPrivate == true
 
     /** The suspended draft, reading the disk copy once per process if memory holds none. */
     fun current(): ClipboardEditDraft? {

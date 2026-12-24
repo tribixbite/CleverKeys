@@ -107,6 +107,19 @@ class CleanupHandlerTeardownTest {
         }
     }
 
+    /** v2.0 audit M-37: the pane's cleanup suspends an open edit, and only then can its draft end. */
+    @Test
+    fun theClipboardManagerIsDestroyedAfterItsPaneIsCleanedUp() {
+        CleanupHandler.create(
+            mockContext, mockConfigManager, mockClipboardManager, mockPredictionCoordinator, mockDebugLoggingManager
+        ).cleanup()
+
+        verifyOrder {
+            mockClipboardManager.cleanup()
+            mockClipboardManager.destroy()
+        }
+    }
+
     @Test
     fun cleanupWithNullCoordinatorsDoesNotThrow() {
         // The two new coordinator params default to null (older call sites / early teardown).

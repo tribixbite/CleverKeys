@@ -82,7 +82,7 @@ class ClipboardHistoryViewStateGuardsTest {
         val cacheClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$thumbnailCache\$1")
         val cache = mockkClass(cacheClass.kotlin, relaxed = true)
         view.setField("thumbnailCache", cache)
-        view.setField("animatedCache", mutableMapOf<Long, Any>())
+        view.setField("animatedCache", mutableMapOf<String, Any>())
         // A real inner adapter whose notifyDataSetChanged is stubbed (the BaseAdapter
         // observable was never constructed under Objenesis).
         val adapterClass = Class.forName(

@@ -107,7 +107,7 @@ class ClipboardPagedEditViewTest {
         view.setField("paginatedHistory", entries)
         view.setField("expandedStates", mutableMapOf<Long, Boolean>())
         view.setField("currentTab", tab)
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         view.setField("pageFirstDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         view.setField("pageLastDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))

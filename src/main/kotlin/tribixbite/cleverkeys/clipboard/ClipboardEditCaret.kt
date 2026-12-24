@@ -38,4 +38,7 @@ object ClipboardEditCaret {
             at + 1
         }
     }
+
+    /** [text] without its last character: a backspace in an append-only field (search, tag). */
+    fun dropLastCodePoint(text: String): String = text.substring(0, stepBack(text, text.length))
 }

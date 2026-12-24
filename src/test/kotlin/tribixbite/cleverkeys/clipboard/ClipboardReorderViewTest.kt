@@ -97,7 +97,7 @@ class ClipboardReorderViewTest {
         view.setField("tagFilterSelected", emptySet<String>())
         val cacheClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$thumbnailCache\$1")
         view.setField("thumbnailCache", mockkClass(cacheClass.kotlin, relaxed = true))
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         val adapterClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$ClipboardEntriesAdapter")
         adapter = spyk(objenesis.newInstance(adapterClass) as android.widget.BaseAdapter)
