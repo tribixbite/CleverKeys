@@ -34,6 +34,10 @@ differs from the plan in three ways:
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
   connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load from files through
   `gif/GifThumbnailLoader.kt` (no image library since 2026-12-24: Coil brought an HTTP client).
+  Thumbnails are ordinary (never `HARDWARE`) bitmaps of at most 600 px on the longer side, cached by
+  path; `GifPackManager` calls `GifThumbnailLoader.filesChanged()` after every import, replacement
+  and removal, because packs reuse file names and a bind on the main thread must not `stat` a file
+  (2026-12-25).
   The category tabs are platform `Button`s: AppCompat widgets log a ThemeUtils error per
   instance in the IME's non-AppCompat theme (`ImePaneWidgetClassesTest`).
 - **Grid** (2026-12-24, `GifGridManagerCallbacksTest`): a tap records the use on

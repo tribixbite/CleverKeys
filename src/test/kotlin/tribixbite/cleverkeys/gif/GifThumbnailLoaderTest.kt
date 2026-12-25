@@ -161,14 +161,71 @@ class GifThumbnailLoaderTest {
         assertThat(GifThumbnailLoader.targetSizeFor(120, 90)).isEqualTo(120 to 90)
     }
 
+    /** A banner far longer than it is wide would take tens of MB and push every other thumbnail out. */
+    @Test
+    fun theLongerSideIsBoundedToo() {
+        for ((w, h) in listOf(200 to 16_384, 16_384 to 200, 100 to 16_383, 1 to 16_383, 300 to 1_100)) {
+            val sample = GifThumbnailLoader.sampleSizeFor(w, h)
+            assertWithMessage("$w x $h decoded").that(maxOf(w, h) / sample).isLessThan(1_300)
+            val (tw, th) = GifThumbnailLoader.targetSizeFor(maxOf(1, w / sample), maxOf(1, h / sample))
+            assertWithMessage("$w x $h shown").that(maxOf(tw, th)).isAtMost(600)
+            assertWithMessage("$w x $h shown").that(minOf(tw, th)).isAtLeast(1)
+        }
+    }
+
+    /** Scrolling binds cells on the main thread: a thumbnail in memory costs no file access. */
+    @Test
+    fun bindingReadsNoFileOnTheMainThread() {
+        val stats = java.util.concurrent.atomic.AtomicInteger()
+        val file = object : File("no-such-dir/a.webp") {
+            override fun lastModified(): Long { stats.incrementAndGet(); return super.lastModified() }
+            override fun length(): Long { stats.incrementAndGet(); return super.length() }
+            override fun exists(): Boolean { stats.incrementAndGet(); return super.exists() }
+        }
+        val loader = loader()
+        loader.load(file, view())
+        settle()
+        loader.load(file, view())
+        assertThat(stats.get()).isEqualTo(0)
+    }
+
+    /**
+     * A hardware bitmap throws when its view is drawn on a software canvas, and takes file
+     * descriptors each (the cache holds hundreds). The cache is shared by views and filled before
+     * they are attached, so no view can be asked first.
+     */
+    @Test
+    fun thumbnailsAreNeverHardwareBitmaps() {
+        assertThat(File("src/main/kotlin/tribixbite/cleverkeys/gif/GifThumbnailLoader.kt").readText())
+            .doesNotContain("copy(Bitmap.Config.HARDWARE")
+    }
+
     /** A pack replaced by a newer one writes the same file names. */
     @Test
     fun aRewrittenFileIsNotServedFromTheCache() {
-        val dir = File("build/test-work/gif-thumbs").apply { mkdirs() }
-        val file = File(dir, "1.webp").apply { writeText("x"); setLastModified(1_000_000L) }
-        val before = GifThumbnailLoader.keyOf(file)
-        file.setLastModified(2_000_000L)
-        assertThat(GifThumbnailLoader.keyOf(file)).isNotEqualTo(before)
-        dir.deleteRecursively()
+        var onDisk = "old"
+        val loader = loader { bitmapOf(onDisk) }
+        val cell = view()
+        loader.load(gif("1.webp"), cell); settle()
+        assertThat(shown[cell]).isSameInstanceAs(bitmapOf("old"))
+
+        onDisk = "new"
+        GifThumbnailLoader.filesChanged()
+        loader.load(gif("1.webp"), cell); settle()
+        assertThat(shown[cell]).isSameInstanceAs(bitmapOf("new"))
+        loader.load(gif("1.webp"), cell); settle()
+        assertThat(decoded).hasSize(2)
+    }
+
+    /** Decoded while the pack was being replaced: shown, but the next bind reads the new file. */
+    @Test
+    fun aThumbnailReadDuringAPackChangeIsNotKept() {
+        val loader = loader()
+        loader.load(gif("1.webp"), view())
+        main.runAll(); io.runAll() // read, not yet delivered
+        GifThumbnailLoader.filesChanged()
+        settle()
+        loader.load(gif("1.webp"), view()); settle()
+        assertThat(decoded).containsExactly("1.webp", "1.webp")
     }
 }

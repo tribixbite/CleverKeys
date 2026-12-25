@@ -177,6 +177,7 @@ class GifPackManager private constructor(private val context: Context) {
             GifPackImportResult.Error(PackImportFailure.fromException(e))
         } finally {
             if (!installed) files.rollback()
+            GifThumbnailLoader.filesChanged() // after the last write, the rollback's included
             tempDir.deleteRecursively()
         }
     }
@@ -215,6 +216,7 @@ class GifPackManager private constructor(private val context: Context) {
         if (result.orphanedFullIds.isNotEmpty()) {
             assetManager.removeFullGifs(result.orphanedFullIds)
         }
+        GifThumbnailLoader.filesChanged()
         Log.i(TAG, "Removed pack '$packId': ${result.orphanedThumbIds.size} thumbs, " +
             "${result.orphanedFullIds.size} full GIFs cleaned")
     }
@@ -226,6 +228,7 @@ class GifPackManager private constructor(private val context: Context) {
     suspend fun removeAll() = withContext(Dispatchers.IO) {
         // Delete all GIF files first
         assetManager.clearAll()
+        GifThumbnailLoader.filesChanged()
 
         // Delete the database
         database.removeAllData()

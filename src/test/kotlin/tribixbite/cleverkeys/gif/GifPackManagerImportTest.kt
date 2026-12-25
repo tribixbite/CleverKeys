@@ -192,6 +192,22 @@ class GifPackManagerImportTest {
 
     // ---- tests ----
 
+    /** The grid keeps decoded thumbnails by path, and packs reuse paths: it must hear of every change. */
+    @Test
+    fun everyPackOperationOutdatesTheCachedThumbnails() {
+        fun outdates(what: String, operation: () -> Unit) {
+            val before = GifThumbnailLoader.filesVersion
+            operation()
+            assertWithMessage(what).that(GifThumbnailLoader.filesVersion).isGreaterThan(before)
+        }
+        outdates("an import") { import(pack("alpha", listOf(1, 2))) }
+        outdates("a replacement") { import(pack("alpha", listOf(1, 2), tag = "new"), replace = true) }
+        outdates("a failed replacement, rolled back") {
+            import(pack("alpha", listOf(1, 2), packDb = SQLITE_HEADER + "broken"), replace = true)
+        }
+        outdates("a removal") { runBlocking { manager.removePack("alpha") } }
+    }
+
     @Test
     fun aValidPackInstallsItsRowsAndThumbnailsAndCleansUp() {
         val result = import(pack("alpha", listOf(1, 2, 3)))
