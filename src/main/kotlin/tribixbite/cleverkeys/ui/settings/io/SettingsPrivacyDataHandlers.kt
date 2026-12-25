@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tribixbite.cleverkeys.IoFailureClassifier
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SafOutput
 import tribixbite.cleverkeys.SwipePerformanceStats
@@ -115,24 +116,26 @@ internal fun SettingsActivity.exportPerfStats() {
  * Privacy read its totals again (`collectedRefreshKey`).
  */
 internal fun SettingsActivity.deleteCollectedData() {
-    val _self = this
     val appContext = applicationContext
+    val viewModel = settingsViewModel
     // The ViewModel's scope: a rotation during the delete still ends in the message and the re-read.
-    settingsViewModel.viewModelScope.launch {
+    // The activity it started from is gone by then, so nothing below may refer to one.
+    viewModel.viewModelScope.launch {
         try {
             // Waits for the store's queued writes too, so not on the main thread.
             withContext(Dispatchers.IO) {
                 tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(appContext).clearAllData()
             }
-            Toast.makeText(_self, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT).show()
-            settingsViewModel.collectedRefreshKey++
+            Toast.makeText(appContext, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT).show()
+            viewModel.collectedRefreshKey++
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             android.util.Log.w(SettingsActivity.TAG, "Deleting collected swipe data failed", e)
+            val reason = appContext.getString(IoFailureClassifier.classify(e).messageRes)
             Toast.makeText(
-                _self,
-                _self.getString(R.string.privacy_delete_data_error, _self.ioFailureText(e)),
+                appContext,
+                appContext.getString(R.string.privacy_delete_data_error, reason),
                 Toast.LENGTH_SHORT
             ).show()
         }

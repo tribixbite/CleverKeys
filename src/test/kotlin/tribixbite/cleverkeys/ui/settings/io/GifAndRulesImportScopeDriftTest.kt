@@ -147,6 +147,8 @@ class GifAndRulesImportScopeDriftTest {
         val dialog = shown.substringBefore("BackupPassphrasePromptDialog(")
         assertThat(dialog).contains("performGifPackImport(")
         assertThat(dialog).contains("replaceExisting = true")
+        // The document is read a second time: only the pack the prompt named may come out of it.
+        assertThat(dialog).contains("expectedPackId = pending.packId")
         assertThat(dialog).contains("onDismissRequest = { pendingGifReplace = null }")
     }
 
@@ -166,17 +168,34 @@ class GifAndRulesImportScopeDriftTest {
             assertWithMessage("no import before the confirmation").that(shared).doesNotContain(importer)
             assertWithMessage("no import before the confirmation").that(inspect).doesNotContain(importer)
         }
-        assertThat(inspect).contains("pendingExternalPackImport = ")
+        // The sender's URI is opened once, into the private copy; the prompt and the import use that.
+        assertThat(inspect).contains("ExternalPackStaging.shared(appContext).receive(")
+        assertThat(Regex("""openInputStream\(""").findAll(gif.substringAfter("private fun SettingsActivity.inspectExternalPack(")
+            .substringBefore("internal fun SettingsActivity.performGifPackImport(")).count()).isEqualTo(1)
+        assertThat(inspect).contains("ExternalPackOffer(")
         assertThat(viewModel).contains("var pendingExternalPackImport by mutableStateOf<")
 
         val dialog = read("ui/settings/ExternalPackImportDialog.kt")
         assertThat(dialog).contains("confirmExternalPackImport(")
-        assertThat(dialog).contains("onDismissRequest = { pendingExternalPackImport = null }")
+        assertThat(dialog).contains("onDismissRequest = { settingsViewModel.dismissExternalPackImport() }")
+        assertWithMessage("only the pack on screen can be confirmed")
+            .that(dialog).contains("if (settingsViewModel.takeExternalPackImport(pending)) confirmExternalPackImport(pending)")
         assertThat(activity).contains("ExternalPackImportDialog()")
-        // Every importer keeps its place behind the confirm.
-        for (importer in listOf("performGifPackImport(", "importLanguagePackFile(", "importVoicePackFile(")) {
-            assertThat(body(gif, "confirmExternalPackImport")).contains(importer)
+        // Every importer keeps its place behind the confirm, by the kind the prompt named: the
+        // picker's import asks the file again what it is, which let it answer differently.
+        val confirm = body(gif, "confirmExternalPackImport")
+        for (importer in listOf("importConfirmedGifPack(", "importLanguagePackFile(", "importVoicePackFile(")) {
+            assertThat(confirm).contains(importer)
         }
+        for (code in listOf(confirm, body(gif, "importConfirmedGifPack"))) {
+            for (again in listOf("performGifPackImport(", "PackArchiveKind.classify", "PackArchiveKind.inspect", "SharedPackStep", "uri")) {
+                assertWithMessage("the confirmed import looks at the file's kind or source again")
+                    .that(code).doesNotContain(again)
+            }
+        }
+        assertThat(body(gif, "importConfirmedGifPack")).contains("expectedPackId = pending.id")
+        assertWithMessage("a second operation is refused out loud")
+            .that(refusedBranch(body(gif, "importConfirmedGifPack"))).contains("showGifPackBusy()")
     }
 
     /**

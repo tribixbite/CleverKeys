@@ -52,6 +52,7 @@ import tribixbite.cleverkeys.ui.settings.io.performDictionaryExport
 import tribixbite.cleverkeys.ui.settings.io.performDictionaryImport
 import tribixbite.cleverkeys.ui.settings.io.performFullBackupExport
 import tribixbite.cleverkeys.ui.settings.io.performFullBackupImport
+import tribixbite.cleverkeys.ui.settings.io.PackSource
 import tribixbite.cleverkeys.ui.settings.io.performGifPackImport
 import tribixbite.cleverkeys.ui.settings.io.performLanguagePackImport
 import tribixbite.cleverkeys.ui.settings.io.performPerfStatsExport
@@ -268,7 +269,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal val languagePackImportLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let { performLanguagePackImport(it) }
+        uri?.let { performLanguagePackImport(PackSource.Picked(it)) }
     }
 
     internal val gifPackImportLauncher = registerForActivityResult(
@@ -283,7 +284,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal val voicePackImportLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let { tribixbite.cleverkeys.ui.settings.io.performVoicePackImport(this, it) }
+        uri?.let { tribixbite.cleverkeys.ui.settings.io.performVoicePackImport(this, PackSource.Picked(it)) }
     }
 
     internal val micPermissionLauncher = registerForActivityResult(
@@ -390,9 +391,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         get() = settingsViewModel.pendingGifReplace
         set(value) { settingsViewModel.pendingGifReplace = value }
     // The prompt for a pack ZIP from another app, delegated like pendingGifReplace.
-    internal var pendingExternalPackImport: PendingExternalPackImport?
+    internal val pendingExternalPackImport: PendingExternalPackImport?
         get() = settingsViewModel.pendingExternalPackImport
-        set(value) { settingsViewModel.pendingExternalPackImport = value }
     internal var gifStorageUsed by mutableLongStateOf(0L)
     /** The background read behind the two above ([refreshInstalledGifPacks]). Main thread. */
     internal var gifPacksRefresh: kotlinx.coroutines.Job? = null
@@ -1029,6 +1029,10 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         // backup, clipboard and dictionary files: pre-tag review 2026-11-25 S2). Show their state
         // here and run a finished one's follow-up on this instance.
         observeSettingsImports()
+        // The copy of a shared pack whose prompt or import a dead process never finished.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            tribixbite.cleverkeys.ui.settings.io.ExternalPackStaging.shared(this@SettingsActivity).sweep()
+        }
 
         if (savedInstanceState == null) {
             // A pack ZIP shared to or opened with Settings: ask, then import
@@ -1094,7 +1098,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                             confirmButton = {
                                 TextButton(onClick = {
                                     pendingGifReplace = null
-                                    performGifPackImport(pending.uri, replaceExisting = true)
+                                    performGifPackImport(pending.uri, replaceExisting = true, expectedPackId = pending.packId)
                                 }) {
                                     Text(stringResource(R.string.gif_replace_dialog_confirm))
                                 }

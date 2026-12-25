@@ -191,14 +191,21 @@ class LanguagePackManager(
      */
     fun importLanguagePack(uri: Uri): ImportResult {
         Log.d(TAG, "Importing language pack from: $uri")
+        return importLanguagePack(expectedCode = null) { context.contentResolver.openInputStream(uri) }
+    }
 
+    /**
+     * Import the ZIP [open] returns. [expectedCode] is the language the user agreed to, when they
+     * were asked about one: a pack for another is refused.
+     */
+    fun importLanguagePack(expectedCode: String?, open: () -> InputStream?): ImportResult {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri)
+            val inputStream = open()
                 ?: return ImportResult.Error(
                     PackImportFailure.Io(IoFailureReason.FILE_NOT_FOUND, "Cannot open file")
                 )
 
-            importFromStream(inputStream)
+            importFromStream(inputStream, expectedCode)
         } catch (e: Exception) {
             Log.e(TAG, "Import failed", e)
             ImportResult.Error(PackImportFailure.fromException(e))
@@ -212,7 +219,7 @@ class LanguagePackManager(
     /**
      * Import from an InputStream (ZIP content).
      */
-    private fun importFromStream(inputStream: InputStream): ImportResult {
+    private fun importFromStream(inputStream: InputStream, expectedCode: String?): ImportResult {
         val tempDir = File(context.cacheDir, "langpack_import_${System.currentTimeMillis()}")
         tempDir.mkdirs()
 
@@ -274,6 +281,9 @@ class LanguagePackManager(
             val manifestFile = File(tempDir, MANIFEST_FILE)
             val manifest = parseManifest(manifestFile.readText())
                 ?: return ImportResult.Error(PackImportFailure.InvalidMember(MANIFEST_FILE))
+            if (expectedCode != null && manifest.code != expectedCode) {
+                return ImportResult.Error(PackImportFailure.NotTheConfirmedPack(manifest.code, expectedCode))
+            }
 
             // Validate dictionary binary
             val dictFile = File(tempDir, DICTIONARY_FILE)
@@ -648,27 +658,6 @@ class LanguagePackManager(
             LanguageAvailability.invalidate()
         }
     }
-
-    /**
-     * Get all available languages (bundled + installed packs).
-     */
-    fun getAllAvailableLanguages(): List<LanguageInfo> {
-        val languages = mutableListOf<LanguageInfo>()
-
-        // Bundled languages (always available)
-        languages.add(LanguageInfo("en", "English", LanguageSource.BUNDLED))
-        languages.add(LanguageInfo("es", "Spanish", LanguageSource.BUNDLED))
-
-        // Installed language packs
-        getInstalledPacks().forEach { pack ->
-            // Don't duplicate bundled languages
-            if (languages.none { it.code == pack.code }) {
-                languages.add(LanguageInfo(pack.code, pack.name, LanguageSource.PACK))
-            }
-        }
-
-        return languages.sortedBy { it.name }
-    }
 }
 
 /**
@@ -721,20 +710,3 @@ sealed class ImportResult {
         val message: String get() = failure.logMessage
     }
 }
-
-/**
- * Language source enum.
- */
-enum class LanguageSource {
-    BUNDLED,  // Included in app assets
-    PACK      // From imported language pack
-}
-
-/**
- * Language info for display.
- */
-data class LanguageInfo(
-    val code: String,
-    val name: String,
-    val source: LanguageSource
-)

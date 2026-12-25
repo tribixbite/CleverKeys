@@ -239,29 +239,31 @@ private fun setVoiceEnabled(activity: SettingsActivity, on: Boolean) {
 }
 
 /**
- * SAF result: import the pack off the main thread, then (opt-in moment) ask for the mic.
+ * Import a voice pack, picked here or confirmed from another app: off the main thread, then (opt-in moment) ask for the mic.
  *
  * Runs in [VoicePackImportTracker], not this activity's scope, so a rotation mid-import keeps the
  * status and the follow-up request ([observeVoicePackImport]). The work holds the application
  * context and this activity's Resources (for the message language), never the activity.
  */
-internal fun performVoicePackImport(activity: SettingsActivity, uri: Uri) {
+internal fun performVoicePackImport(activity: SettingsActivity, source: PackSource) {
     val appContext = activity.applicationContext
     val res = activity.resources
-    VoicePackImportTracker.shared.start(res.getString(R.string.voice_importing)) {
+    val started = VoicePackImportTracker.shared.start(res.getString(R.string.voice_importing)) {
         val result = try {
-            val input = appContext.contentResolver.openInputStream(uri)
+            val input = source.open(appContext)
                 ?: return@start VoiceImportStatus.Failed(
                     res.getString(
                         R.string.voice_import_failed,
-                        VoicePackImportFailure.Io(tribixbite.cleverkeys.IoFailureReason.FILE_NOT_FOUND, "Cannot open $uri")
+                        VoicePackImportFailure.Io(tribixbite.cleverkeys.IoFailureReason.FILE_NOT_FOUND, "Cannot open $source")
                             .render(ResourcesResultText(res)),
                     )
                 ) to false
-            VoicePacks.manager(appContext).import(input)
+            VoicePacks.manager(appContext).import(input, source.expectedId)
         } catch (e: Exception) {
             Log.e(TAG, "Voice pack import failed", e)
             VoicePackManager.ImportResult.Error(VoicePackImportFailure.fromException(e))
+        } finally {
+            source.close()
         }
         when (result) {
             is VoicePackManager.ImportResult.Success ->
@@ -272,6 +274,11 @@ internal fun performVoicePackImport(activity: SettingsActivity, uri: Uri) {
                 VoiceImportStatus.Failed(res.getString(R.string.voice_import_failed, reason)) to false
             }
         }
+    }
+    if (!started) {
+        // Only a shared pack gets here: the import button is off while another operation runs.
+        source.close()
+        Toast.makeText(activity, R.string.voice_pack_busy, Toast.LENGTH_LONG).show()
     }
 }
 

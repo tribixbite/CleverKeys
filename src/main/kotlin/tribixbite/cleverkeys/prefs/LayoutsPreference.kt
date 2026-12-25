@@ -341,7 +341,9 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                 val language = LayoutLanguageBinding.normalizeEntry(optionalString(jsonObj, LANGUAGE_FIELD))
                 val theme = LayoutThemeBinding.normalizeEntry(optionalString(jsonObj, THEME_FIELD))
                 val geometry = LayoutKeyGeometry.normalizeEntry(optionalObject(jsonObj, LayoutKeyGeometry.JSON_FIELD))
-                when (jsonObj.getString("kind")) {
+                // Every version writes a kind. An entry without one is the System layout, as the import
+                // reads it (SettingsValidation): throwing here would drop the user's whole list.
+                when (if (jsonObj.has("kind")) jsonObj.getString("kind") else "system") {
                     "custom" -> CustomLayout.parse(
                         jsonObj.getString("xml"), language, theme, geometry,
                         optionalString(jsonObj, ORIGIN_FIELD)

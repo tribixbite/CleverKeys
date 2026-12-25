@@ -63,6 +63,48 @@ class PackArchiveKindTest {
             .isEqualTo(PackArchiveKind.VOICE)
     }
 
+    private fun inspect(vararg entries: Pair<String, String>) = PackArchiveKind.inspect(
+        ByteArrayInputStream(zip(*entries.map { (name, text) -> name to text.toByteArray() }.toTypedArray()))
+    )
+
+    /**
+     * The GIF importer reads the root manifest and nothing else, so that is the one the prompt must
+     * name: a decoy in a folder named installed pack A while the root one replaced pack B.
+     */
+    @Test
+    fun aManifestInAFolderNeverSpeaksForAPackWithARootManifest() {
+        val installed = """{"pack_id":"b","name":"Pack B"}"""
+        val root = PackInspection(PackArchiveKind.GIF, "Pack B", "b")
+        for (decoy in listOf(gifManifest, languageManifest, voiceManifest, "{not json")) {
+            assertThat(inspect("sub/manifest.json" to decoy, "manifest.json" to installed)).isEqualTo(root)
+            assertThat(inspect("manifest.json" to installed, "sub/manifest.json" to decoy)).isEqualTo(root)
+        }
+        // Other spellings of the root file, as the importer's File(dir, name) resolves them.
+        for (name in listOf("./manifest.json", "/manifest.json", "a/../manifest.json")) {
+            assertThat(inspect("sub/manifest.json" to gifManifest, name to installed)).isEqualTo(root)
+        }
+    }
+
+    /** The GIF importer does not flatten a folder, so it would find no manifest in this one. */
+    @Test
+    fun aGifPackInsideAFolderHasNoManifest() {
+        assertThat(inspect("pack/manifest.json" to gifManifest).kind).isEqualTo(PackArchiveKind.NO_MANIFEST)
+    }
+
+    /** The importers that flatten folders refuse two files of one name; there is no pack to name. */
+    @Test
+    fun twoManifestsInFoldersAreNoPack() {
+        assertThat(inspect("a/manifest.json" to languageManifest, "b/manifest.json" to voiceManifest).kind)
+            .isEqualTo(PackArchiveKind.UNKNOWN)
+    }
+
+    /** Without an id the prompt could not say which installed pack is replaced. */
+    @Test
+    fun aVoiceManifestWithoutAnIdIsNoPack() {
+        assertThat(inspect("manifest.json" to """{"kind":"voice","name":"English"}""").kind)
+            .isEqualTo(PackArchiveKind.UNKNOWN)
+    }
+
     @Test
     fun aZipThatNoImporterReadsIsNamedForWhatIsWrong() {
         assertThat(classify(zip("photo.jpg" to byteArrayOf(1, 2, 3)))).isEqualTo(PackArchiveKind.NO_MANIFEST)

@@ -272,6 +272,10 @@ class GifGridPagingInstrumentedTest {
                     assertEquals("800x600 at 200 px on the shorter side", 267 to 200, shown.width to shown.height)
                     val pixel = shown.copy(Bitmap.Config.ARGB_8888, false).getPixel(100, 100)
                     assertTrue("the image is the red one: ${Integer.toHexString(pixel)}", Color.red(pixel) > 200 && Color.blue(pixel) < 60)
+                    // A software canvas (a screenshot, an unaccelerated window) throws on a hardware bitmap.
+                    val software = Bitmap.createBitmap(267, 200, Bitmap.Config.ARGB_8888)
+                    goodView.drawable.apply { setBounds(0, 0, 267, 200) }.draw(android.graphics.Canvas(software))
+                    assertTrue("drawn on a software canvas", Color.red(software.getPixel(100, 100)) > 200)
                     assertEquals("a damaged file leaves the cell empty", null, damagedView.drawable)
                     val again = ImageView(activity)
                     loader.load(goodFile, again)

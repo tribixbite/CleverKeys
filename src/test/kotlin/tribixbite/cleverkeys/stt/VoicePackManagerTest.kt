@@ -68,6 +68,17 @@ class VoicePackManagerTest {
         assertThat(cache.listFiles().orEmpty()).isEmpty()
     }
 
+    /** The prompt named one pack: a file holding another installs nothing. */
+    @Test
+    fun aPackOtherThanTheConfirmedOneIsRefused() {
+        val refused = manager().import(ByteArrayInputStream(validPack()), expectedId = "de-fake")
+        val failure = (refused as VoicePackManager.ImportResult.Error).failure
+        assertThat(failure.logMessage).contains("\"en-fake\" is not the confirmed \"de-fake\"")
+        assertThat(manager().installedPacks()).isEmpty()
+        assertThat(manager().import(ByteArrayInputStream(validPack()), expectedId = "en-fake"))
+            .isInstanceOf(VoicePackManager.ImportResult.Success::class.java)
+    }
+
     @Test
     fun wrapperFoldersAreFlattenedAndUndeclaredMembersDropped() {
         val members = listOf("pack/" to null, "pack/manifest.json" to manifest().toString().toByteArray()) +

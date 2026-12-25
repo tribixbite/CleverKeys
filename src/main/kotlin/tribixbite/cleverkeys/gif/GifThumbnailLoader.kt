@@ -2,13 +2,14 @@ package tribixbite.cleverkeys.gif
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import android.widget.ImageView
 import java.io.File
 import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -40,10 +41,13 @@ internal class GifThumbnailLoader(
 ) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
-    /** Decoded thumbnails by [keyOf], weighed in bytes. */
+    /** Decoded thumbnails by file path, weighed in bytes. All of them were read at [cachedVersion]. */
     private val cache = object : LruCache<String, Bitmap>(maxCacheBytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
+
+    /** The [filesVersion] the cache belongs to. */
+    private var cachedVersion = filesVersion
 
     /** The load each view waits for. Weak: a view the grid dropped must not be kept by it. */
     private val pending = WeakHashMap<ImageView, Job>()
@@ -56,7 +60,14 @@ internal class GifThumbnailLoader(
      */
     fun load(file: File, view: ImageView) {
         pending.remove(view)?.cancel()
-        val key = keyOf(file)
+        // A replaced pack reuses its file names. Asking the file for its date would do too, but this
+        // runs on the main thread for every cell bound while scrolling.
+        val version = filesVersion
+        if (version != cachedVersion) {
+            cache.evictAll()
+            cachedVersion = version
+        }
+        val key = file.path
         val cached = cache.get(key)
         if (cached != null) {
             view.setImageBitmap(cached)
@@ -65,7 +76,8 @@ internal class GifThumbnailLoader(
         view.setImageDrawable(null)
         pending[view] = scope.launch {
             val bitmap = withContext(io) { decodeOrNull(file) } ?: return@launch
-            cache.put(key, bitmap)
+            // Read before a pack operation ended: it may be the file as it was, or half written.
+            if (version == filesVersion) cache.put(key, bitmap)
             view.setImageBitmap(bitmap)
         }
     }
@@ -98,7 +110,7 @@ internal class GifThumbnailLoader(
         private const val TAG = "GifThumbnailLoader"
 
         /**
-         * A 200 px ARGB_8888 thumbnail is about 160 KB, so 32 MB holds two 100-item pages
+         * A 200 px square ARGB_8888 thumbnail is about 160 KB, so 32 MB holds two 100-item pages
          * without letting the keyboard's process grow with the collection.
          */
         const val MAX_CACHE_BYTES = 32 * 1024 * 1024
@@ -106,27 +118,56 @@ internal class GifThumbnailLoader(
         /** Thumbnails are decoded so that the shorter side has this many pixels. */
         const val THUMB_SIZE_PX = 200
 
-        /** One cache entry per file and version of it: a pack replaced by a newer one reuses its file names. */
-        internal fun keyOf(file: File): String = "${file.path}:${file.lastModified()}"
+        /**
+         * The most pixels on the longer side. Cells crop to their centre, so more is never seen; a
+         * banner of 200 x 16000 would take 13 MB of the cache alone.
+         */
+        const val MAX_LONG_SIDE_PX = 3 * THUMB_SIZE_PX
+
+        private val filesVersionCounter = AtomicInteger()
+
+        /** Goes up whenever the thumbnail files on disk may have changed. */
+        internal val filesVersion: Int get() = filesVersionCounter.get()
+
+        /** A pack was imported, replaced or removed (its files are written): cached thumbnails may be old. */
+        fun filesChanged() {
+            filesVersionCounter.incrementAndGet()
+        }
 
         /**
          * The power-of-two subsampling that keeps the shorter side of a [width] x [height] image
-         * at or above [THUMB_SIZE_PX].
+         * at or above [THUMB_SIZE_PX], or more where the longer one is still over [MAX_LONG_SIDE_PX].
          */
         internal fun sampleSizeFor(width: Int, height: Int): Int {
             var sample = 1
-            while (minOf(width, height) / (sample * 2) >= THUMB_SIZE_PX) sample *= 2
+            while (minOf(width, height) / (sample * 2) >= THUMB_SIZE_PX ||
+                maxOf(width, height) / (sample * 2) >= MAX_LONG_SIDE_PX
+            ) sample *= 2
             return sample
         }
 
-        /** The size a [width] x [height] image is shown at: the shorter side at [THUMB_SIZE_PX], never enlarged. */
+        /**
+         * The size a [width] x [height] image is shown at: the shorter side at [THUMB_SIZE_PX] and
+         * the longer one within [MAX_LONG_SIDE_PX], never enlarged.
+         */
         internal fun targetSizeFor(width: Int, height: Int): Pair<Int, Int> {
-            val scale = max(THUMB_SIZE_PX.toFloat() / width, THUMB_SIZE_PX.toFloat() / height)
+            val scale = min(
+                max(THUMB_SIZE_PX.toFloat() / width, THUMB_SIZE_PX.toFloat() / height),
+                MAX_LONG_SIDE_PX.toFloat() / maxOf(width, height),
+            )
             if (scale >= 1f) return width to height
             return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
         }
 
-        /** [file] decoded at thumbnail size, or null when it is missing or no image. */
+        /**
+         * [file] decoded at thumbnail size, or null when it is missing or no image.
+         *
+         * An ordinary bitmap, not a [Bitmap.Config.HARDWARE] one: those throw when their view is
+         * drawn on a software canvas, and hold about two file descriptors each. Published packs
+         * have 80 px thumbnails, of which the cache holds over a thousand, and some Android 9
+         * devices allow a process only 1024 (Glide's HardwareConfigState, b/139097735). The cache
+         * is shared by views and filled before they are attached, so no view can be asked first.
+         */
         internal fun decodeThumbnail(file: File): Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
@@ -136,13 +177,8 @@ internal class GifThumbnailLoader(
             }
             val decoded = BitmapFactory.decodeFile(file.path, options) ?: return null
             val (width, height) = targetSizeFor(decoded.width, decoded.height)
-            val scaled = if (width == decoded.width && height == decoded.height) decoded
-                else Bitmap.createScaledBitmap(decoded, width, height, true).also { if (it !== decoded) decoded.recycle() }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return scaled
-            // In graphics memory only; null when the device cannot (then the plain one is used).
-            val hardware = scaled.copy(Bitmap.Config.HARDWARE, false) ?: return scaled
-            scaled.recycle()
-            return hardware
+            if (width == decoded.width && height == decoded.height) return decoded
+            return Bitmap.createScaledBitmap(decoded, width, height, true).also { if (it !== decoded) decoded.recycle() }
         }
     }
 }

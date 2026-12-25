@@ -192,6 +192,39 @@ class GifPackManagerImportTest {
 
     // ---- tests ----
 
+    /** The prompt named one pack: a file holding another changes nothing, the named one included. */
+    @Test
+    fun aPackOtherThanTheConfirmedOneIsRefused() {
+        import(pack("alpha", listOf(1, 2)))
+        import(pack("beta", listOf(3)))
+        val other = pack("beta", listOf(3, 4), tag = "evil")
+        val result = runBlocking { manager.importPack(replaceExisting = true, expectedPackId = "alpha") { ByteArrayInputStream(other) } }
+
+        assertThat(result).isEqualTo(GifPackImportResult.Error(PackImportFailure.NotTheConfirmedPack("beta", "alpha")))
+        assertThat(installed).containsExactly("alpha", setOf(1L, 2L), "beta", setOf(3L))
+        assertThat(thumb(3).readText()).isEqualTo("beta-3")
+
+        val confirmed = pack("alpha", listOf(1, 2), tag = "new")
+        val replaced = runBlocking { manager.importPack(replaceExisting = true, expectedPackId = "alpha") { ByteArrayInputStream(confirmed) } }
+        assertThat(replaced).isEqualTo(GifPackImportResult.Success("alpha", "Pack alpha", 2))
+    }
+
+    /** The grid keeps decoded thumbnails by path, and packs reuse paths: it must hear of every change. */
+    @Test
+    fun everyPackOperationOutdatesTheCachedThumbnails() {
+        fun outdates(what: String, operation: () -> Unit) {
+            val before = GifThumbnailLoader.filesVersion
+            operation()
+            assertWithMessage(what).that(GifThumbnailLoader.filesVersion).isGreaterThan(before)
+        }
+        outdates("an import") { import(pack("alpha", listOf(1, 2))) }
+        outdates("a replacement") { import(pack("alpha", listOf(1, 2), tag = "new"), replace = true) }
+        outdates("a failed replacement, rolled back") {
+            import(pack("alpha", listOf(1, 2), packDb = SQLITE_HEADER + "broken"), replace = true)
+        }
+        outdates("a removal") { runBlocking { manager.removePack("alpha") } }
+    }
+
     @Test
     fun aValidPackInstallsItsRowsAndThumbnailsAndCleansUp() {
         val result = import(pack("alpha", listOf(1, 2, 3)))

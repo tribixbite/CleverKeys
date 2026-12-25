@@ -224,6 +224,23 @@ class PrivacyDataSurfaceDriftTest {
     }
 
     /**
+     * The erase runs in the ViewModel's scope, so a rotation leaves it running: what it shows when
+     * it ends must not hold, or draw from, the destroyed activity.
+     */
+    @Test
+    fun theEraseHoldsNoActivityWhileItRuns() {
+        val erase = read("ui/settings/io/SettingsPrivacyDataHandlers.kt")
+            .substringAfter("fun SettingsActivity.deleteCollectedData() {").substringBefore("\n}\n")
+        val work = erase.substringAfter("viewModelScope.launch {")
+        check(work != erase) { "deleteCollectedData no longer runs in viewModelScope — re-point this test." }
+        // An unqualified member (settingsViewModel, ioFailureText) captures the activity as well.
+        for (activity in listOf("_self", "this", "settingsViewModel", "ioFailureText(")) {
+            assertWithMessage("the running erase captures the activity through $activity")
+                .that(work).doesNotContain(activity)
+        }
+    }
+
+    /**
      * The stats block is computed in a keyless `remember { }`, so the collected-swipe
      * count is frozen for the whole composition: deleting every row leaves the old
      * count and the export buttons on screen until the activity is recreated. A
