@@ -1082,6 +1082,8 @@ class SuggestionBar : LinearLayout {
         }
         isShowingTemporaryMessage = true
         notifyOverlay()
+        // It replaces autofill chips for good: say so, or the strip opened for them stays open.
+        clearInlineAutofillView()
         // The message replaces an emoji-search status; clearEmojiSearchStatus must not wipe it.
         isInEmojiSearchMode = false
         barShowsNonSuggestionContent = true
@@ -1178,6 +1180,7 @@ class SuggestionBar : LinearLayout {
         contentGeneration++
         isInVoiceMode = true
         notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
         barShowsNonSuggestionContent = true
 
         removeAllViews()
@@ -1264,6 +1267,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable = null
 
         notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
 
         // Enter emoji search display mode
         isInEmojiSearchMode = true

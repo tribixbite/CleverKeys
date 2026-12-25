@@ -790,6 +790,8 @@ editor that used to be listed here already ship in 2.0.)
   field to the next field.
 - With predictions and swipe typing both off, messages and the voice indicator are visible: the bar
   opens while one shows and closes afterwards.
+- With predictions off, a message shown over autofill suggestions no longer leaves an empty bar open
+  until you leave the field.
 - Emoji, GIF and clipboard panes keep their height limit in landscape after the keyboard was
   minimized.
 - The back gesture no longer starts from the keyboard's edge keys: the protected area was in the
