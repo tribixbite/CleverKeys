@@ -54,8 +54,13 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   a password on the lock screen before the first unlock.
 - **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
   2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
-- **agent**, small leftovers: importing a backup does not ask about layout intents (H-2); GIF category
+- **agent**, small leftovers: GIF category
   names are English in every language (H-28); the new strings had no second read.
+- **maintainer** (H-2, not blocking; checked in the code 2026-12-24): importing a backup does not ask about
+  keys that start other apps. Such keys come in through layouts, extra keys and short swipes. The settings
+  import preview shows only counts and key names; a full backup is written without any preview; the headless
+  import has no screen. Decide: ask for the user's own backups too, or trust them; for which of the three; and
+  what the headless import does (refuse, leave out, allow). It needs new strings: the existing ones are about saving a layout.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
 - **device** (before rc.4): the minimized button beside a side navigation bar (M-3), a custom
   Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22) and, with predictions and swipe
