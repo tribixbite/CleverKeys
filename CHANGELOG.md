@@ -1898,14 +1898,30 @@ editor that used to be listed here already ship in 2.0.)
 - In landscape the emoji panel shows a whole row of emoji; the row was cut off at the bottom.
 - The first show of the keyboard after a turn of the phone could come up too low, with the bottom row
   under the navigation bar; the height is no longer set before the bar is known.
+- Autocorrect no longer judges a word you go back to by the word before an older one, and forgets
+  the previous word when you enter a password field.
+- Password manager suggestions no longer vanish when an earlier message times out, and wait until you
+  stop dictating instead of covering the stop control.
+- With Shift locked, Undo no longer arrives as Redo in remote desktop apps.
+- A pack another app sends is copied once and checked, so what you confirm is what is imported.
+- The GIF grid reads no files on the main thread while you scroll, and very long thumbnails no longer
+  use excessive memory.
+- A GIF tab with nothing in it says "No GIFs found", in a colour that can be read in every theme, and
+  screen readers name the GIF categories in the app's language.
+- A layout entry without a type in a backup no longer resets the whole layout list.
+- Switching between layouts prepares swipe typing for the new one at once.
+- Timestamp keys, timestamp short swipes and the pattern dialog read a pattern the same way. A saved
+  short swipe with a rare pattern letter (`u`, `S`, `ZZZZ`) may type something else than before.
+- The two Termux presets for short swipes are gone: Termux refuses them without a permission
+  CleverKeys does not ask for. Saved ones stay, and say so when they fail.
+- Settings no longer sits lower after the keyboard has been open.
+- In the per-key dialog the direction letters stand around the key instead of covering its symbols.
+- The keyboard frees its sentence models when Android asks background apps for memory.
 
 ### Known issues
 
 - Removing the language pack of the primary language leaves that language selected with no
   dictionary. Choose another primary language in Settings, or import the pack again.
-- Sharing a pack ZIP to CleverKeys, or opening one with it, imports it straight away (a GIF,
-  language or voice pack each with its own import), without asking first. A confirmation is
-  planned for 2.1.
 
 ---
 

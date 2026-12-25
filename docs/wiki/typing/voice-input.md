@@ -36,7 +36,7 @@ while you dictate, is never stored and never leaves the device.
    command to a short swipe or open it from the command palette.
 
 The pack row shows its name, size, engine, languages and license; **License and notice** shows the
-pack's LICENSE and NOTICE text, and **Remove** deletes it (at once, without asking).
+pack's LICENSE and NOTICE text, and **Remove** deletes it after asking.
 
 **Tiny or small?** Start with tiny. The small pack (`voicepack-moonshine-v2-small-en.zip`) made about
 half the mistakes in our tests (on three phones, 9–10 against 18–19, 12–15 against 28 and 5–6
