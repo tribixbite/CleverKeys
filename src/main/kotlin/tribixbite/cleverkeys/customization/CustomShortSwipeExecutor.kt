@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.customization
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -133,8 +134,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
      * run by `KeyEventHandler`). Failures are toasted and return false.
      */
     fun executeIntent(intentJson: String): Boolean {
+        var intentDef: IntentDefinition? = null
         return try {
-            val intentDef = IntentDefinition.parseFromGson(intentJson)
+            intentDef = IntentDefinition.parseFromGson(intentJson)
             if (intentDef == null) {
                 Log.e(TAG, "Failed to parse intent JSON")
                 return false
@@ -202,7 +204,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 // startService answers null for a service that is not there (or not visible).
                 IntentTargetType.SERVICE -> if (context.startService(intent) == null) {
                     Log.w(TAG, "No service found for intent: ${intentDef.name}")
-                    notifyUser(context.getString(R.string.short_swipe_intent_app_not_found))
+                    notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_app_not_found)))
                     return false
                 }
                 IntentTargetType.BROADCAST -> context.sendBroadcast(intent)
@@ -212,7 +214,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             true
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for intent", e)
-            notifyUser(context.getString(R.string.short_swipe_intent_permission_denied))
+            notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_permission_denied)))
             false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute INTENT action", e)
@@ -224,6 +226,18 @@ class CustomShortSwipeExecutor(private val context: Context) {
             )
             false
         }
+    }
+
+    /**
+     * What to tell the user about an intent that was not started: [fallback], or for a Termux command
+     * that Termux wants a permission this app does not request (audit H-29). Android answers such a
+     * command with "no such service" or a SecurityException, depending on whether this app can see
+     * Termux, and neither message would say that the user's action itself is fine.
+     */
+    private fun refusalMessage(intentDef: IntentDefinition?, fallback: Int): Int {
+        val lacksTermuxPermission = intentDef?.action == IntentDefinition.TERMUX_RUN_COMMAND &&
+            context.checkSelfPermission(IntentDefinition.TERMUX_PERMISSION) != PackageManager.PERMISSION_GRANTED
+        return if (lacksTermuxPermission) R.string.short_swipe_intent_termux_refused else fallback
     }
 
     /**

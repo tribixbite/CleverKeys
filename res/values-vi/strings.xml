@@ -1819,6 +1819,7 @@
     <string name="short_swipe_intent_no_app">Không tìm thấy ứng dụng cho: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Không tìm thấy ứng dụng cho intent</string>
     <string name="short_swipe_intent_permission_denied">Intent bị từ chối quyền</string>
+    <string name="short_swipe_intent_termux_refused">Termux từ chối: CleverKeys không có quyền RUN_COMMAND của Termux</string>
     <string name="short_swipe_intent_missing_target">Intent phải có action hoặc package name</string>
     <string name="short_swipe_intent_own_app">Intent không thể mở chính CleverKeys hoặc các action nội bộ của nó. Hãy gán lệnh tương ứng thay thế.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI không hợp lệ (thiếu scheme): %1$s</string>

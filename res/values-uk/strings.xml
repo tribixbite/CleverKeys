@@ -1919,6 +1919,7 @@
     <string name="short_swipe_intent_no_app">Не знайдено застосунок для: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Застосунок для intent не знайдено</string>
     <string name="short_swipe_intent_permission_denied">Немає дозволу для intent</string>
+    <string name="short_swipe_intent_termux_refused">Termux відхилив: CleverKeys не має дозволу RUN_COMMAND застосунку Termux</string>
     <string name="short_swipe_intent_missing_target">Intent має містити дію (action) або назву пакета</string>
     <string name="short_swipe_intent_own_app">Intent не може відкривати сам CleverKeys або його внутрішні дії. Призначте натомість відповідну команду.</string>
     <string name="short_swipe_intent_uri_no_scheme">Недійсний URI (немає схеми): %1$s</string>

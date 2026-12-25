@@ -1913,6 +1913,7 @@
     <string name="short_swipe_intent_no_app">Не найдено приложение для: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Приложение для Intent не найдено</string>
     <string name="short_swipe_intent_permission_denied">Нет разрешения для Intent</string>
+    <string name="short_swipe_intent_termux_refused">Termux отклонил: у CleverKeys нет разрешения RUN_COMMAND приложения Termux</string>
     <string name="short_swipe_intent_missing_target">Intent должен содержать действие (action) или имя пакета</string>
     <string name="short_swipe_intent_own_app">Intent не может открывать сам CleverKeys и его внутренние действия. Назначьте вместо него соответствующую команду.</string>
     <string name="short_swipe_intent_uri_no_scheme">Недопустимый URI (нет схемы): %1$s</string>

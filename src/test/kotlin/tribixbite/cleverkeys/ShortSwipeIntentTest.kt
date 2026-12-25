@@ -253,7 +253,7 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `preset Termux Command Background has SERVICE targetType`() {
-        val preset = IntentDefinition.PRESETS.find { it.name == "Termux Command (Background)" }
+        val preset = IntentDefinition.TERMUX_PRESETS.map { it.definition }.find { it.name == "Termux Command (Background)" }
 
         assertThat(preset).isNotNull()
         assertThat(preset!!.targetType).isEqualTo(IntentTargetType.SERVICE)
@@ -265,7 +265,7 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `preset Termux Tab Visible has SERVICE targetType with BACKGROUND false`() {
-        val preset = IntentDefinition.PRESETS.find { it.name == "Termux Tab (Visible)" }
+        val preset = IntentDefinition.TERMUX_PRESETS.map { it.definition }.find { it.name == "Termux Tab (Visible)" }
 
         assertThat(preset).isNotNull()
         assertThat(preset!!.targetType).isEqualTo(IntentTargetType.SERVICE)
@@ -292,8 +292,18 @@ class ShortSwipeIntentTest {
         assertThat(presetNames).contains("Dial Phone")
         assertThat(presetNames).contains("Send Email")
         assertThat(presetNames).contains("Open Settings")
-        assertThat(presetNames).contains("Termux Command (Background)")
-        assertThat(presetNames).contains("Termux Tab (Visible)")
+    }
+
+    /**
+     * Audit H-29: Termux answers only an app holding its RUN_COMMAND permission, which the manifest
+     * does not request, so a Termux preset could only fail. Offered again once it is requested.
+     */
+    @Test
+    fun `Termux presets are offered only with Termux's permission`() {
+        val requested = java.io.File("AndroidManifest.xml").readText().contains("com.termux.permission.RUN_COMMAND")
+        val offered = IntentDefinition.PRESET_ENTRIES.any { it.definition.packageName == "com.termux" }
+
+        assertThat(offered).isEqualTo(requested)
     }
 
     // =========================================================================

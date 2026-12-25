@@ -1841,6 +1841,7 @@
     <string name="short_swipe_intent_no_app">Şunun için uygulama bulunamadı: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Intent için uygulama bulunamadı</string>
     <string name="short_swipe_intent_permission_denied">Intent için izin reddedildi</string>
+    <string name="short_swipe_intent_termux_refused">Termux reddetti: CleverKeys, Termux\'un RUN_COMMAND iznine sahip değil</string>
     <string name="short_swipe_intent_missing_target">Intent\'in bir eylemi veya paket adı olmalıdır</string>
     <string name="short_swipe_intent_own_app">Bir intent CleverKeys\'in kendisini veya dahili eylemlerini açamaz. Bunun yerine ilgili komutu atayın.</string>
     <string name="short_swipe_intent_uri_no_scheme">Geçersiz URI (şema eksik): %1$s</string>

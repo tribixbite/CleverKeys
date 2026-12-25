@@ -1868,6 +1868,7 @@
     <string name="short_swipe_intent_no_app">برنامه‌ای برای این مورد یافت نشد: %1$s</string>
     <string name="short_swipe_intent_app_not_found">برنامهٔ مقصد اینتنت یافت نشد</string>
     <string name="short_swipe_intent_permission_denied">اجازهٔ اجرای اینتنت داده نشد</string>
+    <string name="short_swipe_intent_termux_refused">Termux نپذیرفت: CleverKeys اجازهٔ RUN_COMMAND برنامهٔ Termux را ندارد</string>
     <string name="short_swipe_intent_missing_target">اینتنت باید یک action یا یک package name داشته باشد</string>
     <string name="short_swipe_intent_own_app">اینتنت نمی‌تواند خود CleverKeys یا کنش‌های داخلی آن را باز کند. به‌جای آن فرمان مربوط را اختصاص دهید.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI نامعتبر (بدون scheme): %1$s</string>

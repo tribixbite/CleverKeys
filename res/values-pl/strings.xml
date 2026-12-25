@@ -1918,6 +1918,7 @@
     <string name="short_swipe_intent_no_app">Nie znaleziono aplikacji dla: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nie znaleziono aplikacji dla intencji</string>
     <string name="short_swipe_intent_permission_denied">Odmowa uprawnień dla intencji</string>
+    <string name="short_swipe_intent_termux_refused">Termux odmówił: CleverKeys nie ma uprawnienia RUN_COMMAND aplikacji Termux</string>
     <string name="short_swipe_intent_missing_target">Intencja musi mieć akcję lub nazwę pakietu</string>
     <string name="short_swipe_intent_own_app">Intencja nie może otworzyć samego CleverKeys ani jego akcji wewnętrznych. Przypisz zamiast niej odpowiednie polecenie.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nieprawidłowy URI (brak schematu): %1$s</string>

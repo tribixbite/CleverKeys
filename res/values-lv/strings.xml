@@ -1880,6 +1880,7 @@
     <string name="short_swipe_intent_no_app">Nav atrasta lietotne darbībai: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nolūkam (intent) nav atrasta lietotne</string>
     <string name="short_swipe_intent_permission_denied">Nolūkam (intent) liegta atļauja</string>
+    <string name="short_swipe_intent_termux_refused">Termux noraidīja: CleverKeys nav Termux atļaujas RUN_COMMAND</string>
     <string name="short_swipe_intent_missing_target">Nolūkam (intent) jābūt norādītai darbībai vai pakotnes nosaukumam</string>
     <string name="short_swipe_intent_own_app">Nolūks (intent) nevar atvērt pašu CleverKeys vai tā iekšējās darbības. Tā vietā piešķiriet atbilstošo komandu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nederīgs URI (trūkst shēmas): %1$s</string>

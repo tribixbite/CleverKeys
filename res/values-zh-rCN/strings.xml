@@ -1789,6 +1789,7 @@
     <string name="short_swipe_intent_no_app">找不到可处理的应用：%1$s</string>
     <string name="short_swipe_intent_app_not_found">找不到 Intent 对应的应用</string>
     <string name="short_swipe_intent_permission_denied">Intent 权限被拒绝</string>
+    <string name="short_swipe_intent_termux_refused">Termux 已拒绝：CleverKeys 没有 Termux 的 RUN_COMMAND 权限</string>
     <string name="short_swipe_intent_missing_target">Intent 必须包含 action 或 package name</string>
     <string name="short_swipe_intent_own_app">Intent 不能打开 CleverKeys 本身或其内部 action。请改为分配相应的命令。</string>
     <string name="short_swipe_intent_uri_no_scheme">URI 无效（缺少 scheme）：%1$s</string>

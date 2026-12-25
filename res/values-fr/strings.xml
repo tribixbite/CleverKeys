@@ -1879,6 +1879,7 @@
     <string name="short_swipe_intent_no_app">Aucune appli trouvée pour : %1$s</string>
     <string name="short_swipe_intent_app_not_found">Appli introuvable pour l\'Intent</string>
     <string name="short_swipe_intent_permission_denied">Autorisation refusée pour l\'Intent</string>
+    <string name="short_swipe_intent_termux_refused">Refusé par Termux : CleverKeys n\'a pas l\'autorisation RUN_COMMAND de Termux</string>
     <string name="short_swipe_intent_missing_target">L\'Intent doit avoir une action ou un nom de package</string>
     <string name="short_swipe_intent_own_app">Un Intent ne peut pas ouvrir CleverKeys ni ses actions internes. Attribuez plutôt la commande correspondante.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI non valide (schéma manquant) : %1$s</string>

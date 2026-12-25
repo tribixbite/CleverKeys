@@ -1836,6 +1836,7 @@
     <string name="short_swipe_intent_no_app">Nem található alkalmazás ehhez: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nem található alkalmazás az intenthez</string>
     <string name="short_swipe_intent_permission_denied">Az intenthez nincs engedély</string>
+    <string name="short_swipe_intent_termux_refused">A Termux elutasította: a CleverKeysnek nincs RUN_COMMAND engedélye a Termuxhoz</string>
     <string name="short_swipe_intent_missing_target">Az intentnek rendelkeznie kell művelettel vagy csomagnévvel</string>
     <string name="short_swipe_intent_own_app">Intent nem nyithatja meg magát a CleverKeyst vagy annak belső műveleteit. Rendelje hozzá inkább a megfelelő parancsot.</string>
     <string name="short_swipe_intent_uri_no_scheme">Érvénytelen URI (hiányzó séma): %1$s</string>

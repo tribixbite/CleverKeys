@@ -1803,6 +1803,7 @@
     <string name="short_swipe_intent_no_app">Tidak ada aplikasi untuk: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplikasi untuk intent tidak ditemukan</string>
     <string name="short_swipe_intent_permission_denied">Izin ditolak untuk intent</string>
+    <string name="short_swipe_intent_termux_refused">Ditolak Termux: CleverKeys tidak memiliki izin RUN_COMMAND dari Termux</string>
     <string name="short_swipe_intent_missing_target">Intent harus memiliki action atau nama paket</string>
     <string name="short_swipe_intent_own_app">Intent tidak dapat membuka CleverKeys sendiri atau action internalnya. Tetapkan perintah yang sesuai sebagai gantinya.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI tidak valid (skema tidak ada): %1$s</string>

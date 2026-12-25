@@ -1908,6 +1908,7 @@
     <string name="short_swipe_intent_no_app">Nenalezena žádná aplikace pro: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplikace pro intent nebyla nalezena</string>
     <string name="short_swipe_intent_permission_denied">Oprávnění pro intent bylo odepřeno</string>
+    <string name="short_swipe_intent_termux_refused">Termux to odmítl: CleverKeys nemá oprávnění RUN_COMMAND aplikace Termux</string>
     <string name="short_swipe_intent_missing_target">Intent musí mít akci nebo název balíčku</string>
     <string name="short_swipe_intent_own_app">Intent nemůže otevřít samotný CleverKeys ani jeho interní akce. Přiřaďte místo něj odpovídající příkaz.</string>
     <string name="short_swipe_intent_uri_no_scheme">Neplatné URI (chybí schéma): %1$s</string>

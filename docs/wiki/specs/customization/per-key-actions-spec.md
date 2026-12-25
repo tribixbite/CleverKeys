@@ -121,9 +121,9 @@ File: `short_swipe_customizations.json`
     },
     "t": {
       "N": {
-        "displayText": "term",
+        "displayText": "wifi",
         "actionType": "INTENT",
-        "actionValue": "{\"name\":\"Termux Command\",\"targetType\":\"SERVICE\",\"action\":\"com.termux.RUN_COMMAND\",\"packageName\":\"com.termux\",\"className\":\"com.termux.app.RunCommandService\",\"extras\":{\"com.termux.RUN_COMMAND_PATH\":\"/data/data/com.termux/files/usr/bin/echo\",\"com.termux.RUN_COMMAND_ARGUMENTS\":\"Hello\",\"com.termux.RUN_COMMAND_BACKGROUND\":\"true\"}}",
+        "actionValue": "{\"name\":\"Wi-Fi Settings\",\"action\":\"android.settings.WIFI_SETTINGS\"}",
         "useKeyFont": false
       }
     },
@@ -355,7 +355,7 @@ object CommandRegistry {
 
 ## Intent Action Type
 
-The INTENT action type allows users to fire Android Intents directly from a swipe gesture. This enables launching apps, starting services, sending broadcasts, and integrating with automation tools like Termux.
+The INTENT action type allows users to fire Android Intents directly from a swipe gesture. This enables launching apps, starting services and sending broadcasts.
 
 ### IntentDefinition
 
@@ -431,11 +431,13 @@ Extras are stored as text and sent as strings, except the three `com.termux.RUN_
 Termux reads as a string array (`ARGUMENTS`, split at commas, `\,` for a literal comma) or a
 boolean (`BACKGROUND`, `REPLACE_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS`): `IntentDefinition.typedExtra`.
 
-TODO(maintainer): the two Termux presets still cannot run. Termux protects `RunCommandService` with
-the permission `com.termux.permission.RUN_COMMAND`, which this app does not declare (nor
-`com.termux` in `<queries>`). Declaring it, and asking for it at run time, is an open decision.
+Termux commands do not run in 2.0. Termux protects `RunCommandService` with the permission
+`com.termux.permission.RUN_COMMAND`, which this app does not request (nor `com.termux` in
+`<queries>`), so the two Termux presets are not offered (`IntentDefinition.TERMUX_PRESETS`; once the
+permission is requested, append them to `PRESET_ENTRIES`). A mapping saved earlier, or typed by hand,
+is still sent; its failure is reported as the missing permission.
 
-### Intent Presets (12 built-in)
+### Intent Presets (10 built-in)
 
 | Preset | Target | Action | Use Case |
 |--------|--------|--------|----------|
@@ -449,8 +451,6 @@ the permission `com.termux.permission.RUN_COMMAND`, which this app does not decl
 | Open Camera | ACTIVITY | `IMAGE_CAPTURE` | Launch camera |
 | Open Maps | ACTIVITY | `VIEW` (geo:) | Open maps with query |
 | Web Search | ACTIVITY | `WEB_SEARCH` | Web search |
-| Termux Command (background) | SERVICE | `com.termux.RUN_COMMAND` → `com.termux.app.RunCommandService` | Run a Termux command without showing a terminal |
-| Termux Command (visible) | SERVICE | `com.termux.RUN_COMMAND` → `com.termux.app.RunCommandService` | Run a Termux command in a visible session |
 
 ### XML Round-Trip (Layout Import/Export)
 

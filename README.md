@@ -283,7 +283,7 @@ Assign custom actions to any key's 8 swipe directions:
 - **Custom text macros** — email addresses, signatures, code snippets, emoji sequences
 - **Explicit dynamic templates** — clipboard, selection, UUID and cursor tokens in per-key or popover assignments; ordinary text stays literal
 - **Verified apostrophe suffix commands** — append exact `'s` or `'` to the last verified word, with suffix-only undo and owned learning replacement
-- **Android intents** — launch any app, Termux commands, system settings, maps, browser
+- **Android intents** — launch any app, system settings, maps, browser
 - **Visual feedback** — custom icons displayed as sublabels on keys
 - **Import/Export** — share customizations as JSON profiles
 - **Subkey popover** — hold a text key to open a 3×3 grid of its subkeys, slide and release to type or run one; empty and assigned slots open assign/edit screens

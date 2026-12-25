@@ -189,7 +189,7 @@ class IntentEditorDialogComposeTest {
 
     @Test
     fun aPresetFillsEveryFieldAndSavesAsThePreset() {
-        val preset = IntentDefinition.PRESET_ENTRIES.first { it.definition.targetType == IntentTargetType.SERVICE }
+        val preset = IntentDefinition.PRESET_ENTRIES.first { !it.definition.extras.isNullOrEmpty() }
         val label = text(preset.labelRes)
         show()
 

@@ -1791,6 +1791,7 @@
     <string name="short_swipe_intent_no_app">처리할 앱을 찾을 수 없습니다: %1$s</string>
     <string name="short_swipe_intent_app_not_found">인텐트 대상 앱을 찾을 수 없습니다</string>
     <string name="short_swipe_intent_permission_denied">인텐트 권한이 거부되었습니다</string>
+    <string name="short_swipe_intent_termux_refused">Termux에서 거부함: CleverKeys에 Termux의 RUN_COMMAND 권한이 없습니다</string>
     <string name="short_swipe_intent_missing_target">인텐트에는 액션 또는 패키지 이름이 있어야 합니다</string>
     <string name="short_swipe_intent_own_app">인텐트로 CleverKeys 자체나 내부 액션을 열 수 없습니다. 대신 해당하는 명령을 지정하세요.</string>
     <string name="short_swipe_intent_uri_no_scheme">잘못된 URI(스킴 없음): %1$s</string>

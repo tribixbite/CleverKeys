@@ -1842,6 +1842,7 @@
     <string name="short_swipe_intent_no_app">Walang nahanap na app para sa: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Hindi nahanap ang app para sa intent</string>
     <string name="short_swipe_intent_permission_denied">Tinanggihan ang pahintulot para sa intent</string>
+    <string name="short_swipe_intent_termux_refused">Tinanggihan ng Termux: walang pahintulot na RUN_COMMAND ng Termux ang CleverKeys</string>
     <string name="short_swipe_intent_missing_target">Dapat may action o package name ang intent</string>
     <string name="short_swipe_intent_own_app">Hindi mabubuksan ng intent ang CleverKeys mismo o ang mga internal na action nito. Italaga na lang ang katumbas na command.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid na URI (walang scheme): %1$s</string>

@@ -1896,6 +1896,7 @@
     <string name="short_swipe_intent_no_app">Nicio aplicație găsită pentru: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplicația pentru intent nu a fost găsită</string>
     <string name="short_swipe_intent_permission_denied">Permisiune refuzată pentru intent</string>
+    <string name="short_swipe_intent_termux_refused">Refuzat de Termux: CleverKeys nu are permisiunea RUN_COMMAND a aplicației Termux</string>
     <string name="short_swipe_intent_missing_target">Intentul trebuie să aibă fie o acțiune, fie un nume de pachet</string>
     <string name="short_swipe_intent_own_app">Un intent nu poate deschide CleverKeys și nici acțiunile sale interne. Atribuiți în schimb comanda corespunzătoare.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI invalid (lipsește schema): %1$s</string>
