@@ -187,8 +187,12 @@ CI's `build-apk.yml` makes debug APKs only; the user's release copy is
   (`build/outputs/apk/release/CleverKeys-v*.apk`), never a debug one.
 - Instrumented runs (orchestrator, emulator.wtf, CI): the DEBUG app + androidTest APKs (the
   `.debug` package; both debug-signed). Never sign a test build with the release key.
-- A locally built release APK has `LOCAL_BUILD=true` (`BuildConfig.ENABLE_VERBOSE_LOGGING`, logs
-  typed text): never hand one out or attach it to a release; publish only what `release.yml` signs.
+- A release APK built by `build-on-termux.sh` with your own `RELEASE_KEYSTORE` does not log
+  verbosely (since 2026-12-25; clean build). The copy that logs is asked for:
+  `LOCAL_BUILD=true ./build-on-termux.sh release --clean`. Signed with the throwaway key it logs by
+  default. The script prints which kind it built. A `LOCAL_BUILD=true` APK
+  (`BuildConfig.ENABLE_VERBOSE_LOGGING`) logs typed text: never hand one out or attach it to
+  a release; publish only what `release.yml` signs.
 
 ### Debugging
 ```bash
