@@ -794,6 +794,8 @@ editor that used to be listed here already ship in 2.0.)
 - Dictation stops the microphone the moment you stop or cancel, and only writes into the field it
   started in. Typing or pasting while you dictate keeps the words already spoken.
 - The "microphone blocked" explanation stays on screen when you turn the phone.
+- The first emoji search after the keyboard starts finds emoji again; it said "No emoji found" until
+  the pane was opened a second time.
 - Recently Used GIFs fills again, and "No GIFs found" goes away when you pick a category.
 - Emoji and GIF tabs, GIF tiles and page arrows have names and work with TalkBack, Switch Access and
   a hardware keyboard.
