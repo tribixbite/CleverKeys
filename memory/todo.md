@@ -460,6 +460,13 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   (a)–(c) are done, see round 2 above; (d) port FUTO's GPLv3 beam
   for speed, then width 300 (+0.16 pt, 0 broken); (e) measure FUTO's 10-word context model before
   training one; (f) geometric engine as a second opinion (+0.4 pt, a second engine per swipe).
+- **IndicSwipe-v2 review (2026-12-25, agent; maintainer picks):** the paper's FP16 9x did not reproduce
+  on the dev phone and its model is 9.0 M parameters against our 1.5 M; of a digest's three proposed
+  experiments none outranks the picks above ([review](../docs/research/2026-12-25-indicswipe-v2-and-digest-review.md)).
+  Candidates from it: (A) a romanised-Hindi pack, no app code, licence of the word list to check;
+  (B) native-script output through the accent display map; (C) CPU provider against XNNPACK for the CTC
+  encoder on a test phone (XNNPACK read 2 to 5 times slower on the loaded dev phone); (D) beam widths
+  16 / 32 / 50 on `SwipeSentenceContextEval`.
 - **Language bench findings (2026-12-23, agent, OPEN; 1 and 6 fixed 2026-12-23):** German QWERTZ, French AZERTY and
   English Colemak on the Pixel 8 Pro and a Saga, five keyboards
   ([doc](../docs/eval/2026-12-22-keyboard-bench-languages.md)). In priority order:
