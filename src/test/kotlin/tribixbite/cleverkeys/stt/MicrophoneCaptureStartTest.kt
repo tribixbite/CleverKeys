@@ -110,6 +110,66 @@ class MicrophoneCaptureStartTest {
         assertThat(focus.taken).isEqualTo(focus.released)
     }
 
+    private val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    private fun recordingFocus() = object : MicFocus {
+        override fun take() { events += "focus taken" }
+        override fun release() { events += "focus given back" }
+    }
+
+    private val recordingWatch = MicSilenceWatch { _, _ -> AutoCloseable { events += "callback removed" } }
+
+    /** The recorder knows its callbacks only while it is alive; music must not resume into it. */
+    @Test
+    fun theCallbackIsRemovedBeforeTheRecorderIsReleasedAndTheFocusGivenBackAfter() {
+        for (starts in listOf(true, false)) {
+            events.clear()
+            val recorder = recorder(recording = starts).also { every { it.release() } answers { events += "released" } }
+            val mic = MicrophoneCapture(16_000, recordingFocus(), recordingWatch) { _, _ -> recorder }
+            runCatching { mic.start() }
+            mic.close()
+            mic.close()
+            assertWithMessage("the recorder starts: $starts").that(events)
+                .containsExactly("focus taken", "callback removed", "released", "focus given back").inOrder()
+        }
+    }
+
+    /** The reader thread gives up while the period's end closes too: the second closer must not run ahead. */
+    @Test
+    fun aSecondCloserDoesNotGiveTheFocusBackBeforeTheRecorderIsReleased() {
+        val releasing = java.util.concurrent.CountDownLatch(1)
+        val proceed = java.util.concurrent.CountDownLatch(1)
+        val recorder = recorder().also {
+            every { it.release() } answers {
+                releasing.countDown()
+                proceed.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                events += "released"
+            }
+        }
+        val mic = MicrophoneCapture(16_000, recordingFocus(), recordingWatch) { _, _ -> recorder }
+        mic.start()
+        val first = Thread { mic.close() }.apply { start() }
+        releasing.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        mic.close()
+        proceed.countDown()
+        first.join(10_000)
+        assertThat(events).containsExactly("focus taken", "callback removed", "released", "focus given back").inOrder()
+    }
+
+    /** close() while the device is opening: [MicrophoneCapture.start] itself undoes everything, once and in order. */
+    @Test
+    fun aCloseDuringStartLeavesNothingHeld() {
+        lateinit var mic: MicrophoneCapture
+        val recorder = recorder().also {
+            every { it.startRecording() } answers { mic.close(); events += "started" }
+            every { it.release() } answers { events += "released" }
+        }
+        mic = MicrophoneCapture(16_000, recordingFocus(), recordingWatch) { _, _ -> recorder }
+        mic.start()
+        assertThat(events)
+            .containsExactly("focus taken", "started", "callback removed", "released", "focus given back").inOrder()
+    }
+
     /** A call takes the microphone: the system feeds zeros, and the period listened on to nothing. */
     @Test
     fun aSilencedMicrophoneEndsTheStream() {

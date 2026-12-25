@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -57,7 +56,7 @@ class MicrophoneCapture(
     /**
      * The open recorder. Atomic because [BufferedPcmSource]'s reader thread closes it when it
      * gives up by itself while the consumer may close it too (review 2026-11-14): exactly one
-     * of them releases it.
+     * of them takes it out and ends it ([end]), with everything held around it.
      */
     private val record = AtomicReference<AudioRecord?>(null)
 
@@ -66,8 +65,8 @@ class MicrophoneCapture(
     private var closed = false
     private var shorts = ShortArray(0)
 
-    private val focusHeld = AtomicBoolean(false)
-    private val silence = AtomicReference<AutoCloseable?>(null)
+    /** The registration of [silenceWatch]. Written before [record] is set, read by whoever ends it. */
+    private var silence: AutoCloseable? = null
 
     /** When the system started to feed this recorder zeros ([System.nanoTime]), null while it does not. */
     @Volatile
@@ -98,24 +97,23 @@ class MicrophoneCapture(
         // Both before the recorder starts: what plays now must not be the first thing it hears, and
         // a call already running is reported only to a callback registered by then.
         focus.take()
-        focusHeld.set(true) // after it: a close() from another thread now releases what was taken
-        silence.set(silenceWatch.watch(r) { silenced ->
-            silencedSince = if (silenced) silencedSince ?: System.nanoTime() else null
-        })
+        var started = false
         try {
+            silence = silenceWatch.watch(r) { silenced ->
+                silencedSince = if (silenced) silencedSince ?: System.nanoTime() else null
+            }
             r.startRecording()
+            if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                throw MicUnavailableException("recorder did not start (microphone busy?)")
+            }
+            started = true
         } catch (e: IllegalStateException) {
-            letGo()
-            r.release()
             throw MicUnavailableException("startRecording: ${e.message}")
-        }
-        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            letGo()
-            r.release()
-            throw MicUnavailableException("recorder did not start (microphone busy?)")
+        } finally {
+            if (!started) end(r)
         }
         record.set(r)
-        if (closed) close()
+        if (closed) close() // it came before the recorder was there to take
     }
 
     override fun read(buffer: FloatArray): Int {
@@ -141,24 +139,28 @@ class MicrophoneCapture(
         return n
     }
 
-    /** Give back what is held around the open recorder; once, whoever comes first. */
-    private fun letGo() {
-        silence.getAndSet(null)?.close()
-        // After the recorder's end, where there is one: the music must not resume into it.
-        if (focusHeld.getAndSet(false)) focus.release()
+    /**
+     * Ends [r] and gives back what was held around it. Called once per recorder, by the thread that
+     * took it out of [record] or by a [start] that never put it there, so the order holds.
+     */
+    private fun end(r: AudioRecord) {
+        // First: a released recorder no longer knows its callback (logged at every stop on phones).
+        silence?.close()
+        silence = null
+        try {
+            r.stop()
+        } catch (_: IllegalStateException) {
+            // Never started or already stopped.
+        }
+        r.release()
+        // Last: the music must not resume into an open recorder.
+        focus.release()
     }
 
     override fun close() {
         closed = true
-        record.getAndSet(null)?.let {
-            try {
-                it.stop()
-            } catch (_: IllegalStateException) {
-                // Never started or already stopped.
-            }
-            it.release()
-        }
-        letGo()
+        // None yet: a [start] still opening it sees [closed] and ends it itself.
+        record.getAndSet(null)?.let(::end)
     }
 
     companion object {
