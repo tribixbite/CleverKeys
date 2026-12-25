@@ -108,7 +108,7 @@ class PaneAccessibilityJvmTest {
         tab.onTouch(tab, event(MotionEvent.ACTION_UP))
         assertWithMessage("a tap chooses once").that(chosen).hasSize(2)
         assertWithMessage("focusable").that(isMadeFocusable(tab)).isTrue()
-        assertThat(descriptionOf(tab)).isEqualTo(GifCategory.ALL.displayName)
+        assertThat(descriptionOf(tab)).isEqualTo("label ${R.string.gif_category_all}")
     }
 
     @Test
@@ -160,5 +160,56 @@ class PaneAccessibilityJvmTest {
         assertThat(bar.getAttribute("android:layout_height")).isEqualTo("48dp")
         assertWithMessage("a phone held upright").that(PanePagerArrows.barHeightDp(800)).isEqualTo(48)
         assertWithMessage("the same phone in landscape").that(PanePagerArrows.barHeightDp(411)).isEqualTo(28)
+    }
+
+    /** H-28: the names were the enum's English ones in every UI language. */
+    @Test
+    fun everyGifTabHasItsOwnNameFromTheResources() {
+        val bar = ObjenesisStd().newInstance(GifGroupButtonsBar::class.java)
+        val names = GifCategory.entries.map { descriptionOf(bar.GifGroupButton(context, it)) }
+        assertThat(names).containsExactlyElementsIn(GifCategory.entries.map { "label ${it.labelRes}" }).inOrder()
+        assertThat(names).containsNoDuplicates()
+    }
+
+    /** The colours of `res/values/themes.xml`: theme -> attribute -> value, parents and `?attr` resolved. */
+    private fun themeColour(theme: String, attr: String): String? {
+        val styles = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("res/values/themes.xml")).getElementsByTagName("style")
+        val style = (0 until styles.length).map { styles.item(it) as Element }
+            .firstOrNull { it.getAttribute("name") == theme } ?: return null
+        val items = style.getElementsByTagName("item")
+        val own = (0 until items.length).map { items.item(it) as Element }
+            .firstOrNull { it.getAttribute("name") == attr }?.textContent?.trim()
+        return when {
+            own == null -> themeColour(style.getAttribute("parent"), attr)
+            own.startsWith("?") -> themeColour(theme, own.removePrefix("?").removePrefix("attr/"))
+            else -> own
+        }
+    }
+
+    /** The whole pane says it when a tab is empty, so it must be readable text, and TalkBack must say it. */
+    @Test
+    fun theNoGifsMessageIsReadableInEveryThemeAndAnnounced() {
+        val message = layoutViews("gif_pane").getValue("gif_no_results")
+        val textAttr = message.getAttribute("android:textColor").removePrefix("?attr/")
+        val backAttr = message.getAttribute("android:background").removePrefix("?attr/")
+        val styles = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("res/values/themes.xml")).getElementsByTagName("style")
+        var checked = 0
+        for (i in 0 until styles.length) {
+            val theme = (styles.item(i) as Element).getAttribute("name")
+            // Material You's colours are the system's, known only on a device.
+            val text = themeColour(theme, textAttr)?.takeIf { it.startsWith("#") } ?: continue
+            val back = themeColour(theme, backAttr)?.takeIf { it.startsWith("#") } ?: continue
+            assertWithMessage("$theme: $text on $back").that(contrast(text, back)).isAtLeast(4.5)
+            checked++
+        }
+        assertWithMessage("themes checked").that(checked).isAtLeast(12)
+        assertThat(message.getAttribute("android:accessibilityLiveRegion")).isEqualTo("polite")
+    }
+
+    private fun contrast(a: String, b: String): Double {
+        fun argb(hex: String) = 0xFF000000.toInt() or hex.removePrefix("#").toInt(16)
+        return SuggestionBarPalette.contrastRatio(argb(a), argb(b))
     }
 }

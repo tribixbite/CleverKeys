@@ -263,6 +263,25 @@
     <string name="gif_search_hint">GIF-ek keresése…</string>
     <string name="gif_close">GIF-választó bezárása</string>
     <string name="gif_no_results">Nem található GIF</string>
+    <string name="gif_category_recent">Legutóbb használt</string>
+    <string name="gif_category_all">Mind</string>
+    <string name="gif_category_funny">Vicces</string>
+    <string name="gif_category_angry">Dühös</string>
+    <string name="gif_category_smug">Önelégült</string>
+    <string name="gif_category_relaxed">Nyugodt</string>
+    <string name="gif_category_disgusted">Undorodó</string>
+    <string name="gif_category_awkward">Kínos</string>
+    <string name="gif_category_excited">Izgatott</string>
+    <string name="gif_category_scared">Ijedt</string>
+    <string name="gif_category_sorry">Bocsánatkérés</string>
+    <string name="gif_category_happy">Boldog</string>
+    <string name="gif_category_love">Szerelem</string>
+    <string name="gif_category_proud">Büszke</string>
+    <string name="gif_category_relieved">Megkönnyebbült</string>
+    <string name="gif_category_sad">Szomorú</string>
+    <string name="gif_category_ashamed">Szégyenkező</string>
+    <string name="gif_category_surprised">Meglepett</string>
+    <string name="gif_category_approve">Helyeslés</string>
 
     <!-- Általános gombok / Common buttons -->
     <string name="common_back">Vissza</string>

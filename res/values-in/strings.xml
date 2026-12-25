@@ -266,6 +266,25 @@
     <string name="gif_search_hint">Cari GIF…</string>
     <string name="gif_close">Tutup pemilih GIF</string>
     <string name="gif_no_results">Tidak ada GIF ditemukan</string>
+    <string name="gif_category_recent">Terakhir digunakan</string>
+    <string name="gif_category_all">Semua</string>
+    <string name="gif_category_funny">Lucu</string>
+    <string name="gif_category_angry">Marah</string>
+    <string name="gif_category_smug">Sombong</string>
+    <string name="gif_category_relaxed">Santai</string>
+    <string name="gif_category_disgusted">Jijik</string>
+    <string name="gif_category_awkward">Canggung</string>
+    <string name="gif_category_excited">Antusias</string>
+    <string name="gif_category_scared">Takut</string>
+    <string name="gif_category_sorry">Maaf</string>
+    <string name="gif_category_happy">Senang</string>
+    <string name="gif_category_love">Cinta</string>
+    <string name="gif_category_proud">Bangga</string>
+    <string name="gif_category_relieved">Lega</string>
+    <string name="gif_category_sad">Sedih</string>
+    <string name="gif_category_ashamed">Malu</string>
+    <string name="gif_category_surprised">Terkejut</string>
+    <string name="gif_category_approve">Setuju</string>
 
     <!-- Tombol umum / Common buttons -->
     <string name="common_back">Kembali</string>

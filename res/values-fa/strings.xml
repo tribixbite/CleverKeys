@@ -292,6 +292,25 @@
     <string name="gif_search_hint">جستجوی گیف…</string>
     <string name="gif_close">بستن انتخابگر گیف</string>
     <string name="gif_no_results">گیفی یافت نشد</string>
+    <string name="gif_category_recent">استفاده‌شدهٔ اخیر</string>
+    <string name="gif_category_all">همه</string>
+    <string name="gif_category_funny">خنده‌دار</string>
+    <string name="gif_category_angry">خشم</string>
+    <string name="gif_category_smug">ازخودراضی</string>
+    <string name="gif_category_relaxed">آرامش</string>
+    <string name="gif_category_disgusted">انزجار</string>
+    <string name="gif_category_awkward">خجالت‌آور</string>
+    <string name="gif_category_excited">هیجان</string>
+    <string name="gif_category_scared">ترس</string>
+    <string name="gif_category_sorry">عذرخواهی</string>
+    <string name="gif_category_happy">شادی</string>
+    <string name="gif_category_love">عشق</string>
+    <string name="gif_category_proud">افتخار</string>
+    <string name="gif_category_relieved">آسودگی</string>
+    <string name="gif_category_sad">غم</string>
+    <string name="gif_category_ashamed">شرمندگی</string>
+    <string name="gif_category_surprised">تعجب</string>
+    <string name="gif_category_approve">تأیید</string>
 
     <!-- دکمه‌های مشترک / Common buttons -->
     <string name="common_back">برگشت</string>

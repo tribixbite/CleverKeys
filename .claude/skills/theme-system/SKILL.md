@@ -79,8 +79,8 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
    keyboardSurface). Adding a field means `KeyboardColorScheme` → `Theme` → the paint that uses it
    → a wiring test.
 8. **Non-keyboard surfaces use the active theme, not constants.** `KeyMagnifierView.activeTheme`
-   draws the Customize-key magnifier; its direction names use `overlayLabelColor` = the theme's
-   `subLabelColor` (`22b35f71`; hard-coded 80 % white vanished on light themes). Bar text colours
+   draws the Customize-key magnifier; the direction letters stand around it on the dialog's own
+   surface (`DirectionPad`), so they use the dialog's `onSurface`. Bar text colours
    come from `SuggestionBarPalette` (pure, in `Theme.kt`): every text role ≥ 3:1 against the bar
    background, also under a bound per-layout theme (`SuggestionBarPaletteTest`).
 9. **DIY themes are in the backup** (Saga 2026-10-25; before that NO backup carried them).
@@ -358,7 +358,7 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
 | `LayoutKeyGeometry.kt`, `activities/LayoutKeyGeometryDialog.kt` | per-layout key gaps / border: rules + precedence, Layout Manager editor |
 | `theme/ThemeSpec.kt`, `theme/ThemeSpecCodec.kt`, `theme/EmbeddedThemes.kt`, `theme/LayoutThemeTransfer.kt`, `theme/ThemeSpecEdits.kt`, `KeyStyle.kt`, `activities/ThemeLookEditor.kt` | layout `<theme>` model/XML/JSON, embedded ids, save/export, Theme Creator "Keyboard Look", per-key styling |
 | `theme/LookKeyMarks.kt` | look per-key legends (SwiftKey mic, ",!?"), Gboard's filled Shift |
-| `customization/KeyMagnifierView.kt` | magnifier colours (`activeTheme`, `overlayLabelColor`) |
+| `customization/KeyMagnifierView.kt` | magnifier colours (`activeTheme`) |
 | `res/values/themes.xml` | the XML styles (`BaseTheme`, `CleverKeysDark/Light`, `Monet*`, `Jewel`, …) |
 
 ## Tests

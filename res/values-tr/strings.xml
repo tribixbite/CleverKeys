@@ -266,6 +266,25 @@
     <string name="gif_search_hint">GIF ara…</string>
     <string name="gif_close">GIF seçiciyi kapat</string>
     <string name="gif_no_results">GIF bulunamadı</string>
+    <string name="gif_category_recent">Son kullanılanlar</string>
+    <string name="gif_category_all">Tümü</string>
+    <string name="gif_category_funny">Komik</string>
+    <string name="gif_category_angry">Öfke</string>
+    <string name="gif_category_smug">Kendini beğenmişlik</string>
+    <string name="gif_category_relaxed">Huzur</string>
+    <string name="gif_category_disgusted">Tiksinti</string>
+    <string name="gif_category_awkward">Mahcubiyet</string>
+    <string name="gif_category_excited">Heyecan</string>
+    <string name="gif_category_scared">Korku</string>
+    <string name="gif_category_sorry">Özür</string>
+    <string name="gif_category_happy">Mutluluk</string>
+    <string name="gif_category_love">Aşk</string>
+    <string name="gif_category_proud">Gurur</string>
+    <string name="gif_category_relieved">Rahatlama</string>
+    <string name="gif_category_sad">Üzüntü</string>
+    <string name="gif_category_ashamed">Utanç</string>
+    <string name="gif_category_surprised">Şaşkınlık</string>
+    <string name="gif_category_approve">Onay</string>
 
     <!-- Ortak düğmeler / Common buttons -->
     <string name="common_back">Geri</string>

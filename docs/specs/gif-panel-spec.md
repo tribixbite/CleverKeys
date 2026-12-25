@@ -52,11 +52,14 @@ differs from the plan in three ways:
 - **Grid** (2026-12-24, `GifGridManagerCallbacksTest`): a tap records the use on
   `GifDatabase`'s own scope (`recordGifUsageAsync`), because the same tap closes the pane and
   cancels the grid's coroutines. `onResultsChanged` fires for category loads too (empty query), so
-  "No GIFs found" goes when a tab is tapped; the tab's load and a search cancel each other.
+  "No GIFs found" goes when a tab is tapped (`onLoadStarted`) and comes back only if the loaded tab
+  is empty; the tab's load and a search cancel each other. The message uses the label colour, or
+  black/white where a runtime theme's label cannot be read on its background.
 - **Accessibility** (2026-12-24, `PaneAccessibilityJvmTest`, `PaneAccessibilityTest`): tabs act on
   a click (a tap clicks them), each GIF cell and page arrow has a name, an arrow with no page is
   disabled. The page bar is 48dp high on screens at least 480dp tall and 28dp in landscape, where
-  the whole pane is about 120dp. The category names are English (`GifCategory.displayName`).
+  the whole pane is about 120dp. The tabs' names are string resources
+  (`GifCategory.labelRes`); the database keeps the English `displayName`.
 
 As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,

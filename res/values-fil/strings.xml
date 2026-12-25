@@ -266,6 +266,25 @@
     <string name="gif_search_hint">Maghanap ng mga GIF…</string>
     <string name="gif_close">Isara ang GIF picker</string>
     <string name="gif_no_results">Walang nahanap na GIF</string>
+    <string name="gif_category_recent">Kamakailang ginamit</string>
+    <string name="gif_category_all">Lahat</string>
+    <string name="gif_category_funny">Nakakatawa</string>
+    <string name="gif_category_angry">Galit</string>
+    <string name="gif_category_smug">Mayabang</string>
+    <string name="gif_category_relaxed">Kalmado</string>
+    <string name="gif_category_disgusted">Nandidiri</string>
+    <string name="gif_category_awkward">Naiilang</string>
+    <string name="gif_category_excited">Sabik</string>
+    <string name="gif_category_scared">Takot</string>
+    <string name="gif_category_sorry">Paumanhin</string>
+    <string name="gif_category_happy">Masaya</string>
+    <string name="gif_category_love">Pag-ibig</string>
+    <string name="gif_category_proud">Ipinagmamalaki</string>
+    <string name="gif_category_relieved">Nakahinga nang maluwag</string>
+    <string name="gif_category_sad">Malungkot</string>
+    <string name="gif_category_ashamed">Nahihiya</string>
+    <string name="gif_category_surprised">Nagulat</string>
+    <string name="gif_category_approve">Sang-ayon</string>
 
     <!-- Mga karaniwang button / Common buttons -->
     <string name="common_back">Bumalik</string>

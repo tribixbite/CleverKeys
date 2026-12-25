@@ -109,7 +109,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         tools:text="No emoji found"
-        android:textColor="?attr/colorSubLabel"
+        android:textColor="?attr/colorLabel"
         android:textSize="16sp"
         android:visibility="gone"
         android:background="?attr/colorKeyboard"/>

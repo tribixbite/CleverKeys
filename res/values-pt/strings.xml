@@ -272,6 +272,25 @@
     <string name="gif_search_hint">Buscar GIFs…</string>
     <string name="gif_close">Fechar seletor de GIFs</string>
     <string name="gif_no_results">Nenhum GIF encontrado</string>
+    <string name="gif_category_recent">Usados recentemente</string>
+    <string name="gif_category_all">Todos</string>
+    <string name="gif_category_funny">Humor</string>
+    <string name="gif_category_angry">Raiva</string>
+    <string name="gif_category_smug">Presunção</string>
+    <string name="gif_category_relaxed">Tranquilidade</string>
+    <string name="gif_category_disgusted">Nojo</string>
+    <string name="gif_category_awkward">Constrangimento</string>
+    <string name="gif_category_excited">Empolgação</string>
+    <string name="gif_category_scared">Medo</string>
+    <string name="gif_category_sorry">Desculpas</string>
+    <string name="gif_category_happy">Felicidade</string>
+    <string name="gif_category_love">Amor</string>
+    <string name="gif_category_proud">Orgulho</string>
+    <string name="gif_category_relieved">Alívio</string>
+    <string name="gif_category_sad">Tristeza</string>
+    <string name="gif_category_ashamed">Vergonha</string>
+    <string name="gif_category_surprised">Surpresa</string>
+    <string name="gif_category_approve">Aprovação</string>
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Voltar</string>
     <string name="common_cancel">Cancelar</string>

@@ -270,6 +270,25 @@
     <string name="gif_search_hint">Meklēt GIF…</string>
     <string name="gif_close">Aizvērt GIF atlasītāju</string>
     <string name="gif_no_results">GIF nav atrasti</string>
+    <string name="gif_category_recent">Nesen lietotie</string>
+    <string name="gif_category_all">Visi</string>
+    <string name="gif_category_funny">Smieklīgi</string>
+    <string name="gif_category_angry">Dusmas</string>
+    <string name="gif_category_smug">Pašapmierinātība</string>
+    <string name="gif_category_relaxed">Miers</string>
+    <string name="gif_category_disgusted">Riebums</string>
+    <string name="gif_category_awkward">Neveiklība</string>
+    <string name="gif_category_excited">Sajūsma</string>
+    <string name="gif_category_scared">Bailes</string>
+    <string name="gif_category_sorry">Atvainošanās</string>
+    <string name="gif_category_happy">Prieks</string>
+    <string name="gif_category_love">Mīlestība</string>
+    <string name="gif_category_proud">Lepnums</string>
+    <string name="gif_category_relieved">Atvieglojums</string>
+    <string name="gif_category_sad">Skumjas</string>
+    <string name="gif_category_ashamed">Kauns</string>
+    <string name="gif_category_surprised">Pārsteigums</string>
+    <string name="gif_category_approve">Piekrišana</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Atpakaļ</string>

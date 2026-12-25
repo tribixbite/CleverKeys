@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import androidx.recyclerview.widget.RecyclerView
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.Runs
 import io.mockk.every
@@ -158,5 +159,51 @@ class GifPaneGridReleaseTest {
         // The reopened pane's controls drive the NEW grid.
         verify { reopened.onGifSelected = any() }
         verify { reopened.onResultsChanged = any() }
+    }
+
+    /** With no pack, or in a tab without GIFs, the pane was blank: only a search said "No GIFs found". */
+    @Test
+    fun anEmptyTabSaysSoOnceItHasLoaded() {
+        var shown = View.VISIBLE // left over from the pane's last use: the view is kept
+        val message = mockk<android.widget.TextView>(relaxed = true) {
+            every { visibility = any() } answers { shown = firstArg() }
+        }
+        every { gifPane.findViewById<View>(R.id.gif_no_results) } returns message
+        val results = io.mockk.slot<(String, Int) -> Unit>()
+        val loading = io.mockk.slot<() -> Unit>()
+        KeyboardReceiver.gifGridFactory = { _, _, _ ->
+            mockk<GifGridManager>(relaxed = true).also { grid ->
+                every { grid.onResultsChanged = capture(results) } just Runs
+                every { grid.onLoadStarted = capture(loading) } just Runs
+            }
+        }
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+        assertWithMessage("while the first view loads").that(shown).isEqualTo(View.GONE)
+
+        results.captured("", 0)
+        assertWithMessage("an empty tab").that(shown).isEqualTo(View.VISIBLE)
+        loading.captured()
+        assertWithMessage("the next tab loading").that(shown).isEqualTo(View.GONE)
+        results.captured("", 3)
+        assertWithMessage("a tab with GIFs").that(shown).isEqualTo(View.GONE)
+        results.captured("zzz", 0)
+        assertWithMessage("an empty search").that(shown).isEqualTo(View.VISIBLE)
+    }
+
+    /** A runtime theme (DIY) may set any label colour: the message must still be readable. */
+    @Test
+    fun aRuntimeThemesNoGifsMessageIsReadable() {
+        val drawn = mutableListOf<Int>()
+        val message = mockk<android.widget.TextView>(relaxed = true) { every { setTextColor(any<Int>()) } answers { drawn += firstArg<Int>() } }
+        val pane = mockk<ViewGroup>(relaxed = true)
+        every { pane.findViewById<View?>(any()) } returns null
+        every { pane.findViewById<View?>(R.id.gif_no_results) } returns message
+        val white = 0xFFFFFFFF.toInt()
+        val pale = 0xFFDDDDDD.toInt()
+        PaneRuntimeTheme.paint(
+            pane, PaneRuntimeTheme.Colors(background = white, key = 0xFF222222.toInt(), label = pale, subLabel = pale),
+            R.id.gif_search_bar, R.id.gif_group_buttons, R.id.gif_search_input, R.id.gif_grid, R.id.gif_no_results, intArrayOf(),
+        )
+        assertThat(SuggestionBarPalette.contrastRatio(drawn.last(), white)).isAtLeast(4.5)
     }
 }

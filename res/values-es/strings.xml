@@ -273,6 +273,25 @@
     <string name="gif_search_hint">Buscar GIF…</string>
     <string name="gif_close">Cerrar selector de GIF</string>
     <string name="gif_no_results">No se encontraron GIF</string>
+    <string name="gif_category_recent">Usados recientemente</string>
+    <string name="gif_category_all">Todos</string>
+    <string name="gif_category_funny">Humor</string>
+    <string name="gif_category_angry">Enfado</string>
+    <string name="gif_category_smug">Suficiencia</string>
+    <string name="gif_category_relaxed">Tranquilidad</string>
+    <string name="gif_category_disgusted">Asco</string>
+    <string name="gif_category_awkward">Incomodidad</string>
+    <string name="gif_category_excited">Entusiasmo</string>
+    <string name="gif_category_scared">Miedo</string>
+    <string name="gif_category_sorry">Disculpas</string>
+    <string name="gif_category_happy">Felicidad</string>
+    <string name="gif_category_love">Amor</string>
+    <string name="gif_category_proud">Orgullo</string>
+    <string name="gif_category_relieved">Alivio</string>
+    <string name="gif_category_sad">Tristeza</string>
+    <string name="gif_category_ashamed">Vergüenza</string>
+    <string name="gif_category_surprised">Sorpresa</string>
+    <string name="gif_category_approve">Aprobación</string>
 
     <!-- WP8 — Botones comunes, temas, personalización de deslizamientos cortos,
          teclas adicionales, ajustes, tarjetas de actividades, prueba de teclado -->

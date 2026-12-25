@@ -296,6 +296,25 @@
     <string name="gif_search_hint">Tìm GIF…</string>
     <string name="gif_close">Đóng bộ chọn GIF</string>
     <string name="gif_no_results">Không tìm thấy GIF</string>
+    <string name="gif_category_recent">Dùng gần đây</string>
+    <string name="gif_category_all">Tất cả</string>
+    <string name="gif_category_funny">Hài hước</string>
+    <string name="gif_category_angry">Tức giận</string>
+    <string name="gif_category_smug">Tự mãn</string>
+    <string name="gif_category_relaxed">Thư giãn</string>
+    <string name="gif_category_disgusted">Ghê tởm</string>
+    <string name="gif_category_awkward">Ngượng ngùng</string>
+    <string name="gif_category_excited">Phấn khích</string>
+    <string name="gif_category_scared">Sợ hãi</string>
+    <string name="gif_category_sorry">Xin lỗi</string>
+    <string name="gif_category_happy">Vui vẻ</string>
+    <string name="gif_category_love">Yêu thương</string>
+    <string name="gif_category_proud">Tự hào</string>
+    <string name="gif_category_relieved">Nhẹ nhõm</string>
+    <string name="gif_category_sad">Buồn</string>
+    <string name="gif_category_ashamed">Xấu hổ</string>
+    <string name="gif_category_surprised">Ngạc nhiên</string>
+    <string name="gif_category_approve">Đồng ý</string>
 
     <!-- WP8 additions -->
     <string name="common_back">Quay lại</string>

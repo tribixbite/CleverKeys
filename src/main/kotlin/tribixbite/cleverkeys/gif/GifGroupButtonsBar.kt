@@ -130,7 +130,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
 
         init {
             text = EmojiCompatGlyphs.process(category.icon)
-            contentDescription = category.displayName
+            contentDescription = context.getString(category.labelRes)
             // TalkBack, Switch Access and a keyboard click the tab; only a finger touches it.
             isFocusable = true
             setOnClickListener {

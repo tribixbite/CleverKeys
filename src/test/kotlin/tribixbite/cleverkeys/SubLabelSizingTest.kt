@@ -213,7 +213,9 @@ class SubLabelSizingTest {
         val magnifier = File("src/main/kotlin/tribixbite/cleverkeys/customization/KeyMagnifierView.kt").readText()
         assertThat(magnifier).contains("SubLabelSizing.scaleFor(customMapping)")
         assertThat(magnifier).contains("SubLabelSizing.scaleFor(subKv)")
-        assertThat(magnifier).contains("SubLabelSizing.scaleFor(mapping)")
+        // Both of its modes (a real key, a key known by name only) build a mapping's label there.
+        assertThat(magnifier).contains("labels[direction] = subLabelOf(customMapping)")
+        assertThat(magnifier).contains("customMappings.mapValues { subLabelOf(it.value) }")
         // A slot budget of 0 means "no room": every budgeted fit goes through fitToBudget, which
         // draws nothing there, never fitToWidth, which reads 0 as "no limit" (follow-up 2026-11-15).
         assertThat(magnifier).contains("SubLabelSizing.fitToBudget(")
