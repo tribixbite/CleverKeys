@@ -140,10 +140,11 @@ fun switchToSuggestionBarMode(topPane: FrameLayout, contentPane: FrameLayout,
 ### Strip height
 
 The strip is 40 dp (`SuggestionBarPane.stripHeightPx`). With word predictions and swipe typing both
-off it rests at 0 px (#148) and opens to 40 dp only while inline autofill chips are on the bar:
-`SuggestionBar.onInlineAutofillVisibilityChanged` → `KeyboardReceiver.setInlineChipsShowing`. A pane
+off it rests at 0 px (#148) and opens to 40 dp only while inline autofill chips, a message or the
+voice indicator are on the bar: `SuggestionBar.onInlineAutofillVisibilityChanged` →
+`KeyboardReceiver.setInlineChipsShowing`, `onOverlayActiveChanged` → `setBarOverlayActive`. A pane
 open at that moment keeps `topPane`; closing it (`hideContentPane`) goes to `restingStripHeight()`,
-the same rule. `PredictionViewSetup` does not collapse the strip under chips on a field restart.
+the same rule. `PredictionViewSetup` does not collapse the strip under any of them on a field restart.
 
 ### Messages and voice input over an open pane (2026-12-24)
 
@@ -152,8 +153,8 @@ were invisible while one was open. `SuggestionBar.onOverlayActiveChanged` report
 starts and ends (`isShowingOverlayContent`: a message, the voice indicator, a password-field notice)
 → `KeyboardReceiver.setBarOverlayActive` → `SuggestionBarPane.setContentPaneBarOverlay`: the bar
 becomes the first 40 dp of `topPane` and the pane is laid out below it. `topPane` keeps its height,
-so the keyboard does not move. This is the one time `topPane` has two children. With the strip
-collapsed (predictions and swipe typing off) and no pane open, a message still has no room.
+so the keyboard does not move. This is the one time `topPane` has two children. With no pane open,
+the same signal opens a collapsed strip (above).
 
 ### Content Pane Addition
 

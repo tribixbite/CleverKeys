@@ -240,11 +240,13 @@ class KeyboardReceiver(
      * or no longer does. An open pane takes the bar's place, so both were invisible there, and
      * with the indicator the only way to stop or cancel a dictation (audit 2026-12-24, M-22): the
      * bar comes back as the first row of the pane's area, whose height stays, until it is over.
+     * With no pane open, a strip collapsed for predictions off opens until then, as for autofill
+     * chips ([setInlineChipsShowing]).
      */
     fun setBarOverlayActive(active: Boolean) {
         if (barOverlayActive == active) return
         barOverlayActive = active
-        if (isContentPaneShowing) layOutBarOverlay()
+        if (isContentPaneShowing) layOutBarOverlay() else layOutRestingStrip()
     }
 
     /** Share the open pane's area between the bar, while [barOverlayActive], and the pane. */
@@ -297,10 +299,12 @@ class KeyboardReceiver(
 
     /**
      * The strip's height with no pane open: [suggestionBarHeight], which is 0 with predictions and
-     * swipe typing off (#148), or the full strip while autofill chips are on it.
+     * swipe typing off (#148), or the full strip while autofill chips, a message or the voice
+     * indicator are on it.
      */
     private fun restingStripHeight(): Int =
-        if (inlineChipsShowing && suggestionBarHeight == 0) SuggestionBarPane.stripHeightPx(context) else suggestionBarHeight
+        if (suggestionBarHeight == 0 && (inlineChipsShowing || barOverlayActive)) SuggestionBarPane.stripHeightPx(context)
+        else suggestionBarHeight
 
     /**
      * Autofill chips appeared on the suggestion bar or left it. With predictions and swipe typing
@@ -311,6 +315,11 @@ class KeyboardReceiver(
     fun setInlineChipsShowing(showing: Boolean) {
         if (inlineChipsShowing == showing) return
         inlineChipsShowing = showing
+        layOutRestingStrip()
+    }
+
+    /** Opens or collapses the strip that rests at 0 px ([restingStripHeight]); no-op with predictions on or a pane open. */
+    private fun layOutRestingStrip() {
         if (suggestionBarHeight != 0 || isContentPaneShowing) return
         val top = topPane ?: return
         val content = contentPaneContainer ?: return

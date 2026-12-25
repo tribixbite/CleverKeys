@@ -117,7 +117,8 @@ class SuggestionBar : LinearLayout {
 
     /**
      * Told when the bar starts or stops showing something the user must see or act on even while a
-     * content pane covers the bar ([isShowingOverlayContent]); the keyboard then makes room for it
+     * content pane covers the bar or, with predictions off, the strip has no height
+     * ([isShowingOverlayContent]); the keyboard then makes room for it
      * ([KeyboardReceiver.setBarOverlayActive]).
      */
     var onOverlayActiveChanged: ((Boolean) -> Unit)? = null
@@ -1081,6 +1082,8 @@ class SuggestionBar : LinearLayout {
         }
         isShowingTemporaryMessage = true
         notifyOverlay()
+        // It replaces autofill chips for good: say so, or the strip opened for them stays open.
+        clearInlineAutofillView()
         // The message replaces an emoji-search status; clearEmojiSearchStatus must not wipe it.
         isInEmojiSearchMode = false
         barShowsNonSuggestionContent = true
@@ -1177,6 +1180,7 @@ class SuggestionBar : LinearLayout {
         contentGeneration++
         isInVoiceMode = true
         notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
         barShowsNonSuggestionContent = true
 
         removeAllViews()
@@ -1263,6 +1267,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable = null
 
         notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
 
         // Enter emoji search display mode
         isInEmojiSearchMode = true

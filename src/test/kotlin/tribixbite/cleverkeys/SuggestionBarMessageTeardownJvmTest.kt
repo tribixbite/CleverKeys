@@ -245,6 +245,41 @@ class SuggestionBarMessageTeardownJvmTest {
         }
     }
 
+    /**
+     * What replaces the chips takes them off the bar for good, so they must be reported gone: with
+     * predictions off the strip stayed open and empty until the field was left. The message is
+     * reported first, so the strip does not close and open again under it.
+     */
+    @Test
+    fun whatReplacesTheChipsReportsThemGone() {
+        for ((what, replace, expected) in listOf<Triple<String, () -> Unit, List<String>>>(
+            Triple("a message", { showMessageOverTheBar("Copied") }, listOf("overlay true", "chips false")),
+            Triple(
+                "the voice indicator",
+                { runCatching { bar.showVoiceStatus("Listening", "", "stop", "cancel", {}, {}) } },
+                listOf("overlay true", "chips false"),
+            ),
+            Triple("the emoji search", { runCatching { bar.showEmojiSearchStatus("Search") } }, listOf("chips false")),
+        )) {
+            val chips = textFieldWithChips()
+            val told = mutableListOf<String>()
+            bar.onOverlayActiveChanged = { told += "overlay $it" }
+            bar.onInlineAutofillVisibilityChanged = { told += "chips $it" }
+
+            replace()
+
+            assertWithMessage(what).that(told).containsExactlyElementsIn(expected).inOrder()
+            assertWithMessage(what).that(bar.isInInlineAutofillMode()).isFalse()
+            assertWithMessage(what).that(children).doesNotContain(chips)
+            assertWithMessage("$what: the bar's own padding is back").that(paddings.last()).isEqualTo(listOf(8, 8, 8, 8))
+
+            bar.onOverlayActiveChanged = null
+            bar.dismissTemporaryMessage()
+            bar.clearVoiceStatus()
+            bar.clearEmojiSearchStatus()
+        }
+    }
+
     // ── fixtures ────────────────────────────────────────────────────────────────────────
 
     /**
@@ -289,6 +324,24 @@ class SuggestionBarMessageTeardownJvmTest {
         if (chips !in children) children += chips
         assertWithMessage("the chips replaced the password UI").that(children).containsExactly(chips)
         return container
+    }
+
+    /** A bar in an ordinary field with autofill chips on it, as [setInlineAutofillView] leaves it. */
+    private fun textFieldWithChips(): View {
+        every { bar.setPadding(any(), any(), any(), any()) } answers {
+            paddings.add(listOf<Int>(firstArg(), secondArg(), thirdArg(), lastArg())); Unit
+        }
+        // 1 px per dp for the padding the bar takes back.
+        val metrics = ObjenesisStd().newInstance(android.util.DisplayMetrics::class.java).apply { density = 1f }
+        val resources = mockk<android.content.res.Resources>(relaxed = true)
+        every { resources.displayMetrics } returns metrics
+        every { bar.context } returns mockk(relaxed = true) { every { this@mockk.resources } returns resources }
+        val chips = mockk<View>(relaxed = true)
+        children.clear()
+        children += chips
+        bar.setField("inlineAutofillView", chips)
+        bar.setField("isInlineAutofillMode", true)
+        return chips
     }
 
     private fun seedSavedState() {
