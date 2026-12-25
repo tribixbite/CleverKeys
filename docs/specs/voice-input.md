@@ -356,6 +356,8 @@ LISTENING means the period was accepted, not yet that the microphone is on: the 
   what was said is kept, or the message is "microphone unavailable" when nothing was heard. Neither
   needs a permission. One thread ends a recorder, in this order: recording callback removed,
   recorder stopped and released, audio focus given back.
+- **Autofill chips wait.** Chips that arrive while the indicator is on the bar are shown when it
+  leaves; they never cover the control that stops the microphone.
 - **Ending closes the microphone now.** Stop, cancel, field change, failure and `release()` all set
   the period's stop flag and close its source from `voice-mic-close`, whatever the capture thread
   is doing (a pass can take a second, and a read can hang when a call or Bluetooth takes the
