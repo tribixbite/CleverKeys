@@ -295,6 +295,25 @@
     <string name="gif_search_hint">Cerca GIF…</string>
     <string name="gif_close">Chiudi selettore GIF</string>
     <string name="gif_no_results">Nessuna GIF trovata</string>
+    <string name="gif_category_recent">Usate di recente</string>
+    <string name="gif_category_all">Tutte</string>
+    <string name="gif_category_funny">Divertimento</string>
+    <string name="gif_category_angry">Rabbia</string>
+    <string name="gif_category_smug">Compiacimento</string>
+    <string name="gif_category_relaxed">Relax</string>
+    <string name="gif_category_disgusted">Disgusto</string>
+    <string name="gif_category_awkward">Imbarazzo</string>
+    <string name="gif_category_excited">Entusiasmo</string>
+    <string name="gif_category_scared">Paura</string>
+    <string name="gif_category_sorry">Scuse</string>
+    <string name="gif_category_happy">Felicità</string>
+    <string name="gif_category_love">Amore</string>
+    <string name="gif_category_proud">Orgoglio</string>
+    <string name="gif_category_relieved">Sollievo</string>
+    <string name="gif_category_sad">Tristezza</string>
+    <string name="gif_category_ashamed">Vergogna</string>
+    <string name="gif_category_surprised">Sorpresa</string>
+    <string name="gif_category_approve">Approvazione</string>
 
     <!-- WP8 — Pulsanti comuni, temi, personalizzazione scorrimenti brevi,
          tasti aggiuntivi, impostazioni, schede attività, test tastiera -->

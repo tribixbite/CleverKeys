@@ -268,6 +268,25 @@
     <string name="gif_search_hint">GIF 검색…</string>
     <string name="gif_close">GIF 선택기 닫기</string>
     <string name="gif_no_results">GIF를 찾을 수 없습니다</string>
+    <string name="gif_category_recent">최근 사용</string>
+    <string name="gif_category_all">모두</string>
+    <string name="gif_category_funny">웃김</string>
+    <string name="gif_category_angry">화남</string>
+    <string name="gif_category_smug">우쭐함</string>
+    <string name="gif_category_relaxed">편안함</string>
+    <string name="gif_category_disgusted">역겨움</string>
+    <string name="gif_category_awkward">어색함</string>
+    <string name="gif_category_excited">신남</string>
+    <string name="gif_category_scared">무서움</string>
+    <string name="gif_category_sorry">미안함</string>
+    <string name="gif_category_happy">행복</string>
+    <string name="gif_category_love">사랑</string>
+    <string name="gif_category_proud">자랑스러움</string>
+    <string name="gif_category_relieved">안도</string>
+    <string name="gif_category_sad">슬픔</string>
+    <string name="gif_category_ashamed">부끄러움</string>
+    <string name="gif_category_surprised">놀람</string>
+    <string name="gif_category_approve">찬성</string>
 
     <!-- WP8 additions -->
     <string name="common_back">뒤로</string>

@@ -273,6 +273,25 @@
     <string name="gif_search_hint">GIFs suchen…</string>
     <string name="gif_close">GIF-Auswahl schließen</string>
     <string name="gif_no_results">Keine GIFs gefunden</string>
+    <string name="gif_category_recent">Zuletzt verwendet</string>
+    <string name="gif_category_all">Alle</string>
+    <string name="gif_category_funny">Lustig</string>
+    <string name="gif_category_angry">Wütend</string>
+    <string name="gif_category_smug">Selbstgefällig</string>
+    <string name="gif_category_relaxed">Entspannt</string>
+    <string name="gif_category_disgusted">Angeekelt</string>
+    <string name="gif_category_awkward">Peinlich</string>
+    <string name="gif_category_excited">Begeistert</string>
+    <string name="gif_category_scared">Ängstlich</string>
+    <string name="gif_category_sorry">Entschuldigung</string>
+    <string name="gif_category_happy">Fröhlich</string>
+    <string name="gif_category_love">Liebe</string>
+    <string name="gif_category_proud">Stolz</string>
+    <string name="gif_category_relieved">Erleichtert</string>
+    <string name="gif_category_sad">Traurig</string>
+    <string name="gif_category_ashamed">Beschämt</string>
+    <string name="gif_category_surprised">Überrascht</string>
+    <string name="gif_category_approve">Zustimmung</string>
 
     <!-- WP8 — Allgemeine Schaltflächen, Theme-Einstellungen, Wischgesten-Anpassung,
          Zusatztasten, Einstellungsdialog, Aktivitätskarten, Tastaturtest -->

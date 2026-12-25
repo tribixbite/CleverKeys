@@ -274,6 +274,25 @@
     <string name="gif_search_hint">Hledat GIFy…</string>
     <string name="gif_close">Zavřít výběr GIFů</string>
     <string name="gif_no_results">Nenalezeny žádné GIFy</string>
+    <string name="gif_category_recent">Naposledy použité</string>
+    <string name="gif_category_all">Vše</string>
+    <string name="gif_category_funny">Vtipné</string>
+    <string name="gif_category_angry">Vztek</string>
+    <string name="gif_category_smug">Samolibost</string>
+    <string name="gif_category_relaxed">Pohoda</string>
+    <string name="gif_category_disgusted">Znechucení</string>
+    <string name="gif_category_awkward">Trapas</string>
+    <string name="gif_category_excited">Nadšení</string>
+    <string name="gif_category_scared">Strach</string>
+    <string name="gif_category_sorry">Omluva</string>
+    <string name="gif_category_happy">Radost</string>
+    <string name="gif_category_love">Láska</string>
+    <string name="gif_category_proud">Hrdost</string>
+    <string name="gif_category_relieved">Úleva</string>
+    <string name="gif_category_sad">Smutek</string>
+    <string name="gif_category_ashamed">Stud</string>
+    <string name="gif_category_surprised">Překvapení</string>
+    <string name="gif_category_approve">Souhlas</string>
 
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Zpět</string>

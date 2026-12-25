@@ -43,7 +43,8 @@ differs from the plan in three ways:
 - **Accessibility** (2026-12-24, `PaneAccessibilityJvmTest`, `PaneAccessibilityTest`): tabs act on
   a click (a tap clicks them), each GIF cell and page arrow has a name, an arrow with no page is
   disabled. The page bar is 48dp high on screens at least 480dp tall and 28dp in landscape, where
-  the whole pane is about 120dp. The category names are English (`GifCategory.displayName`).
+  the whole pane is about 120dp. The tabs' names are string resources
+  (`GifCategory.labelRes`); the database keeps the English `displayName`.
 
 As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,

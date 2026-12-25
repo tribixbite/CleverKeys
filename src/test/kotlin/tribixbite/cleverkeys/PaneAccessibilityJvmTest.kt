@@ -108,7 +108,7 @@ class PaneAccessibilityJvmTest {
         tab.onTouch(tab, event(MotionEvent.ACTION_UP))
         assertWithMessage("a tap chooses once").that(chosen).hasSize(2)
         assertWithMessage("focusable").that(isMadeFocusable(tab)).isTrue()
-        assertThat(descriptionOf(tab)).isEqualTo(GifCategory.ALL.displayName)
+        assertThat(descriptionOf(tab)).isEqualTo("label ${R.string.gif_category_all}")
     }
 
     @Test
@@ -160,5 +160,14 @@ class PaneAccessibilityJvmTest {
         assertThat(bar.getAttribute("android:layout_height")).isEqualTo("48dp")
         assertWithMessage("a phone held upright").that(PanePagerArrows.barHeightDp(800)).isEqualTo(48)
         assertWithMessage("the same phone in landscape").that(PanePagerArrows.barHeightDp(411)).isEqualTo(28)
+    }
+
+    /** H-28: the names were the enum's English ones in every UI language. */
+    @Test
+    fun everyGifTabHasItsOwnNameFromTheResources() {
+        val bar = ObjenesisStd().newInstance(GifGroupButtonsBar::class.java)
+        val names = GifCategory.entries.map { descriptionOf(bar.GifGroupButton(context, it)) }
+        assertThat(names).containsExactlyElementsIn(GifCategory.entries.map { "label ${it.labelRes}" }).inOrder()
+        assertThat(names).containsNoDuplicates()
     }
 }

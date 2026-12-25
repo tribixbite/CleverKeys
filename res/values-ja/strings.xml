@@ -267,6 +267,25 @@
     <string name="gif_search_hint">GIF を検索…</string>
     <string name="gif_close">GIF ピッカーを閉じる</string>
     <string name="gif_no_results">GIF が見つかりません</string>
+    <string name="gif_category_recent">最近使用した GIF</string>
+    <string name="gif_category_all">すべて</string>
+    <string name="gif_category_funny">おもしろい</string>
+    <string name="gif_category_angry">怒り</string>
+    <string name="gif_category_smug">ドヤ顔</string>
+    <string name="gif_category_relaxed">リラックス</string>
+    <string name="gif_category_disgusted">嫌悪</string>
+    <string name="gif_category_awkward">気まずい</string>
+    <string name="gif_category_excited">興奮</string>
+    <string name="gif_category_scared">恐怖</string>
+    <string name="gif_category_sorry">謝罪</string>
+    <string name="gif_category_happy">喜び</string>
+    <string name="gif_category_love">愛</string>
+    <string name="gif_category_proud">誇り</string>
+    <string name="gif_category_relieved">安堵</string>
+    <string name="gif_category_sad">悲しみ</string>
+    <string name="gif_category_ashamed">恥</string>
+    <string name="gif_category_surprised">驚き</string>
+    <string name="gif_category_approve">賛成</string>
 
     <!-- WP8 additions -->
     <string name="common_back">戻る</string>

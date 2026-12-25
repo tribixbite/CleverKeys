@@ -359,6 +359,26 @@
     <string name="gif_search_hint">Search GIFs…</string>
     <string name="gif_close">Close GIF picker</string>
     <string name="gif_no_results">No GIFs found</string>
+    <!-- What TalkBack calls the GIF pane's category tabs (each shows an emoji only) -->
+    <string name="gif_category_recent">Recently used</string>
+    <string name="gif_category_all">All</string>
+    <string name="gif_category_funny">Funny</string>
+    <string name="gif_category_angry">Angry</string>
+    <string name="gif_category_smug">Smug</string>
+    <string name="gif_category_relaxed">Relaxed</string>
+    <string name="gif_category_disgusted">Disgusted</string>
+    <string name="gif_category_awkward">Awkward</string>
+    <string name="gif_category_excited">Excited</string>
+    <string name="gif_category_scared">Scared</string>
+    <string name="gif_category_sorry">Sorry</string>
+    <string name="gif_category_happy">Happy</string>
+    <string name="gif_category_love">Love</string>
+    <string name="gif_category_proud">Proud</string>
+    <string name="gif_category_relieved">Relieved</string>
+    <string name="gif_category_sad">Sad</string>
+    <string name="gif_category_ashamed">Ashamed</string>
+    <string name="gif_category_surprised">Surprised</string>
+    <string name="gif_category_approve">Approve</string>
 
     <!-- ══════════════════════════════════════════════════════════════════
          Non-translatable helpers

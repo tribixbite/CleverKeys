@@ -261,6 +261,25 @@
     <string name="gif_search_hint">Поиск GIF…</string>
     <string name="gif_close">Закрыть выбор GIF</string>
     <string name="gif_no_results">GIF не найдены</string>
+    <string name="gif_category_recent">Недавние</string>
+    <string name="gif_category_all">Все</string>
+    <string name="gif_category_funny">Смешное</string>
+    <string name="gif_category_angry">Злость</string>
+    <string name="gif_category_smug">Самодовольство</string>
+    <string name="gif_category_relaxed">Спокойствие</string>
+    <string name="gif_category_disgusted">Отвращение</string>
+    <string name="gif_category_awkward">Неловкость</string>
+    <string name="gif_category_excited">Восторг</string>
+    <string name="gif_category_scared">Страх</string>
+    <string name="gif_category_sorry">Извинение</string>
+    <string name="gif_category_happy">Радость</string>
+    <string name="gif_category_love">Любовь</string>
+    <string name="gif_category_proud">Гордость</string>
+    <string name="gif_category_relieved">Облегчение</string>
+    <string name="gif_category_sad">Грусть</string>
+    <string name="gif_category_ashamed">Стыд</string>
+    <string name="gif_category_surprised">Удивление</string>
+    <string name="gif_category_approve">Одобрение</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Назад</string>

@@ -270,6 +270,25 @@
     <string name="gif_search_hint">GIF\'s zoeken…</string>
     <string name="gif_close">GIF-kiezer sluiten</string>
     <string name="gif_no_results">Geen GIF\'s gevonden</string>
+    <string name="gif_category_recent">Recent gebruikt</string>
+    <string name="gif_category_all">Alle</string>
+    <string name="gif_category_funny">Grappig</string>
+    <string name="gif_category_angry">Boos</string>
+    <string name="gif_category_smug">Zelfvoldaan</string>
+    <string name="gif_category_relaxed">Ontspannen</string>
+    <string name="gif_category_disgusted">Walging</string>
+    <string name="gif_category_awkward">Ongemakkelijk</string>
+    <string name="gif_category_excited">Enthousiast</string>
+    <string name="gif_category_scared">Bang</string>
+    <string name="gif_category_sorry">Sorry</string>
+    <string name="gif_category_happy">Blij</string>
+    <string name="gif_category_love">Liefde</string>
+    <string name="gif_category_proud">Trots</string>
+    <string name="gif_category_relieved">Opgelucht</string>
+    <string name="gif_category_sad">Verdrietig</string>
+    <string name="gif_category_ashamed">Beschaamd</string>
+    <string name="gif_category_surprised">Verrast</string>
+    <string name="gif_category_approve">Goedkeuring</string>
 
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Terug</string>

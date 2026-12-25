@@ -272,6 +272,25 @@
     <string name="gif_search_hint">Пошук GIF…</string>
     <string name="gif_close">Закрити вибір GIF</string>
     <string name="gif_no_results">GIF не знайдено</string>
+    <string name="gif_category_recent">Нещодавні</string>
+    <string name="gif_category_all">Усі</string>
+    <string name="gif_category_funny">Смішне</string>
+    <string name="gif_category_angry">Злість</string>
+    <string name="gif_category_smug">Самовдоволення</string>
+    <string name="gif_category_relaxed">Спокій</string>
+    <string name="gif_category_disgusted">Відраза</string>
+    <string name="gif_category_awkward">Ніяковість</string>
+    <string name="gif_category_excited">Захват</string>
+    <string name="gif_category_scared">Страх</string>
+    <string name="gif_category_sorry">Вибачення</string>
+    <string name="gif_category_happy">Радість</string>
+    <string name="gif_category_love">Любов</string>
+    <string name="gif_category_proud">Гордість</string>
+    <string name="gif_category_relieved">Полегшення</string>
+    <string name="gif_category_sad">Сум</string>
+    <string name="gif_category_ashamed">Сором</string>
+    <string name="gif_category_surprised">Здивування</string>
+    <string name="gif_category_approve">Схвалення</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Назад</string>

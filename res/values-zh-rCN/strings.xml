@@ -266,6 +266,25 @@
     <string name="gif_search_hint">搜索 GIF…</string>
     <string name="gif_close">关闭 GIF 选择器</string>
     <string name="gif_no_results">未找到 GIF</string>
+    <string name="gif_category_recent">最近使用</string>
+    <string name="gif_category_all">全部</string>
+    <string name="gif_category_funny">搞笑</string>
+    <string name="gif_category_angry">生气</string>
+    <string name="gif_category_smug">得意</string>
+    <string name="gif_category_relaxed">放松</string>
+    <string name="gif_category_disgusted">厌恶</string>
+    <string name="gif_category_awkward">尴尬</string>
+    <string name="gif_category_excited">兴奋</string>
+    <string name="gif_category_scared">害怕</string>
+    <string name="gif_category_sorry">抱歉</string>
+    <string name="gif_category_happy">开心</string>
+    <string name="gif_category_love">爱</string>
+    <string name="gif_category_proud">自豪</string>
+    <string name="gif_category_relieved">松了一口气</string>
+    <string name="gif_category_sad">难过</string>
+    <string name="gif_category_ashamed">羞愧</string>
+    <string name="gif_category_surprised">惊讶</string>
+    <string name="gif_category_approve">赞同</string>
 
     <!-- WP8 additions -->
     <string name="common_back">返回</string>

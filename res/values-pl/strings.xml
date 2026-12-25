@@ -272,6 +272,25 @@
     <string name="gif_search_hint">Szukaj GIF-ów…</string>
     <string name="gif_close">Zamknij wybór GIF-ów</string>
     <string name="gif_no_results">Nie znaleziono GIF-ów</string>
+    <string name="gif_category_recent">Ostatnio używane</string>
+    <string name="gif_category_all">Wszystkie</string>
+    <string name="gif_category_funny">Śmieszne</string>
+    <string name="gif_category_angry">Złość</string>
+    <string name="gif_category_smug">Samozadowolenie</string>
+    <string name="gif_category_relaxed">Spokój</string>
+    <string name="gif_category_disgusted">Obrzydzenie</string>
+    <string name="gif_category_awkward">Zażenowanie</string>
+    <string name="gif_category_excited">Ekscytacja</string>
+    <string name="gif_category_scared">Strach</string>
+    <string name="gif_category_sorry">Przeprosiny</string>
+    <string name="gif_category_happy">Radość</string>
+    <string name="gif_category_love">Miłość</string>
+    <string name="gif_category_proud">Duma</string>
+    <string name="gif_category_relieved">Ulga</string>
+    <string name="gif_category_sad">Smutek</string>
+    <string name="gif_category_ashamed">Wstyd</string>
+    <string name="gif_category_surprised">Zaskoczenie</string>
+    <string name="gif_category_approve">Aprobata</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Wstecz</string>

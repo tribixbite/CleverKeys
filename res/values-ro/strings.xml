@@ -294,6 +294,25 @@
     <string name="gif_search_hint">Caută GIF-uri…</string>
     <string name="gif_close">Închide selectorul de GIF-uri</string>
     <string name="gif_no_results">Niciun GIF găsit</string>
+    <string name="gif_category_recent">Folosite recent</string>
+    <string name="gif_category_all">Toate</string>
+    <string name="gif_category_funny">Amuzant</string>
+    <string name="gif_category_angry">Furie</string>
+    <string name="gif_category_smug">Îngâmfare</string>
+    <string name="gif_category_relaxed">Relaxare</string>
+    <string name="gif_category_disgusted">Dezgust</string>
+    <string name="gif_category_awkward">Stânjeneală</string>
+    <string name="gif_category_excited">Entuziasm</string>
+    <string name="gif_category_scared">Frică</string>
+    <string name="gif_category_sorry">Scuze</string>
+    <string name="gif_category_happy">Fericire</string>
+    <string name="gif_category_love">Dragoste</string>
+    <string name="gif_category_proud">Mândrie</string>
+    <string name="gif_category_relieved">Ușurare</string>
+    <string name="gif_category_sad">Tristețe</string>
+    <string name="gif_category_ashamed">Rușine</string>
+    <string name="gif_category_surprised">Surpriză</string>
+    <string name="gif_category_approve">Aprobare</string>
 
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Înapoi</string>
