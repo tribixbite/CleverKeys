@@ -28,6 +28,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -539,56 +540,15 @@ fun KeyCustomizationDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Calculate aspect ratio for the container: keyWidth / rowHeight
-                // Keys are typically slightly taller than wide (e.g., 1.0 width / 1.1 height = 0.91)
-                val keyAspectRatio = if (key != null && rowHeight > 0) {
-                    key.width / rowHeight
-                } else {
-                    0.85f // Default: keys are typically slightly taller than wide
-                }
-
-                // Use Compose-based direction selection instead of AndroidView touch handling
-                // This ensures reliable touch events in Dialog context
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 32.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Use the KeyMagnifierView for visual display only
-                    AndroidView(
-                        factory = { ctx -> KeyMagnifierView(ctx) },
-                        update = { view ->
-                            // The live key (layout + Extra Keys + custom); without one, the key's
-                            // NAME — a raw glyph code drawn in a text font is an unrelated character.
-                            if (key != null) view.setKey(key, customMappings, rowHeight)
-                            else view.setKeyCode(title, customMappings)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(keyAspectRatio)
-                            .padding(16.dp)
-                    )
-
-                    // Compose-based touch overlay for reliable direction detection
-                    // This overlays the AndroidView and handles all touch events
-                    val overlayContext = LocalContext.current
-                    val overlayLabelColor = remember { Color(KeyMagnifierView.overlayLabelColor(overlayContext)) }
-                    DirectionTouchOverlay(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(keyAspectRatio)
-                            .padding(16.dp),
-                        labelColor = overlayLabelColor,
-                        onDirectionTapped = { direction ->
-                            slots.firstOrNull { it.direction == direction }?.let { route(it, remove = false) }
-                        }
-                    )
-                }
+                DirectionPad(
+                    title = title,
+                    key = key,
+                    rowHeight = rowHeight,
+                    customMappings = customMappings,
+                    onDirectionTapped = { direction ->
+                        slots.firstOrNull { it.direction == direction }?.let { route(it, remove = false) }
+                    },
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -632,6 +592,84 @@ fun KeyCustomizationDialog(
             onCancel = { pendingCopy = null },
         )
     }
+}
+
+/**
+ * The magnified key of the per-key dialog with its eight tappable directions. The direction
+ * letters stand around the key, never on it, so no assigned symbol, long label or font size can
+ * make them meet (Saga, 2026-12-25: they were drawn over the key's own symbols).
+ */
+@Composable
+internal fun DirectionPad(
+    title: String,
+    key: KeyboardData.Key?,
+    rowHeight: Float,
+    customMappings: Map<SwipeDirection, ShortSwipeMapping>,
+    onDirectionTapped: (SwipeDirection) -> Unit,
+) {
+    // Calculate aspect ratio for the container: keyWidth / rowHeight
+    // Keys are typically slightly taller than wide (e.g., 1.0 width / 1.1 height = 0.91)
+    val keyAspectRatio = if (key != null && rowHeight > 0) {
+        key.width / rowHeight
+    } else {
+        0.85f // Default: keys are typically slightly taller than wide
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant,
+                RoundedCornerShape(12.dp)
+            )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            DirectionLetterRow(SwipeDirection.NW, SwipeDirection.N, SwipeDirection.NE)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                DirectionLetter(SwipeDirection.W)
+                // For display only: the overlay below takes the touches, reliably in a Dialog.
+                AndroidView(
+                    factory = { ctx -> KeyMagnifierView(ctx) },
+                    update = { view ->
+                        // The live key (layout + Extra Keys + custom); without one, the key's
+                        // NAME — a raw glyph code drawn in a text font is an unrelated character.
+                        if (key != null) view.setKey(key, customMappings, rowHeight)
+                        else view.setKeyCode(title, customMappings)
+                    },
+                    modifier = Modifier.weight(1f).aspectRatio(keyAspectRatio)
+                )
+                DirectionLetter(SwipeDirection.E)
+            }
+            DirectionLetterRow(SwipeDirection.SW, SwipeDirection.S, SwipeDirection.SE)
+        }
+        DirectionTouchOverlay(modifier = Modifier.matchParentSize(), onDirectionTapped = onDirectionTapped)
+    }
+}
+
+/** Three direction letters above or below the key, each over the middle of its touch zone. */
+@Composable
+private fun DirectionLetterRow(vararg directions: SwipeDirection) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        for (direction in directions) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { DirectionLetter(direction) }
+        }
+    }
+}
+
+/** One compass letter. TalkBack hears the touch zone, which has the direction's full name. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DirectionLetter(direction: SwipeDirection) {
+    Text(
+        text = stringResource(swipeDirectionShortRes(direction)),
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).semantics { invisibleToUser() },
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /**
@@ -810,8 +848,6 @@ private fun SlotLabel(slot: SubkeySlot) {
 @Composable
 private fun DirectionTouchOverlay(
     modifier: Modifier = Modifier,
-    /** Colour of the direction names: the magnifier theme's sublabel colour, readable on light keys. */
-    labelColor: Color,
     onDirectionTapped: (SwipeDirection) -> Unit
 ) {
     Box(modifier = modifier) {
@@ -819,22 +855,22 @@ private fun DirectionTouchOverlay(
         Column(modifier = Modifier.fillMaxSize()) {
             // Top row: NW, N, NE
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                DirectionZone(SwipeDirection.NW, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
-                DirectionZone(SwipeDirection.N, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
-                DirectionZone(SwipeDirection.NE, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
+                DirectionZone(SwipeDirection.NW, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
+                DirectionZone(SwipeDirection.N, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
+                DirectionZone(SwipeDirection.NE, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
             }
             // Middle row: W, Center (no action), E
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                DirectionZone(SwipeDirection.W, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
+                DirectionZone(SwipeDirection.W, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
                 // Center zone - no action, just transparent
                 Box(modifier = Modifier.weight(1f).fillMaxHeight())
-                DirectionZone(SwipeDirection.E, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
+                DirectionZone(SwipeDirection.E, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
             }
             // Bottom row: SW, S, SE
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                DirectionZone(SwipeDirection.SW, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
-                DirectionZone(SwipeDirection.S, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
-                DirectionZone(SwipeDirection.SE, Modifier.weight(1f).fillMaxHeight(), labelColor, onDirectionTapped)
+                DirectionZone(SwipeDirection.SW, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
+                DirectionZone(SwipeDirection.S, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
+                DirectionZone(SwipeDirection.SE, Modifier.weight(1f).fillMaxHeight(), onDirectionTapped)
             }
         }
     }
@@ -848,7 +884,6 @@ private fun DirectionTouchOverlay(
 private fun DirectionZone(
     direction: SwipeDirection,
     modifier: Modifier = Modifier,
-    labelColor: Color,
     onTapped: (SwipeDirection) -> Unit
 ) {
     // Assign distinct colors to each direction for visual identification
@@ -863,9 +898,11 @@ private fun DirectionZone(
         SwipeDirection.SE -> Color(0x40FCBAD3)  // Pink
     }
 
+    val directionName = stringResource(direction.displayNameRes)
     Box(
         modifier = modifier
             .background(zoneColor)
+            .semantics { contentDescription = directionName }
             .clickable(
                 // Disable ripple to avoid visual noise
                 indication = null,
@@ -873,17 +910,8 @@ private fun DirectionZone(
             ) {
                 android.util.Log.d("DirectionZone", "Tapped direction: $direction")
                 onTapped(direction)
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        // Show direction label in each zone
-        Text(
-            text = stringResource(swipeDirectionShortRes(direction)),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = labelColor
-        )
-    }
+            }
+    )
 }
 
 /** Widest a word label ([SubkeySlotLabel.Text.wraps]) may grow in a direction row before wrapping. */

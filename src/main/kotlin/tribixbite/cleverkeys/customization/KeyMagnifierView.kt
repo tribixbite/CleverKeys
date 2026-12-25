@@ -72,20 +72,6 @@ class KeyMagnifierView @JvmOverloads constructor(
         /** The keyboard theme the magnifier draws with: the active one, or the default theme. */
         private fun activeTheme(context: Context): Theme =
             ThemeProvider.getInstance(context).getTheme(Config.globalConfig()?.themeName ?: Defaults.THEME)
-
-        /**
-         * Colour for text drawn OVER the magnifier (the customization dialog's direction
-         * names): the active theme's sublabel colour, so it stays readable on a light key.
-         * It was hard-coded white, which vanished on light themes.
-         */
-        @JvmStatic
-        fun overlayLabelColor(context: Context): Int =
-            try {
-                activeTheme(context).subLabelColor
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to load theme for the overlay labels", e)
-                DEFAULT_SUB_LABEL_COLOR
-            }
     }
 
     // Key and mapping data
@@ -352,7 +338,8 @@ class KeyMagnifierView @JvmOverloads constructor(
 
         // Calculate key bounds (centered with padding). Reuse the field-level
         // RectF instead of allocating one every frame.
-        val padding = width * 0.1f
+        // The shorter side's: a tenth of a space bar's width left its key no height.
+        val padding = minOf(width, height) * 0.1f
         keyRect.set(padding, padding, width - padding, height - padding)
         val cornerRadius = 12f * resources.displayMetrics.density
 
@@ -477,6 +464,9 @@ class KeyMagnifierView @JvmOverloads constructor(
     private fun drawMainLabelText(canvas: Canvas, label: String, keyRect: RectF) {
         mainLabelPaint.textSize = keyRect.height() * 0.35f
         mainLabelPaint.isFakeBoldText = true
+        // A key shown by its name ("Backspace") must stay on the key.
+        mainLabelPaint.textSize = SubLabelSizing.fitToBudget(
+            mainLabelPaint.textSize, mainLabelPaint.measureText(label), keyRect.width() - 2 * subLabelPadding(keyRect))
 
         val cx = keyRect.centerX()
         val cy = keyRect.centerY() - (mainLabelPaint.descent() + mainLabelPaint.ascent()) / 2
@@ -488,29 +478,30 @@ class KeyMagnifierView @JvmOverloads constructor(
     /** Width of the main label drawn this frame — bounds the W/E sublabel slots. */
     private var mainLabelWidth = 0f
 
+    /** What one direction shows: its text, whether in the key font, and its [SubLabelSizing] factor. */
+    private class SubLabel(val text: String, val useKeyFont: Boolean, val sizeScale: Float)
+
+    private fun subLabelOf(customMapping: ShortSwipeMapping) =
+        SubLabel(customMapping.displayText.take(4), customMapping.useKeyFont, SubLabelSizing.scaleFor(customMapping))
+
     /**
      * Draw sub-labels in their respective positions.
      */
     private fun drawSubLabels(canvas: Canvas, key: KeyboardData.Key, keyRect: RectF) {
+        val labels = mutableMapOf<SwipeDirection, SubLabel>()
         for ((index, direction) in DIRECTION_POSITIONS) {
-            // Check for custom mapping first
+            // A custom mapping hides the built-in sub-key
             val customMapping = customMappings[direction]
-            if (customMapping != null) {
-                drawSubLabelForDirection(canvas, keyRect, direction, customMapping.displayText, true,
-                    customMapping.useKeyFont, SubLabelSizing.scaleFor(customMapping))
-                continue
-            }
-
-            // Check for built-in sub-key
             val subKv = key.keys.getOrNull(index)
-            if (subKv != null) {
-                val label = subKv.getString().take(4)
-                // Check if this KeyValue needs the special key font (for cursor arrows, symbols)
-                val useKeyFont = subKv.hasFlagsAny(KeyValue.FLAG_KEY_FONT)
-                drawSubLabelForDirection(canvas, keyRect, direction, label, false, useKeyFont,
-                    SubLabelSizing.scaleFor(subKv))
+            if (customMapping != null) {
+                labels[direction] = subLabelOf(customMapping)
+            } else if (subKv != null) {
+                // Cursor arrows and symbols need the special key font
+                labels[direction] = SubLabel(subKv.getString().take(4),
+                    subKv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), SubLabelSizing.scaleFor(subKv))
             }
         }
+        drawSubLabelBands(canvas, keyRect, labels)
     }
 
     /**
@@ -518,45 +509,67 @@ class KeyMagnifierView @JvmOverloads constructor(
      * When we don't have a Key object, we can only show custom mappings.
      */
     private fun drawSubLabelsFromMappings(canvas: Canvas, keyRect: RectF) {
-        for ((direction, mapping) in customMappings) {
-            drawSubLabelForDirection(canvas, keyRect, direction, mapping.displayText, true,
-                mapping.useKeyFont, SubLabelSizing.scaleFor(mapping))
+        drawSubLabelBands(canvas, keyRect, customMappings.mapValues { subLabelOf(it.value) })
+    }
+
+    /** Draw [labels], the top and the bottom three shrunk together where they would meet, as on the keyboard. */
+    private fun drawSubLabelBands(canvas: Canvas, keyRect: RectF, labels: Map<SwipeDirection, SubLabel>) {
+        val top = bandScale(keyRect, labels, SwipeDirection.NW, SwipeDirection.N, SwipeDirection.NE)
+        val bottom = bandScale(keyRect, labels, SwipeDirection.SW, SwipeDirection.S, SwipeDirection.SE)
+        for ((direction, label) in labels) {
+            val scale = when (direction) {
+                SwipeDirection.NW, SwipeDirection.N, SwipeDirection.NE -> top
+                SwipeDirection.SW, SwipeDirection.S, SwipeDirection.SE -> bottom
+                SwipeDirection.W, SwipeDirection.E -> 1f
+            }
+            drawSubLabelForDirection(canvas, keyRect, direction, label, scale)
         }
+    }
+
+    private fun bandScale(
+        keyRect: RectF, labels: Map<SwipeDirection, SubLabel>,
+        left: SwipeDirection, centre: SwipeDirection, right: SwipeDirection,
+    ): Float {
+        fun width(direction: SwipeDirection) =
+            labels[direction]?.let { subLabelPaintFor(keyRect, direction, it).measureText(it.text) } ?: 0f
+        return SubLabelSizing.bandScale(
+            keyRect.width(), subLabelPadding(keyRect), keyRect.width() * SubLabelSizing.SIDE_GAP_FRACTION,
+            width(left), width(centre), width(right))
+    }
+
+    /** Space between the key's edge and a sublabel; less on a low key, whose rows are close together. */
+    private fun subLabelPadding(keyRect: RectF): Float =
+        minOf(8f * resources.displayMetrics.density, keyRect.height() * 0.05f)
+
+    /** The paint for [label] in its slot, at the keyboard's size rule: base x scale, then fit the slot. */
+    private fun subLabelPaintFor(keyRect: RectF, direction: SwipeDirection, label: SubLabel): Paint {
+        // Special font for private use area characters
+        val paint = if (label.useKeyFont) specialSubLabelPaint else subLabelPaint
+        val size = keyRect.height() * SUB_LABEL_HEIGHT_FRACTION * label.sizeScale
+        paint.textSize = size
+        paint.textSize = SubLabelSizing.fitToBudget(
+            size, paint.measureText(label.text),
+            SubLabelSizing.maxWidth(keyRect.width(), subLabelPadding(keyRect), direction.subLabelIndex, mainLabelWidth))
+        return paint
     }
 
     /**
      * Draw a sub-label at the appropriate position for a direction.
      *
-     * @param canvas The canvas to draw on
-     * @param keyRect The key bounding rectangle
-     * @param direction The swipe direction for this sub-label
-     * @param label The text to display
-     * @param isCustom Whether this is a custom mapping (uses highlight color)
-     * @param useKeyFont Whether to use the special key font (for cursor arrows, symbols in private use area)
-     * @param sizeScale [SubLabelSizing] factor — the same rule the keyboard uses, so a preview
-     *     shows a label at the size it will have on the key
+     * @param bandScale the shared shrink of the label's row ([SubLabelSizing.bandScale])
      */
     private fun drawSubLabelForDirection(
         canvas: Canvas,
         keyRect: RectF,
         direction: SwipeDirection,
-        label: String,
-        isCustom: Boolean,
-        useKeyFont: Boolean = false,
-        sizeScale: Float = 1f
+        label: SubLabel,
+        bandScale: Float,
     ) {
         val bounds = directionBounds[direction] ?: return
-
-        // Select the appropriate paint (special font for private use area characters)
-        val paint = if (useKeyFont) specialSubLabelPaint else subLabelPaint
-        val padding = 8f * resources.displayMetrics.density
-        val text = label.take(4)
-        // Same size rule as the keyboard (SubLabelSizing): base x scale, then fit the slot.
-        val size = keyRect.height() * SUB_LABEL_HEIGHT_FRACTION * sizeScale
-        paint.textSize = size
-        paint.textSize = SubLabelSizing.fitToBudget(
-            size, paint.measureText(text),
-            SubLabelSizing.maxWidth(keyRect.width(), padding, direction.subLabelIndex, mainLabelWidth))
+        val padding = subLabelPadding(keyRect)
+        val text = label.text
+        val paint = subLabelPaintFor(keyRect, direction, label)
+        paint.textSize *= bandScale
 
         // Use same color as default sublabels for visual consistency
         paint.color = theme?.subLabelColor ?: DEFAULT_SUB_LABEL_COLOR
