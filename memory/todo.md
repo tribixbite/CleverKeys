@@ -53,18 +53,23 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   Look at the emoji and GIF panes in landscape and upright, and turn the phone with one open.
 - **open, minor**: a GIF tile (80 dp) still does not fit whole in the lowest landscape pane: about
   51 dp of it shows, 23 dp with the page bar.
-- **agent**: the check before the first unlock (H-6) on an emulator with a PIN (throwaway branch
-  `verify/direct-boot`); the Pixel 11 Pro the maintainer offered has no lock, so it never is in that state.
+- **done**: before the first unlock (H-6), 2026-12-24, API 34 emulator restarted with a PIN set (runs
+  51721639752, 51722369611): rc.3 crashes opening Settings, the new build's screens cannot be opened until
+  the unlock and open after it; CleverKeys stays the default keyboard and comes back. Not covered: typing
+  a password on the lock screen before the first unlock.
 - **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
   2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
-- **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
-  until the field is left (H-8); importing a backup does not ask about layout intents (H-2); GIF category
+- **agent**, small leftovers: GIF category
   names are English in every language (H-28); the new strings had no second read.
-  With predictions and swipe typing both off and no pane open, the bar has no height, so messages and
-  the voice indicator stay invisible.
+- **maintainer** (H-2, not blocking; checked in the code 2026-12-24): importing a backup does not ask about
+  keys that start other apps. Such keys come in through layouts, extra keys and short swipes. The settings
+  import preview shows only counts and key names; a full backup is written without any preview; the headless
+  import has no screen. Decide: ask for the user's own backups too, or trust them; for which of the three; and
+  what the headless import does (refuse, leave out, allow). It needs new strings: the existing ones are about saving a layout.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
 - **device** (before rc.4): the minimized button beside a side navigation bar (M-3), a custom
-  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22), dictation while music plays
+  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22) and, with predictions and swipe
+  typing off, the bar opening for a message, over autofill chips too, and closing after it, dictation while music plays
   (L-15), both published voice packs still load under the new limits (M-23), animated scenes (L-23),
   pinned paste on a phone with a secure lock (M-52).
 

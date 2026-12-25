@@ -246,6 +246,92 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 0) { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) }
     }
 
+    // ── 1c. Messages and the voice indicator with predictions off (2026-12-24) ────
+
+    /** The height of every strip layout the receiver asked for, in order. */
+    private fun recordStripHeights(): List<Int> {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val heights = mutableListOf<Int>()
+        every { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) } answers { heights += arg<Int>(3) }
+        return heights
+    }
+
+    /** The strip rests at 0 px, so a message or "Listening…" was laid out in no height at all. */
+    @Test
+    fun predictionsOffAMessageOrTheVoiceIndicatorOpensTheStripAndItClosesAfterwards() {
+        val heights = recordStripHeights()
+        wireContainer()
+
+        receiver.setBarOverlayActive(true)
+        assertWithMessage("while it shows").that(heights).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("afterwards").that(heights).containsExactly(120, 0).inOrder()
+    }
+
+    /** The bar reports the message, then the chips it replaced: open throughout, closed at the end. */
+    @Test
+    fun aMessageOverTheChipsKeepsTheStripOpenUntilItIsOver() {
+        val heights = recordStripHeights()
+        wireContainer()
+
+        receiver.setInlineChipsShowing(true)
+        receiver.setBarOverlayActive(true)
+        receiver.setInlineChipsShowing(false)
+        assertWithMessage("while the message shows").that(heights.toSet()).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("afterwards").that(heights.last()).isEqualTo(0)
+    }
+
+    @Test
+    fun aPaneClosedWhileAMessageShowsLeavesTheStripOpenForIt() {
+        stubBarOverlay()
+        val heights = recordStripHeights()
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        receiver.setBarOverlayActive(true)
+        assertWithMessage("the pane's own row is used").that(heights).isEmpty()
+
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
+        assertWithMessage("the pane closed").that(heights).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("the message is over").that(heights).containsExactly(120, 0).inOrder()
+    }
+
+    @Test
+    fun withPredictionsOnAMessageLeavesTheStripAlone() {
+        val heights = recordStripHeights()
+        receiver.setViewReferences(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), 120, 400)
+        receiver.setBarOverlayActive(true)
+        receiver.setBarOverlayActive(false)
+        assertThat(heights).isEmpty()
+    }
+
+    /** A field restart runs the view setup again, with the message or the indicator still up. */
+    @Test
+    fun aFieldRestartDoesNotCloseTheStripUnderAMessage() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        every { SuggestionBarPane.calculateContentPaneHeight(any(), any(), any()) } returns 400
+        val params = objenesis.newInstance(ViewGroup.LayoutParams::class.java)
+        val scroll = mockk<HorizontalScrollView>(relaxed = true)
+        val top = mockk<FrameLayout>(relaxed = true)
+        every { scroll.parent } returns top
+        every { top.layoutParams } returns params
+        val bar = mockk<SuggestionBar>(relaxed = true)
+        // The config double's word_prediction_enabled and swipe_typing_enabled fields are false.
+        val setup = PredictionViewSetup(keyboard2, Config.globalConfig(), mockk(relaxed = true), null, null, null, null, null)
+
+        for ((showing, height) in listOf(true to 120, false to 0)) {
+            every { bar.isShowingOverlayContent() } returns showing
+            params.height = 120
+            setup.setupPredictionViews(bar, null, mockk(relaxed = true), top, scroll)
+            assertWithMessage("strip height, message showing = $showing").that(params.height).isEqualTo(height)
+        }
+    }
+
     // ── 1a. The open pane, as the rotation guard reopens it (2026-11-19) ──────────
 
     @Test

@@ -1219,7 +1219,7 @@ class CleverKeysService : InputMethodService(),
         _suggestionBar?.let { bar ->
             bar.onInlineAutofillVisibilityChanged = { showing -> _receiver?.setInlineChipsShowing(showing) }
             _receiver?.setInlineChipsShowing(bar.isInInlineAutofillMode())
-            // Messages and the voice indicator show over an open pane too (M-22).
+            // Messages and the voice indicator need that height too, and a row of an open pane (M-22).
             bar.onOverlayActiveChanged = { active -> _receiver?.setBarOverlayActive(active) }
             _receiver?.setBarOverlayActive(bar.isShowingOverlayContent())
         }
