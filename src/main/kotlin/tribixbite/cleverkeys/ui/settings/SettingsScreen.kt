@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,8 +111,10 @@ internal fun SettingsActivity.SettingsScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                // No statusBarsPadding()/navigationBarsPadding(): settingsTheme's fitsSystemWindows
+                // already pads the window for the bars. Compose saw no insets at rest, but the
+                // keyboard's inset animation is dispatched past that padding with the bars still in
+                // it, and Compose kept them: the page moved one status bar down for good.
                 .padding(16.dp)
                 // The viewport's top in root space: positions recorded for search scrolling are
                 // made relative to it (contentYOf), or every scroll overshoots by this offset.
