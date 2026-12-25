@@ -48,8 +48,10 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   not bring it back. Same picture as the show-animation race in `WindowHeightRefit.kt` (Saga r35), by a path
   its corrections do not cover. Cause not established.
 - **open, minor**: in landscape the emoji pane's one row is cut off at the bottom (both phones).
-- **agent**: the check before the first unlock (H-6) on an emulator with a PIN (throwaway branch
-  `verify/direct-boot`); the Pixel 11 Pro the maintainer offered has no lock, so it never is in that state.
+- **done**: before the first unlock (H-6), 2026-12-24, API 34 emulator restarted with a PIN set (runs
+  51721639752, 51722369611): rc.3 crashes opening Settings, the new build's screens cannot be opened until
+  the unlock and open after it; CleverKeys stays the default keyboard and comes back. Not covered: typing
+  a password on the lock screen before the first unlock.
 - **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
   2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
 - **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
