@@ -504,7 +504,7 @@ class CtcEngineAdapter(
         frameHeightPx: Float,
         language: String?,
     ): Boolean {
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f) return false
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx)) return false
         return layoutFor(keyboard, params, frameWidthPx, frameHeightPx, language) != null
     }
 
@@ -1182,7 +1182,7 @@ class CtcEngineAdapter(
         // A trace whose timestamps do not cover every point is degenerate too (review
         // 2026-11-14): zero-filled stamps would feed the featurizer a velocity profile the
         // user never drew.
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f ||
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx) ||
             !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size) ||
             !supportsLanguage(language)
         ) {
@@ -1346,7 +1346,7 @@ class CtcEngineAdapter(
         secondaryLanguage: String? = null,
         supersedeSameLanguages: Boolean = true,
     ) {
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx)) return
         if (!supportsLanguage(language)) return
         // A warm-up for the same languages already in flight keeps running: the trie and the ORT
         // session are what cost (0.5-0.7 s on the CI emulator), and a show/hide faster than that

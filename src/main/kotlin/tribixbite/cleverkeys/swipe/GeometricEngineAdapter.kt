@@ -331,7 +331,7 @@ class GeometricEngineAdapter(
     ) {
         // A trace whose timestamps do not cover every point is degenerate too (review
         // 2026-11-14): the snapshot below would stamp the tail at t = 0.
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f ||
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx) ||
             !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size)
         ) {
             onResult(PredictionResult(emptyList(), emptyList()))
@@ -422,7 +422,7 @@ class GeometricEngineAdapter(
         language: String,
         supersedeSameKey: Boolean = true,
     ) {
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx)) return
         val warmUp = Runnable {
             try {
                 val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)

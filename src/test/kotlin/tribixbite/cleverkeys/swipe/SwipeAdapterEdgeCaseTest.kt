@@ -131,6 +131,51 @@ class SwipeAdapterEdgeCaseTest {
     }
 
     // ── Geometric: dictionaryFor rethrows a cancellation ────────────────────────────────
+    // ── Both adapters: a frame that is not a finite, positive size (audit M-19) ─────────
+
+    /** NaN and +Inf are not `<= 0`, so both passed the adapters' size checks. */
+    private val unusableFrames = listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0f, -1f)
+        .flatMap { listOf(it to 300f, 1000f to it) }
+
+    /** The runner's background task, null while nothing was submitted. */
+    private fun backgroundTaskOf(adapter: Any): Any? {
+        val runner = adapter.javaClass.getDeclaredField("tasks").apply { isAccessible = true }.get(adapter)
+        return PredictionTaskRunner::class.java.getDeclaredField("backgroundTask").apply { isAccessible = true }.get(runner)
+    }
+
+    @Test
+    fun `the geometric adapter refuses a frame that is not a finite size`() {
+        every { KeyboardGeometry.computeKeyRects(any<KeyboardData>(), any()) } returns emptyList()
+        for ((w, h) in unusableFrames) {
+            val adapter = geometricAdapter(runPostsInline = false)
+            var delivered: PredictionResult? = null
+            adapter.decodeAsync(keyboard, params, w, h, path, listOf(0L, 10L, 20L), "en") { delivered = it }
+            assertWithMessage("decode with a $w x $h frame is answered at once").that(delivered).isNotNull()
+            assertThat(delivered!!.words).isEmpty()
+
+            adapter.warmUpAsync(keyboard, params, w, h, "en")
+            assertWithMessage("warm-up with a $w x $h frame").that(backgroundTaskOf(adapter)).isNull()
+        }
+    }
+
+    @Test
+    fun `the CTC adapter refuses a frame that is not a finite size`() {
+        for ((w, h) in unusableFrames) {
+            val adapter = objenesis.newInstance(CtcEngineAdapter::class.java).apply {
+                setField("tasks", runner())
+                setField("mainHandler", mockk<Handler>(relaxed = true))
+            }
+            var delivered: PredictionResult? = null
+            adapter.decodeAsync(keyboard, params, w, h, path, listOf(0L, 10L, 20L), "en") { delivered = it }
+            assertWithMessage("decode with a $w x $h frame is answered at once").that(delivered).isNotNull()
+            assertThat(delivered!!.words).isEmpty()
+
+            adapter.warmUpAsync(keyboard, params, w, h, "en")
+            assertWithMessage("warm-up with a $w x $h frame").that(backgroundTaskOf(adapter)).isNull()
+            assertWithMessage("a $w x $h frame").that(adapter.supportsLayout(keyboard, params, w, h, "en")).isFalse()
+        }
+    }
+
 
     @Test
     fun `geometric dictionaryFor rethrows an interruption instead of reporting no dictionary`() {

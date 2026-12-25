@@ -25,4 +25,14 @@ class SwipeTraceInputTest {
         assertWithMessage("no timestamps at all").that(SwipeTraceInput.isDecodable(3, 0)).isFalse()
         assertWithMessage("more timestamps than points").that(SwipeTraceInput.isDecodable(2, 3)).isFalse()
     }
+
+    /** Audit M-19: NaN and infinity are not `<= 0`. */
+    @Test
+    fun aFrameIsUsableOnlyWithAFinitePositiveSize() {
+        assertWithMessage("a real frame").that(SwipeTraceInput.isUsableFrame(1080f, 700f)).isTrue()
+        for (bad in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertWithMessage("width $bad").that(SwipeTraceInput.isUsableFrame(bad, 700f)).isFalse()
+            assertWithMessage("height $bad").that(SwipeTraceInput.isUsableFrame(1080f, bad)).isFalse()
+        }
+    }
 }
