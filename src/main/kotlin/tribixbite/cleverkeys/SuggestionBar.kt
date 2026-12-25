@@ -117,7 +117,8 @@ class SuggestionBar : LinearLayout {
 
     /**
      * Told when the bar starts or stops showing something the user must see or act on even while a
-     * content pane covers the bar ([isShowingOverlayContent]); the keyboard then makes room for it
+     * content pane covers the bar or, with predictions off, the strip has no height
+     * ([isShowingOverlayContent]); the keyboard then makes room for it
      * ([KeyboardReceiver.setBarOverlayActive]).
      */
     var onOverlayActiveChanged: ((Boolean) -> Unit)? = null

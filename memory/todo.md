@@ -57,11 +57,10 @@ previous word, the same for English autocorrect, and 269 newer English words. St
 - **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
   until the field is left (H-8); importing a backup does not ask about layout intents (H-2); GIF category
   names are English in every language (H-28); the new strings had no second read.
-  With predictions and swipe typing both off and no pane open, the bar has no height, so messages and
-  the voice indicator stay invisible.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
 - **device** (before rc.4): the minimized button beside a side navigation bar (M-3), a custom
-  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22), dictation while music plays
+  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22) and, with predictions and swipe
+  typing off, the bar opening for a message, over autofill chips too, and closing after it, dictation while music plays
   (L-15), both published voice packs still load under the new limits (M-23), animated scenes (L-23),
   pinned paste on a phone with a secure lock (M-52).
 
