@@ -1754,6 +1754,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
     'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
     'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
+    // Landscape, 2026-12-24: the emoji pane's one row was cut off under its search and tab rows.
+    'tribixbite.cleverkeys.PaneRowFitTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
     'tribixbite.cleverkeys.VoiceInputBridgeTest',

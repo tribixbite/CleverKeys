@@ -38,7 +38,8 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LayoutParams(
                 LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT
+                // Fills the bar where it is taller than a tab (beside the search field in landscape).
+                LayoutParams.MATCH_PARENT
             )
         }
 
@@ -47,7 +48,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             GifGroupButton(context, GifCategory.RECENTLY_USED),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 width = dpToPx(44)
             }
@@ -58,7 +59,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             GifGroupButton(context, GifCategory.ALL),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 width = dpToPx(44)
             }
@@ -70,7 +71,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
                 GifGroupButton(context, category),
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    LinearLayout.LayoutParams.MATCH_PARENT
                 ).apply {
                     width = dpToPx(44)
                 }

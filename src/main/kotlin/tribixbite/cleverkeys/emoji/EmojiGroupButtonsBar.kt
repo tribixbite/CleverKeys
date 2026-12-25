@@ -3,7 +3,6 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
-import android.view.ViewGroup
 import android.annotation.SuppressLint
 import android.widget.Button
 import android.widget.LinearLayout
@@ -52,7 +51,8 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
     private fun addTab(groupId: Int, symbol: String) {
         val tab = EmojiGroupButton(context, groupId, symbol)
         paintTab(tab)
-        addView(tab, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        // Fills the bar where it is taller than a tab (beside the search field in landscape).
+        addView(tab, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
     }
 
     private fun paintTab(tab: Button) {
@@ -87,7 +87,7 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
 
     private fun getEmojiGrid(): EmojiGridView {
         return emojiGrid ?: run {
-            val grid = (parent as ViewGroup).findViewById<EmojiGridView>(R.id.emoji_grid)
+            val grid = rootView.findViewById<EmojiGridView>(R.id.emoji_grid)
             emojiGrid = grid
             grid
         }

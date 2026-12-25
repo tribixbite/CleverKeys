@@ -6,70 +6,78 @@
     android:layout_height="match_parent"
     android:hardwareAccelerated="false">
 
-  <!-- Search bar with close button -->
-  <LinearLayout
-      android:id="@+id/emoji_search_bar"
+  <!-- Search over tabs; one row on a phone in landscape -->
+  <tribixbite.cleverkeys.PaneHeaderLayout
+      android:orientation="vertical"
       android:layout_width="match_parent"
-      android:layout_height="40dp"
-      android:orientation="horizontal"
-      android:gravity="center_vertical"
-      android:paddingStart="8dp"
-      android:paddingEnd="4dp"
-      android:background="?attr/colorKey">
+      android:layout_height="wrap_content">
 
-    <EditText
-        android:id="@+id/emoji_search_input"
-        android:layout_width="0dp"
-        android:layout_height="32dp"
-        android:layout_weight="1"
-        android:hint="@string/emoji_search_hint"
-        android:textSize="14sp"
-        android:textColor="?attr/colorLabel"
-        android:textColorHint="?attr/colorSubLabel"
-        android:background="@android:color/transparent"
-        android:inputType="text|textNoSuggestions"
-        android:imeOptions="actionSearch|flagNoExtractUi"
-        android:maxLines="1"
-        android:singleLine="true"
+    <!-- Search bar with close button -->
+    <LinearLayout
+        android:id="@+id/emoji_search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:importantForAutofill="no" />
+        android:paddingEnd="4dp"
+        android:background="?attr/colorKey">
 
-    <ImageButton
-        android:id="@+id/emoji_search_clear"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:src="@android:drawable/ic_menu_close_clear_cancel"
-        android:tint="?attr/colorLabel"
-        tools:ignore="UseAppTint"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/clipboard_clear_search"
-        android:visibility="gone"
-        android:scaleType="centerInside"
-        android:padding="6dp" />
+      <EditText
+          android:id="@+id/emoji_search_input"
+          android:layout_width="0dp"
+          android:layout_height="32dp"
+          android:layout_weight="1"
+          android:hint="@string/emoji_search_hint"
+          android:textSize="14sp"
+          android:textColor="?attr/colorLabel"
+          android:textColorHint="?attr/colorSubLabel"
+          android:background="@android:color/transparent"
+          android:inputType="text|textNoSuggestions"
+          android:imeOptions="actionSearch|flagNoExtractUi"
+          android:maxLines="1"
+          android:singleLine="true"
+          android:paddingStart="8dp"
+          android:paddingEnd="8dp"
+          android:importantForAutofill="no" />
 
-    <!-- Close/dismiss emoji pane button -->
-    <ImageButton
-        android:id="@+id/emoji_close_button"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:src="@android:drawable/arrow_down_float"
-        android:tint="?attr/colorLabel"
-        tools:ignore="UseAppTint"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/emoji_close"
-        android:scaleType="centerInside"
-        android:padding="6dp" />
+      <ImageButton
+          android:id="@+id/emoji_search_clear"
+          android:layout_width="36dp"
+          android:layout_height="36dp"
+          android:src="@android:drawable/ic_menu_close_clear_cancel"
+          android:tint="?attr/colorLabel"
+          tools:ignore="UseAppTint"
+          android:background="?android:attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/clipboard_clear_search"
+          android:visibility="gone"
+          android:scaleType="centerInside"
+          android:padding="6dp" />
 
-  </LinearLayout>
+      <!-- Close/dismiss emoji pane button -->
+      <ImageButton
+          android:id="@+id/emoji_close_button"
+          android:layout_width="36dp"
+          android:layout_height="36dp"
+          android:src="@android:drawable/arrow_down_float"
+          android:tint="?attr/colorLabel"
+          tools:ignore="UseAppTint"
+          android:background="?android:attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/emoji_close"
+          android:scaleType="centerInside"
+          android:padding="6dp" />
 
-  <!-- Category buttons -->
-  <tribixbite.cleverkeys.EmojiGroupButtonsBar
-      android:id="@+id/emoji_group_buttons"
-      android:orientation="horizontal"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:background="?attr/colorKey"/>
+    </LinearLayout>
+
+    <!-- Category buttons -->
+    <tribixbite.cleverkeys.EmojiGroupButtonsBar
+        android:id="@+id/emoji_group_buttons"
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorKey"/>
+
+  </tribixbite.cleverkeys.PaneHeaderLayout>
 
   <!-- Divider between categories and emoji grid -->
   <View

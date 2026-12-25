@@ -68,6 +68,7 @@ Uses simple FrameLayout swap instead of ViewFlipper for reliability:
 | `res/layout/emoji_pane.xml` | - | Emoji picker layout |
 | `res/layout/clipboard_pane.xml` | - | Clipboard manager layout |
 | `res/layout/gif_pane.xml` | - | GIF panel layout (see `gif-panel-spec.md`) |
+| `PaneHeaderLayout.kt` | `PaneHeaderLayout` | Emoji and GIF search over tabs; one row on a phone in landscape, so a whole emoji row fits the 96 dp pane |
 
 ### Component Responsibilities
 

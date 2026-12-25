@@ -119,7 +119,10 @@ width slowed the clamped draw.
 
 Landscape: the default pane is only ~120dp tall — separate 40dp search, 48dp result and 32dp
 pagination rows leave no entries; keep a full 48dp entry viewport and share search/results
-horizontally on wide panes (Seeker, 2026-10-06; CLAUDE.md testing policy).
+horizontally on wide panes (Seeker, 2026-10-06; CLAUDE.md testing policy). The cap's 96 dp floor is
+the usual height there; the emoji and GIF panes' 40 dp search and 26 dp tab rows left the grid 29 dp
+of a 46 dp emoji row (Pixel, Saga, 2026-12-24), so `PaneHeaderLayout` puts them in one row on a
+screen under 480 dp tall. Never raise the floor instead: the app has no height to spare (N1).
 
 ## Common Tasks
 

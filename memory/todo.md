@@ -47,7 +47,11 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   drawn 126 px low, bottom row under the gesture bar; hiding and showing it fixed it, 6 more tries did
   not bring it back. Same picture as the show-animation race in `WindowHeightRefit.kt` (Saga r35), by a path
   its corrections do not cover. Cause not established.
-- **open, minor**: in landscape the emoji pane's one row is cut off at the bottom (both phones).
+- **device**: landscape emoji pane, fixed in code (its one row was cut off on both phones): search and
+  tabs share one row on a screen under 480 dp tall (`PaneHeaderLayout`), leaving 55 dp for a 46 dp row.
+  Look at the emoji and GIF panes in landscape and upright, and turn the phone with one open.
+- **open, minor**: a GIF tile (80 dp) still does not fit whole in the lowest landscape pane: about
+  51 dp of it shows, 23 dp with the page bar.
 - **agent**: the check before the first unlock (H-6) on an emulator with a PIN (throwaway branch
   `verify/direct-boot`); the Pixel 11 Pro the maintainer offered has no lock, so it never is in that state.
 - **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
