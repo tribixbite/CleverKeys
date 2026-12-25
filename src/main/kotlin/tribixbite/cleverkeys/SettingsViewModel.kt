@@ -105,8 +105,37 @@ class SettingsViewModel : ViewModel() {
      */
     var pendingGifReplace by mutableStateOf<PendingGifReplace?>(null)
 
-    /** The "import this pack?" prompt for a ZIP from another app; data here like [pendingGifReplace]. */
-    var pendingExternalPackImport by mutableStateOf<PendingExternalPackImport?>(null)
+    /**
+     * The "import this pack?" prompt for a ZIP from another app; data here like [pendingGifReplace].
+     * It owns the private copy of that ZIP until the user agrees to the import.
+     */
+    internal var pendingExternalPackImport by mutableStateOf<PendingExternalPackImport?>(null)
+        private set
+
+    /** Ask about [pending]. A pack still being asked about is dropped: the newer share counts. */
+    internal fun offerExternalPackImport(pending: PendingExternalPackImport) {
+        dismissExternalPackImport()
+        pendingExternalPackImport = pending
+    }
+
+    /** The user said no, or can no longer answer. */
+    fun dismissExternalPackImport() {
+        pendingExternalPackImport?.staged?.close()
+        pendingExternalPackImport = null
+    }
+
+    /**
+     * The user said yes to [shown]: true when that is still the pack asked about, and the caller
+     * then owns its copy. False for a second tap, or when another share took its place meanwhile.
+     */
+    internal fun takeExternalPackImport(shown: PendingExternalPackImport): Boolean {
+        if (pendingExternalPackImport !== shown) return false
+        pendingExternalPackImport = null
+        return true
+    }
+
+    /** Settings was left for good (not a rotation). */
+    override fun onCleared() = dismissExternalPackImport()
 
     // ── Collected-data viewer paging and content ──────────────────────────────
 
@@ -137,16 +166,18 @@ class SettingsViewModel : ViewModel() {
 /** An installed voice pack ([id], shown as [name]) the user asked to remove. */
 data class PendingVoicePackRemoval(val id: String, val name: String)
 
-/** A GIF pack import that found [name] already installed: [uri] is the file to replace it with. */
-data class PendingGifReplace(val uri: Uri, val name: String)
+/** A GIF pack import that found [packId] ([name]) already installed: [uri] is the file to replace it with. */
+data class PendingGifReplace(val uri: Uri, val packId: String, val name: String)
 
 /**
- * A pack ZIP another app handed to Settings, waiting for the user's yes: the [kind] and [name] its
- * manifest claims, and [replacesName], the installed pack it would replace (null when it is new).
+ * A pack ZIP another app handed to Settings, waiting for the user's yes: [staged], the private copy
+ * the import will read, the [kind], [id] and [name] its manifest claims, and [replacesName], the
+ * installed pack it would replace (null when it is new).
  */
-data class PendingExternalPackImport(
-    val uri: Uri,
+internal data class PendingExternalPackImport(
+    val staged: tribixbite.cleverkeys.ui.settings.io.StagedPackFile,
     val kind: tribixbite.cleverkeys.ui.settings.io.PackArchiveKind,
+    val id: String,
     val name: String,
     val replacesName: String?,
 )

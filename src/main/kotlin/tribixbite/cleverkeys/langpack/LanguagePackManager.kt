@@ -191,14 +191,21 @@ class LanguagePackManager(
      */
     fun importLanguagePack(uri: Uri): ImportResult {
         Log.d(TAG, "Importing language pack from: $uri")
+        return importLanguagePack(expectedCode = null) { context.contentResolver.openInputStream(uri) }
+    }
 
+    /**
+     * Import the ZIP [open] returns. [expectedCode] is the language the user agreed to, when they
+     * were asked about one: a pack for another is refused.
+     */
+    fun importLanguagePack(expectedCode: String?, open: () -> InputStream?): ImportResult {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri)
+            val inputStream = open()
                 ?: return ImportResult.Error(
                     PackImportFailure.Io(IoFailureReason.FILE_NOT_FOUND, "Cannot open file")
                 )
 
-            importFromStream(inputStream)
+            importFromStream(inputStream, expectedCode)
         } catch (e: Exception) {
             Log.e(TAG, "Import failed", e)
             ImportResult.Error(PackImportFailure.fromException(e))
@@ -212,7 +219,7 @@ class LanguagePackManager(
     /**
      * Import from an InputStream (ZIP content).
      */
-    private fun importFromStream(inputStream: InputStream): ImportResult {
+    private fun importFromStream(inputStream: InputStream, expectedCode: String?): ImportResult {
         val tempDir = File(context.cacheDir, "langpack_import_${System.currentTimeMillis()}")
         tempDir.mkdirs()
 
@@ -274,6 +281,9 @@ class LanguagePackManager(
             val manifestFile = File(tempDir, MANIFEST_FILE)
             val manifest = parseManifest(manifestFile.readText())
                 ?: return ImportResult.Error(PackImportFailure.InvalidMember(MANIFEST_FILE))
+            if (expectedCode != null && manifest.code != expectedCode) {
+                return ImportResult.Error(PackImportFailure.NotTheConfirmedPack(manifest.code, expectedCode))
+            }
 
             // Validate dictionary binary
             val dictFile = File(tempDir, DICTIONARY_FILE)

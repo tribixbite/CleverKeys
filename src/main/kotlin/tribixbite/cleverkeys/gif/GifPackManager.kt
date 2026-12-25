@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
@@ -42,14 +43,25 @@ class GifPackManager private constructor(private val context: Context) {
      * @param uri Content URI to the ZIP file
      * @param replaceExisting If true, the installed pack with the same ID is replaced; it stays
      *   installed, untouched, when the replacement fails
+     * @param expectedPackId the pack the user agreed to, when they were asked about one: a file
+     *   holding another is refused
      * @return Import result with details
      */
     suspend fun importPackFromUri(
         uri: Uri,
-        replaceExisting: Boolean = false
-    ): GifPackImportResult = withContext(Dispatchers.IO) {
+        replaceExisting: Boolean = false,
+        expectedPackId: String? = null,
+    ): GifPackImportResult {
         Log.d(TAG, "Importing GIF pack from: $uri")
+        return importPack(replaceExisting, expectedPackId) { context.contentResolver.openInputStream(uri) }
+    }
 
+    /** [importPackFromUri] for the ZIP [open] returns (called once, off the main thread). */
+    suspend fun importPack(
+        replaceExisting: Boolean,
+        expectedPackId: String?,
+        open: () -> InputStream?,
+    ): GifPackImportResult = withContext(Dispatchers.IO) {
         removeInterruptedImports()
         val tempDir = File(context.cacheDir, "$TEMP_DIR_PREFIX${System.currentTimeMillis()}")
         tempDir.mkdirs()
@@ -58,7 +70,7 @@ class GifPackManager private constructor(private val context: Context) {
 
         try {
             // Step 1: Extract ZIP to temp directory
-            val inputStream = context.contentResolver.openInputStream(uri)
+            val inputStream = open()
                 ?: return@withContext GifPackImportResult.Error(
                     PackImportFailure.Io(IoFailureReason.FILE_NOT_FOUND, "Cannot open file")
                 )
@@ -73,6 +85,12 @@ class GifPackManager private constructor(private val context: Context) {
 
             val manifest = manifestFile.takeIf { it.length() <= MAX_MANIFEST_BYTES }?.let { parseManifest(it.readText()) }
                 ?: return@withContext GifPackImportResult.Error(PackImportFailure.InvalidMember(MANIFEST_FILE))
+
+            if (expectedPackId != null && manifest.packId != expectedPackId) {
+                return@withContext GifPackImportResult.Error(
+                    PackImportFailure.NotTheConfirmedPack(manifest.packId, expectedPackId)
+                )
+            }
 
             // Step 3: Validate pack.db
             val packDbFile = File(tempDir, PACK_DB_FILE)

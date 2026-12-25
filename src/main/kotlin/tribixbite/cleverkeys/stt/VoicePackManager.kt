@@ -138,12 +138,15 @@ class VoicePackManager(
         changeListeners.forEach { it() }
     }
 
-    /** Import a voice pack ZIP from [input] (closed here). */
-    fun import(input: InputStream): ImportResult {
+    /**
+     * Import a voice pack ZIP from [input] (closed here). [expectedId] is the pack the user agreed
+     * to, when they were asked about one: another is refused.
+     */
+    fun import(input: InputStream, expectedId: String? = null): ImportResult {
         val temp = File(scratchDir, "voicepack_import_${System.nanoTime()}")
         return try {
             temp.mkdirs()
-            input.use { importInto(it, temp) }
+            input.use { importInto(it, temp, expectedId) }
         } catch (e: Exception) {
             log("Voice pack import failed: $e")
             ImportResult.Error(VoicePackImportFailure.fromException(e))
@@ -152,7 +155,7 @@ class VoicePackManager(
         }
     }
 
-    private fun importInto(input: InputStream, temp: File): ImportResult {
+    private fun importInto(input: InputStream, temp: File, expectedId: String?): ImportResult {
         val extracted = HashSet<String>()
         var entries = 0
         var total = 0L
@@ -195,6 +198,9 @@ class VoicePackManager(
         val manifest = when (val parsed = VoicePackManifest.parse(manifestText, appVersionCode)) {
             is VoicePackManifest.Result.Invalid -> return error(parsed.failure)
             is VoicePackManifest.Result.Valid -> parsed.manifest
+        }
+        if (expectedId != null && manifest.id != expectedId) {
+            return error(VoicePackImportFailure.InvalidManifest("id \"${manifest.id}\" is not the confirmed \"$expectedId\""))
         }
         // Refuse a pack this build cannot run BEFORE hashing 50 MB of it.
         val resolution = registry.resolve(manifest)

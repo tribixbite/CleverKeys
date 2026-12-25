@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream
  * to hand all of them to the GIF importer, which extracts the WHOLE archive into the cache before
  * it reads the manifest: a 50 MB voice pack or a language pack opened from a file manager was
  * unpacked and then refused with "invalid manifest.json" (`No value for pack_id`). This reads the
- * entries in order without writing anything, stops at the first `manifest.json`, and classifies
+ * entries in order without writing anything, stops at the root `manifest.json`, and classifies
  * it by the key each importer itself requires:
  *  - a voice pack: `"kind": "voice"` (`stt/VoicePackManifest.parse` refuses anything else);
  *  - a GIF pack: `pack_id` (`gif/GifPackManager.parseManifest` reads it with `getString`);
@@ -66,9 +66,11 @@ enum class PackArchiveKind {
         fun classify(input: InputStream): PackArchiveKind = inspect(input).kind
 
         /**
-         * Classify the ZIP in [input] by its first `manifest.json` (at the root or inside one
-         * wrapper folder, which the language and voice importers flatten). The stream is read
-         * only as far as that entry and is not closed here.
+         * Classify the ZIP in [input] by the `manifest.json` its importer will read. That is the
+         * one at the root: the GIF importer reads no other, and the language and voice importers,
+         * which flatten folders, refuse a second one. Only a ZIP without a root manifest is told
+         * by the one inside a folder, which those two accept and the GIF importer does not. The
+         * stream is read as far as the root manifest, else to its end, and is not closed here.
          *
          * Every entry before the manifest is expanded here, counted and thrown away: leaving that
          * to `ZipInputStream.nextEntry` expands it uncounted, so a small file could keep this busy
@@ -93,11 +95,18 @@ enum class PackArchiveKind {
             val buffer = ByteArray(8 * 1024)
             var entries = 0
             var skipped = 0L
+            var inFolder: PackInspection? = null
             while (true) {
-                val entry = zis.nextEntry ?: return PackInspection(NO_MANIFEST)
+                val entry = zis.nextEntry ?: return inFolder ?: PackInspection(NO_MANIFEST)
                 if (++entries > MAX_ENTRIES) return PackInspection(TOO_LARGE)
                 if (!entry.isDirectory && entry.name.substringAfterLast('/') == MANIFEST_FILE) {
-                    return readCapped(zis)?.let { inspectManifest(it) } ?: PackInspection(UNKNOWN)
+                    val found = readCapped(zis)?.let { inspectManifest(it) } ?: PackInspection(UNKNOWN)
+                    if (isAtRoot(entry.name)) return found
+                    inFolder = when {
+                        inFolder != null -> PackInspection(UNKNOWN) // two files of one name once flattened
+                        found.kind == GIF -> PackInspection(NO_MANIFEST) // where its importer looks
+                        else -> found
+                    }
                 }
                 // Directory entries too: nothing stops one from carrying data.
                 while (true) {
@@ -109,6 +118,17 @@ enum class PackArchiveKind {
             }
         }
 
+        /** Whether an extracted entry [name] lands directly in the target folder, as `File` resolves it. */
+        private fun isAtRoot(name: String): Boolean {
+            val folders = ArrayList<String>()
+            for (part in name.split('/')) when (part) {
+                "", "." -> Unit
+                ".." -> folders.removeLastOrNull() ?: return false
+                else -> folders += part
+            }
+            return folders.size == 1
+        }
+
         /** What a `manifest.json` with this [text] says about its pack. */
         private fun inspectManifest(text: String): PackInspection {
             val obj = parse(text) ?: return PackInspection(UNKNOWN)
@@ -118,7 +138,7 @@ enum class PackArchiveKind {
                 LANGUAGE -> obj.opt("code")
                 VOICE -> obj.opt("id")
                 else -> null
-            } as? String
+            } as? String ?: return PackInspection(UNKNOWN) // no importer takes a pack without an id
             val name = displayName(obj.opt("name") as? String).ifEmpty { displayName(id) }
             return PackInspection(kind, name, id)
         }
@@ -172,7 +192,7 @@ enum class PackArchiveKind {
 /**
  * What a pack archive says about itself: its [kind], a [name] fit to show in a prompt (the id when
  * the manifest names nothing, empty when there is no pack), and the [id] an installed pack is
- * matched by (GIF `pack_id`, language `code`, voice `id`). Claims of an untrusted file: the
+ * matched by (GIF `pack_id`, language `code`, voice `id`; null when there is no pack). Claims of an untrusted file: the
  * importer validates them.
  */
 data class PackInspection(val kind: PackArchiveKind, val name: String = "", val id: String? = null)

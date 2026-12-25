@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
  * fault (review 2026-11-25 §4): a finishing activity's onDestroy can run AFTER the next
  * Settings' onCreate, and the old single flag then marked the new one's import abandoned.
  *
+ * An event that will never be taken is closed if it is [AutoCloseable]: it may hold a file.
+ *
  * Pure coroutine code (no Android classes), unit-tested directly (`ImportTrackerTest`).
  *
  * @param S the shown status, or [Unit] when the screen keeps its own
@@ -94,7 +96,9 @@ internal open class ImportTracker<S : Any, E : Any>(
             var completed = false
             try {
                 val outcome = work()
+                var dropped = emptyList<E>()
                 synchronized(lock) {
+                    if (abandoned) dropped = _state.value.events + listOfNotNull(outcome.event)
                     _state.update { current ->
                         if (abandoned) State()
                         else State(inProgress = false, status = outcome.status, events = current.events + listOfNotNull(outcome.event))
@@ -102,6 +106,7 @@ internal open class ImportTracker<S : Any, E : Any>(
                     abandoned = false
                 }
                 completed = true
+                discard(dropped)
             } finally {
                 // [work] reports failures in its Outcome; anything it lets escape (an Error, a
                 // cancellation of its own) must still release the buttons, or they stay disabled
@@ -155,9 +160,17 @@ internal open class ImportTracker<S : Any, E : Any>(
         synchronized(lock) {
             owners -= owner
             if (!finishing || owners.isNotEmpty()) return
-            if (_state.value.inProgress) abandoned = true else _state.value = State()
+            if (_state.value.inProgress) {
+                abandoned = true
+            } else {
+                val dropped = _state.value.events
+                _state.value = State()
+                discard(dropped)
+            }
         }
     }
+
+    private fun discard(events: List<E>) = events.forEach { (it as? AutoCloseable)?.close() }
 }
 
 /**

@@ -21,7 +21,16 @@ differs from the plan in three ways:
   import, a ZIP without a recognisable manifest is refused unread. The entries before the manifest
   are expanded only up to the largest importer's cap (512 MiB). A ZIP from another app is imported
   only after the user confirms a prompt naming the pack and the installed pack it would replace
-  (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. Import order (2026-12-09):
+  (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. The sender's URI
+  is opened once, into a private copy (`ui/settings/io/ExternalPackStaging.kt`, 2026-12-25): the
+  prompt describes that copy and the confirmed import reads it, with the importer of the kind shown,
+  which refuses a manifest with another id. The copy is at most 512 MiB, leaves 64 MiB free, and is
+  deleted when the prompt is dismissed or replaced by a newer share, Settings is left, or the import
+  ends; the next Settings start deletes what a killed process left. A rotation keeps the prompt, a
+  process death drops it. The manifest that counts is the root one; without it, the single one in a
+  folder, for language and voice packs only (their importers flatten folders, the GIF one does not).
+  Replacing an installed GIF pack from the picker re-reads the document and accepts only the pack the
+  "replace?" prompt named. Import order (2026-12-09):
   thumbnails and animations are copied first, then the rows go in one transaction
   (`GifDatabase.swapInPack`) that also removes the pack being replaced; only after the commit are
   the replaced pack's orphaned files deleted. Every copy goes through `ImportFileJournal`, so an

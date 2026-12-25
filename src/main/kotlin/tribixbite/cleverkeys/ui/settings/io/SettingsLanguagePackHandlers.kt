@@ -1,7 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.io
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -99,11 +98,13 @@ internal fun SettingsActivity.importLanguagePack() {
  * failure, without the list refresh (pre-tag review 2026-11-25 S2). The result is shown by
  * whichever Settings activity is in front when it ends.
  */
-internal fun SettingsActivity.performLanguagePackImport(uri: Uri) {
+internal fun SettingsActivity.performLanguagePackImport(source: PackSource) {
     val appContext = applicationContext
     val started = SettingsImports.languagePack.start(null) {
         val followUp = catchingFailures({
-            val result = LanguagePackManager.getInstance(appContext).importLanguagePack(uri)
+            val result = source.use {
+                LanguagePackManager.getInstance(appContext).importLanguagePack(it.expectedId) { it.open(appContext) }
+            }
             // The running keyboard re-resolves its languages now, even when Settings is left: an
             // import changes no preference, so nothing else tells it (2026-11-26).
             if (result is ImportResult.Success) CleverKeysService.notifyLanguagePacksChanged(appContext)
@@ -119,9 +120,10 @@ internal fun SettingsActivity.performLanguagePackImport(uri: Uri) {
         ImportTracker.Outcome(null, followUp)
     }
     if (!started) {
+        source.close()
         // A second pick (or a shared file) while a pack import or removal runs: say so rather
         // than drop it silently (todo 2026-11-26; it was a log line only).
-        android.util.Log.w(SettingsActivity.TAG, "Language pack operation already running; $uri not imported")
+        android.util.Log.w(SettingsActivity.TAG, "Language pack operation already running; $source not imported")
         showLanguagePackBusy()
     }
 }

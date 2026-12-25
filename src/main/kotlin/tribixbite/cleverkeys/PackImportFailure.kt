@@ -82,6 +82,12 @@ sealed class PackImportFailure {
         override fun render(text: ResultText) = text.string(R.string.pack_error_install_failed)
     }
 
+    /** The user agreed to import [confirmedId], and the file holds [id]. */
+    data class NotTheConfirmedPack(val id: String, val confirmedId: String) : PackImportFailure() {
+        override val logMessage get() = "The file holds pack \"$id\", not the confirmed \"$confirmedId\""
+        override fun render(text: ResultText) = text.string(R.string.pack_error_install_failed)
+    }
+
     /** A legacy GIF pack with no thumbnails: its GIFs could never be shown. */
     data class GifNoThumbnails(override val logMessage: String) : PackImportFailure() {
         override fun render(text: ResultText) = text.string(R.string.gif_pack_error_no_thumbnails)

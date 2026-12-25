@@ -431,6 +431,16 @@ class LanguagePackImportTest {
 
     // ------------------------------------------------------------- rejection surface
 
+    /** The prompt named one language: a file holding another installs nothing. */
+    @Test
+    fun aPackOtherThanTheConfirmedOneIsRefused() {
+        val zip = validPack("nl", "Dutch")
+        assertThat(manager.importLanguagePack("de") { zip.inputStream() })
+            .isEqualTo(ImportResult.Error(PackImportFailure.NotTheConfirmedPack("nl", "de")))
+        assertThat(manager.getInstalledPacks()).isEmpty()
+        assertThat(manager.importLanguagePack("nl") { zip.inputStream() }).isInstanceOf(ImportResult.Success::class.java)
+    }
+
     @Test
     fun aPackMissingItsManifestIsRejectedWithThatReason() {
         val zip = packZip("bad.zip", listOf("dictionary.bin" to dictionaryBytes()))
