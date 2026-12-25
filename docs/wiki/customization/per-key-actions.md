@@ -130,20 +130,20 @@ subkey. See [Subkey Popover](../gestures/subkey-popover.md).
 | **Share** | Share the selected text in any app |
 | **Append 's / Append apostrophe** | Attach an exact suffix to the last verified word; Backspace undoes only that suffix |
 | **Dynamic template** | Expand clipboard, selection, UUID or a caret marker (see below) |
-| **Timestamp** | Insert current date/time using a SimpleDateFormat pattern (see below) |
+| **Timestamp** | Insert current date/time using a date pattern (see below) |
 
 ### Timestamp Action
 
-The **Timestamp** action type inserts the current date and/or time, formatted via a [SimpleDateFormat](https://developer.android.com/reference/java/text/SimpleDateFormat) pattern. The pattern is the action value; at swipe time the current `Date` is formatted with the system default locale and the result is committed to the text field.
+The **Timestamp** action type inserts the current date and/or time, formatted via a [DateTimeFormatter](https://developer.android.com/reference/java/time/format/DateTimeFormatter) pattern, the same as for [timestamp keys](timestamp-keys.md). At swipe time the current time is formatted in the language of your phone and typed.
 
 | Pattern | Example output |
 |---------|----------------|
 | `yyyy-MM-dd HH:mm` | `2026-05-22 14:30` |
 | `yyyy-MM-dd` | `2026-05-22` |
 | `HH:mm` | `14:30` |
-| `yyyy-MM-dd'T'HH:mm:ssXXX` | `2026-05-22T14:30:00+00:00` (ISO 8601) |
+| `yyyy-MM-dd'T'HH:mm:ssXXX` | `2026-05-22T14:30:00+02:00` (ISO 8601) |
 
-Any valid SimpleDateFormat pattern works. The Command Palette dialog also offers a few preset chips covering the common date/time formats.
+Any valid DateTimeFormatter pattern works, and the dialog shows what it types. Put text that is not part of the date in single quotes, square brackets included: `'['HH:mm']'` types `[14:30]`. On Android 7 patterns are read by the older SimpleDateFormat. The Command Palette dialog also offers a few preset chips covering the common date/time formats.
 
 ## Dynamic Templates (development build)
 

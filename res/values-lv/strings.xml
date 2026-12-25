@@ -1046,11 +1046,11 @@
     <string name="command_palette_quick_suggestions">Ātrie ieteikumi:</string>
     <string name="command_palette_use_text">Izmantot šo tekstu</string>
     <string name="command_palette_timestamp_dialog_title">Laikspiedola šablons</string>
-    <string name="command_palette_timestamp_dialog_desc">Izmanto java.text.SimpleDateFormat šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
+    <string name="command_palette_timestamp_dialog_desc">Izmanto DateTimeFormatter šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
     <string name="command_palette_pattern_label">Šablons</string>
     <string name="command_palette_pattern_preview">Priekšskatījums: %1$s</string>
     <string name="command_palette_pattern_blank">Šablons nevar būt tukšs</string>
-    <string name="command_palette_pattern_invalid_format">Nederīgs SimpleDateFormat šablons</string>
+    <string name="command_palette_pattern_invalid_format">Nederīgs DateTimeFormatter šablons</string>
     <string name="command_palette_pattern_format_failed">Neizdevās formatēt šablonu</string>
     <string name="command_palette_pattern_invalid">Nederīgs šablons</string>
     <string name="command_palette_presets">Priekšiestatījumi</string>
@@ -1866,7 +1866,7 @@
     <string name="action_type_key_event">Taustiņa notikums</string>
     <string name="action_type_key_event_desc">Sūtīt neapstrādātu taustiņa notikumu (papildu)</string>
     <string name="action_type_intent_desc">Sūtīt Android nolūku (intent) (papildu)</string>
-    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc SimpleDateFormat šablona</string>
+    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc DateTimeFormatter šablona</string>
     <string name="swipe_direction_north">Ziemeļi</string>
     <string name="swipe_direction_northeast">Ziemeļaustrumi</string>
     <string name="swipe_direction_east">Austrumi</string>

@@ -231,23 +231,7 @@ separate verified attachment and undo state; see the October 5 feature roadmap.
 
 ### Timestamp Action Type
 
-The TIMESTAMP action type formats the current `Date` with a [SimpleDateFormat](https://developer.android.com/reference/java/text/SimpleDateFormat) pattern stored in `actionValue` and commits the result via `InputConnection.commitText`. The current system default `Locale` is used.
-
-```kotlin
-private fun executeTimestamp(pattern: String, ic: InputConnection?): Boolean {
-    if (ic == null) return false
-    return try {
-        val formatter = SimpleDateFormat(pattern, Locale.getDefault())
-        val formatted = formatter.format(Date())
-        ic.commitText(formatted, 1)
-    } catch (e: IllegalArgumentException) {
-        // Malformed pattern (e.g. unclosed quote, unknown letter)
-        false
-    } catch (e: Exception) {
-        false
-    }
-}
-```
+The TIMESTAMP action type formats the current time with the pattern in `actionValue` and commits the result via `InputConnection.commitText`. `TimestampFormatter` reads the pattern, as it does for timestamp keys and for the dialog's preview and check: see [Timestamp Keys, "The two formatters"](timestamp-keys-spec.md#the-two-formatters). A pattern it cannot format types nothing.
 
 Invalid patterns are caught and result in a no-op (`false` return). Preset chips in `CommandPaletteDialog` provide the common patterns (`yyyy-MM-dd`, `HH:mm`, `yyyy-MM-dd HH:mm`, ISO 8601, etc.); users can also enter any custom pattern.
 

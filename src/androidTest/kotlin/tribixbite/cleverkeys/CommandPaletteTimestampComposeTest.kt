@@ -76,7 +76,7 @@ class CommandPaletteTimestampComposeTest {
         rule.onNodeWithText(text(R.string.command_palette_pattern_blank)).assertExists()
         usePattern().assertIsNotEnabled()
 
-        // An unterminated quote is not a SimpleDateFormat pattern.
+        // An unterminated quote is not a timestamp pattern.
         patternField().performTextReplacement("yyyy-MM-dd'T")
         usePattern().assertIsNotEnabled()
         rule.onNodeWithText(text(R.string.command_palette_pattern_preview, ""), substring = true).assertDoesNotExist()

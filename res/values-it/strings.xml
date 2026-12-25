@@ -1075,11 +1075,11 @@
     <string name="command_palette_quick_suggestions">Suggerimenti rapidi:</string>
     <string name="command_palette_use_text">Usa questo testo</string>
     <string name="command_palette_timestamp_dialog_title">Pattern timestamp</string>
-    <string name="command_palette_timestamp_dialog_desc">Usa i pattern di java.text.SimpleDateFormat. Lettere: y M d H h m s a E. Racchiudi il testo letterale tra apici singoli.</string>
+    <string name="command_palette_timestamp_dialog_desc">Usa i pattern di DateTimeFormatter. Lettere: y M d H h m s a E. Racchiudi il testo letterale tra apici singoli.</string>
     <string name="command_palette_pattern_label">Pattern</string>
     <string name="command_palette_pattern_preview">Anteprima: %1$s</string>
     <string name="command_palette_pattern_blank">Il pattern non può essere vuoto</string>
-    <string name="command_palette_pattern_invalid_format">Pattern SimpleDateFormat non valido</string>
+    <string name="command_palette_pattern_invalid_format">Pattern DateTimeFormatter non valido</string>
     <string name="command_palette_pattern_format_failed">Formattazione del pattern non riuscita</string>
     <string name="command_palette_pattern_invalid">Pattern non valido</string>
     <string name="command_palette_presets">Preset</string>
@@ -1895,7 +1895,7 @@
     <string name="action_type_key_event">Evento tasto</string>
     <string name="action_type_key_event_desc">Invia un evento tasto grezzo (avanzato)</string>
     <string name="action_type_intent_desc">Invia un Intent Android (avanzato)</string>
-    <string name="action_type_timestamp_desc">Inserisci data/ora formattate con un pattern SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Inserisci data/ora formattate con un pattern DateTimeFormatter</string>
     <string name="swipe_direction_north">Nord</string>
     <string name="swipe_direction_northeast">Nord-est</string>
     <string name="swipe_direction_east">Est</string>

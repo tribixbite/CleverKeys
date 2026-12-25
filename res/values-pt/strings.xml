@@ -1035,11 +1035,11 @@
     <string name="command_palette_quick_suggestions">Sugestões rápidas:</string>
     <string name="command_palette_use_text">Usar este texto</string>
     <string name="command_palette_timestamp_dialog_title">Padrão de carimbo de data/hora</string>
-    <string name="command_palette_timestamp_dialog_desc">Usa padrões de java.text.SimpleDateFormat. Letras: y M d H h m s a E. Coloque texto literal entre aspas simples.</string>
+    <string name="command_palette_timestamp_dialog_desc">Usa padrões de DateTimeFormatter. Letras: y M d H h m s a E. Coloque texto literal entre aspas simples.</string>
     <string name="command_palette_pattern_label">Padrão</string>
     <string name="command_palette_pattern_preview">Prévia: %1$s</string>
     <string name="command_palette_pattern_blank">O padrão não pode ficar em branco</string>
-    <string name="command_palette_pattern_invalid_format">Padrão SimpleDateFormat inválido</string>
+    <string name="command_palette_pattern_invalid_format">Padrão DateTimeFormatter inválido</string>
     <string name="command_palette_pattern_format_failed">Falha ao formatar o padrão</string>
     <string name="command_palette_pattern_invalid">Padrão inválido</string>
     <string name="command_palette_presets">Predefinições</string>
@@ -1855,7 +1855,7 @@
     <string name="action_type_key_event">Evento de tecla</string>
     <string name="action_type_key_event_desc">Enviar evento de tecla bruto (avançado)</string>
     <string name="action_type_intent_desc">Enviar Intent do Android (avançado)</string>
-    <string name="action_type_timestamp_desc">Inserir data/hora formatada usando um padrão SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Inserir data/hora formatada usando um padrão DateTimeFormatter</string>
     <string name="swipe_direction_north">Norte</string>
     <string name="swipe_direction_northeast">Nordeste</string>
     <string name="swipe_direction_east">Leste</string>

@@ -282,12 +282,7 @@ fun CommandPaletteDialog(
         val isIconMode = commandDisplayInfo?.useKeyFont == true
 
         // Pre-compute a live preview for timestamp patterns
-        val timestampPreview = pendingTimestampPattern?.let { p ->
-            runCatching {
-                java.text.SimpleDateFormat(p, java.util.Locale.getDefault())
-                    .format(java.util.Date())
-            }.getOrNull()
-        }
+        val timestampPreview = pendingTimestampPattern?.let { TimestampFormatter.format(it) }
 
         // The label a selection gets unless the user types one (null: nothing selected).
         val defaultLabel: String? = when {
@@ -403,10 +398,7 @@ fun CommandPaletteDialog(
                 // else the first 4 chars of the pattern itself.
                 customLabel = proposedLabel(
                     ActionType.TIMESTAMP,
-                    runCatching {
-                        java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault())
-                            .format(java.util.Date())
-                    }.getOrNull()?.take(4) ?: pattern.take(4)
+                    (TimestampFormatter.format(pattern) ?: pattern).take(4)
                 )
             }
         )
@@ -1124,7 +1116,7 @@ fun QuickCommandPicker(
 }
 
 /**
- * Dialog for entering a [java.text.SimpleDateFormat] timestamp pattern.
+ * Dialog for entering a timestamp pattern ([TimestampFormatter]).
  *
  * Features (per issue #141):
  * - Free-form pattern input with placeholder "yyyy-MM-dd HH:mm"
@@ -1144,7 +1136,7 @@ private fun TimestampPatternDialog(
     onConfirm: (pattern: String) -> Unit
 ) {
     // Preset patterns. The first is also the default text the input starts with.
-    // Only the chip LABEL is localized; the SimpleDateFormat pattern each chip applies
+    // Only the chip LABEL is localized; the pattern each chip applies
     // is an API contract and stays a literal.
     data class TimestampPreset(@androidx.annotation.StringRes val labelRes: Int, val pattern: String)
     val presets = remember {
@@ -1173,15 +1165,9 @@ private fun TimestampPatternDialog(
     val (isValid, preview, errorMsg) = remember(pattern, blankMsg, invalidFormatMsg, formatFailedMsg) {
         when {
             pattern.isBlank() -> Triple(false, "", blankMsg)
-            else -> try {
-                val formatted = java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault())
-                    .format(java.util.Date())
-                Triple(true, formatted, null)
-            } catch (e: IllegalArgumentException) {
-                Triple(false, "", e.message ?: invalidFormatMsg)
-            } catch (e: Exception) {
-                Triple(false, "", e.message ?: formatFailedMsg)
-            }
+            !TimestampFormatter.isValid(pattern) -> Triple(false, "", invalidFormatMsg)
+            else -> TimestampFormatter.format(pattern)?.let { Triple(true, it, null) }
+                ?: Triple(false, "", formatFailedMsg)
         }
     }
 

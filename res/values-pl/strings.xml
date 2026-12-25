@@ -1047,11 +1047,11 @@
     <string name="command_palette_quick_suggestions">Szybkie podpowiedzi:</string>
     <string name="command_palette_use_text">Użyj tego tekstu</string>
     <string name="command_palette_timestamp_dialog_title">Wzorzec znacznika czasu</string>
-    <string name="command_palette_timestamp_dialog_desc">Używa wzorców java.text.SimpleDateFormat. Litery: y M d H h m s a E. Tekst dosłowny ujmij w pojedyncze cudzysłowy.</string>
+    <string name="command_palette_timestamp_dialog_desc">Używa wzorców DateTimeFormatter. Litery: y M d H h m s a E. Tekst dosłowny ujmij w pojedyncze cudzysłowy.</string>
     <string name="command_palette_pattern_label">Wzorzec</string>
     <string name="command_palette_pattern_preview">Podgląd: %1$s</string>
     <string name="command_palette_pattern_blank">Wzorzec nie może być pusty</string>
-    <string name="command_palette_pattern_invalid_format">Nieprawidłowy wzorzec SimpleDateFormat</string>
+    <string name="command_palette_pattern_invalid_format">Nieprawidłowy wzorzec DateTimeFormatter</string>
     <string name="command_palette_pattern_format_failed">Nie udało się sformatować wzorca</string>
     <string name="command_palette_pattern_invalid">Nieprawidłowy wzorzec</string>
     <string name="command_palette_presets">Presety</string>
@@ -1904,7 +1904,7 @@
     <string name="action_type_key_event">Zdarzenie klawisza</string>
     <string name="action_type_key_event_desc">Wyślij surowe zdarzenie klawisza (zaawansowane)</string>
     <string name="action_type_intent_desc">Wyślij intencję Androida (zaawansowane)</string>
-    <string name="action_type_timestamp_desc">Wstaw sformatowaną datę/godzinę według wzorca SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Wstaw sformatowaną datę/godzinę według wzorca DateTimeFormatter</string>
     <string name="swipe_direction_north">Północ</string>
     <string name="swipe_direction_northeast">Północny wschód</string>
     <string name="swipe_direction_east">Wschód</string>

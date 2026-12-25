@@ -1037,11 +1037,11 @@
     <string name="command_palette_quick_suggestions">Быстрые подсказки:</string>
     <string name="command_palette_use_text">Использовать этот текст</string>
     <string name="command_palette_timestamp_dialog_title">Шаблон метки времени</string>
-    <string name="command_palette_timestamp_dialog_desc">Использует шаблоны java.text.SimpleDateFormat. Буквы: y M d H h m s a E. Буквальный текст заключайте в одинарные кавычки.</string>
+    <string name="command_palette_timestamp_dialog_desc">Использует шаблоны DateTimeFormatter. Буквы: y M d H h m s a E. Буквальный текст заключайте в одинарные кавычки.</string>
     <string name="command_palette_pattern_label">Шаблон</string>
     <string name="command_palette_pattern_preview">Предпросмотр: %1$s</string>
     <string name="command_palette_pattern_blank">Шаблон не может быть пустым</string>
-    <string name="command_palette_pattern_invalid_format">Недопустимый шаблон SimpleDateFormat</string>
+    <string name="command_palette_pattern_invalid_format">Недопустимый шаблон DateTimeFormatter</string>
     <string name="command_palette_pattern_format_failed">Не удалось отформатировать шаблон</string>
     <string name="command_palette_pattern_invalid">Недопустимый шаблон</string>
     <string name="command_palette_presets">Пресеты</string>
@@ -1899,7 +1899,7 @@
     <string name="action_type_key_event">Событие клавиши</string>
     <string name="action_type_key_event_desc">Отправить необработанное событие клавиши (для опытных)</string>
     <string name="action_type_intent_desc">Отправить Android Intent (для опытных)</string>
-    <string name="action_type_timestamp_desc">Вставить дату/время по шаблону SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Вставить дату/время по шаблону DateTimeFormatter</string>
     <string name="swipe_direction_north">Север</string>
     <string name="swipe_direction_northeast">Северо-восток</string>
     <string name="swipe_direction_east">Восток</string>

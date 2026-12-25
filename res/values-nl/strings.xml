@@ -1033,11 +1033,11 @@
     <string name="command_palette_quick_suggestions">Snelle suggesties:</string>
     <string name="command_palette_use_text">Deze tekst gebruiken</string>
     <string name="command_palette_timestamp_dialog_title">Tijdstempelpatroon</string>
-    <string name="command_palette_timestamp_dialog_desc">Gebruikt java.text.SimpleDateFormat-patronen. Letters: y M d H h m s a E. Zet letterlijke tekst tussen enkele aanhalingstekens.</string>
+    <string name="command_palette_timestamp_dialog_desc">Gebruikt DateTimeFormatter-patronen. Letters: y M d H h m s a E. Zet letterlijke tekst tussen enkele aanhalingstekens.</string>
     <string name="command_palette_pattern_label">Patroon</string>
     <string name="command_palette_pattern_preview">Voorbeeld: %1$s</string>
     <string name="command_palette_pattern_blank">Patroon mag niet leeg zijn</string>
-    <string name="command_palette_pattern_invalid_format">Ongeldig SimpleDateFormat-patroon</string>
+    <string name="command_palette_pattern_invalid_format">Ongeldig DateTimeFormatter-patroon</string>
     <string name="command_palette_pattern_format_failed">Patroon opmaken mislukt</string>
     <string name="command_palette_pattern_invalid">Ongeldig patroon</string>
     <string name="command_palette_presets">Voorinstellingen</string>
@@ -1816,7 +1816,7 @@
     <string name="action_type_key_event">Toetsgebeurtenis</string>
     <string name="action_type_key_event_desc">Ruwe toetsgebeurtenis verzenden (geavanceerd)</string>
     <string name="action_type_intent_desc">Android-intent verzenden (geavanceerd)</string>
-    <string name="action_type_timestamp_desc">Opgemaakte datum/tijd invoegen met een SimpleDateFormat-patroon</string>
+    <string name="action_type_timestamp_desc">Opgemaakte datum/tijd invoegen met een DateTimeFormatter-patroon</string>
     <string name="swipe_direction_north">Noord</string>
     <string name="swipe_direction_northeast">Noordoost</string>
     <string name="swipe_direction_east">Oost</string>

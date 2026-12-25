@@ -1041,11 +1041,11 @@
     <string name="command_palette_quick_suggestions">Hızlı öneriler:</string>
     <string name="command_palette_use_text">Bu Metni Kullan</string>
     <string name="command_palette_timestamp_dialog_title">Zaman Damgası Kalıbı</string>
-    <string name="command_palette_timestamp_dialog_desc">java.text.SimpleDateFormat kalıplarını kullanır. Harfler: y M d H h m s a E. Değişmez metni tek tırnak içine alın.</string>
+    <string name="command_palette_timestamp_dialog_desc">DateTimeFormatter kalıplarını kullanır. Harfler: y M d H h m s a E. Değişmez metni tek tırnak içine alın.</string>
     <string name="command_palette_pattern_label">Kalıp</string>
     <string name="command_palette_pattern_preview">Önizleme: %1$s</string>
     <string name="command_palette_pattern_blank">Kalıp boş olamaz</string>
-    <string name="command_palette_pattern_invalid_format">Geçersiz SimpleDateFormat kalıbı</string>
+    <string name="command_palette_pattern_invalid_format">Geçersiz DateTimeFormatter kalıbı</string>
     <string name="command_palette_pattern_format_failed">Kalıp biçimlendirilemedi</string>
     <string name="command_palette_pattern_invalid">Geçersiz kalıp</string>
     <string name="command_palette_presets">Ön Ayarlar</string>
@@ -1827,7 +1827,7 @@
     <string name="action_type_key_event">Tuş Olayı</string>
     <string name="action_type_key_event_desc">Ham tuş olayı gönder (gelişmiş)</string>
     <string name="action_type_intent_desc">Android Intent gönder (gelişmiş)</string>
-    <string name="action_type_timestamp_desc">SimpleDateFormat kalıbıyla biçimlendirilmiş tarih/saat ekle</string>
+    <string name="action_type_timestamp_desc">DateTimeFormatter kalıbıyla biçimlendirilmiş tarih/saat ekle</string>
     <string name="swipe_direction_north">Kuzey</string>
     <string name="swipe_direction_northeast">Kuzeydoğu</string>
     <string name="swipe_direction_east">Doğu</string>

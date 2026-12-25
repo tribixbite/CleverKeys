@@ -855,7 +855,7 @@
     <string name="command_palette_pattern_blank">Mẫu không được để trống</string>
     <string name="command_palette_pattern_format_failed">Không định dạng được mẫu</string>
     <string name="command_palette_pattern_invalid">Mẫu không hợp lệ</string>
-    <string name="command_palette_pattern_invalid_format">Mẫu SimpleDateFormat không hợp lệ</string>
+    <string name="command_palette_pattern_invalid_format">Mẫu DateTimeFormatter không hợp lệ</string>
     <string name="command_palette_pattern_label">Mẫu</string>
     <string name="command_palette_pattern_preview">Xem trước: %1$s</string>
     <string name="command_palette_presets">Mẫu có sẵn</string>
@@ -869,7 +869,7 @@
     <string name="command_palette_text_placeholder">vd: Xin chào thế giới!</string>
     <string name="command_palette_text_to_insert">Văn bản cần chèn</string>
     <string name="command_palette_timestamp_desc">Chèn ngày/giờ có định dạng (vd: yyyy-MM-dd HH:mm)</string>
-    <string name="command_palette_timestamp_dialog_desc">Dùng mẫu java.text.SimpleDateFormat. Chữ cái: y M d H h m s a E. Đặt văn bản nguyên trạng trong dấu nháy đơn.</string>
+    <string name="command_palette_timestamp_dialog_desc">Dùng mẫu DateTimeFormatter. Chữ cái: y M d H h m s a E. Đặt văn bản nguyên trạng trong dấu nháy đơn.</string>
     <string name="command_palette_timestamp_dialog_title">Mẫu dấu thời gian</string>
     <string name="command_palette_timestamp_title">Dấu thời gian</string>
     <string name="command_palette_title_custom_text">Nhập văn bản tùy chỉnh</string>
@@ -1805,7 +1805,7 @@
     <string name="action_type_key_event">Sự kiện phím</string>
     <string name="action_type_key_event_desc">Gửi sự kiện phím thô (nâng cao)</string>
     <string name="action_type_intent_desc">Gửi Android Intent (nâng cao)</string>
-    <string name="action_type_timestamp_desc">Chèn ngày/giờ đã định dạng theo mẫu SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Chèn ngày/giờ đã định dạng theo mẫu DateTimeFormatter</string>
     <string name="swipe_direction_north">Bắc</string>
     <string name="swipe_direction_northeast">Đông Bắc</string>
     <string name="swipe_direction_east">Đông</string>

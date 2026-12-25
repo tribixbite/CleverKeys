@@ -1031,11 +1031,11 @@
     <string name="command_palette_quick_suggestions">빠른 제안:</string>
     <string name="command_palette_use_text">이 텍스트 사용</string>
     <string name="command_palette_timestamp_dialog_title">타임스탬프 패턴</string>
-    <string name="command_palette_timestamp_dialog_desc">java.text.SimpleDateFormat 패턴을 사용합니다. 문자: y M d H h m s a E. 리터럴 텍스트는 작은따옴표로 묶으세요.</string>
+    <string name="command_palette_timestamp_dialog_desc">DateTimeFormatter 패턴을 사용합니다. 문자: y M d H h m s a E. 리터럴 텍스트는 작은따옴표로 묶으세요.</string>
     <string name="command_palette_pattern_label">패턴</string>
     <string name="command_palette_pattern_preview">미리보기: %1$s</string>
     <string name="command_palette_pattern_blank">패턴은 비워 둘 수 없습니다</string>
-    <string name="command_palette_pattern_invalid_format">잘못된 SimpleDateFormat 패턴</string>
+    <string name="command_palette_pattern_invalid_format">잘못된 DateTimeFormatter 패턴</string>
     <string name="command_palette_pattern_format_failed">패턴 형식화에 실패했습니다</string>
     <string name="command_palette_pattern_invalid">잘못된 패턴</string>
     <string name="command_palette_presets">프리셋</string>
@@ -1777,7 +1777,7 @@
     <string name="action_type_key_event">키 이벤트</string>
     <string name="action_type_key_event_desc">원시 키 이벤트 전송(고급)</string>
     <string name="action_type_intent_desc">Android 인텐트 전송(고급)</string>
-    <string name="action_type_timestamp_desc">SimpleDateFormat 패턴으로 서식을 지정한 날짜/시간 삽입</string>
+    <string name="action_type_timestamp_desc">DateTimeFormatter 패턴으로 서식을 지정한 날짜/시간 삽입</string>
     <string name="swipe_direction_north">북쪽</string>
     <string name="swipe_direction_northeast">북동쪽</string>
     <string name="swipe_direction_east">동쪽</string>

@@ -844,7 +844,7 @@
     <string name="command_palette_pattern_blank">Шаблон не може бути порожнім</string>
     <string name="command_palette_pattern_format_failed">Не вдалося відформатувати шаблон</string>
     <string name="command_palette_pattern_invalid">Неправильний шаблон</string>
-    <string name="command_palette_pattern_invalid_format">Неправильний шаблон SimpleDateFormat</string>
+    <string name="command_palette_pattern_invalid_format">Неправильний шаблон DateTimeFormatter</string>
     <string name="command_palette_pattern_label">Шаблон</string>
     <string name="command_palette_pattern_preview">Перегляд: %1$s</string>
     <string name="command_palette_presets">Заготовки</string>
@@ -858,7 +858,7 @@
     <string name="command_palette_text_placeholder">напр., Привіт, світе!</string>
     <string name="command_palette_text_to_insert">Текст для вставлення</string>
     <string name="command_palette_timestamp_desc">Вставити форматовану дату/час (напр. yyyy-MM-dd HH:mm)</string>
-    <string name="command_palette_timestamp_dialog_desc">Використовує шаблони java.text.SimpleDateFormat. Літери: y M d H h m s a E. Літеральний текст беріть в одинарні лапки.</string>
+    <string name="command_palette_timestamp_dialog_desc">Використовує шаблони DateTimeFormatter. Літери: y M d H h m s a E. Літеральний текст беріть в одинарні лапки.</string>
     <string name="command_palette_timestamp_dialog_title">Шаблон мітки часу</string>
     <string name="command_palette_timestamp_title">Мітка часу</string>
     <string name="command_palette_title_custom_text">Введіть власний текст</string>
@@ -1905,7 +1905,7 @@
     <string name="action_type_key_event">Подія клавіші</string>
     <string name="action_type_key_event_desc">Надіслати необроблену подію клавіші (для досвідчених)</string>
     <string name="action_type_intent_desc">Надіслати Android Intent (для досвідчених)</string>
-    <string name="action_type_timestamp_desc">Вставити дату/час за шаблоном SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Вставити дату/час за шаблоном DateTimeFormatter</string>
     <string name="swipe_direction_north">Північ</string>
     <string name="swipe_direction_northeast">Північний схід</string>
     <string name="swipe_direction_east">Схід</string>

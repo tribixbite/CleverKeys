@@ -101,7 +101,7 @@ enum class ActionType(@StringRes val displayNameRes: Int, @StringRes val descrip
     COMMAND,    // actionValue = command name (CommandRegistry / legacy AvailableCommand)
     KEY_EVENT,  // actionValue = key event code
     INTENT,     // actionValue = JSON-serialized IntentDefinition
-    TIMESTAMP,  // actionValue = SimpleDateFormat pattern, formatted at execution
+    TIMESTAMP,  // actionValue = timestamp pattern (TimestampFormatter), formatted at execution
     TEMPLATE,   // actionValue = dynamic template; run by KeyEventHandler.execute_template, never by the executor
 }
 ```

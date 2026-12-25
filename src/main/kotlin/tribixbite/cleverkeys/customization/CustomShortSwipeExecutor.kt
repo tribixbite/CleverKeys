@@ -9,8 +9,6 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ClipboardDatabase
@@ -70,10 +68,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
     }
 
     /**
-     * Execute a TIMESTAMP action: format current Date with the SimpleDateFormat
-     * pattern stored in [pattern] and commit the result as text.
+     * Execute a TIMESTAMP action: commit the current time in [pattern] ([TimestampFormatter]).
      *
-     * @param pattern A SimpleDateFormat pattern (e.g. "yyyy-MM-dd HH:mm")
+     * @param pattern a timestamp pattern (e.g. "yyyy-MM-dd HH:mm")
      * @param ic Target [InputConnection]
      * @return true on successful commit; false if [ic] is null, the pattern fails to
      *         format (e.g. malformed at runtime), or commitText returns false.
@@ -83,14 +80,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             Log.w(TAG, "Cannot execute TIMESTAMP: input connection is null")
             return false
         }
+        val formatted = formatTimestamp(pattern) ?: return false
         return try {
-            val formatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
             val committed = ic.commitText(formatted, 1)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute TIMESTAMP action", e)
             false
@@ -563,15 +557,12 @@ class CustomShortSwipeExecutor(private val context: Context) {
         private const val OWN_PACKAGE = "tribixbite.cleverkeys"
 
         /**
-         * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
-         * a pattern that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route
-         * the text into an open inline field; [execute] commits the same text to the app.
+         * A TIMESTAMP mapping's text: now, in [pattern] ([TimestampFormatter]); null for a pattern
+         * that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route the text into
+         * an open inline field; [execute] commits the same text to the app.
          */
-        fun formatTimestamp(pattern: String): String? = try {
-            SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            null
+        fun formatTimestamp(pattern: String): String? = TimestampFormatter.format(pattern).also {
+            if (it == null) Log.e(TAG, "Invalid timestamp pattern: '$pattern'")
         }
     }
 }

@@ -1037,11 +1037,11 @@
     <string name="command_palette_quick_suggestions">Rychlé návrhy:</string>
     <string name="command_palette_use_text">Použít tento text</string>
     <string name="command_palette_timestamp_dialog_title">Vzor časového razítka</string>
-    <string name="command_palette_timestamp_dialog_desc">Používá vzory java.text.SimpleDateFormat. Písmena: y M d H h m s a E. Doslovný text uzavřete do jednoduchých uvozovek.</string>
+    <string name="command_palette_timestamp_dialog_desc">Používá vzory DateTimeFormatter. Písmena: y M d H h m s a E. Doslovný text uzavřete do jednoduchých uvozovek.</string>
     <string name="command_palette_pattern_label">Vzor</string>
     <string name="command_palette_pattern_preview">Náhled: %1$s</string>
     <string name="command_palette_pattern_blank">Vzor nesmí být prázdný</string>
-    <string name="command_palette_pattern_invalid_format">Neplatný vzor SimpleDateFormat</string>
+    <string name="command_palette_pattern_invalid_format">Neplatný vzor DateTimeFormatter</string>
     <string name="command_palette_pattern_format_failed">Vzor se nepodařilo naformátovat</string>
     <string name="command_palette_pattern_invalid">Neplatný vzor</string>
     <string name="command_palette_presets">Předvolby</string>
@@ -1894,7 +1894,7 @@
     <string name="action_type_key_event">Událost klávesy</string>
     <string name="action_type_key_event_desc">Odeslat nezpracovanou událost klávesy (pokročilé)</string>
     <string name="action_type_intent_desc">Odeslat Android intent (pokročilé)</string>
-    <string name="action_type_timestamp_desc">Vložit formátované datum/čas podle vzoru SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Vložit formátované datum/čas podle vzoru DateTimeFormatter</string>
     <string name="swipe_direction_north">Sever</string>
     <string name="swipe_direction_northeast">Severovýchod</string>
     <string name="swipe_direction_east">Východ</string>

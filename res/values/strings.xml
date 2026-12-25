@@ -1386,7 +1386,7 @@
     <string name="command_palette_action_text">Text: \"%1$s\"</string>
     <!-- %1$s = the intent definition's name -->
     <string name="command_palette_action_intent">Intent: %1$s</string>
-    <!-- %1$s = the SimpleDateFormat pattern, %2$s = what it formats to right now -->
+    <!-- %1$s = the timestamp pattern, %2$s = what it formats to right now -->
     <string name="command_palette_action_timestamp">Timestamp: %1$s (now → \"%2$s\")</string>
     <string name="command_palette_customize_label">Customize Label</string>
     <string name="command_palette_display_label">Display Label</string>
@@ -1429,17 +1429,17 @@
     <string name="command_palette_quick_suggestions">Quick suggestions:</string>
     <string name="command_palette_use_text">Use This Text</string>
     <string name="command_palette_timestamp_dialog_title">Timestamp Pattern</string>
-    <string name="command_palette_timestamp_dialog_desc">Uses java.text.SimpleDateFormat patterns. Letters: y M d H h m s a E. Quote literal text in single quotes.</string>
+    <string name="command_palette_timestamp_dialog_desc">Uses DateTimeFormatter patterns. Letters: y M d H h m s a E. Quote literal text in single quotes.</string>
     <string name="command_palette_pattern_label">Pattern</string>
     <!-- %1$s = the pattern formatted against the current time -->
     <string name="command_palette_pattern_preview">Preview: %1$s</string>
     <string name="command_palette_pattern_blank">Pattern cannot be blank</string>
-    <string name="command_palette_pattern_invalid_format">Invalid SimpleDateFormat pattern</string>
+    <string name="command_palette_pattern_invalid_format">Invalid DateTimeFormatter pattern</string>
     <string name="command_palette_pattern_format_failed">Failed to format pattern</string>
     <string name="command_palette_pattern_invalid">Invalid pattern</string>
     <string name="command_palette_presets">Presets</string>
     <string name="command_palette_use_pattern">Use Pattern</string>
-    <!-- Timestamp preset chip labels. Only the LABEL is localized; the SimpleDateFormat
+    <!-- Timestamp preset chip labels. Only the LABEL is localized; the
          pattern each chip applies stays a Kotlin literal. -->
     <string name="command_palette_ts_date">Date</string>
     <string name="command_palette_ts_date_time">Date + Time</string>
@@ -2276,7 +2276,7 @@
     <string name="action_type_key_event">Key Event</string>
     <string name="action_type_key_event_desc">Send raw key event (advanced)</string>
     <string name="action_type_intent_desc">Send Android Intent (advanced)</string>
-    <string name="action_type_timestamp_desc">Insert formatted date/time using SimpleDateFormat pattern</string>
+    <string name="action_type_timestamp_desc">Insert formatted date/time using DateTimeFormatter pattern</string>
     <string name="swipe_direction_north">North</string>
     <string name="swipe_direction_northeast">Northeast</string>
     <string name="swipe_direction_east">East</string>

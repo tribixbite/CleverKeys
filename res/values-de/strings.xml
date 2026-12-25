@@ -1053,11 +1053,11 @@
     <string name="command_palette_quick_suggestions">Schnellvorschläge:</string>
     <string name="command_palette_use_text">Diesen Text verwenden</string>
     <string name="command_palette_timestamp_dialog_title">Zeitstempel-Muster</string>
-    <string name="command_palette_timestamp_dialog_desc">Verwendet java.text.SimpleDateFormat-Muster. Buchstaben: y M d H h m s a E. Literalen Text in einfache Anführungszeichen setzen.</string>
+    <string name="command_palette_timestamp_dialog_desc">Verwendet DateTimeFormatter-Muster. Buchstaben: y M d H h m s a E. Literalen Text in einfache Anführungszeichen setzen.</string>
     <string name="command_palette_pattern_label">Muster</string>
     <string name="command_palette_pattern_preview">Vorschau: %1$s</string>
     <string name="command_palette_pattern_blank">Das Muster darf nicht leer sein</string>
-    <string name="command_palette_pattern_invalid_format">Ungültiges SimpleDateFormat-Muster</string>
+    <string name="command_palette_pattern_invalid_format">Ungültiges DateTimeFormatter-Muster</string>
     <string name="command_palette_pattern_format_failed">Muster konnte nicht formatiert werden</string>
     <string name="command_palette_pattern_invalid">Ungültiges Muster</string>
     <string name="command_palette_presets">Vorlagen</string>
@@ -1836,7 +1836,7 @@
     <string name="action_type_key_event">Tastenereignis</string>
     <string name="action_type_key_event_desc">Rohes Tastenereignis senden (erweitert)</string>
     <string name="action_type_intent_desc">Android-Intent senden (erweitert)</string>
-    <string name="action_type_timestamp_desc">Formatiertes Datum/Uhrzeit mit SimpleDateFormat-Muster einfügen</string>
+    <string name="action_type_timestamp_desc">Formatiertes Datum/Uhrzeit mit DateTimeFormatter-Muster einfügen</string>
     <string name="swipe_direction_north">Norden</string>
     <string name="swipe_direction_northeast">Nordosten</string>
     <string name="swipe_direction_east">Osten</string>

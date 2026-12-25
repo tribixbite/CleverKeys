@@ -66,6 +66,9 @@ Or with a custom symbol:
 | `E` | Day of week | Wed |
 | `EEEE` | Full day name | Wednesday |
 
+Square brackets mark an optional part and are not typed. To type them, or any other text, use
+single quotes inside the pattern.
+
 ### Custom Pattern Examples
 
 | Pattern | Output |
