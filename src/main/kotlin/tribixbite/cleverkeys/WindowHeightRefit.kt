@@ -36,6 +36,10 @@ package tribixbite.cleverkeys
  * layout ([releaseHeightAfterLayout]) or a hide ([releaseHeightOnHide]), so later content changes
  * (a pane, the suggestion strip) size it as before.
  *
+ * Not for a first show that comes before the window's first traversal (2026-12-24): the views are
+ * attached to nothing then and the keyboard view does not know the navigation bar's inset, so the
+ * height would be that much too small (760 px for 886 px on the Saga). The system sizes that show.
+ *
  * Note10+ first show (2026-12-01, the 2.0 known issue "Samsung gesture navigation with the hint
  * off"): the same short window with no configuration change at all. The first measure of a new
  * IME window has no bottom inset yet (the window's insets arrive with its first relayout, and

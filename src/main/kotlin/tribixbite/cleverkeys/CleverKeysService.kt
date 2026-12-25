@@ -1364,6 +1364,13 @@ class CleverKeysService : InputMethodService(),
         if (!_windowRefit.wantsHeightBeforeShow) return
         val view = _shownInputView as? LinearLayout ?: return
         if (view.orientation != LinearLayout.VERTICAL || isFullscreenMode) return
+        // A first show before the window's first traversal: attached to nothing, the keyboard view
+        // does not know the navigation bar's inset, and the show would start that much too low.
+        // There is no old height to replace either. Nothing measured: the change is spent.
+        if (!view.isAttachedToWindow) {
+            _windowRefit.heightToSetBeforeShow(wantedHeight = 0, windowHeight = 0)
+            return
+        }
         val window = window?.window ?: return
         val metrics = resources.displayMetrics
         view.measure(

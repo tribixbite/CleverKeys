@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
@@ -138,6 +139,37 @@ class EmojiGridInitAndEmptyRecentsInstrumentedTest {
             assertTrue("tab $i (${tab.contentDescription}) shows a missing glyph: $symbol",
                 EmojiGlyphSupport.hasDisplayGlyph(symbol, isFace) { EmojiCompatGlyphs.supports(it) || tab.paint.hasGlyph(it) })
         }
+    }
+
+    /** The pane as low as a phone in landscape makes it (Pixel 8 Pro and Saga, 2026-12-24). */
+    @Test
+    fun aWholeEmojiRowFitsTheLowestLandscapePane() = instrumentation.runOnMainSync {
+        fun laidOut(widthDp: Int, heightDp: Int, screenHeightDp: Int): ViewGroup {
+            val screen = Configuration(context.resources.configuration).apply {
+                screenWidthDp = widthDp
+                this.screenHeightDp = screenHeightDp
+            }
+            val pane = pane(context.createConfigurationContext(screen))
+            val density = pane.resources.displayMetrics.density
+            fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
+            pane.measure(exactly(widthDp), exactly(heightDp))
+            pane.layout(0, 0, pane.measuredWidth, pane.measuredHeight)
+            return pane
+        }
+        fun tabs(pane: ViewGroup): View = pane.findViewById(R.id.emoji_group_buttons)
+        fun search(pane: ViewGroup): View = pane.findViewById(R.id.emoji_search_bar)
+
+        val low = laidOut(widthDp = 860, heightDp = RotationHeightClamp.PANE_FLOOR_DP.toInt(), screenHeightDp = 411)
+        val cell = grid(low).adapter.getView(0, null, grid(low))
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        cell.measure(any, any)
+        assertTrue("an emoji row is ${cell.measuredHeight} px, the grid ${grid(low).height} px", cell.measuredHeight <= grid(low).height)
+        assertEquals("the tabs are beside the search field", search(low).top, tabs(low).top)
+        assertTrue("both have a width", search(low).width > 0 && tabs(low).width > search(low).width)
+
+        val upright = laidOut(widthDp = 411, heightDp = 260, screenHeightDp = 860)
+        assertEquals("upright, the tabs are under the search field", search(upright).bottom, tabs(upright).top)
+        assertEquals("across the pane", upright.width, tabs(upright).width)
     }
 
     private companion object {
