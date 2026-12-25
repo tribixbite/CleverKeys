@@ -162,8 +162,10 @@ jobs:
     - name: Run pure JVM tests
       run: ./gradlew runPureTests --stacktrace
 
+    # One job here, three in ci.yml. It took 14 min on 2026-12-24 and over 20 on a slower runner the
+    # next day (dry run 51732822847, stopped by the old limit); the limit only catches a hang.
     - name: Run MockK tests
-      timeout-minutes: 20
+      timeout-minutes: 45
       run: ./gradlew runMockTests --stacktrace
 
     - name: Run Android lint and compile instrumented tests
