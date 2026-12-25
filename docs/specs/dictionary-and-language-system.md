@@ -291,7 +291,8 @@ mixing (#61).
 layout, `{"kind":"custom","xml":…}` for a custom one, `{"kind":"system"}` for System), so
 an existing user's preference is byte-identical until they choose a binding. A bound named
 layout becomes `{"kind":"named","name":…,"language":…}`. Keeping the binding inside the
-entry means reordering, editing the XML (rename) and deleting a layout carry or remove its
+entry (an object without a `kind` loads as the System layout, and the backup import accepts it)
+means reordering, editing the XML (rename) and deleting a layout carry or remove its
 binding with no separate cleanup step, and Backup & Restore exports/imports it inside the
 existing `layouts` JSON blob (no new preference key).
 

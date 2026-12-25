@@ -220,7 +220,7 @@ class LayoutLanguageBindingConfigTest {
     @Test
     fun anElementOfTheWrongTypeIsAnUnreadableListNotACrash() {
         val hostileLayouts = listOf(
-            "[123]", "[null]", "[true]", "[[]]", "[{}]", "[1.5,\"latn_qwerty_us\"]",
+            "[123]", "[null]", "[true]", "[[]]", "[1.5,\"latn_qwerty_us\"]",
             """[{"kind":"custom"}]""", """[{"kind":null}]""", "{", "",
         )
         for (raw in hostileLayouts) {
@@ -229,6 +229,39 @@ class LayoutLanguageBindingConfigTest {
         for (raw in listOf("[123]", "[null]", "[{}]", "[\"a\",false]")) {
             assertWithMessage(raw)
                 .that(ListGroupPreference.loadFromString(raw, ListGroupPreference.StringSerializer())).isNull()
+        }
+    }
+
+    /** One entry without a `kind` dropped the user's whole list; the import accepts such a file. */
+    @Test
+    fun anEntryWithoutAKindIsTheSystemLayoutAndTheOthersStay() {
+        val loaded = ListGroupPreference.loadFromString(
+            """["latn_qwerty_us",{"name":"latn_azerty_fr","language":"fr"},{}]""", serializer
+        )
+        assertThat(loaded).containsExactly(
+            LayoutsPreference.NamedLayout("latn_qwerty_us"),
+            LayoutsPreference.SystemLayout(language = "fr"),
+            LayoutsPreference.SystemLayout(),
+        ).inOrder()
+    }
+
+    /** What the import lets through, the keyboard can load: else the list falls back to one layout. */
+    @Test
+    fun everyLayoutListTheImportAcceptsLoads() {
+        val lists = listOf(
+            """["latn_qwerty_us","system"]""", """[{"kind":"system"}]""", "[{}]", """[{"name":"x"}]""",
+            """[{"kind":"some_future_kind"}]""", """[{"kind":"custom","xml":"<keyboard/>"}]""",
+            """[{"kind":"named","name":"latn_qwerty_us","language":7,"theme":{},"key_geometry":3}]""",
+            """[{"kind":null}]""", """[{"kind":7}]""", """[{"kind":"custom"}]""", """[{"kind":"named"}]""", "[null]", "[1]",
+        )
+        val accepted = lists.filter {
+            tribixbite.cleverkeys.backup.SettingsValidation.validate(
+                LayoutsPreference.KEY, tribixbite.cleverkeys.backup.PrefValue.JsonBlob(it)
+            ) == null
+        }
+        assertThat(accepted).hasSize(7)
+        for (raw in accepted) {
+            assertWithMessage(raw).that(ListGroupPreference.loadFromString(raw, serializer)).isNotNull()
         }
     }
 
