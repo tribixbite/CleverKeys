@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-12-24. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-12-25. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -32,25 +32,22 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 
 ## Open now
 
-**Status 2026-12-24: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
+**Status 2026-12-25: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
 then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediation-plan.md) (ticked =
 done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items
 (Phase A) are on `main`, with the third translation read and the nightly API 37.2 run. **rc.4 takes all
 of `develop`** (maintainer, 2026-12-24): the other 85 items, English and German swipes ranked by the
-previous word, the same for English autocorrect, and 269 newer English words. Still owed before rc.4:
-- **device**, release build of `main` `0ea078e9a`, 2026-12-24, Pixel 8 Pro and rooted Saga: smoke, private
-  field with learned next words (C-1), word delete and shortcuts (H-10, Termux too), back gesture (H-9),
-  pack question (H-1), layout intent question (H-2) and rotation passed; a held Backspace repeats until
-  lifted, as the gesture spec says (M-1). NOT done: dictation stop and field change (H-24, H-25), neither
-  phone has granted the microphone.
-- **device**, seen once (rooted Saga, first show after an install and a turn back to portrait): the
-  keyboard drawn 126 px low, bottom row under the gesture bar. One path to exactly these numbers is
-  fixed: the height set before the show was measured before the views were attached, so without the
-  126 px navigation bar (760 for 886 px). That the Saga took this path is not confirmed; it would have
-  logged `setting 760 px before it is shown`. If it comes back, keep that log.
-- **device**: landscape emoji pane, fixed in code (its one row was cut off on both phones): search and
-  tabs share one row on a screen under 480 dp tall (`PaneHeaderLayout`), leaving 55 dp for a 46 dp row.
-  Look at the emoji and GIF panes in landscape and upright, and turn the phone with one open.
+previous word, the same for English autocorrect, and 269 newer English words. State before rc.4:
+- **done, device** (2026-12-25, signed build of `e4ab145a9`; Saga, Pixel 8 Pro, and dictation on the Pixel 11 Pro): no
+  app failure, no crash. Passed: smoke, keyboard above the navigation bar on the first show after an install and after
+  hidden rotations (the Saga's window again started 126 px short and was laid out again by itself), landscape emoji
+  pane, first emoji search, the bar for a message with predictions and swipe typing off, M-22, L-5, M-3 (gesture
+  navigation), swipe ranking by the previous word. Dictation: permission prompt, stop and cancel (never two recorders),
+  field, password field and pane changes type nothing in the new place (H-24, H-25), music in Chrome pauses and resumes (L-15).
+- **device, NOT checked**: the minimized button beside a 3-button side bar (M-3), the message over autofill chips,
+  motion of animated scenes (L-23, previews draw), a fresh import of the voice packs and the tiny pack (M-23; the
+  installed small pack loads), the app's own "Microphone access is blocked" dialog (H-26), Spotify and a phone call
+  (L-15), pinned paste with a secure lock (M-52), GIF tiles on the phones.
 - **open, minor**: a GIF tile (80 dp) still does not fit whole in the lowest landscape pane: about
   51 dp of it shows, 23 dp with the page bar.
 - **done**: before the first unlock (H-6), 2026-12-24, API 34 emulator restarted with a PIN set (runs
@@ -67,11 +64,10 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   import has no screen. Decide: ask for the user's own backups too, or trust them; for which of the three; and
   what the headless import does (refuse, leave out, allow). It needs new strings: the existing ones are about saving a layout.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
-- **device** (before rc.4): the minimized button beside a side navigation bar (M-3), a custom
-  Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22) and, with predictions and swipe
-  typing off, the bar opening for a message, over autofill chips too, and closing after it, dictation while music plays
-  (L-15), both published voice packs still load under the new limits (M-23), animated scenes (L-23),
-  pinned paste on a phone with a secure lock (M-52).
+- **agent**, minor, seen 2026-12-25: every dictation stop logs "Recording callback not removed" (harmless: Android
+  dropped it with the recorder; unregister before `release()` in `MicrophoneCapture.close`); after a Settings search the
+  header stays one status bar lower (Saga); direction letters overlap the assigned symbols in the per-key dialog (Saga);
+  empty GIF tabs show no text.
 
 **Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
