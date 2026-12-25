@@ -17,6 +17,9 @@ import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * The emoji keyword index loads when the emoji pane first opens, not at keyboard start
@@ -113,6 +116,37 @@ class EmojiKeywordIndexLazyLoadTest {
         awaitLoad()
         verify(exactly = 0) { paneContext.assets }
         verify(exactly = 1) { appContext.assets }
+    }
+
+    @Test
+    fun `a load listener is told when the load ends, with the index ready`() {
+        val readyWhenTold = LinkedBlockingQueue<Boolean>()
+        val listener: () -> Unit = {
+            readyWhenTold.put(EmojiKeywordIndex.isReady() && !EmojiKeywordIndex.isLoading())
+        }
+        EmojiKeywordIndex.addLoadListener(listener)
+        try {
+            EmojiKeywordIndex.prewarm(paneContext)
+            assertWithMessage("told, and the index answers by then")
+                .that(readyWhenTold.poll(5, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            EmojiKeywordIndex.removeLoadListener(listener)
+        }
+    }
+
+    @Test
+    fun `a load listener is told when the load fails`() {
+        every { assets.open(any()) } throws IOException("no asset")
+        val loadingWhenTold = LinkedBlockingQueue<Boolean>()
+        val listener: () -> Unit = { loadingWhenTold.put(EmojiKeywordIndex.isLoading()) }
+        EmojiKeywordIndex.addLoadListener(listener)
+        try {
+            EmojiKeywordIndex.prewarm(paneContext)
+            assertWithMessage("told, and not loading any more")
+                .that(loadingWhenTold.poll(5, TimeUnit.SECONDS)).isFalse()
+        } finally {
+            EmojiKeywordIndex.removeLoadListener(listener)
+        }
     }
 
     private fun awaitLoad() = runBlocking { withTimeout(5_000) { EmojiKeywordIndex.awaitReady() } }
