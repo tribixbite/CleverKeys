@@ -1892,6 +1892,8 @@ editor that used to be listed here already ship in 2.0.)
   setting's range is brought into it.
 - A few percentages could not be chosen with the sliders (53 %, 59 % and 105 % among them).
 - In landscape the emoji panel shows a whole row of emoji; the row was cut off at the bottom.
+- The first show of the keyboard after a turn of the phone could come up too low, with the bottom row
+  under the navigation bar; the height is no longer set before the bar is known.
 
 ### Known issues
 

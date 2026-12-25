@@ -43,10 +43,11 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   pack question (H-1), layout intent question (H-2) and rotation passed; a held Backspace repeats until
   lifted, as the gesture spec says (M-1). NOT done: dictation stop and field change (H-24, H-25), neither
   phone has granted the microphone.
-- **open, seen once** (rooted Saga, first show after an install and a turn back to portrait): the keyboard
-  drawn 126 px low, bottom row under the gesture bar; hiding and showing it fixed it, 6 more tries did
-  not bring it back. Same picture as the show-animation race in `WindowHeightRefit.kt` (Saga r35), by a path
-  its corrections do not cover. Cause not established.
+- **device**, seen once (rooted Saga, first show after an install and a turn back to portrait): the
+  keyboard drawn 126 px low, bottom row under the gesture bar. One path to exactly these numbers is
+  fixed: the height set before the show was measured before the views were attached, so without the
+  126 px navigation bar (760 for 886 px). That the Saga took this path is not confirmed; it would have
+  logged `setting 760 px before it is shown`. If it comes back, keep that log.
 - **device**: landscape emoji pane, fixed in code (its one row was cut off on both phones): search and
   tabs share one row on a screen under 480 dp tall (`PaneHeaderLayout`), leaving 55 dp for a 46 dp row.
   Look at the emoji and GIF panes in landscape and upright, and turn the phone with one open.

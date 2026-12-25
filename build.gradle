@@ -1765,6 +1765,7 @@ tasks.register('runMockTests', JavaExec) {
     // minimized-keyboard insets; and the timestamp keys.
     'tribixbite.cleverkeys.ServiceFieldLeaveTest',
     'tribixbite.cleverkeys.ServiceFieldStartTest',
+    'tribixbite.cleverkeys.ServiceFirstShowHeightTest',
     'tribixbite.cleverkeys.ServiceTileAndMinimizeTest',
     'tribixbite.cleverkeys.TimestampKeyTest',
     'tribixbite.cleverkeys.UserDictionaryWordsFailureTest',
