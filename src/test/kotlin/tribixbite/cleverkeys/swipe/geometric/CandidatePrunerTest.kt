@@ -114,6 +114,34 @@ class CandidatePrunerTest {
             .that(cutRatio).isLessThan(0.05)
     }
 
+    // ── Cancellation (audit M-20) ─────────────────────────────────────────────
+
+    /** A cancelled build held the one decode thread until its whole dictionary was projected. */
+    @Test
+    fun aCancelledIndexBuildStopsInsteadOfFinishing() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val worker = Thread.currentThread()
+        val read = java.util.concurrent.atomic.AtomicInteger()
+        val dict = object : GeometricDictionary by GeoTestFixtures.englishCkdt() {
+            private val words = GeoTestFixtures.englishCkdt()
+            override fun word(index: Int): String {
+                // Cancelled while the build is running, as FutureTask.cancel(true) does.
+                if (read.incrementAndGet() == 1_000) worker.interrupt()
+                return words.word(index)
+            }
+        }
+        val cache = TemplateCache(config)
+        try {
+            org.junit.Assert.assertThrows(InterruptedException::class.java) { cache.warmUp(layout, dict) }
+        } finally {
+            Thread.interrupted()
+        }
+        assertWithMessage("words read after the cancel").that(read.get()).isLessThan(2_000)
+        assertWithMessage("a partial index is not cached").that(cache.indexCount()).isEqualTo(0)
+        assertWithMessage("the next build is complete")
+            .that(cache.warmUp(layout, dict).typeableWordCount).isGreaterThan(50_000)
+    }
+
     // ── Deterministic best-K cap ──────────────────────────────────────────────
 
     @Test

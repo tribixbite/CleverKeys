@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
 import tribixbite.cleverkeys.PredictionResult
 import tribixbite.cleverkeys.PredictionTaskRunner
@@ -130,7 +131,6 @@ class SwipeAdapterEdgeCaseTest {
         assertThat(delivered!!.words).isEmpty()
     }
 
-    // ── Geometric: dictionaryFor rethrows a cancellation ────────────────────────────────
     // ── Both adapters: a frame that is not a finite, positive size (audit M-19) ─────────
 
     /** NaN and +Inf are not `<= 0`, so both passed the adapters' size checks. */
@@ -176,6 +176,7 @@ class SwipeAdapterEdgeCaseTest {
         }
     }
 
+    // ── Geometric: dictionaryFor rethrows a cancellation ────────────────────────────────
 
     @Test
     fun `geometric dictionaryFor rethrows an interruption instead of reporting no dictionary`() {
@@ -250,6 +251,54 @@ class SwipeAdapterEdgeCaseTest {
             assertWithMessage("another size is another build").that(taller).isNotSameInstanceAs(german)
             assertWithMessage("a changed lexicon builds again")
                 .that(warm(language = "de", height = 400f, supersede = true)).isNotSameInstanceAs(taller)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    /**
+     * M-20 follow-up: a build now stops when it is cancelled, so a swipe must no longer cancel the
+     * warm-up that is building the very templates it needs: the work done so far would be thrown
+     * away and the swipe would wait for a whole new build. One for another layout is only in the way.
+     */
+    @Test
+    fun aSwipeKeepsTheWarmUpItNeedsAndCancelsAnyOther() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        every { KeyboardGeometry.computeKeyRects(any<KeyboardData>(), any()) } answers {
+            started.countDown()
+            while (true) try { release.await(5, TimeUnit.SECONDS); break } catch (e: InterruptedException) { /* keep building */ }
+            emptyList()
+        }
+        fun board(letters: String) = mockk<KeyboardData>(relaxed = true) {
+            val keys = letters.map { KeyboardData.Key(listOf(KeyValue.makeCharKey(it)), null, 0, 1f, 0f, null) }
+            every { rows } returns listOf(KeyboardData.Row(keys, 1f, 0f))
+        }
+        val adapter = geometricAdapter(runPostsInline = true)
+        fun warm(board: KeyboardData, supersede: Boolean = false): java.util.concurrent.Future<*> {
+            adapter.warmUpAsync(board, params, 1000f, 300f, "en", supersedeSameKey = supersede)
+            return backgroundTaskOf(adapter) as java.util.concurrent.Future<*>
+        }
+        fun swipe(board: KeyboardData) =
+            adapter.decodeAsync(board, params, 1000f, 300f, path, listOf(0L, 10L, 20L), "en") { }
+
+        try {
+            val first = warm(board("abc"))
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue()
+            swipe(board("abc"))
+            assertWithMessage("the warm-up of the swiped layout").that(first.isCancelled).isFalse()
+            // Every configuration change makes a new KeyboardData of the same keys.
+            assertWithMessage("a show of an equal layout").that(warm(board("abc"))).isSameInstanceAs(first)
+
+            val rewarm = warm(board("abc"), supersede = true)
+            assertWithMessage("a changed lexicon cancels the old build").that(first.isCancelled).isTrue()
+            swipe(board("abc"))
+            assertWithMessage("the re-warm of the swiped layout").that(rewarm.isCancelled).isFalse()
+
+            val other = warm(board("abd"))
+            assertWithMessage("a layout switch cancels the old build").that(rewarm.isCancelled).isTrue()
+            swipe(board("abc"))
+            assertWithMessage("a warm-up of another layout").that(other.isCancelled).isTrue()
         } finally {
             release.countDown()
         }

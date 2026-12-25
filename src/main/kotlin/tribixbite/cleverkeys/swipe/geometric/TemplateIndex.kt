@@ -223,6 +223,11 @@ class TemplateIndex private constructor(
             var typeable = 0
             var overLenExcluded = 0
             for (i in 0 until n) {
+                // This pass is what costs (150 ms to seconds); the second one is a counting sort.
+                // The flag stays set, as in CkdtDictionaryReader: the task runner clears it.
+                if ((i and 0xFF) == 0 && Thread.currentThread().isInterrupted) {
+                    throw InterruptedException("Template index build cancelled")
+                }
                 val pre = LayoutProjection.project(dictionary.word(i), layout)
                 if (pre == null) {
                     collapsedLen[i] = 0 // untypeable sentinel

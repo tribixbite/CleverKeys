@@ -1375,7 +1375,7 @@ class CtcEngineAdapter(
             }
         }
         if (supersedeSameLanguages) {
-            tasks.submitBackground(warmUp)
+            tasks.submitBackground(task = warmUp)
         } else if (!tasks.submitBackgroundUnlessRunning(key, warmUp) && BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.d(TAG, "warmUp: $key already in flight, kept")
         }

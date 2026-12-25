@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -37,5 +38,22 @@ class PreferenceUIUpdateHandlerViewsTest {
         verify(exactly = 0) { firstBar.setOpacity(any()) }
         verify(exactly = 0) { firstView.setKeyboardKeepingHeldModifiers(any()) }
         verify(exactly = 0) { firstView.setKeyboard(any()) }
+    }
+
+    /**
+     * Audit M-20: a switch between layouts of one language reached no swipe warm-up, so a template
+     * build for the layout just left kept the decode thread and the new one was built by the
+     * first swipe on it.
+     */
+    @Test
+    fun aLayoutSwitchWarmsTheSwipeEngineForTheNewLayout() {
+        var switches = 0
+        val handler = PreferenceUIUpdateHandler.create(null, null, { null }, { null }) { switches++ }
+
+        handler.handlePreferenceChange("vibrate_custom")
+        assertWithMessage("another preference").that(switches).isEqualTo(0)
+        handler.handlePreferenceChange("current_layout_portrait")
+        handler.handlePreferenceChange("current_layout_landscape")
+        assertWithMessage("a layout switch in either orientation").that(switches).isEqualTo(2)
     }
 }

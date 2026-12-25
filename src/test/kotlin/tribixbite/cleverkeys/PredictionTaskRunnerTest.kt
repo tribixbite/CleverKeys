@@ -398,6 +398,45 @@ class PredictionTaskRunnerTest {
         }
     }
 
+    /**
+     * Audit M-20: a queued decode leaves the background task that prepares what it needs, and only
+     * that one; the interrupt of a cancelled one never reaches the decode.
+     */
+    @Test
+    fun aQueuedTaskKeepsOnlyTheBackgroundTaskItNeeds() {
+        for ((needs, kept) in listOf("en" to true, "de" to false, null to false)) {
+            val runner = PredictionTaskRunner()
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val interrupted = AtomicBoolean(false)
+            val decodeSawInterrupt = AtomicBoolean(true)
+            val decoded = CountDownLatch(1)
+            try {
+                runner.submitBackground("en") {
+                    started.countDown()
+                    try {
+                        release.await()
+                    } catch (e: InterruptedException) {
+                        interrupted.set(true)
+                        Thread.currentThread().interrupt() // as a build that only checks the flag
+                    }
+                }
+                assertThat(started.await(1, TimeUnit.SECONDS)).isTrue()
+                runner.submitQueued(needs) {
+                    decodeSawInterrupt.set(Thread.currentThread().isInterrupted)
+                    decoded.countDown()
+                }
+                release.countDown()
+                assertThat(decoded.await(1, TimeUnit.SECONDS)).isTrue()
+            } finally {
+                runner.shutdown()
+            }
+            // Not asserted for the cancelled ones: release and interrupt race there.
+            if (kept) assertThat(interrupted.get()).isFalse()
+            assertThat(decodeSawInterrupt.get()).isFalse()
+        }
+    }
+
     /** An unkeyed submitBackground (a re-warm) still replaces a keyed one in flight. */
     @Test
     fun anUnkeyedSubmissionReplacesAKeyedOneInFlight() {
