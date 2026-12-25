@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys.langpack
 
 import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.LanguageAvailability
 import tribixbite.cleverkeys.PackImportFailure
 import android.content.ContentResolver
 import android.content.Context
@@ -896,12 +897,8 @@ class LanguagePackImportTest {
         import(validPack("nl", "Dutch"))
         import(validPack("tl", "Tagalog"))
 
-        assertThat(manager.getAllAvailableLanguages()).containsExactly(
-            LanguageInfo("nl", "Dutch", LanguageSource.PACK),
-            LanguageInfo("en", "English", LanguageSource.BUNDLED),
-            LanguageInfo("es", "Spanish", LanguageSource.BUNDLED),
-            LanguageInfo("tl", "Tagalog", LanguageSource.PACK),
-        ).inOrder()
+        assertThat(manager.getInstalledPacks().map { it.name }).containsExactly("Dutch", "Tagalog").inOrder()
+        assertThat(languagesWithBundled("es", "en")).containsExactly("en", "es", "nl", "tl").inOrder()
     }
 
     @Test
@@ -909,9 +906,23 @@ class LanguagePackImportTest {
         import(validPack("es", "Spanish"))
 
         assertWithMessage("es is bundled; an imported es pack must not produce two Spanish rows")
-            .that(manager.getAllAvailableLanguages().count { it.code == "es" }).isEqualTo(1)
-        assertThat(manager.getAllAvailableLanguages().single { it.code == "es" }.source)
-            .isEqualTo(LanguageSource.BUNDLED)
+            .that(languagesWithBundled("en", "es")).containsExactly("en", "es").inOrder()
+    }
+
+    /** What the language pickers list ([LanguageAvailability]) with [bundled] dictionaries in the app. */
+    private fun languagesWithBundled(vararg bundled: String): List<String> {
+        val assets = mockk<android.content.res.AssetManager>()
+        every { assets.list("dictionaries") } returns bundled.map { "${it}_enhanced.bin" }.toTypedArray()
+        every { context.assets } returns assets
+        val instance = LanguagePackManager::class.java.getDeclaredField("instance").apply { isAccessible = true }
+        instance.set(null, manager)
+        LanguageAvailability.invalidate()
+        return try {
+            LanguageAvailability.availableLanguages(context)
+        } finally {
+            instance.set(null, null)
+            LanguageAvailability.invalidate()
+        }
     }
 
     // --------------------------------------------------------- v1.1.96 / v1.1.97: OOM

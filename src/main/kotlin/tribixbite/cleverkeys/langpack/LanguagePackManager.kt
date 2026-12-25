@@ -648,27 +648,6 @@ class LanguagePackManager(
             LanguageAvailability.invalidate()
         }
     }
-
-    /**
-     * Get all available languages (bundled + installed packs).
-     */
-    fun getAllAvailableLanguages(): List<LanguageInfo> {
-        val languages = mutableListOf<LanguageInfo>()
-
-        // Bundled languages (always available)
-        languages.add(LanguageInfo("en", "English", LanguageSource.BUNDLED))
-        languages.add(LanguageInfo("es", "Spanish", LanguageSource.BUNDLED))
-
-        // Installed language packs
-        getInstalledPacks().forEach { pack ->
-            // Don't duplicate bundled languages
-            if (languages.none { it.code == pack.code }) {
-                languages.add(LanguageInfo(pack.code, pack.name, LanguageSource.PACK))
-            }
-        }
-
-        return languages.sortedBy { it.name }
-    }
 }
 
 /**
@@ -721,20 +700,3 @@ sealed class ImportResult {
         val message: String get() = failure.logMessage
     }
 }
-
-/**
- * Language source enum.
- */
-enum class LanguageSource {
-    BUNDLED,  // Included in app assets
-    PACK      // From imported language pack
-}
-
-/**
- * Language info for display.
- */
-data class LanguageInfo(
-    val code: String,
-    val name: String,
-    val source: LanguageSource
-)
