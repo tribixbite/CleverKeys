@@ -673,8 +673,8 @@ class CleverKeysService : InputMethodService(),
      * Memory pressure, or the keyboard's UI hidden: releases the rebuildable caches
      * [MemoryTrimPolicy] names for [level] — the painted backdrops beyond the one used last, the
      * emoji keyword index and an idle voice engine once nothing is on screen, and both swipe
-     * engines once the process is in the background. The level is logged (rare, no user data) so a field log shows whether
-     * the system asked before a low-memory kill.
+     * engines and the sentence models once the process is in the background. The level is logged
+     * (rare, no user data) so a field log shows whether the system asked before a low-memory kill.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -687,6 +687,7 @@ class CleverKeysService : InputMethodService(),
         if (TrimRelease.SWIPE_LEXICONS in releases && ::_inputCoordinator.isInitialized) {
             _inputCoordinator.releaseSwipeEngines()
         }
+        if (TrimRelease.SENTENCE_MODELS in releases) BigramModel.getInstance(this).releaseSwipeModels()
     }
 
     override fun onDestroy() {

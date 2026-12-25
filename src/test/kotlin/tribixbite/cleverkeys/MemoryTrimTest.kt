@@ -8,6 +8,7 @@ import android.util.Log
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
@@ -64,6 +65,12 @@ class MemoryTrimTest {
     fun tearDown() {
         EmojiKeywordIndex.release()
         unmockkAll()
+    }
+
+    companion object {
+        @JvmStatic
+        @org.junit.AfterClass
+        fun restoreFramework() = ImeServiceHarness.uninstallFramework()
     }
 
     // ------------------------------------------------------------------ policy
@@ -142,6 +149,62 @@ class MemoryTrimTest {
         val coordinator = coordinator()
         coordinator.releaseSwipeEngines()
         assertWithMessage("still open").that(coordinator.getField("closed")).isEqualTo(false)
+    }
+
+    // ---------------------------------------------------- sentence models
+
+    /**
+     * The swipe sentence models (about 1.8 MB for English and German) stayed for the life of the
+     * process. The use after a trim answers without one and loads it on the background loader.
+     */
+    @Test
+    fun aBackgroundTrimDropsTheSentenceModelsAndTheNextUseLoadsThemOffTheCallersThread() {
+        val bytes = StaticContextLmFixtures.encode(
+            unigrams = mapOf("my" to 0.01, "life" to 0.001), table = mapOf("my" to mapOf("life" to 0.05)),
+        )
+        val loadedOn = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val assets = mockk<AssetManager>(relaxed = true)
+        every { assets.open(any()) } answers {
+            if (firstArg<String>() != "lm_swipe/en.cklm") throw java.io.IOException("not in this test")
+            loadedOn += Thread.currentThread().name
+            ByteArrayInputStream(bytes)
+        }
+        val context = mockk<Context>(relaxed = true)
+        every { context.applicationContext } returns context
+        every { context.assets } returns assets
+        val model = BigramModel.getInstance(null)
+        fun models() = model.getField("swipeLms") as MutableMap<*, *>
+        fun attempts() = model.getField("swipeLoadAttempted") as MutableSet<*>
+        fun await(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 5_000_000_000
+            while (!condition() && System.nanoTime() < end) Thread.sleep(10)
+            assertWithMessage(what).that(condition()).isTrue()
+        }
+        models().clear(); attempts().clear()
+        try {
+            val service = ImeServiceHarness().service
+            // The painted backdrops need a Looper this tier lacks; every other release is the real one.
+            mockkObject(MemoryTrimPolicy)
+            every { MemoryTrimPolicy.releasesFor(any()) } answers { callOriginal() - TrimRelease.BACKDROP_CACHE }
+            model.swipeLmFor(context, "en")
+            await("loaded") { models().containsKey("en") }
+
+            service.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            Thread.sleep(100)
+            assertWithMessage("a hidden keyboard keeps it").that(models().keys).containsExactly("en")
+
+            service.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            await("dropped in the background") { models().isEmpty() && attempts().isEmpty() }
+
+            assertWithMessage("the first use after it has no model").that(model.swipeLmFor(context, "en")).isNull()
+            await("loaded again") { models().containsKey("en") }
+            assertWithMessage("one load per use that found none").that(loadedOn)
+                .containsExactly("BigramSeedLoader", "BigramSeedLoader")
+        } finally {
+            models().clear(); attempts().clear()
+            // The model load read the contractions through these assets: no later class may get that parse.
+            EnglishContractionBase.clearForTest()
+        }
     }
 
     // ---------------------------------------------------------- emoji index

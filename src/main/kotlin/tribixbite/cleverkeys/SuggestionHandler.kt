@@ -397,9 +397,10 @@ class SuggestionHandler(
             return slate
         }
         val lm = BigramModel.getInstance(context).swipeLmFor(context, language) ?: return slate
+        // Before the editor read, which costs a round-trip to the app on the main thread.
+        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
         val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
             ?.takeIf(lm::hasContext) ?: return slate
-        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
         val order = SwipeSentenceContext.order(slate.words, slate.scores) { SwipeSentenceContext.ratio(lm, previous, it) }
             ?: return slate
         vlog { "SWIPE sentence context reordered the slate: $order" }
@@ -698,12 +699,6 @@ class SuggestionHandler(
      */
     private val autocorrectMemo = AutocorrectMemo()
 
-    /**
-     * The word before the one being typed ([AutocorrectSentenceContext.previousWord]: "" at a
-     * sentence start), or null until it has been read. It cannot change while the word is typed,
-     * so the editor is asked once per word; forgotten with [autocorrectMemo]. Main thread only.
-     */
-    private var wordBeforeTyped: String? = null
     // Post to main thread explicitly — View.post() silently drops runnables for detached views
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -948,7 +943,7 @@ class SuggestionHandler(
         val languages: List<String>,
         /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
         val correctionState: Any?,
-        /** The previous word the correction was chosen after ([wordBeforeTyped]), or null. */
+        /** The previous word the correction was chosen after ([previousWordForAutocorrect]), or null. */
         val previousWord: String?,
     )
 
@@ -968,7 +963,7 @@ class SuggestionHandler(
     /**
      * The previous word autocorrect may use for [word], or null for none: only where a correction
      * is possible, in an ordinary text editor whose text can be trusted, never in a password
-     * field. Main thread (editor read, at most one per word).
+     * field. Main thread (editor read, at most one per word: [PredictionContextTracker.wordBeforeTyped]).
      */
     private fun previousWordForAutocorrect(word: String, ic: InputConnection?, editorInfo: EditorInfo?): String? {
         if (!config.autocorrect_enabled || word.length < config.autocorrect_min_word_length) return null
@@ -976,10 +971,20 @@ class SuggestionHandler(
         if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) return null
         val languages = predictionCoordinator.getWordPredictor()?.correctionLanguages() ?: return null
         if (languages.singleOrNull() != AutocorrectSentenceContext.LANGUAGE) return null
-        val previous = wordBeforeTyped ?: AutocorrectSentenceContext.previousWord(
-            editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS + word.length + 1), word
-        ).also { wordBeforeTyped = it }
-        return previous?.takeIf { it.isNotEmpty() }
+        return contextTracker.wordBeforeTyped {
+            AutocorrectSentenceContext.previousWord(
+                editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS + word.length + 1), word
+            )
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Forgets the correction computed for the word being typed and the word before it. Both hold
+     * typed text, so neither may outlive its field, least of all into a password field.
+     */
+    private fun forgetAutocorrectContext() {
+        autocorrectMemo.clear()
+        contextTracker.forgetWordBeforeTyped()
     }
 
     /**
@@ -1243,6 +1248,7 @@ class SuggestionHandler(
             // W5/W7: nothing typed before the password field may be flushed into it later.
             pendingTypedWord = null
             pendingJoinerStem = null
+            forgetAutocorrectContext()
             // Swipe corrections: nothing observed before the password field may resolve in it.
             swipeCorrectionTracker?.clear()
         }
@@ -2948,6 +2954,7 @@ class SuggestionHandler(
         wordEditSession++; wordEditReceipt = null; suffixOperation = null; lastLearningCommit = null
         // A new field (or a hidden keyboard): nothing predicted before speaks for its caret.
         resetEchoSkip()
+        forgetAutocorrectContext()
     }
 
     /**
@@ -4828,7 +4835,6 @@ class SuggestionHandler(
                     // A new word: whatever changed the dictionary since the last one (an
                     // add-to-dictionary, an autocorrect undo) must not be served from the memo.
                     autocorrectMemo.clear()
-                    wordBeforeTyped = null
                     contextTracker.clearLastAutoInsertedWord()
                     contextTracker.clearAutocorrectTracking()
                     contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
@@ -5425,8 +5431,7 @@ class SuggestionHandler(
         caretSettledBySync = true
         typedEchoAdvance = 0
         // The editor was re-read: recompute the correction rather than trust an older memo.
-        autocorrectMemo.clear()
-        wordBeforeTyped = null
+        forgetAutocorrectContext()
         // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
         // back into an earlier word to fix it), so the bar follows the caret (maintainer report
         // 2026-11-29, release 2.0.0). Since WP9 step 5 (63ebf231, 2026-07-20) cursor sync shares

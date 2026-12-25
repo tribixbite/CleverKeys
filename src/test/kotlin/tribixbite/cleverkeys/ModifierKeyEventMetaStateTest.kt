@@ -359,6 +359,64 @@ class ModifierKeyEventMetaStateTest {
         ).inOrder()
     }
 
+    /**
+     * Shift locked, then Undo: an app that keeps its own record of the keys (a remote desktop) saw
+     * Ctrl+Shift+Z, a redo (audit 2026-12-25, 2.6).
+     */
+    @Test
+    fun aHeldModifierTheChordDoesNotHaveIsReleasedAroundIt() {
+        handler.mods_changed(mods(shift))
+        sent.clear()
+
+        chord(KeyEvent.KEYCODE_Z, CTRL_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_Z, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, 0),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, SHIFT_BITS),
+        ).inOrder()
+        verify(exactly = 0) { autocap.event_sent(KeyEvent.KEYCODE_SHIFT_LEFT, any()) }
+
+        sent.clear()
+        handler.mods_changed(Pointers.Modifiers.EMPTY)
+        assertWithMessage("the lock is still the app's to see end").that(sequence())
+            .containsExactly(Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0))
+    }
+
+    /** Several held, one of them in the chord: that one stays down, the others come back in reverse. */
+    @Test
+    fun onlyTheModifiersOutsideTheChordAreReleasedAndTheyNest() {
+        handler.mods_changed(mods(ctrl, alt, shift))
+        sent.clear()
+
+        chord(KeyEvent.KEYCODE_DPAD_LEFT, CTRL_BITS)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ALT_LEFT, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT, CTRL_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, CTRL_BITS or SHIFT_BITS),
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ALT_LEFT, CTRL_BITS or SHIFT_BITS or ALT_BITS),
+        ).inOrder()
+    }
+
+    /** Selecting with a held Shift: the arrow's own meta state has it, so it is never released. */
+    @Test
+    fun shiftAndAnArrowKeepsShiftDown() {
+        handler.mods_changed(mods(shift))
+        sent.clear()
+        handler.send_key_down_up(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        assertThat(sequence()).containsExactly(
+            Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, SHIFT_BITS),
+            Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT, SHIFT_BITS),
+        ).inOrder()
+    }
+
     /** Plain keys, a held Shift included, keep today's two events: terminals count on them. */
     @Test
     fun aKeyWithoutModifiersSendsOnlyItself() {

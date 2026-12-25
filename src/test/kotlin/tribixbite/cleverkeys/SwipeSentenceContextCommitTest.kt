@@ -206,6 +206,23 @@ class SwipeSentenceContextCommitTest {
         assertDecoderOrder("the user's word wins")
     }
 
+    /** The user's word settles it, so the editor (an IPC on the main thread) is not asked. */
+    @Test
+    fun aUserWordAtTheTopSkipsTheEditorRead() {
+        fun contextReads(userWord: Boolean): Int {
+            every { dictionary.isUserWordIgnoringCase("live") } returns userWord
+            val asked = mutableListOf<Int>()
+            every { ic.getTextBeforeCursor(any(), any()) } answers { asked += firstArg<Int>(); "this is my " }
+            handler().handleSwipePredictionResults(
+                listOf("live", "life", "love"), listOf(450, 420, 130), ic, field(), resources,
+                false, false, inputCoordinator, SuggestionOrigin.CTC, null
+            )
+            return asked.count { it == 64 } // CONTRACTION_CONTEXT_CHARS
+        }
+        assertWithMessage("one sentence read fewer with a user word on top")
+            .that(contextReads(userWord = true)).isEqualTo(contextReads(userWord = false) - 1)
+    }
+
     @Test
     fun aPasswordFieldIsNeverReordered() {
         config.swipe_on_password_fields = true

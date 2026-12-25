@@ -505,15 +505,25 @@ class KeyEventHandler(
      * the key's meta state, and nothing ever releases it (audit 2026-12-24, H-10). A modifier the
      * app already saw, held, latched or locked, gets no second DOWN and no early UP, and a key with
      * no modifier in [metaState] is still two events.
+     *
+     * A chord also releases, around itself, each modifier the app saw go down that [metaState] does
+     * not have: with Shift locked, an undo's Ctrl+Z was a redo to an app that keeps its own record
+     * of the keys (a remote desktop). Only for a chord: a plain key ([metaState] 0) would put a
+     * Shift UP and DOWN around every terminal Backspace.
      */
     fun send_key_down_up(keyCode: Int, metaState: Int) {
         val pressed = MetaKey.values().filter {
             (metaState and it.metaFlags) != 0 && (appMetaState and it.metaFlags) == 0
         }
+        val released = if (metaState == 0) emptyList() else MetaKey.values().filter {
+            (metaState and it.metaFlags) == 0 && (appMetaState and it.metaFlags) != 0
+        }
+        released.forEach(::postMetaUpToApp)
         pressed.forEach(::postMetaDownToApp)
         sendKeyevent(KeyEvent.ACTION_DOWN, keyCode, metaState)
         sendKeyevent(KeyEvent.ACTION_UP, keyCode, metaState)
         pressed.asReversed().forEach(::postMetaUpToApp)
+        released.asReversed().forEach(::postMetaDownToApp)
     }
 
     private fun sendKeyevent(eventAction: Int, eventCode: Int, metaState: Int) {

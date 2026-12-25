@@ -280,6 +280,117 @@ class SuggestionBarMessageTeardownJvmTest {
         }
     }
 
+    /** The voice key's refusal was written on the password UI the chips had taken off the bar. */
+    @Test
+    fun aPasswordNoticeReplacesTheChipsAndShows() {
+        val container = passwordFieldWithChips()
+        val told = heard()
+
+        bar.showPasswordModeNotice("No voice input here", 3_500L)
+
+        assertWithMessage("the password UI, which holds the notice").that(children).containsExactly(container)
+        val text = field("passwordTextView") as TextView
+        io.mockk.verify(exactly = 1) { text.text = "No voice input here" }
+        assertWithMessage("the strip never closes in between").that(told)
+            .containsExactly("overlay true", "chips false").inOrder()
+        assertWithMessage("chips gone").that(bar.isInInlineAutofillMode()).isFalse()
+    }
+
+    /**
+     * Chips over a message: its timeout set the saved suggestions 1.5 s later, which took the chips
+     * off the bar without telling the keyboard.
+     */
+    @Test
+    fun chipsThatReplaceAMessageStayWhenItsTimeWouldHaveEnded() {
+        val due = scheduledRestores()
+        seedList("currentSuggestions", "stale")
+        showMessageOverTheBar("Language: English", clearAfter = false)
+        due += field("restoreRunnable") as Runnable // showMessage stops at its view, before this
+        val told = heard()
+
+        val chips = chipsArrive()
+
+        assertWithMessage("the message is over").that(bar.isShowingMessage()).isFalse()
+        due.toList().forEach { it.run() }
+        assertWithMessage("the chips are still there").that(children).containsExactly(chips)
+        assertWithMessage("and known to be").that(bar.isInInlineAutofillMode()).isTrue()
+        assertWithMessage("the strip opens for the chips before it closes for the message").that(told)
+            .containsExactly("chips true", "overlay false").inOrder()
+        assertSavedStateCleared()
+    }
+
+    @Test
+    fun chipsThatReplaceAPasswordNoticeEndItAndRestoreTheMaskedText() {
+        passwordFieldWithChips()
+        bar.showPasswordModeNotice("No voice input here", 3_500L)
+        val told = heard()
+
+        val chips = chipsArrive()
+
+        assertWithMessage("on the bar").that(children).containsExactly(chips)
+        assertWithMessage("told").that(told).containsExactly("chips true", "overlay false").inOrder()
+        val text = field("passwordTextView") as TextView
+        io.mockk.verifyOrder {
+            text.text = "No voice input here"
+            text.text = "●●●●●●"
+        }
+    }
+
+    /**
+     * A dictation into a login field changes the field, and the password manager answers with new
+     * chips. The indicator is the only way to stop the microphone, so they wait until it is gone.
+     */
+    @Test
+    fun chipsThatArriveWhileListeningWaitForTheIndicator() {
+        textFieldWithChips()
+        runCatching { bar.showVoiceStatus("Listening", "", "stop", "cancel", {}, {}) }
+        children.clear()
+        val indicator = mockk<View>(relaxed = true)
+        children += indicator
+        val told = heard()
+
+        val chips = mockk<View>(relaxed = true)
+        setChips(chips)
+        assertWithMessage("while listening").that(children).containsExactly(indicator)
+        assertWithMessage("while listening").that(bar.isInVoiceMode()).isTrue()
+        assertWithMessage("while listening").that(told).isEmpty()
+
+        runCatching { bar.clearVoiceStatus() } // LayoutParams stub, as in [setChips]
+        assertWithMessage("the indicator is gone").that(children).doesNotContain(indicator)
+        assertWithMessage("the chips' turn").that(bar.isInInlineAutofillMode()).isTrue()
+        assertWithMessage("told").that(told).containsExactly("chips true", "overlay false").inOrder()
+    }
+
+    /** ... unless the platform took them back, or a message replaced the indicator, meanwhile. */
+    @Test
+    fun waitingChipsAreDroppedWhenTheyAreTakenBackOrReplaced() {
+        for ((what, drop) in listOf<Pair<String, () -> Unit>>(
+            "an empty response" to { bar.setInlineAutofillView(null) },
+            "a message" to { showMessageOverTheBar("Copied") },
+        )) {
+            textFieldWithChips()
+            runCatching { bar.showVoiceStatus("Listening", "", "stop", "cancel", {}, {}) }
+            setChips(mockk(relaxed = true))
+            drop()
+            bar.dismissTemporaryMessage()
+            bar.clearVoiceStatus()
+            assertWithMessage(what).that(bar.isInInlineAutofillMode()).isFalse()
+        }
+    }
+
+    /** Typing on in a field with chips: the predictions take their place, and must say so. */
+    @Test
+    fun suggestionsThatReplaceTheChipsReportThemGone() {
+        val chips = textFieldWithChips()
+        val told = heard()
+
+        bar.setSuggestionsWithScores(listOf("word"), listOf(1))
+
+        assertWithMessage("told").that(told).containsExactly("chips false")
+        assertWithMessage("bar").that(children).doesNotContain(chips)
+        assertWithMessage("the bar's own padding is back").that(paddings.last()).isEqualTo(listOf(8, 8, 8, 8))
+    }
+
     // ── fixtures ────────────────────────────────────────────────────────────────────────
 
     /**
@@ -296,6 +407,43 @@ class SuggestionBarMessageTeardownJvmTest {
         assertWithMessage("the bar is in its message state").that(bar.isShowingMessage()).isTrue()
         if (children.isEmpty()) children += mockk<View>(relaxed = true)
     }
+
+    /** What the keyboard is told about the strip from here on, in order. */
+    private fun heard(): MutableList<String> = mutableListOf<String>().also { told ->
+        bar.onOverlayActiveChanged = { told += "overlay $it" }
+        bar.onInlineAutofillVisibilityChanged = { told += "chips $it" }
+    }
+
+    /** The bar's handler as a list of what is due, and a real [restoreRunnable] (Objenesis left it null). */
+    private fun scheduledRestores(): MutableList<Runnable> {
+        val due = mutableListOf<Runnable>()
+        val end = SuggestionBar::class.java.getDeclaredMethod("endMessageAndRestore").apply { isAccessible = true }
+        bar.setField("restoreRunnable", Runnable { end.invoke(bar) })
+        val main = mockk<Handler>(relaxed = true)
+        every { main.removeCallbacks(any()) } answers { due.remove(firstArg<Runnable>()); Unit }
+        bar.setField("mainHandler", main)
+        return due
+    }
+
+    private fun setChips(chips: View) {
+        try {
+            bar.setInlineAutofillView(chips)
+        } catch (e: RuntimeException) {
+            assertWithMessage("only the LayoutParams stub may stop it").that(e).hasMessageThat().contains("Stub!")
+        }
+    }
+
+    /** Chips for the bar as it is now; added here, as in [passwordFieldWithChips]. */
+    private fun chipsArrive(): View = mockk<View>(relaxed = true).also { chips ->
+        every { bar.setPadding(any(), any(), any(), any()) } answers {
+            paddings.add(listOf<Int>(firstArg(), secondArg(), thirdArg(), lastArg())); Unit
+        }
+        setChips(chips)
+        if (chips !in children) children += chips
+    }
+
+    private fun field(name: String): Any? =
+        SuggestionBar::class.java.getDeclaredField(name).apply { isAccessible = true }.get(bar)
 
     private val paddings = mutableListOf<List<Int>>()
 
