@@ -397,9 +397,10 @@ class SuggestionHandler(
             return slate
         }
         val lm = BigramModel.getInstance(context).swipeLmFor(context, language) ?: return slate
+        // Before the editor read, which costs a round-trip to the app on the main thread.
+        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
         val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
             ?.takeIf(lm::hasContext) ?: return slate
-        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
         val order = SwipeSentenceContext.order(slate.words, slate.scores) { SwipeSentenceContext.ratio(lm, previous, it) }
             ?: return slate
         vlog { "SWIPE sentence context reordered the slate: $order" }

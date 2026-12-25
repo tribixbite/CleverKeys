@@ -375,7 +375,9 @@ after `the`. `SuggestionHandler.rankBySentence` applies it when the swipe is com
 word before the cursor is current even when swipes queue. Shipped data only: nothing learned is
 read or written, so the learning gates do not apply. Left alone: password, terminal and blind
 fields; two-language slates; geometric slates; a user word at the top; a sentence start; the order
-of spellings of one surface (`were` / `we're`, `musste` / `müsste`). The model loads on the first swipe commit.
+of spellings of one surface (`were` / `we're`, `musste` / `müsste`). The model loads in the
+background on the first swipe commit or correction, which is itself decided without it;
+`TRIM_MEMORY_BACKGROUND` and above drops it (`TrimRelease.SENTENCE_MODELS`), and the next one loads it again.
 No setting: like the `its` / `it's` choice, it is part of the ranking. Evidence and what was
 rejected: [`docs/eval/2026-12-22-swipe-context-and-tolerance.md`](../eval/2026-12-22-swipe-context-and-tolerance.md);
 German: [`docs/eval/2026-12-23-german-swipe-context.md`](../eval/2026-12-23-german-swipe-context.md).

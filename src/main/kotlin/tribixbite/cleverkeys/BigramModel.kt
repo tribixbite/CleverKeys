@@ -586,8 +586,8 @@ class BigramModel internal constructor() { // internal: a fresh instance per pur
 
     /**
      * The fuller model for [language] that swipe re-ranking and space-bar autocorrect read, or
-     * null when none is loaded. The first call queues the load (once per process) and returns at
-     * once: that word is decided without sentence context.
+     * null when none is loaded. The first call, and the first after [releaseSwipeModels], queues
+     * the load and returns at once: that word is decided without sentence context.
      */
     internal fun swipeLmFor(context: Context?, language: String): StaticContextLm? {
         swipeLms[language]?.let { return it }
@@ -599,6 +599,17 @@ class BigramModel internal constructor() { // internal: a fresh instance per pur
             }
         }
         return null
+    }
+
+    /**
+     * Memory trim ([TrimRelease.SENTENCE_MODELS]): drops the swipe models. On the loader's thread,
+     * so a load still running is dropped with the others instead of being installed afterwards.
+     */
+    internal fun releaseSwipeModels() {
+        SEED_LOADER.execute {
+            swipeLms.clear()
+            swipeLoadAttempted.clear()
+        }
     }
 
     /** Install a parsed swipe model for [language] (the loader's last step and the test seam). */
