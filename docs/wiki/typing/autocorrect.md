@@ -206,6 +206,13 @@ if they differ. Engineering detail: `docs/eval/2026-10-18-channel-autocorrect-ra
 > [!NOTE]
 > Autocorrect's tap-typing path uses the absolute dictionary frequency directly via `autocorrect_confidence_min_frequency`. The swipe engines score candidates with their own per-language constants, which are calibrated offline and not user-tunable.
 
+### The previous word
+
+In English, the word before the one you are typing helps choose between corrections that are both
+plausible: `ony` becomes `only` after "we". It does not decide whether a word is corrected at all,
+and it uses word data shipped with the app, not what you typed. It applies only while English is
+the one active language.
+
 ### Unfinished words
 
 Space used to turn a word you had not finished into a different, complete word: `tomorr`

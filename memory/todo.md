@@ -35,8 +35,9 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 **Status 2026-12-24: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
 then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediation-plan.md) (ticked =
 done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items
-(Phase A) are on `main`, with the third translation read and the nightly API 37.2 run; the 85 of
-Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.4:
+(Phase A) are on `main`, with the third translation read and the nightly API 37.2 run. **rc.4 takes all
+of `develop`** (maintainer, 2026-12-24): the other 85 items, English and German swipes ranked by the
+previous word, the same for English autocorrect, and 269 newer English words. Still owed before rc.4:
 - **device**, release build of `main` `0ea078e9a`, 2026-12-24, Pixel 8 Pro and rooted Saga: smoke, private
   field with learned next words (C-1), word delete and shortcuts (H-10, Termux too), back gesture (H-9),
   pack question (H-1), layout intent question (H-2) and rotation passed; a held Backspace repeats until
@@ -47,8 +48,9 @@ Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.
   not bring it back. Same picture as the show-animation race in `WindowHeightRefit.kt` (Saga r35), by a path
   its corrections do not cover. Cause not established.
 - **open, minor**: in landscape the emoji pane's one row is cut off at the bottom (both phones).
-- **maintainer**: may a test phone be rebooted for the check before the first unlock (H-6)? Go for the
-  rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
+- **agent**: the check before the first unlock (H-6) on an emulator with a PIN (throwaway branch
+  `verify/direct-boot`); the Pixel 11 Pro the maintainer offered has no lock, so it never is in that state.
+- **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
   2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
 - **agent**, small leftovers: with predictions off, a message over autofill chips leaves the strip open
   until the field is left (H-8); importing a backup does not ask about layout intents (H-2); GIF category
@@ -56,7 +58,7 @@ Phases B and C go to `develop` only, so rc.4 holds the 41. Still owed before rc.
   With predictions and swipe typing both off and no pane open, the bar has no height, so messages and
   the voice indicator stay invisible.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
-- **device** (develop, before 2.0.1): the minimized button beside a side navigation bar (M-3), a custom
+- **device** (before rc.4): the minimized button beside a side navigation bar (M-3), a custom
   Home or arrow swipe with Shift (L-5), the bar over an open pane (M-22), dictation while music plays
   (L-15), both published voice packs still load under the new limits (M-23), animated scenes (L-23),
   pinned paste on a phone with a secure lock (M-52).
