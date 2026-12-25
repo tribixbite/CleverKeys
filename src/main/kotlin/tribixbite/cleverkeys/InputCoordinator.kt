@@ -61,7 +61,7 @@ class PredictionTaskRunner(
     @Volatile
     private var backgroundTask: Future<*>? = null
 
-    /** What [backgroundTask] was submitted for ([submitBackgroundUnlessRunning]); null for an unkeyed one. */
+    /** What [backgroundTask] was submitted for ([submitBackground]); null for an unkeyed one. */
     @Volatile
     private var backgroundKey: Any? = null
 
@@ -96,9 +96,13 @@ class PredictionTaskRunner(
      * as [cancelAndSubmit] does, so the user's work gets the thread next. For work where every
      * submission must be answered (swipe decodes, robustness audit 2026-12-10 F11: a newer swipe
      * used to cancel the older one's decode and the first word was lost). A no-op after shutdown.
+     *
+     * [keepBackgroundFor] is the key of a background task that prepares exactly what [task] needs:
+     * that one is left to finish, since a cancelled build starts again from nothing inside [task]
+     * (audit M-20). It runs first either way; there is one thread.
      */
-    fun submitQueued(task: Runnable) {
-        cancelBackground()
+    fun submitQueued(keepBackgroundFor: Any? = null, task: Runnable) {
+        if (keepBackgroundFor == null || backgroundKey != keepBackgroundFor) cancelBackground()
         if (executor.isShutdown) return
         currentTask = submitGuarded(task)
     }
@@ -107,10 +111,13 @@ class PredictionTaskRunner(
      * Submits [task] in the background slot, superseding (cancelling) only a previous
      * background task. Foreground work in flight is left running — see the class KDoc.
      * A no-op if the executor is already shut down.
+     *
+     * [key] names what [task] prepares, for [submitBackgroundUnlessRunning] and [submitQueued];
+     * null when nothing may keep it.
      */
-    fun submitBackground(task: Runnable) {
+    fun submitBackground(key: Any? = null, task: Runnable) {
         cancelBackground()
-        backgroundKey = null
+        backgroundKey = key
         if (executor.isShutdown) return
         backgroundTask = submitGuarded(task)
     }
@@ -133,8 +140,7 @@ class PredictionTaskRunner(
     fun submitBackgroundUnlessRunning(key: Any, task: Runnable): Boolean {
         val running = backgroundTask
         if (running != null && !running.isDone && backgroundKey == key) return false
-        submitBackground(task)
-        backgroundKey = key
+        submitBackground(key, task)
         return true
     }
 
@@ -1114,8 +1120,9 @@ class InputCoordinator(
 
     /**
      * Proactive background warm-up of the geometric/CTC engine (WP9 step 8 duty 4): called on
-     * layout switches (CleverKeysService.onStartInputView) so the first swipe avoids the
-     * synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
+     * keyboard shows (CleverKeysService.onStartInputView, a rotation's included), on a switch of the
+     * text layout (PreferenceUIUpdateHandler) and after a language or lexicon change, so the
+     * first swipe avoids the synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
      * 98k-word trie). Posted to the view so the frame dimensions are the post-layout ones;
      * a no-op unless the router would pick GEOMETRIC or CTC.
      *
@@ -1160,6 +1167,8 @@ class InputCoordinator(
                         ctc.supportsLayout(keyboard, params, frameW, frameH, language)
                     when {
                         ctcServes -> {
+                            // One left over from the previous layout: nobody waits for it (M-20).
+                            geometricAdapter?.cancelWarmUp()
                             // Same ACTIVE secondary the dispatcher merges (GH #186/#61).
                             val secondary = config.active_secondary_language
                             ctc.warmUpAsync(

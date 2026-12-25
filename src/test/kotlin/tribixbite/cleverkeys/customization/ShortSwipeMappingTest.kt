@@ -17,7 +17,7 @@ import tribixbite.cleverkeys.EnglishResourceText
  * - [ShortSwipeMapping.getTimestampPattern] accessor
  * - JSON round-trip via [ShortSwipeCustomizations.fromMappingList] / [toMappingList]
  *
- * SimpleDateFormat is JVM-native so these tests run without any Android dependencies.
+ * TimestampFormatter is pure JVM code, so these tests run without any Android dependencies.
  */
 class ShortSwipeMappingTest {
 
@@ -91,13 +91,13 @@ class ShortSwipeMappingTest {
 
     @Test
     fun `isValidTimestampPattern rejects unknown pattern letters`() {
-        // 'x' is not a SimpleDateFormat pattern letter — constructor throws.
-        assertThat(ShortSwipeMapping.isValidTimestampPattern("xxxxx")).isFalse()
+        // 'j' is a pattern letter of neither formatter ('x' is one of java.time).
+        assertThat(ShortSwipeMapping.isValidTimestampPattern("jjjjj")).isFalse()
     }
 
     @Test
     fun `isValidTimestampPattern rejects pattern with illegal letter b`() {
-        // 'b' is not a SimpleDateFormat pattern letter on JDK.
+        // 'b' is a pattern letter of neither formatter.
         assertThat(ShortSwipeMapping.isValidTimestampPattern("abc")).isFalse()
     }
 
@@ -130,7 +130,7 @@ class ShortSwipeMappingTest {
             direction = SwipeDirection.N,
             displayText = "TS",
             actionType = ActionType.TIMESTAMP,
-            actionValue = "xxxxx" // 'x' is not a SimpleDateFormat pattern letter
+            actionValue = "jjjjj" // 'j' is a pattern letter of neither formatter
         )
     }
 
@@ -182,7 +182,7 @@ class ShortSwipeMappingTest {
             keyCode = "t",
             direction = SwipeDirection.N,
             displayText = "TS",
-            pattern = "xxxxx"
+            pattern = "jjjjj"
         )
     }
 

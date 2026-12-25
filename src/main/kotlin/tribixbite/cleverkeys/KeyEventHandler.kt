@@ -16,8 +16,6 @@ import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import tribixbite.cleverkeys.clipboard.PrivateCopyDispatch
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 class KeyEventHandler(
     private val recv: IReceiver
@@ -1716,11 +1714,6 @@ class KeyEventHandler(
         }
     }
 
-    /**
-     * Handle timestamp key: format current date/time and insert as text.
-     * Uses Java DateTimeFormatter patterns (e.g., "yyyy-MM-dd", "HH:mm:ss").
-     * Requires Android API 26+ for java.time APIs.
-     */
     internal fun isCurrentEditor(ic: InputConnection, info: EditorInfo): Boolean = recv.getCurrentInputConnection() === ic && recv.getCurrentEditorInfo() === info
 
     override fun execute_suffix(suffix: String): Boolean {
@@ -1762,30 +1755,14 @@ class KeyEventHandler(
         return success
     }
 
+    /**
+     * Handle timestamp key: format current date/time and insert as text.
+     * Patterns: [tribixbite.cleverkeys.customization.TimestampFormatter].
+     */
     private fun handleTimestampKey(format: KeyValue.TimestampFormat) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            // Fallback for API < 26: use SimpleDateFormat
-            try {
-                val sdf = java.text.SimpleDateFormat(format.pattern, java.util.Locale.getDefault())
-                val formattedTime = sdf.format(java.util.Date())
-                sendText(formattedTime)
-            } catch (e: Exception) {
-                android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}", e)
-                sendText(format.pattern) // Fall back to showing the pattern itself
-            }
-            return
-        }
-
-        // API 26+: Use modern java.time API. The time carries its zone: with a LocalDateTime a
-        // pattern with a zone letter (`z`, `Z`, `XXX`) failed (audit 2026-12-24 M-45).
-        val text = try {
-            ZonedDateTime.now().format(DateTimeFormatter.ofPattern(format.pattern))
-        } catch (e: Exception) {
-            android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}", e)
-            // A custom short swipe saved into a layout has a SimpleDateFormat pattern.
-            tribixbite.cleverkeys.customization.CustomShortSwipeExecutor.formatTimestamp(format.pattern)
-        }
-        sendText(text ?: format.pattern) // Neither knows it: show the pattern itself
+        val text = tribixbite.cleverkeys.customization.TimestampFormatter.format(format.pattern)
+        if (text == null) android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}")
+        sendText(text ?: format.pattern) // show the pattern itself, so the user sees what is wrong
     }
 
     /** Query the cursor position. The extracted text is empty. Returns [null] if

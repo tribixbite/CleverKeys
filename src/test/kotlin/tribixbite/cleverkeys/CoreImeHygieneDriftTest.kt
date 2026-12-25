@@ -889,6 +889,17 @@ class CoreImeHygieneDriftTest {
     }
 
     /**
+     * Audit M-20: once CTC serves the shown layout, a geometric warm-up of the previous one is
+     * work nobody waits for.
+     */
+    @Test
+    fun aLayoutServedByCtcCancelsTheGeometricWarmUp() {
+        val prewarm = source("tribixbite/cleverkeys/InputCoordinator.kt").substringAfter("fun prewarmGeometricEngine(")
+        assertThat(prewarm.substringAfter("ctcServes -> {").substringBefore("else ->"))
+            .contains("geometricAdapter?.cancelWarmUp()")
+    }
+
+    /**
      * A dead ONNX session must route the swipe to geometric, not produce an empty bar.
      *
      * ### The bug this pins

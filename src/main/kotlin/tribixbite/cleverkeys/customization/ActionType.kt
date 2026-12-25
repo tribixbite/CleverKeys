@@ -53,7 +53,7 @@ enum class ActionType(
     ),
 
     /**
-     * Insert a formatted date/time using a [java.text.SimpleDateFormat] pattern.
+     * Insert a formatted date/time using a [TimestampFormatter] pattern.
      * The actionValue contains the pattern (e.g. "yyyy-MM-dd HH:mm").
      * At execution time, the current Date is formatted using the system default
      * locale and the resulting string is committed via InputConnection.

@@ -659,24 +659,95 @@ class ReleasePackagingDriftTest {
     // 2026-12-24 audit: build script, CI triggers, native library bytes
     // =========================================================================
 
+    /** What `build-on-termux.sh` handed to Gradle, and what it printed. */
+    private class ScriptRun(val gradleCalls: List<String>, val output: String) {
+        /** `LOCAL_BUILD` as the assemble task saw it. */
+        val localBuild get() = gradleCalls.last().substringBefore(' ').removePrefix("LOCAL_BUILD=")
+        val cleaned get() = gradleCalls.first().endsWith(" clean")
+        val usesBuildCache get() = gradleCalls.last().split(' ').contains("--build-cache")
+    }
+
     /**
-     * The local build script defaults to a verbose build, on purpose (CLAUDE.md "Which APK": the
-     * maintainer's own copy logs), but an explicit `LOCAL_BUILD=false` from the caller must win:
-     * it was overwritten, so the script could not make a build comparable with CI's.
+     * Runs the real `build-on-termux.sh` in an empty folder with a stand-in for gradle-guard that
+     * records each call and fails the assemble, so nothing is built, installed or signed.
+     *
+     * @param localBuild the caller's `LOCAL_BUILD`, null for unset
+     * @param ownKeystore whether the caller's `RELEASE_KEYSTORE` names an existing file
+     */
+    private fun runLocalBuildScript(type: String, localBuild: String?, ownKeystore: Boolean): ScriptRun {
+        val dir = java.nio.file.Files.createTempDirectory("build-on-termux").toFile()
+        try {
+            fun executable(path: String, body: String) = File(dir, path).apply {
+                parentFile.mkdirs()
+                // No shebang path is valid on both Termux and CI; bash runs such a file itself.
+                writeText(body)
+                setExecutable(true)
+            }
+            File(dir, "build-on-termux.sh").writeText(readRequired("build-on-termux.sh"))
+            executable(
+                "scripts/gradle-guard.sh",
+                "echo \"LOCAL_BUILD=\$LOCAL_BUILD \$*\" >> \"$dir/calls\"\n[ \"\$1\" = clean ]\n",
+            )
+            executable("jdk/bin/java", "")
+            executable("jdk/bin/aapt2", "")
+            File(dir, "sdk/build-tools/34.0.0").mkdirs()
+            File(dir, "build").mkdirs() // a previous build, which an incremental one would reuse
+            File(dir, "release.keystore").writeText("throwaway") // so keytool is not needed
+            val own = File(dir, "own.keystore").apply { writeText("own") }
+
+            val process = ProcessBuilder("bash", "build-on-termux.sh", type, "--no-install")
+                .directory(dir).redirectErrorStream(true).apply {
+                    environment().keys.removeAll { it.startsWith("RELEASE_KEY") }
+                    environment().remove("BUILD_TOOLS_VERSION")
+                    environment().remove("LOCAL_BUILD")
+                    environment()["JAVA_HOME"] = "$dir/jdk"
+                    environment()["ANDROID_HOME"] = "$dir/sdk"
+                    localBuild?.let { environment()["LOCAL_BUILD"] = it }
+                    if (ownKeystore) environment()["RELEASE_KEYSTORE"] = own.path
+                }.start()
+            val output = process.inputStream.bufferedReader().readText().also { process.waitFor() }
+            val calls = File(dir, "calls")
+            assertWithMessage("the script never reached Gradle:\n$output").that(calls.isFile).isTrue()
+            return ScriptRun(calls.readLines(), output)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * An explicit `LOCAL_BUILD` from the caller must win, whichever key signs: it was overwritten,
+     * so the script could not make a build comparable with CI's. Without one, a build signed with
+     * the throwaway key logs verbosely.
      */
     @Test
     fun theLocalBuildScriptHonoursAnExplicitLocalBuildValue() {
-        val line = readRequired("build-on-termux.sh").lineSequence()
-            .single { it.trimStart().startsWith("export LOCAL_BUILD") }.trim()
-        fun valueWith(caller: String?): String {
-            val process = ProcessBuilder("sh", "-c", "$line; printf %s \"\$LOCAL_BUILD\"").apply {
-                environment().remove("LOCAL_BUILD")
-                caller?.let { environment()["LOCAL_BUILD"] = it }
-            }.start()
-            return process.inputStream.bufferedReader().readText().also { process.waitFor() }
+        for (ownKeystore in listOf(false, true)) {
+            for (value in listOf("true", "false")) {
+                assertWithMessage("LOCAL_BUILD=$value from the caller, own keystore: $ownKeystore")
+                    .that(runLocalBuildScript("release", value, ownKeystore).localBuild).isEqualTo(value)
+            }
         }
-        assertWithMessage("LOCAL_BUILD=false from the caller").that(valueWith("false")).isEqualTo("false")
-        assertWithMessage("no value from the caller").that(valueWith(null)).isEqualTo("true")
+        val throwaway = runLocalBuildScript("release", null, ownKeystore = false)
+        assertWithMessage("no value from the caller").that(throwaway.localBuild).isEqualTo("true")
+        assertThat(throwaway.cleaned).isFalse()
+        assertThat(throwaway.output).contains("do not hand this APK out")
+        assertWithMessage("a debug build ignores the release key")
+            .that(runLocalBuildScript("debug", null, ownKeystore = true).localBuild).isEqualTo("true")
+    }
+
+    /**
+     * Audit M-58: an APK signed with the maintainer's own key can be taken for a release, so it
+     * must not log typed text unless the caller asked for that. Clean and without the build cache,
+     * because Kotlin inlines the flag into classes an incremental build would keep.
+     */
+    @Test
+    fun aReleaseBuildSignedWithTheOwnKeyDoesNotLogTypedTextByDefault() {
+        val run = runLocalBuildScript("release", null, ownKeystore = true)
+        assertWithMessage("LOCAL_BUILD").that(run.localBuild).isEqualTo("false")
+        assertWithMessage("clean before assembling").that(run.cleaned).isTrue()
+        assertWithMessage("build cache").that(run.usesBuildCache).isFalse()
+        assertWithMessage("how to get the logging build").that(run.output)
+            .contains("LOCAL_BUILD=true build-on-termux.sh release --clean")
     }
 
     /**

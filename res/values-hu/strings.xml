@@ -1058,11 +1058,11 @@
     <string name="command_palette_quick_suggestions">Gyors javaslatok:</string>
     <string name="command_palette_use_text">Szöveg használata</string>
     <string name="command_palette_timestamp_dialog_title">Időbélyeg-minta</string>
-    <string name="command_palette_timestamp_dialog_desc">java.text.SimpleDateFormat mintákat használ. Betűk: y M d H h m s a E. A szó szerinti szöveget tegye aposztrófok közé.</string>
+    <string name="command_palette_timestamp_dialog_desc">DateTimeFormatter mintákat használ. Betűk: y M d H h m s a E. A szó szerinti szöveget tegye aposztrófok közé.</string>
     <string name="command_palette_pattern_label">Minta</string>
     <string name="command_palette_pattern_preview">Előnézet: %1$s</string>
     <string name="command_palette_pattern_blank">A minta nem lehet üres</string>
-    <string name="command_palette_pattern_invalid_format">Érvénytelen SimpleDateFormat minta</string>
+    <string name="command_palette_pattern_invalid_format">Érvénytelen DateTimeFormatter minta</string>
     <string name="command_palette_pattern_format_failed">A minta formázása sikertelen</string>
     <string name="command_palette_pattern_invalid">Érvénytelen minta</string>
     <string name="command_palette_presets">Előbeállítások</string>
@@ -1841,7 +1841,7 @@
     <string name="action_type_key_event">Billentyűesemény</string>
     <string name="action_type_key_event_desc">Nyers billentyűesemény küldése (haladó)</string>
     <string name="action_type_intent_desc">Android Intent küldése (haladó)</string>
-    <string name="action_type_timestamp_desc">Formázott dátum/idő beszúrása SimpleDateFormat minta alapján</string>
+    <string name="action_type_timestamp_desc">Formázott dátum/idő beszúrása DateTimeFormatter minta alapján</string>
     <string name="swipe_direction_north">Észak</string>
     <string name="swipe_direction_northeast">Északkelet</string>
     <string name="swipe_direction_east">Kelet</string>
@@ -1855,6 +1855,7 @@
     <string name="short_swipe_intent_no_app">Nem található alkalmazás ehhez: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nem található alkalmazás az intenthez</string>
     <string name="short_swipe_intent_permission_denied">Az intenthez nincs engedély</string>
+    <string name="short_swipe_intent_termux_refused">A Termux elutasította: a CleverKeysnek nincs RUN_COMMAND engedélye a Termuxhoz</string>
     <string name="short_swipe_intent_missing_target">Az intentnek rendelkeznie kell művelettel vagy csomagnévvel</string>
     <string name="short_swipe_intent_own_app">Intent nem nyithatja meg magát a CleverKeyst vagy annak belső műveleteit. Rendelje hozzá inkább a megfelelő parancsot.</string>
     <string name="short_swipe_intent_uri_no_scheme">Érvénytelen URI (hiányzó séma): %1$s</string>

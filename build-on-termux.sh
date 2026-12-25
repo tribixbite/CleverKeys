@@ -25,10 +25,13 @@
 #   JAVA_HOME             Default: $PREFIX/lib/jvm/java-21-openjdk
 #   RELEASE_KEYSTORE+pwds When set, the release APK is signed with that key
 #                         (no daemon, no parallel, no cache for byte-determinism)
-#   LOCAL_BUILD           Default: true, the APK logs verbosely, typed text included:
-#                         for your own phone only, never hand it out. Set it to
-#                         false for the logging CI and F-Droid builds have
-#                         (implies --clean and no build cache).
+#   LOCAL_BUILD           true: the APK logs verbosely, typed text included; for your
+#                         own phone only, never hand it out. false: the logging CI and
+#                         F-Droid builds have (implies --clean and no build cache).
+#                         Default: false for a release build signed with your own
+#                         RELEASE_KEYSTORE, true for every other build. For your own
+#                         key AND the logging:
+#                           LOCAL_BUILD=true ./build-on-termux.sh release --clean
 #
 
 set -uo pipefail
@@ -77,12 +80,27 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-too
 export TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8
 # Reproducibility: deterministic file mtimes for dex/zip outputs (AGP respects this).
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$SCRIPT_DIR" log -1 --format=%ct 2>/dev/null || date +%s)}"
-# LOCAL_BUILD: enables verbose logging in build.gradle's BuildConfig. On by default (CLAUDE.md
-# "Which APK": the maintainer's own copy logs); a value set by the caller wins.
-export LOCAL_BUILD="${LOCAL_BUILD:-true}"
-if [ "$LOCAL_BUILD" = "true" ]; then
-    say "Verbose build (LOCAL_BUILD=true): it logs typed text; do not hand this APK out."
+# The caller's own release key, looked up here because the build kind below depends on it, and
+# before Step 4 exports RELEASE_KEYSTORE for the throwaway key.
+USER_SUPPLIED_KEYSTORE=0
+if [ "$BUILD_TYPE" = "release" ] && [ -n "${RELEASE_KEYSTORE:-}" ] && [ -f "$RELEASE_KEYSTORE" ]; then
+    USER_SUPPLIED_KEYSTORE=1
+fi
+# LOCAL_BUILD: enables verbose logging in build.gradle's BuildConfig (CLAUDE.md "Which APK"). A
+# value set by the caller wins. Without one, an APK signed with the caller's own key does not log:
+# it installs over a published copy and can be taken for one (audit M-58).
+if [ "$USER_SUPPLIED_KEYSTORE" -eq 1 ]; then
+    export LOCAL_BUILD="${LOCAL_BUILD:-false}"
 else
+    export LOCAL_BUILD="${LOCAL_BUILD:-true}"
+fi
+if [ "$LOCAL_BUILD" = "true" ]; then
+    BUILD_KIND="Verbose build (LOCAL_BUILD=true): it logs typed text; do not hand this APK out."
+    say "$BUILD_KIND"
+else
+    BUILD_KIND="Build without verbose logging (LOCAL_BUILD=$LOCAL_BUILD): typed text is not logged."
+    say "$BUILD_KIND"
+    say "  For the copy that logs: LOCAL_BUILD=true $0 $BUILD_TYPE --clean"
     # Kotlin inlines the flag, and an incremental compile keeps the old value in classes it does
     # not recompile (.claude/skills/build-and-tooling.md), so typed text would still be logged.
     CLEAN=1
@@ -123,12 +141,10 @@ else
 fi
 
 # --- Gradle task & output dir -------------------------------------------------
-USER_SUPPLIED_KEYSTORE=0
 if [ "$BUILD_TYPE" = "release" ]; then
     say "Step 4: Building Release APK..."
-    if [ -n "${RELEASE_KEYSTORE:-}" ] && [ -f "$RELEASE_KEYSTORE" ]; then
+    if [ "$USER_SUPPLIED_KEYSTORE" -eq 1 ]; then
         say "  Using release keystore: $RELEASE_KEYSTORE"
-        USER_SUPPLIED_KEYSTORE=1
     else
         say "  No RELEASE_KEYSTORE in env; creating throwaway test signing key..."
         if [ ! -f release.keystore ]; then
@@ -226,6 +242,7 @@ fi
 
 echo
 say "=== BUILD SUCCESSFUL ==="
+say "$BUILD_KIND"
 say "APKs in: $APK_DIR"
 ls -lh "$APK_DIR"/*.apk
 echo

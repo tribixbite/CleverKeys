@@ -1049,11 +1049,11 @@
     <string name="command_palette_quick_suggestions">クイック候補:</string>
     <string name="command_palette_use_text">このテキストを使用</string>
     <string name="command_palette_timestamp_dialog_title">タイムスタンプのパターン</string>
-    <string name="command_palette_timestamp_dialog_desc">java.text.SimpleDateFormat のパターンを使用します。文字: y M d H h m s a E。リテラルテキストはシングルクォートで囲みます。</string>
+    <string name="command_palette_timestamp_dialog_desc">DateTimeFormatter のパターンを使用します。文字: y M d H h m s a E。リテラルテキストはシングルクォートで囲みます。</string>
     <string name="command_palette_pattern_label">パターン</string>
     <string name="command_palette_pattern_preview">プレビュー: %1$s</string>
     <string name="command_palette_pattern_blank">パターンは空にできません</string>
-    <string name="command_palette_pattern_invalid_format">無効な SimpleDateFormat パターン</string>
+    <string name="command_palette_pattern_invalid_format">無効な DateTimeFormatter パターン</string>
     <string name="command_palette_pattern_format_failed">パターンの書式設定に失敗しました</string>
     <string name="command_palette_pattern_invalid">無効なパターン</string>
     <string name="command_palette_presets">プリセット</string>
@@ -1795,7 +1795,7 @@
     <string name="action_type_key_event">キーイベント</string>
     <string name="action_type_key_event_desc">生のキーイベントを送信(上級者向け)</string>
     <string name="action_type_intent_desc">Android インテントを送信(上級者向け)</string>
-    <string name="action_type_timestamp_desc">SimpleDateFormat パターンで書式設定した日時を挿入</string>
+    <string name="action_type_timestamp_desc">DateTimeFormatter パターンで書式設定した日時を挿入</string>
     <string name="swipe_direction_north">北</string>
     <string name="swipe_direction_northeast">北東</string>
     <string name="swipe_direction_east">東</string>
@@ -1809,6 +1809,7 @@
     <string name="short_swipe_intent_no_app">対応するアプリが見つかりません: %1$s</string>
     <string name="short_swipe_intent_app_not_found">インテントの対象アプリが見つかりません</string>
     <string name="short_swipe_intent_permission_denied">インテントの権限が拒否されました</string>
+    <string name="short_swipe_intent_termux_refused">Termux に拒否されました: CleverKeys には Termux の RUN_COMMAND 権限がありません</string>
     <string name="short_swipe_intent_missing_target">インテントにはアクションまたはパッケージ名のどちらかが必要です</string>
     <string name="short_swipe_intent_own_app">インテントで CleverKeys 自体やその内部アクションを開くことはできません。代わりに対応するコマンドを割り当ててください。</string>
     <string name="short_swipe_intent_uri_no_scheme">無効な URI(スキームがありません): %1$s</string>

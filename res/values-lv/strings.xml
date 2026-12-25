@@ -1065,11 +1065,11 @@
     <string name="command_palette_quick_suggestions">Ātrie ieteikumi:</string>
     <string name="command_palette_use_text">Izmantot šo tekstu</string>
     <string name="command_palette_timestamp_dialog_title">Laikspiedola šablons</string>
-    <string name="command_palette_timestamp_dialog_desc">Izmanto java.text.SimpleDateFormat šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
+    <string name="command_palette_timestamp_dialog_desc">Izmanto DateTimeFormatter šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
     <string name="command_palette_pattern_label">Šablons</string>
     <string name="command_palette_pattern_preview">Priekšskatījums: %1$s</string>
     <string name="command_palette_pattern_blank">Šablons nevar būt tukšs</string>
-    <string name="command_palette_pattern_invalid_format">Nederīgs SimpleDateFormat šablons</string>
+    <string name="command_palette_pattern_invalid_format">Nederīgs DateTimeFormatter šablons</string>
     <string name="command_palette_pattern_format_failed">Neizdevās formatēt šablonu</string>
     <string name="command_palette_pattern_invalid">Nederīgs šablons</string>
     <string name="command_palette_presets">Priekšiestatījumi</string>
@@ -1885,7 +1885,7 @@
     <string name="action_type_key_event">Taustiņa notikums</string>
     <string name="action_type_key_event_desc">Sūtīt neapstrādātu taustiņa notikumu (papildu)</string>
     <string name="action_type_intent_desc">Sūtīt Android nolūku (intent) (papildu)</string>
-    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc SimpleDateFormat šablona</string>
+    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc DateTimeFormatter šablona</string>
     <string name="swipe_direction_north">Ziemeļi</string>
     <string name="swipe_direction_northeast">Ziemeļaustrumi</string>
     <string name="swipe_direction_east">Austrumi</string>
@@ -1899,6 +1899,7 @@
     <string name="short_swipe_intent_no_app">Nav atrasta lietotne darbībai: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nolūkam (intent) nav atrasta lietotne</string>
     <string name="short_swipe_intent_permission_denied">Nolūkam (intent) liegta atļauja</string>
+    <string name="short_swipe_intent_termux_refused">Termux noraidīja: CleverKeys nav Termux atļaujas RUN_COMMAND</string>
     <string name="short_swipe_intent_missing_target">Nolūkam (intent) jābūt norādītai darbībai vai pakotnes nosaukumam</string>
     <string name="short_swipe_intent_own_app">Nolūks (intent) nevar atvērt pašu CleverKeys vai tā iekšējās darbības. Tā vietā piešķiriet atbilstošo komandu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nederīgs URI (trūkst shēmas): %1$s</string>

@@ -9,6 +9,8 @@ import android.util.Log
  * - Updates keyboard layout view when layout preferences change
  * - Updates suggestion bar opacity when opacity preference changes
  * - Schedules a swipe re-warm after a custom/disabled-word change (ARC-082)
+ * - Reports a switch of the text layout, for the swipe warm-up (audit M-20): one between layouts of
+ *   the same language is no language change, so [ActiveLanguageSync] does not see it
  *
  * Language changes are NOT handled here any more (GH #186/#61): the active language now also
  * changes on a layout switch, which touches no language preference key, so the key-based
@@ -31,7 +33,8 @@ class PreferenceUIUpdateHandler(
     private val config: Config?,
     private val layoutBridge: LayoutBridge?,
     private val keyboardView: () -> Keyboard2View?,
-    private val suggestionBar: () -> SuggestionBar?
+    private val suggestionBar: () -> SuggestionBar?,
+    private val onLayoutSwitched: () -> Unit = {},
 ) {
     /**
      * Handle UI updates for preference changes.
@@ -47,6 +50,9 @@ class PreferenceUIUpdateHandler(
 
         // Re-warm the swipe engine after a dictionary mutation
         rewarmAfterDictionaryEditIfNeeded(key)
+
+        // Written by Config.set_current_layout, which every switch of the text layout goes through.
+        if (key == "current_layout_portrait" || key == "current_layout_landscape") onLayoutSwitched()
     }
 
     /**
@@ -118,6 +124,7 @@ class PreferenceUIUpdateHandler(
          * @param layoutBridge The layout bridge (nullable)
          * @param keyboardView Supplies the CURRENT keyboard view (nullable result)
          * @param suggestionBar Supplies the CURRENT suggestion bar (nullable result)
+         * @param onLayoutSwitched Called after the view shows a newly selected text layout
          * @return A new PreferenceUIUpdateHandler instance
          */
         @JvmStatic
@@ -125,9 +132,10 @@ class PreferenceUIUpdateHandler(
             config: Config?,
             layoutBridge: LayoutBridge?,
             keyboardView: () -> Keyboard2View?,
-            suggestionBar: () -> SuggestionBar?
+            suggestionBar: () -> SuggestionBar?,
+            onLayoutSwitched: () -> Unit = {},
         ): PreferenceUIUpdateHandler {
-            return PreferenceUIUpdateHandler(config, layoutBridge, keyboardView, suggestionBar)
+            return PreferenceUIUpdateHandler(config, layoutBridge, keyboardView, suggestionBar, onLayoutSwitched)
         }
     }
 }

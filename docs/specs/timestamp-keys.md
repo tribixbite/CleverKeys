@@ -37,8 +37,8 @@ Key Press (timestamp key)
        |
        v
 +----------------------+
-| DateTimeFormatter    | -- Format current time with pattern
-| or SimpleDateFormat  |
+| TimestampFormatter   | -- Format current time with pattern
+| .format()            |
 +----------------------+
        |
        v
@@ -126,23 +126,10 @@ fun makeTimestampKey(pattern: String, symbol: String): KeyValue {
 ### Handler Implementation
 
 ```kotlin
-private fun handleTimestampKey(key: KeyValue) {
-    val format = key.timestampFormat ?: return
-    val formattedTime = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // API 26+: Use java.time
-            val formatter = DateTimeFormatter.ofPattern(format.pattern)
-            ZonedDateTime.now().format(formatter)
-        } else {
-            // API < 26: Use SimpleDateFormat
-            val formatter = SimpleDateFormat(format.pattern, Locale.getDefault())
-            formatter.format(Date())
-        }
-    } catch (e: Exception) {
-        Log.w(TAG, "Invalid timestamp format: ${format.pattern}")
-        format.pattern  // Fallback: insert pattern itself
-    }
-    inputConnection.commitText(formattedTime, 1)
+private fun handleTimestampKey(format: KeyValue.TimestampFormat) {
+    val text = TimestampFormatter.format(format.pattern)
+    if (text == null) Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}")
+    sendText(text ?: format.pattern) // show the pattern itself, so the user sees what is wrong
 }
 ```
 
@@ -160,10 +147,31 @@ fun parseTimestampKeydef(keydef: String): KeyValue? {
 }
 ```
 
-### API Compatibility
+### The two formatters
 
-- **API 26+ (Android 8.0+)**: Uses `java.time.ZonedDateTime` and `DateTimeFormatter`, so zone letters (`z`, `Z`, `XXX`) work; a pattern only `SimpleDateFormat` accepts (a custom short swipe saved into a layout) is formatted with that, and one neither accepts is typed as written
-- **API < 26**: Falls back to `java.text.SimpleDateFormat` with `java.util.Date`
+`customization/TimestampFormatter.kt` is the only reader of timestamp patterns (since 2026-12-25,
+audit M-45): timestamp keys, TIMESTAMP short swipes, the pattern dialog's preview and its check
+before saving, and the popover's label all use it, so they agree.
+
+- **Android 8 and later**: `java.time` (`DateTimeFormatter` with a `ZonedDateTime`, so zone letters
+  work). A pattern it rejects goes to `java.text.SimpleDateFormat`, which alone knows `aa`, `HHH`,
+  five or more `z`, and unquoted `{`, `}`, `#`.
+- **Android 7**: `SimpleDateFormat` only.
+
+Layout keys always read patterns this way. Short swipes used `SimpleDateFormat` alone before 2.0, so
+on Android 8 and later a saved short swipe with one of these types something else now:
+
+| Pattern | Before | Now |
+|---------|--------|-----|
+| `u` | weekday number (`4`) | year (`2026`) |
+| `S`, `SS`, `SSSS` and longer | milliseconds (`123`, `0123`) | that many decimals of the second (`1`, `12`, `1230`); `SSS` is the same |
+| `ZZZZ` | `+0100` | `GMT+01:00` |
+| `ZZZZZ` | `+0100` | `+01:00` |
+| `[HH:mm]` | `[14:05]` | `14:05`; quote the brackets to type them: `'['HH:mm']'` |
+| digits in Arabic, Persian, Bangla and other languages with their own | that language's digits | `0`-`9` |
+
+The built-in keys and the dialog's presets use none of these letters; the digits apply to them too.
+Letters only `java.time` has (`Q`, `n`, `xxx`, `XXXX` and others) are now accepted for short swipes.
 
 ### Error Handling
 

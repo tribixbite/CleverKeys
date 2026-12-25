@@ -1,8 +1,5 @@
 package tribixbite.cleverkeys.customization
 
-import java.text.SimpleDateFormat
-import java.util.Locale
-
 /**
  * Represents a single short swipe mapping for a key in a specific direction.
  *
@@ -11,7 +8,7 @@ import java.util.Locale
  * @property displayText The text shown on the key's sub-label (max 4 characters for display)
  * @property actionType The type of action to execute
  * @property actionValue The action data (text content, command name, key event code, or
- *     [SimpleDateFormat] pattern for [ActionType.TIMESTAMP])
+ *     [TimestampFormatter] pattern for [ActionType.TIMESTAMP])
  * @property useKeyFont Whether to render displayText with the special keyboard icon font
  */
 data class ShortSwipeMapping(
@@ -30,13 +27,11 @@ data class ShortSwipeMapping(
         require(actionValue.length <= MAX_ACTION_LENGTH) {
             "actionValue must be at most $MAX_ACTION_LENGTH characters"
         }
-        // For TIMESTAMP, validate the actionValue is a parseable SimpleDateFormat pattern.
-        // SimpleDateFormat constructor throws IllegalArgumentException for malformed patterns
-        // (e.g. unclosed quotes "abc'") but accepts unknown pattern letters as literals.
+        // Malformed: an unclosed quote ("abc'") or a letter no formatter knows.
         if (actionType == ActionType.TIMESTAMP) {
             require(actionValue.isNotBlank()) { "TIMESTAMP actionValue (pattern) cannot be blank" }
             require(isValidTimestampPattern(actionValue)) {
-                "TIMESTAMP actionValue must be a valid SimpleDateFormat pattern: '$actionValue'"
+                "TIMESTAMP actionValue must be a valid timestamp pattern: '$actionValue'"
             }
         }
         if (actionType == ActionType.TEMPLATE) {
@@ -71,28 +66,9 @@ data class ShortSwipeMapping(
             actionValue = REMOVED_COMMAND
         )
 
-        /**
-         * Validate that [pattern] is a parseable [SimpleDateFormat] pattern.
-         *
-         * SimpleDateFormat's constructor throws [IllegalArgumentException] for unknown
-         * pattern letters and unterminated quotes — both cases we want to reject.
-         *
-         * @return true if pattern is non-blank and can be used to construct a
-         *         [SimpleDateFormat] without throwing; false otherwise.
-         */
+        /** Whether [pattern] can be saved: not blank, and readable by [TimestampFormatter]. */
         @JvmStatic
-        fun isValidTimestampPattern(pattern: String): Boolean {
-            if (pattern.isBlank()) return false
-            return try {
-                SimpleDateFormat(pattern, Locale.getDefault())
-                true
-            } catch (_: IllegalArgumentException) {
-                false
-            } catch (_: NullPointerException) {
-                // Defensive: shouldn't happen for non-null non-blank input
-                false
-            }
-        }
+        fun isValidTimestampPattern(pattern: String): Boolean = TimestampFormatter.isValid(pattern)
 
         /**
          * Create a text input mapping.
@@ -172,12 +148,10 @@ data class ShortSwipeMapping(
         /**
          * Create a timestamp mapping.
          *
-         * The [pattern] is a [SimpleDateFormat] pattern (e.g. "yyyy-MM-dd HH:mm").
-         * At execution time, the current Date is formatted with [Locale.getDefault]
-         * and the result is committed as text via InputConnection.
+         * At execution time the current time is formatted with the [pattern] (e.g.
+         * "yyyy-MM-dd HH:mm", see [TimestampFormatter]) and committed as text.
          *
-         * @throws IllegalArgumentException if [pattern] is not a valid SimpleDateFormat
-         *         pattern (constructor would throw).
+         * @throws IllegalArgumentException if [pattern] is not valid ([isValidTimestampPattern]).
          */
         fun timestamp(
             keyCode: String,
@@ -231,7 +205,7 @@ data class ShortSwipeMapping(
     /**
      * Get the timestamp pattern if this is a TIMESTAMP type mapping.
      * Validation already happened in [init], so the pattern is guaranteed parseable.
-     * @return The [SimpleDateFormat] pattern, or null if not a TIMESTAMP mapping.
+     * @return The [TimestampFormatter] pattern, or null if not a TIMESTAMP mapping.
      */
     fun getTimestampPattern(): String? {
         return if (actionType == ActionType.TIMESTAMP) actionValue else null

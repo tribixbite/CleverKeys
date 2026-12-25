@@ -489,7 +489,7 @@ android {
 
   buildTypes {
     // LOCAL_BUILD env var enables verbose logging for local development
-    // Set by build-on-termux.sh, not set by GitHub Actions
+    // Set by build-on-termux.sh (see its header for the default), not set by GitHub Actions
     def isLocalBuild = System.env.LOCAL_BUILD == "true"
 
     release {

@@ -1077,11 +1077,11 @@
     <string name="command_palette_quick_suggestions">Sugestii rapide:</string>
     <string name="command_palette_use_text">Folosește acest text</string>
     <string name="command_palette_timestamp_dialog_title">Model de marcaj temporal</string>
-    <string name="command_palette_timestamp_dialog_desc">Folosește modele java.text.SimpleDateFormat. Litere: y M d H h m s a E. Textul literal se pune între ghilimele simple.</string>
+    <string name="command_palette_timestamp_dialog_desc">Folosește modele DateTimeFormatter. Litere: y M d H h m s a E. Textul literal se pune între ghilimele simple.</string>
     <string name="command_palette_pattern_label">Model</string>
     <string name="command_palette_pattern_preview">Previzualizare: %1$s</string>
     <string name="command_palette_pattern_blank">Modelul nu poate fi gol</string>
-    <string name="command_palette_pattern_invalid_format">Model SimpleDateFormat nevalid</string>
+    <string name="command_palette_pattern_invalid_format">Model DateTimeFormatter nevalid</string>
     <string name="command_palette_pattern_format_failed">Formatarea modelului a eșuat</string>
     <string name="command_palette_pattern_invalid">Model nevalid</string>
     <string name="command_palette_presets">Presetări</string>
@@ -1901,7 +1901,7 @@
     <string name="action_type_key_event">Eveniment tastă</string>
     <string name="action_type_key_event_desc">Trimite un eveniment brut de tastă (avansat)</string>
     <string name="action_type_intent_desc">Trimite un Intent Android (avansat)</string>
-    <string name="action_type_timestamp_desc">Inserează data/ora formatată cu un model SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Inserează data/ora formatată cu un model DateTimeFormatter</string>
     <string name="swipe_direction_north">Nord</string>
     <string name="swipe_direction_northeast">Nord-est</string>
     <string name="swipe_direction_east">Est</string>
@@ -1915,6 +1915,7 @@
     <string name="short_swipe_intent_no_app">Nicio aplicație găsită pentru: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplicația pentru intent nu a fost găsită</string>
     <string name="short_swipe_intent_permission_denied">Permisiune refuzată pentru intent</string>
+    <string name="short_swipe_intent_termux_refused">Refuzat de Termux: CleverKeys nu are permisiunea RUN_COMMAND a aplicației Termux</string>
     <string name="short_swipe_intent_missing_target">Intentul trebuie să aibă fie o acțiune, fie un nume de pachet</string>
     <string name="short_swipe_intent_own_app">Un intent nu poate deschide CleverKeys și nici acțiunile sale interne. Atribuiți în schimb comanda corespunzătoare.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI invalid (lipsește schema): %1$s</string>

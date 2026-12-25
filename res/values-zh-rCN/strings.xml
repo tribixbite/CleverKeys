@@ -844,7 +844,7 @@
     <string name="command_palette_pattern_blank">模式不能为空</string>
     <string name="command_palette_pattern_format_failed">无法格式化该模式</string>
     <string name="command_palette_pattern_invalid">模式无效</string>
-    <string name="command_palette_pattern_invalid_format">SimpleDateFormat 模式无效</string>
+    <string name="command_palette_pattern_invalid_format">DateTimeFormatter 模式无效</string>
     <string name="command_palette_pattern_label">模式</string>
     <string name="command_palette_pattern_preview">预览：%1$s</string>
     <string name="command_palette_presets">预设</string>
@@ -858,7 +858,7 @@
     <string name="command_palette_text_placeholder">例如：你好，世界！</string>
     <string name="command_palette_text_to_insert">要插入的文本</string>
     <string name="command_palette_timestamp_desc">插入格式化日期/时间（例如 yyyy-MM-dd HH:mm）</string>
-    <string name="command_palette_timestamp_dialog_desc">使用 java.text.SimpleDateFormat 模式。字母：y M d H h m s a E。字面文本请放在单引号内。</string>
+    <string name="command_palette_timestamp_dialog_desc">使用 DateTimeFormatter 模式。字母：y M d H h m s a E。字面文本请放在单引号内。</string>
     <string name="command_palette_timestamp_dialog_title">时间戳模式</string>
     <string name="command_palette_timestamp_title">时间戳</string>
     <string name="command_palette_title_custom_text">输入自定义文本</string>
@@ -1794,7 +1794,7 @@
     <string name="action_type_key_event">按键事件</string>
     <string name="action_type_key_event_desc">发送原始按键事件（高级）</string>
     <string name="action_type_intent_desc">发送 Android Intent（高级）</string>
-    <string name="action_type_timestamp_desc">使用 SimpleDateFormat 模式插入格式化的日期/时间</string>
+    <string name="action_type_timestamp_desc">使用 DateTimeFormatter 模式插入格式化的日期/时间</string>
     <string name="swipe_direction_north">北</string>
     <string name="swipe_direction_northeast">东北</string>
     <string name="swipe_direction_east">东</string>
@@ -1808,6 +1808,7 @@
     <string name="short_swipe_intent_no_app">找不到可处理的应用：%1$s</string>
     <string name="short_swipe_intent_app_not_found">找不到 Intent 对应的应用</string>
     <string name="short_swipe_intent_permission_denied">Intent 权限被拒绝</string>
+    <string name="short_swipe_intent_termux_refused">Termux 已拒绝：CleverKeys 没有 Termux 的 RUN_COMMAND 权限</string>
     <string name="short_swipe_intent_missing_target">Intent 必须包含 action 或 package name</string>
     <string name="short_swipe_intent_own_app">Intent 不能打开 CleverKeys 本身或其内部 action。请改为分配相应的命令。</string>
     <string name="short_swipe_intent_uri_no_scheme">URI 无效（缺少 scheme）：%1$s</string>

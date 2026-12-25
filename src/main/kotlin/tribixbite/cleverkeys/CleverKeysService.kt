@@ -2310,7 +2310,9 @@ class CleverKeysService : InputMethodService(),
                 _config,
                 _layoutBridge,
                 { _keyboardView },
-                { _suggestionBar }
+                { _suggestionBar },
+                // Cancels a warm-up of the layout just left and builds for the new one (M-20).
+                { if (::_inputCoordinator.isInitialized) _inputCoordinator.prewarmGeometricEngine() }
             )
         }
 

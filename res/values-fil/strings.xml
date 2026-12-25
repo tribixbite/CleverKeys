@@ -1061,11 +1061,11 @@
     <string name="command_palette_quick_suggestions">Mga mabilisang suhestiyon:</string>
     <string name="command_palette_use_text">Gamitin ang Tekstong Ito</string>
     <string name="command_palette_timestamp_dialog_title">Pattern ng Timestamp</string>
-    <string name="command_palette_timestamp_dialog_desc">Gumagamit ng mga pattern ng java.text.SimpleDateFormat. Mga titik: y M d H h m s a E. Ilagay sa single quote ang literal na teksto.</string>
+    <string name="command_palette_timestamp_dialog_desc">Gumagamit ng mga pattern ng DateTimeFormatter. Mga titik: y M d H h m s a E. Ilagay sa single quote ang literal na teksto.</string>
     <string name="command_palette_pattern_label">Pattern</string>
     <string name="command_palette_pattern_preview">Preview: %1$s</string>
     <string name="command_palette_pattern_blank">Hindi maaaring blangko ang pattern</string>
-    <string name="command_palette_pattern_invalid_format">Invalid na SimpleDateFormat pattern</string>
+    <string name="command_palette_pattern_invalid_format">Invalid na DateTimeFormatter pattern</string>
     <string name="command_palette_pattern_format_failed">Nabigong i-format ang pattern</string>
     <string name="command_palette_pattern_invalid">Invalid na pattern</string>
     <string name="command_palette_presets">Mga Preset</string>
@@ -1847,7 +1847,7 @@
     <string name="action_type_key_event">Key Event</string>
     <string name="action_type_key_event_desc">Magpadala ng raw na key event (advanced)</string>
     <string name="action_type_intent_desc">Magpadala ng Android Intent (advanced)</string>
-    <string name="action_type_timestamp_desc">Maglagay ng naka-format na petsa/oras gamit ang SimpleDateFormat pattern</string>
+    <string name="action_type_timestamp_desc">Maglagay ng naka-format na petsa/oras gamit ang DateTimeFormatter pattern</string>
     <string name="swipe_direction_north">Hilaga</string>
     <string name="swipe_direction_northeast">Hilagang-silangan</string>
     <string name="swipe_direction_east">Silangan</string>
@@ -1861,6 +1861,7 @@
     <string name="short_swipe_intent_no_app">Walang nahanap na app para sa: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Hindi nahanap ang app para sa intent</string>
     <string name="short_swipe_intent_permission_denied">Tinanggihan ang pahintulot para sa intent</string>
+    <string name="short_swipe_intent_termux_refused">Tinanggihan ng Termux: walang pahintulot na RUN_COMMAND ng Termux ang CleverKeys</string>
     <string name="short_swipe_intent_missing_target">Dapat may action o package name ang intent</string>
     <string name="short_swipe_intent_own_app">Hindi mabubuksan ng intent ang CleverKeys mismo o ang mga internal na action nito. Italaga na lang ang katumbas na command.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid na URI (walang scheme): %1$s</string>

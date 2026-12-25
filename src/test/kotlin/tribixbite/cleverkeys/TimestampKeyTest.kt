@@ -13,6 +13,7 @@ import io.mockk.unmockkAll
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import tribixbite.cleverkeys.customization.TimestampFormatter
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -22,17 +23,15 @@ import java.time.format.DateTimeFormatter
  * pattern itself instead of nothing (audit 2026-12-09 row 35, `KeyEventHandler.handleTimestampKey`).
  *
  * Driven through `key_up` with a scripted editor, on both of the handler's branches: java.time
- * (API 26+) and the SimpleDateFormat fallback (the stub's SDK_INT is 0).
+ * (API 26+) and the SimpleDateFormat fallback.
  */
 class TimestampKeyTest {
 
     private val text = StringBuilder()
     private lateinit var handler: KeyEventHandler
-    private var originalSdk = 0
 
     @Before
     fun setUp() {
-        originalSdk = Build.VERSION.SDK_INT
         mockkStatic(Log::class)
         every { Log.d(any(), any<String>()) } returns 0
         every { Log.i(any(), any<String>()) } returns 0
@@ -60,8 +59,13 @@ class TimestampKeyTest {
 
     @After
     fun tearDown() {
-        ForcedSdkInt.set(originalSdk)
+        TimestampFormatter.javaTimeAvailable = true
         unmockkAll()
+    }
+
+    /** java.time came with Android 8 (API 26). */
+    private fun onApi(level: Int) {
+        TimestampFormatter.javaTimeAvailable = level >= Build.VERSION_CODES.O
     }
 
     private fun press(pattern: String) {
@@ -81,14 +85,14 @@ class TimestampKeyTest {
 
     @Test
     fun aTimestampKeyTypesTheCurrentTimeWithJavaTime() {
-        ForcedSdkInt.set(Build.VERSION_CODES.O)
+        onApi(Build.VERSION_CODES.O)
         assertTypesTheTime("yyyy-MM-dd", "API 26+")
         assertTypesTheTime("yyyy-MM-dd'T'HH:mm", "API 26+")
     }
 
     @Test
     fun aTimestampKeyTypesTheCurrentTimeWithTheOldFormatter() {
-        ForcedSdkInt.set(Build.VERSION_CODES.N_MR1)
+        onApi(Build.VERSION_CODES.N_MR1)
         assertTypesTheTime("yyyy-MM-dd", "API < 26")
         assertTypesTheTime("yyyy-MM-dd'T'HH:mm", "API < 26")
     }
@@ -98,7 +102,7 @@ class TimestampKeyTest {
         // An unterminated quote is invalid for both DateTimeFormatter and SimpleDateFormat.
         val bad = "yyyy 'oops"
         for (sdk in intArrayOf(Build.VERSION_CODES.O, Build.VERSION_CODES.N_MR1)) {
-            ForcedSdkInt.set(sdk)
+            onApi(sdk)
             press(bad)
             assertWithMessage("API $sdk: the rejected pattern is typed as written").that(text.toString()).isEqualTo(bad)
             text.setLength(0)
@@ -117,7 +121,7 @@ class TimestampKeyTest {
             for (id in listOf("Europe/Berlin", "America/New_York", "UTC")) {
                 java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(id))
                 for (pattern in listOf("yyyy-MM-dd HH:mm z", "HH:mm Z", "yyyy-MM-dd'T'HH:mmXXX")) {
-                    ForcedSdkInt.set(Build.VERSION_CODES.O)
+                    onApi(Build.VERSION_CODES.O)
                     val swipe = tribixbite.cleverkeys.customization.CustomShortSwipeExecutor
                     val before = swipe.formatTimestamp(pattern)
                     press(pattern)
@@ -134,17 +138,69 @@ class TimestampKeyTest {
     /** A pattern only the swipes' formatter knows, as a custom swipe saved into a layout can have. */
     @Test
     fun aPatternOnlyTheOldFormatterAcceptsIsFormattedWithIt() {
-        ForcedSdkInt.set(Build.VERSION_CODES.O)
+        onApi(Build.VERSION_CODES.O)
         val pattern = "yyyyMMdd zzzzzz" // six z: DateTimeFormatter refuses more than four
         press(pattern)
         assertWithMessage("typed as a time, not as the pattern").that(text.toString())
             .isEqualTo(tribixbite.cleverkeys.customization.CustomShortSwipeExecutor.formatTimestamp(pattern))
     }
 
+    /**
+     * Audit M-45: letters both formatters know but read differently (`u`, `S`, `ZZZZ`, `[ ]`)
+     * gave one text as a short swipe and in the pattern dialog, another once saved into a layout.
+     */
+    @Test
+    fun aPatternGivesTheSameTextFromAKeyAndFromAShortSwipe() {
+        val swipe = tribixbite.cleverkeys.customization.CustomShortSwipeExecutor
+        for (sdk in intArrayOf(Build.VERSION_CODES.O, Build.VERSION_CODES.N_MR1)) {
+            onApi(sdk)
+            for (pattern in listOf("yyyy-MM-dd (u)", "HH:mm:ss.S", "yyyy-MM-dd ZZZZ", "[HH:mm]", "EEEEE d MMMMM", "aa h")) {
+                // Until the clock stands still around the press: tenths of a second are in the list.
+                val same = (1..200).any {
+                    val before = swipe.formatTimestamp(pattern)
+                    press(pattern)
+                    val typed = text.toString().also { text.setLength(0) }
+                    before != null && before == typed && before == swipe.formatTimestamp(pattern)
+                }
+                assertWithMessage("API $sdk: \"$pattern\" typed by a key and by a swipe agree").that(same).isTrue()
+            }
+        }
+    }
+
+    /** The pattern dialog and a saved swipe accept exactly what the keys can format. */
+    @Test
+    fun aPatternIsAcceptedExactlyWhenItFormats() {
+        for (sdk in intArrayOf(Build.VERSION_CODES.O, Build.VERSION_CODES.N_MR1)) {
+            onApi(sdk)
+            for (pattern in listOf("QQQ yyyy", "HH:mmXXXX", "n", "yyyy", "aa", "yyyyMMdd zzzzzz", "yyyy 'oops", "jj", "{HH}")) {
+                press(pattern)
+                val formatted = text.toString() != pattern
+                text.setLength(0)
+                assertWithMessage("API $sdk: \"$pattern\" accepted")
+                    .that(tribixbite.cleverkeys.customization.ShortSwipeMapping.isValidTimestampPattern(pattern))
+                    .isEqualTo(formatted)
+            }
+        }
+    }
+
+    /** One formatter: every place that types, previews or checks a timestamp pattern uses it. */
+    @Test
+    fun timestampPatternsAreFormattedInOnePlace() {
+        for (path in listOf(
+            "KeyEventHandler", "customization/CustomShortSwipeExecutor", "customization/CommandPaletteDialog",
+            "customization/ShortSwipeMapping", "popover/SubkeyAssignActivity",
+        )) {
+            val source = java.io.File("src/main/kotlin/tribixbite/cleverkeys/$path.kt").readText()
+            for (own in listOf("SimpleDateFormat(", "DateTimeFormatter.")) {
+                assertWithMessage("$path formats with $own itself").that(source.contains(own)).isFalse()
+            }
+        }
+    }
+
     /** Layout files written for java.time keep their meaning (`uuuu` is the year there). */
     @Test
     fun javaTimePatternsKeepTheirMeaning() {
-        ForcedSdkInt.set(Build.VERSION_CODES.O)
+        onApi(Build.VERSION_CODES.O)
         assertTypesTheTime("uuuu-MM-dd", "API 26+")
         assertTypesTheTime("yyyy-MM-dd[ HH:mm]", "API 26+")
     }

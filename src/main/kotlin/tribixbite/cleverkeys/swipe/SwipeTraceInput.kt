@@ -1,7 +1,7 @@
 package tribixbite.cleverkeys.swipe
 
 /**
- * The degenerate-trace rule both swipe adapters apply before decoding (review 2026-11-14).
+ * The degenerate-input rules both swipe adapters apply before decoding (review 2026-11-14).
  *
  * The gesture layer hands over a path and a parallel timestamp list (the recognizer appends
  * to both together, and `RawSwipeTrace` enforces it for the CTC trace). Both adapters used to
@@ -16,4 +16,11 @@ object SwipeTraceInput {
     /** True when the trace has points and exactly one timestamp per point. */
     fun isDecodable(pointCount: Int, timestampCount: Int): Boolean =
         pointCount > 0 && pointCount == timestampCount
+
+    /**
+     * True when the keyboard frame is a finite, positive size. Both adapters divide by it, and
+     * `NaN <= 0` and `Infinity <= 0` are false, so a plain `<= 0` check let those through (audit M-19).
+     */
+    fun isUsableFrame(widthPx: Float, heightPx: Float): Boolean =
+        widthPx > 0f && heightPx > 0f && widthPx.isFinite() && heightPx.isFinite()
 }

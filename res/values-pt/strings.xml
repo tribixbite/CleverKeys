@@ -1054,11 +1054,11 @@
     <string name="command_palette_quick_suggestions">Sugestões rápidas:</string>
     <string name="command_palette_use_text">Usar este texto</string>
     <string name="command_palette_timestamp_dialog_title">Padrão de carimbo de data/hora</string>
-    <string name="command_palette_timestamp_dialog_desc">Usa padrões de java.text.SimpleDateFormat. Letras: y M d H h m s a E. Coloque texto literal entre aspas simples.</string>
+    <string name="command_palette_timestamp_dialog_desc">Usa padrões de DateTimeFormatter. Letras: y M d H h m s a E. Coloque texto literal entre aspas simples.</string>
     <string name="command_palette_pattern_label">Padrão</string>
     <string name="command_palette_pattern_preview">Prévia: %1$s</string>
     <string name="command_palette_pattern_blank">O padrão não pode ficar em branco</string>
-    <string name="command_palette_pattern_invalid_format">Padrão SimpleDateFormat inválido</string>
+    <string name="command_palette_pattern_invalid_format">Padrão DateTimeFormatter inválido</string>
     <string name="command_palette_pattern_format_failed">Falha ao formatar o padrão</string>
     <string name="command_palette_pattern_invalid">Padrão inválido</string>
     <string name="command_palette_presets">Predefinições</string>
@@ -1874,7 +1874,7 @@
     <string name="action_type_key_event">Evento de tecla</string>
     <string name="action_type_key_event_desc">Enviar evento de tecla bruto (avançado)</string>
     <string name="action_type_intent_desc">Enviar Intent do Android (avançado)</string>
-    <string name="action_type_timestamp_desc">Inserir data/hora formatada usando um padrão SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Inserir data/hora formatada usando um padrão DateTimeFormatter</string>
     <string name="swipe_direction_north">Norte</string>
     <string name="swipe_direction_northeast">Nordeste</string>
     <string name="swipe_direction_east">Leste</string>
@@ -1888,6 +1888,7 @@
     <string name="short_swipe_intent_no_app">Nenhum aplicativo encontrado para: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplicativo não encontrado para o intent</string>
     <string name="short_swipe_intent_permission_denied">Permissão negada para o intent</string>
+    <string name="short_swipe_intent_termux_refused">Recusado pelo Termux: o CleverKeys não tem a permissão RUN_COMMAND do Termux</string>
     <string name="short_swipe_intent_missing_target">O intent precisa ter uma ação ou um nome de pacote</string>
     <string name="short_swipe_intent_own_app">Um intent não pode abrir o próprio CleverKeys nem suas ações internas. Atribua o comando correspondente.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI inválida (sem esquema): %1$s</string>

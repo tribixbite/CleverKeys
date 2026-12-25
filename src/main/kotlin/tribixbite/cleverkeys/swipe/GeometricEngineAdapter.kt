@@ -77,9 +77,14 @@ import java.util.Locale
  *
  *  - [decodeAsync] QUEUES in the runner's foreground slot ([PredictionTaskRunner.submitQueued]):
  *    decodes run in swipe order and every one is answered; a decode cancels an in-flight
- *    prewarm so the user's gesture gets the thread next, never an older decode (robustness
- *    audit 2026-12-10, F11: last-swipe-wins dropped the first of two quick words;
- *    `InputCoordinator` commits the results in swipe order).
+ *    prewarm of ANOTHER layout, size or language, so the user's gesture gets the thread next,
+ *    and lets one of its own finish, since it needs those templates. It never cancels an older
+ *    decode (robustness audit 2026-12-10, F11: last-swipe-wins dropped the first of two quick
+ *    words; `InputCoordinator` commits the results in swipe order).
+ *  - A cancelled prewarm stops within a few hundred words of the template build
+ *    ([tribixbite.cleverkeys.swipe.geometric.TemplateIndex.build], audit M-20). What cancels
+ *    one: a warm-up for another layout, size (rotation) or language, a changed lexicon or
+ *    setting, a layout CTC serves ([cancelWarmUp]), a decode as above, and [shutdown].
  *  - [warmUpAsync] submits in the BACKGROUND slot: a prewarm supersedes an older prewarm but
  *    NEVER cancels a decode. Before this split, the `onStartInputView` prewarm
  *    (`CleverKeysService` → `InputCoordinator.prewarmGeometricEngine`) could cancel an
@@ -312,9 +317,9 @@ class GeometricEngineAdapter(
      * the layout yields no usable geometry or no dictionary exists for [language] — the
      * caller treats that exactly like a no-prediction swipe (bar cleared by the pipeline).
      *
-     * Queued in the runner's foreground slot: it supersedes an in-flight prewarm, never an
-     * older decode, and every decode calls back exactly once (see the class KDoc's
-     * concurrency contract), except after [shutdown].
+     * Queued in the runner's foreground slot: it supersedes an in-flight prewarm of anything
+     * else than this layout, size and language, never an older decode, and every decode calls
+     * back exactly once (see the class KDoc's concurrency contract), except after [shutdown].
      *
      * Must be called on the main thread (reads live view-derived state; snapshots the
      * mutable PointF trace before hopping threads).
@@ -331,7 +336,7 @@ class GeometricEngineAdapter(
     ) {
         // A trace whose timestamps do not cover every point is degenerate too (review
         // 2026-11-14): the snapshot below would stamp the tail at t = 0.
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f ||
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx) ||
             !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size)
         ) {
             onResult(PredictionResult(emptyList(), emptyList()))
@@ -343,7 +348,8 @@ class GeometricEngineAdapter(
             val p = swipePath[i]
             points.add(TracePoint(p.x, p.y, timestamps[i])) // sizes equal: checked above
         }
-        tasks.submitQueued {
+        val needs = WarmUpKey(language, swipeKeysOf(keyboard), params, frameWidthPx, frameHeightPx)
+        tasks.submitQueued(keepBackgroundFor = needs) {
             try {
                 val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
                 val memo = if (mapped != null) dictionaryFor(language) else null
@@ -406,8 +412,8 @@ class GeometricEngineAdapter(
      * Idempotent — the engine's cache makes a repeat warmUp a no-op.
      *
      * Runs in the runner's BACKGROUND slot (audit M-2): a prewarm supersedes an older prewarm
-     * but never cancels an in-flight [decodeAsync]. A decode may cancel THIS work — that is
-     * intended (the user's swipe owns the thread; the decode then builds what it needs).
+     * but never cancels an in-flight [decodeAsync]. A decode cancels THIS work only when it is for
+     * another layout, size or language (the user's swipe owns the thread).
      *
      * [supersedeSameKey] false (a keyboard show): a warm-up of the same layout, geometry and
      * language still in flight is kept and this call does nothing (audit M-20, as CTC since
@@ -422,7 +428,7 @@ class GeometricEngineAdapter(
         language: String,
         supersedeSameKey: Boolean = true,
     ) {
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
+        if (!SwipeTraceInput.isUsableFrame(frameWidthPx, frameHeightPx)) return
         val warmUp = Runnable {
             try {
                 val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
@@ -443,25 +449,55 @@ class GeometricEngineAdapter(
                 Log.e(TAG, "Geometric warmUp failed", e)
             }
         }
-        val key = WarmUpKey(language, System.identityHashCode(keyboard), params, frameWidthPx, frameHeightPx)
+        val key = WarmUpKey(language, swipeKeysOf(keyboard), params, frameWidthPx, frameHeightPx)
         if (supersedeSameKey) {
-            tasks.submitBackground(warmUp)
+            tasks.submitBackground(key, warmUp)
         } else if (!tasks.submitBackgroundUnlessRunning(key, warmUp) && BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.d(TAG, "warmUp($language): already in flight, kept")
         }
     }
 
     /**
-     * What a [warmUpAsync] builds, for [PredictionTaskRunner.submitBackgroundUnlessRunning]. The
+     * What a [warmUpAsync] builds and a [decodeAsync] needs, for [PredictionTaskRunner]. The
      * templates follow the key positions, so another layout or size is another build.
      */
     private data class WarmUpKey(
         val language: String,
-        val keyboardIdentity: Int,
+        val swipeKeys: String,
         val params: KeyboardGeometry.Params,
         val frameWidthPx: Float,
         val frameHeightPx: Float,
     )
+
+    /** [swipeKeysOf]'s last answer. Main thread only, like its callers. */
+    private var swipeKeysMemo: Pair<WeakReference<KeyboardData>, String>? = null
+
+    /**
+     * Everything of [keyboard] that [buildGeometry] reads, as text to compare. Not the instance:
+     * any preference change, and another field's Enter label, makes a new [KeyboardData] of the
+     * same swipe keys (`LayoutModifier`), and that must not restart a build it does not change.
+     */
+    private fun swipeKeysOf(keyboard: KeyboardData): String {
+        swipeKeysMemo?.let { (source, keys) -> if (source.get() === keyboard) return keys }
+        val keys = buildString {
+            for (row in keyboard.rows) {
+                append('\n').append(row.shift).append(' ').append(row.height)
+                for (key in row.keys) {
+                    append('|').append(key.shift).append(' ').append(key.width)
+                    // A key without a centre value takes its space but is no node.
+                    if (key.keys[0] == null) continue
+                    for (slot in 0..LAST_CORNER_SLOT) {
+                        append(',').append(key.keys.getOrNull(slot)?.let { letterLabelOf(it) } ?: "")
+                    }
+                }
+            }
+        }
+        swipeKeysMemo = WeakReference(keyboard) to keys
+        return keys
+    }
+
+    /** Cancels a warm-up in flight, never a decode: another engine serves the shown layout. */
+    fun cancelWarmUp() = tasks.cancelBackground()
 
     /** Cancels in-flight work and shuts the background thread down (IME teardown). */
     fun shutdown() {

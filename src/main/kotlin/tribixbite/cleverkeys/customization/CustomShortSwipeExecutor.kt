@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.customization
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -9,8 +10,6 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ClipboardDatabase
@@ -70,10 +69,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
     }
 
     /**
-     * Execute a TIMESTAMP action: format current Date with the SimpleDateFormat
-     * pattern stored in [pattern] and commit the result as text.
+     * Execute a TIMESTAMP action: commit the current time in [pattern] ([TimestampFormatter]).
      *
-     * @param pattern A SimpleDateFormat pattern (e.g. "yyyy-MM-dd HH:mm")
+     * @param pattern a timestamp pattern (e.g. "yyyy-MM-dd HH:mm")
      * @param ic Target [InputConnection]
      * @return true on successful commit; false if [ic] is null, the pattern fails to
      *         format (e.g. malformed at runtime), or commitText returns false.
@@ -83,14 +81,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             Log.w(TAG, "Cannot execute TIMESTAMP: input connection is null")
             return false
         }
+        val formatted = formatTimestamp(pattern) ?: return false
         return try {
-            val formatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
             val committed = ic.commitText(formatted, 1)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute TIMESTAMP action", e)
             false
@@ -139,8 +134,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
      * run by `KeyEventHandler`). Failures are toasted and return false.
      */
     fun executeIntent(intentJson: String): Boolean {
+        var intentDef: IntentDefinition? = null
         return try {
-            val intentDef = IntentDefinition.parseFromGson(intentJson)
+            intentDef = IntentDefinition.parseFromGson(intentJson)
             if (intentDef == null) {
                 Log.e(TAG, "Failed to parse intent JSON")
                 return false
@@ -208,7 +204,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 // startService answers null for a service that is not there (or not visible).
                 IntentTargetType.SERVICE -> if (context.startService(intent) == null) {
                     Log.w(TAG, "No service found for intent: ${intentDef.name}")
-                    notifyUser(context.getString(R.string.short_swipe_intent_app_not_found))
+                    notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_app_not_found)))
                     return false
                 }
                 IntentTargetType.BROADCAST -> context.sendBroadcast(intent)
@@ -218,7 +214,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             true
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for intent", e)
-            notifyUser(context.getString(R.string.short_swipe_intent_permission_denied))
+            notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_permission_denied)))
             false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute INTENT action", e)
@@ -230,6 +226,18 @@ class CustomShortSwipeExecutor(private val context: Context) {
             )
             false
         }
+    }
+
+    /**
+     * What to tell the user about an intent that was not started: [fallback], or for a Termux command
+     * that Termux wants a permission this app does not request (audit H-29). Android answers such a
+     * command with "no such service" or a SecurityException, depending on whether this app can see
+     * Termux, and neither message would say that the user's action itself is fine.
+     */
+    private fun refusalMessage(intentDef: IntentDefinition?, fallback: Int): Int {
+        val lacksTermuxPermission = intentDef?.action == IntentDefinition.TERMUX_RUN_COMMAND &&
+            context.checkSelfPermission(IntentDefinition.TERMUX_PERMISSION) != PackageManager.PERMISSION_GRANTED
+        return if (lacksTermuxPermission) R.string.short_swipe_intent_termux_refused else fallback
     }
 
     /**
@@ -563,15 +571,12 @@ class CustomShortSwipeExecutor(private val context: Context) {
         private const val OWN_PACKAGE = "tribixbite.cleverkeys"
 
         /**
-         * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
-         * a pattern that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route
-         * the text into an open inline field; [execute] commits the same text to the app.
+         * A TIMESTAMP mapping's text: now, in [pattern] ([TimestampFormatter]); null for a pattern
+         * that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route the text into
+         * an open inline field; [execute] commits the same text to the app.
          */
-        fun formatTimestamp(pattern: String): String? = try {
-            SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            null
+        fun formatTimestamp(pattern: String): String? = TimestampFormatter.format(pattern).also {
+            if (it == null) Log.e(TAG, "Invalid timestamp pattern: '$pattern'")
         }
     }
 }

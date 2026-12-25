@@ -277,8 +277,8 @@ class CustomShortSwipeExecutorTest {
     @Test
     fun `Termux's typed extras are sent with the types its service reads`() {
         val exec = intentExecutor()
-        for (preset in IntentDefinition.PRESETS.filter { it.packageName == "com.termux" }) {
-            exec.executeIntent(com.google.gson.Gson().toJson(preset))
+        for (preset in IntentDefinition.TERMUX_PRESETS) {
+            exec.executeIntent(com.google.gson.Gson().toJson(preset.definition))
         }
 
         verify(exactly = 2) { intent.putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("Hello from CleverKeys")) }
@@ -287,6 +287,28 @@ class CustomShortSwipeExecutorTest {
         // These two the service reads as strings.
         verify(exactly = 2) { intent.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/echo") }
         verify(exactly = 2) { intent.putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0") }
+    }
+
+    /**
+     * Audit H-29: a saved Termux swipe cannot run without Termux's permission, whichever way Android
+     * refuses it. The message says so instead of "app not found".
+     */
+    @Test
+    fun `a refused Termux command names the missing permission`() {
+        val exec = intentExecutor()
+        every { mockContext.checkSelfPermission("com.termux.permission.RUN_COMMAND") } returns PackageManager.PERMISSION_DENIED
+        val json = """{"name":"Backup script","targetType":"SERVICE","action":"com.termux.RUN_COMMAND","packageName":"com.termux","className":"com.termux.app.RunCommandService"}"""
+
+        every { mockContext.startService(any()) } returns null
+        assertThat(exec.executeIntent(json)).isFalse()
+        every { mockContext.startService(any()) } throws SecurityException("requires com.termux.permission.RUN_COMMAND")
+        assertThat(exec.executeIntent(json)).isFalse()
+        assertThat(told).isEqualTo(List(2) { "res:${R.string.short_swipe_intent_termux_refused}" })
+
+        // Another app's refusal keeps the general message.
+        told.clear()
+        assertThat(exec.executeIntent(json.replace("com.termux", "org.example"))).isFalse()
+        assertThat(told).containsExactly("res:${R.string.short_swipe_intent_permission_denied}")
     }
 
     @Test

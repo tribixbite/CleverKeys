@@ -454,6 +454,7 @@ Non-QWERTY layouts: same floors − 3 pts initially (ЙЦУКЕН: 31 center let
 ## Error Handling
 - < 3 trace points or zero-length trace → empty `PredictionResult`, never throws.
 - Empty/failed dictionary, layout with < 2 letter nodes, or `DEAD_LAYOUT`-flagged index → empty result; `warmUp` surfaces the reason via `WarmUpResult`.
+- Cancellation (as-built 2026-12-25, audit M-20): `TemplateIndex.build` checks the thread's interrupt flag every 256 words and throws `InterruptedException`; nothing partial is cached. A warm-up is cancelled by one for another layout, size (rotation) or language, by a changed lexicon or setting, when CTC serves the shown layout, by a swipe that needs a different index, and at shutdown. A swipe that needs the index being built waits for it instead of starting over, and a decode is cancelled only at shutdown. A switch between layouts of one language warms the new one up (`PreferenceUIUpdateHandler`).
 - Cache miss during `decode()` (warmUp not called) → synchronous index build fallback; documented as a caller-contract violation.
 - All scores asserted finite in tests; no NaN can escape the scorer (clamped normalizations + loop-primary rule).
 

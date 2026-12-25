@@ -1087,11 +1087,11 @@
     <string name="command_palette_quick_suggestions">پیشنهادهای سریع:</string>
     <string name="command_palette_use_text">استفاده از این متن</string>
     <string name="command_palette_timestamp_dialog_title">الگوی برچسب زمانی</string>
-    <string name="command_palette_timestamp_dialog_desc">از الگوهای java.text.SimpleDateFormat استفاده می‌کند. حروف: y M d H h m s a E. متن ثابت را داخل نقل‌قول تکی بگذارید.</string>
+    <string name="command_palette_timestamp_dialog_desc">از الگوهای DateTimeFormatter استفاده می‌کند. حروف: y M d H h m s a E. متن ثابت را داخل نقل‌قول تکی بگذارید.</string>
     <string name="command_palette_pattern_label">الگو</string>
     <string name="command_palette_pattern_preview">پیش‌نمایش: %1$s</string>
     <string name="command_palette_pattern_blank">الگو نمی‌تواند خالی باشد</string>
-    <string name="command_palette_pattern_invalid_format">الگوی SimpleDateFormat نامعتبر</string>
+    <string name="command_palette_pattern_invalid_format">الگوی DateTimeFormatter نامعتبر</string>
     <string name="command_palette_pattern_format_failed">قالب‌بندی الگو ناموفق بود</string>
     <string name="command_palette_pattern_invalid">الگوی نامعتبر</string>
     <string name="command_palette_presets">پیش‌تنظیم‌ها</string>
@@ -1873,7 +1873,7 @@
     <string name="action_type_key_event">رویداد کلید</string>
     <string name="action_type_key_event_desc">ارسال رویداد خام کلید (پیشرفته)</string>
     <string name="action_type_intent_desc">ارسال اینتنت اندروید (پیشرفته)</string>
-    <string name="action_type_timestamp_desc">درج تاریخ/زمان قالب‌بندی‌شده با الگوی SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">درج تاریخ/زمان قالب‌بندی‌شده با الگوی DateTimeFormatter</string>
     <string name="swipe_direction_north">شمال</string>
     <string name="swipe_direction_northeast">شمال‌شرق</string>
     <string name="swipe_direction_east">شرق</string>
@@ -1887,6 +1887,7 @@
     <string name="short_swipe_intent_no_app">برنامه‌ای برای این مورد یافت نشد: %1$s</string>
     <string name="short_swipe_intent_app_not_found">برنامهٔ مقصد اینتنت یافت نشد</string>
     <string name="short_swipe_intent_permission_denied">اجازهٔ اجرای اینتنت داده نشد</string>
+    <string name="short_swipe_intent_termux_refused">Termux نپذیرفت: CleverKeys اجازهٔ RUN_COMMAND برنامهٔ Termux را ندارد</string>
     <string name="short_swipe_intent_missing_target">اینتنت باید یک action یا یک package name داشته باشد</string>
     <string name="short_swipe_intent_own_app">اینتنت نمی‌تواند خود CleverKeys یا کنش‌های داخلی آن را باز کند. به‌جای آن فرمان مربوط را اختصاص دهید.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI نامعتبر (بدون scheme): %1$s</string>

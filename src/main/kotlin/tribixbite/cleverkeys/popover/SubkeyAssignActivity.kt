@@ -388,9 +388,7 @@ private fun SlotDetails(request: SubkeyAssignRequest, slot: SubkeySlot, custom: 
         ActionType.TIMESTAMP -> {
             DetailBox { Text(custom.actionValue, style = mono) }
             val preview = remember(custom.actionValue) {
-                runCatching {
-                    java.text.SimpleDateFormat(custom.actionValue, java.util.Locale.getDefault()).format(java.util.Date())
-                }.getOrNull()
+                tribixbite.cleverkeys.customization.TimestampFormatter.format(custom.actionValue)
             }
             if (preview != null) {
                 Text(stringResource(R.string.command_palette_pattern_preview, preview), style = detail)
