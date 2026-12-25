@@ -696,9 +696,18 @@ class KeyboardReceiver(
                 // getResultCount() right after search() returns the PREVIOUS query's count
                 // (search debounces 150 ms + queries on IO), so the indicator never showed
                 // for the query actually typed.
-                gifGrid?.onResultsChanged = { query, count ->
-                    noResults?.visibility =
-                        if (query.isNotEmpty() && count == 0) View.VISIBLE else View.GONE
+                // A tab with nothing in it says so too, but not while it is still loading; the
+                // view is kept between openings, so a message left over goes first.
+                noResults?.visibility = View.GONE
+                gifGrid?.onLoadStarted = { noResults?.visibility = View.GONE }
+                gifGrid?.onResultsChanged = { _, count ->
+                    if (count == 0) {
+                        noResults?.visibility = View.VISIBLE
+                        // Set once visible: the text change is what a live region announces.
+                        noResults?.setText(R.string.gif_no_results)
+                    } else {
+                        noResults?.visibility = View.GONE
+                    }
                 }
 
                 searchInput?.addTextChangedListener(object : TextWatcher {
@@ -1412,9 +1421,15 @@ internal object PaneRuntimeTheme {
             // and when they are created later; the GIF grid has no text cells.
             (pane.findViewById<View?>(gridId) as? EmojiGridView)?.setCellTextColor(label)
         }
+        val message = if (label != 0) label else sub
+        if (message != 0) {
+            // The only text in an empty pane, on the keyboard background rather than a key: the
+            // label colour where it can be read there, else black or white.
+            val readable = if (bg == 0) message else SuggestionBarPalette.resolve(message, message, message, bg).text
+            (pane.findViewById<View?>(noResultsId) as? TextView)?.setTextColor(readable)
+        }
         if (sub != 0) {
             (pane.findViewById<View?>(searchInputId) as? TextView)?.setHintTextColor(sub)
-            (pane.findViewById<View?>(noResultsId) as? TextView)?.setTextColor(sub)
             for (id in subLabelViewIds) {
                 (pane.findViewById<View?>(id) as? TextView)?.setTextColor(sub)
             }

@@ -105,8 +105,9 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
+        android:accessibilityLiveRegion="polite"
         android:text="@string/gif_no_results"
-        android:textColor="?attr/colorSubLabel"
+        android:textColor="?attr/colorLabel"
         android:textSize="16sp"
         android:visibility="gone"
         android:background="?attr/colorKeyboard"/>

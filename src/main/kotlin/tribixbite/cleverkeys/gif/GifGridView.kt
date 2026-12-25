@@ -74,6 +74,12 @@ class GifGridManager(
      */
     var onResultsChanged: ((query: String, count: Int) -> Unit)? = null
 
+    /**
+     * Fired on the main thread when a tab or the default view starts loading: whatever the pane
+     * says about the previous view ("No GIFs found") no longer holds. [onResultsChanged] follows.
+     */
+    var onLoadStarted: (() -> Unit)? = null
+
     init {
         recyclerView.layoutManager = GridLayoutManager(context, columns)
         recyclerView.adapter = adapter
@@ -81,7 +87,10 @@ class GifGridManager(
         recyclerView.itemAnimator = null // No animations for perf
 
         // Load recently used on init, fall back to "All" if empty
-        load { loadDefaultView() }
+        load {
+            loadDefaultView()
+            onResultsChanged?.invoke("", gifList.size)
+        }
     }
 
     /**
@@ -118,6 +127,7 @@ class GifGridManager(
         currentSearchQuery = ""
         currentPage = 0
         totalItems = 0 // the new view has no pages until its count is known
+        onLoadStarted?.invoke()
         load {
             loadCategory(category)
             // Not a search, so an earlier search's "No GIFs found" goes.
@@ -135,6 +145,8 @@ class GifGridManager(
         currentSearchQuery = query
         currentPage = 0
         totalItems = 0 // the new view has no pages until its count is known
+        // Not for a query: its message would blink with every key typed.
+        if (query.isBlank()) onLoadStarted?.invoke()
         // The caller invokes this on every keystroke with no debounce. [load] cancels the
         // in-flight search so fast typing doesn't queue N full FTS passes behind
         // one SQLite connection (issue #152), and the delay coalesces keystrokes briefly.

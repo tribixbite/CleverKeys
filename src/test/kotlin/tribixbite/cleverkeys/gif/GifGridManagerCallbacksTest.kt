@@ -171,4 +171,27 @@ class GifGridManagerCallbacksTest {
         runMainUntilIdle()
         assertWithMessage("GIFs shown").that(grid.getResultCount()).isEqualTo(1)
     }
+
+    /** An empty tab is reported as empty, but never while it is still loading. */
+    @Test
+    fun aTabSaysItIsLoadingBeforeItsResultLands() {
+        val database = mockk<GifDatabase>()
+        coEvery { database.getCategoryCount(any()) } returns 0
+        coEvery { database.getGifsByCategory(any(), any(), any()) } returns emptyList()
+        val grid = grid(database)
+        val events = mutableListOf<String>()
+        grid.onLoadStarted = { events += "loading" }
+        grid.onResultsChanged = { query, count -> events += "'$query' $count" }
+
+        grid.setCategory(GifCategory.AMUSEMENT)
+        assertWithMessage("at once").that(events).containsExactly("loading")
+        runMainUntilIdle()
+        assertThat(events).containsExactly("loading", "'' 0").inOrder()
+
+        events.clear()
+        grid.search("") // a cleared search loads the default view
+        assertWithMessage("a cleared search, at once").that(events).containsExactly("loading")
+        runMainUntilIdle()
+        assertThat(events).containsExactly("loading", "'' 0").inOrder()
+    }
 }
