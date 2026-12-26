@@ -58,7 +58,17 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   (its "Resolution" table names the commits), the Termux presets removed (H-29), GIF category names translated (H-28), and
   imports ask before adding keys that start other apps (H-2, maintainer's decision), headless imports included.
 - **rc.4**: published 2026-12-26 from `e67523cd7` (run 51880181641; pre-release, v1.5.0 stays latest; arm64 APK checksum and
-  signer checked). **Running, device:** the comprehensive test of the published APK (Saga, Pixel 8 Pro, Pixel 11 Pro, Note10+).
+  signer checked). **Done, device** (2026-12-26, published APK; Saga, Note10+, Pixel 8 Pro, Pixel 11 Pro): no app crash or
+  ANR; languages, contractions, clipboard, backup and restore with and without a password, the question about keys that
+  start other apps, emoji, GIF (Saga), rotations, themes, fields. Dictation on the Pixel 11 Pro: after 04:00.
+- **after rc.4, on `develop`** (found by that test, all older than rc.4 or not compared): first Backspace ignored in Compose
+  fields while Shift is on; the word after Select all + Backspace joined to the deleted one; the last field's next words offered
+  in a new field; `json_base64` imports refused on Android 13+. **maintainer:** take them into an rc.5 or into 2.0.0 directly?
+- **open, minor** (same test): a machine-drawn swipe of `hello` at a sentence start gives "Help" on the Note10+ and Pixel 11 Pro
+  ("Hello" second; right on the Pixel 8 Pro), not compared with rc.3; with two languages on, swipes of the second one mostly
+  come second (documented ranking); Undo drops a locked Shift in the app's own test field (web fields keep it); in landscape
+  the start screen's test field is under the keyboard; the Short Swipe screen breaks words at large font sizes. Not checked:
+  GIF on the other phones, swipes with a non-Latin language pack.
 - **maintainer**, not blocking: digits in timestamp short swipes for Arabic, Persian, Bangla and similar languages (now 0-9 as
   in timestamp keys; they were native); a rebuilt Greek pack (H-16; the app already corrects the published one); Termux's
   RUN_COMMAND permission, if the presets should come back (`IntentDefinition.TERMUX_PRESETS`).

@@ -1921,6 +1921,12 @@ editor that used to be listed here already ship in 2.0.)
 - Settings no longer sits lower after the keyboard has been open.
 - In the per-key dialog the direction letters stand around the key instead of covering its symbols.
 - The keyboard frees its sentence models when Android asks background apps for memory.
+- Backspace deletes at the first press while Shift is on for the next letter (after `. `, or tapped);
+  some apps' text fields ignored that press.
+- After Select all and Backspace the next word is capitalised, corrected and learned as a new word;
+  it was joined to the deleted one.
+- Another text field no longer shows, or lets you insert, the words suggested in the last one.
+- The documented automation commands that pass a backup as `json_base64` work on Android 13 and newer.
 
 ### Known issues
 
