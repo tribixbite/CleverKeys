@@ -59,6 +59,7 @@
   "b": "₱",
   "h": "₴",
   "z": "₿",
+  "x": "Ӿ", // Nano (XNO)
   // avoid showing these twice
   "€": "removed",
   "£": "removed",
