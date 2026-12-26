@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
+import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
 
 /**
  * N-f (Note10+ r41, 2026-11-30): [SuggestionHandler.reconcileTypedWordWithEditor], which the
@@ -60,6 +61,7 @@ class SuggestionHandlerTypedWordReconcileTest {
             setField("contextTracker", tracker)
             setField("predictionCoordinator", mockk<PredictionCoordinator>(relaxed = true))
             setField("suggestionBar", bar)
+            setField("autocorrectMemo", AutocorrectMemo())
             setField("config", config)
             setField("contractionManager", mockk<ContractionManager>(relaxed = true))
             setField("keyeventhandler", mockk<KeyEventHandler>(relaxed = true))
