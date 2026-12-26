@@ -161,7 +161,9 @@ maintainer asked for the split so a candidate run can't be mistaken for the rele
 - `release.yml` has no Run workflow button any more: `gh workflow run release.yml` fails. Runs
   before 2026-12-14 (RC1, RC2) show as "Release" with mode in their inputs.
 - Signing and publishing run only in the `publish` job (environment `release`); `build` never
-  sees a secret.
+  sees a secret. The environment has a required reviewer, so every run (candidates too) stops as
+  `waiting` before `publish` until the maintainer approves it on the run page ("Review
+  deployments"). Agents tell the maintainer and wait; they do not approve it themselves.
 
 ## Dry-Run Release Procedure (when user says "dry run prepare release")
 
