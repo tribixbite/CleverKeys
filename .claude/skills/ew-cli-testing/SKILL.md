@@ -217,6 +217,15 @@ composeTestRule.mainClock.advanceTimeBy(2_000)   // get past initial composition
 composeTestRule.mainClock.advanceTimeBy(1_000)   // let click effects run
 ```
 
+## A Compose Dialog That Never Goes Idle on API 35 (2026-12-26)
+
+`ComposeNotIdleException ... pending measure/layout` with no animation running: a `Dialog` opened
+while the keyboard hides can keep that flag until the next touch, though it works (about 1 run in 4).
+Tap it with `UiDevice` and poll for the result. Without the rule no frame is drawn, so advance
+`rule.mainClock` yourself while polling, or the dialog never appears. Example:
+`CommandPaletteStateRestorationTest.confirmWithARealTap`. Before blaming a change for such a failure,
+repeat the test (40 `@Test` copies on a throwaway branch) on the old commit too: 3 fails to 0 was chance.
+
 ## A Test Cannot Write to the Test APK's Own Data Dir (hard-won, 2026-08-11)
 
 Instrumentation runs **inside the app-under-test's process, under the app's uid**, so

@@ -73,10 +73,14 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   replaced the word after a moved caret, fixed in `211b7e8f0` (the offer now leaves the bar) and, for a tap within ~50 ms, `d07ce8630`. **agent:** recheck these, send the build. **maintainer:** approve bringing them to `main`, test, then say when to tag.
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
-- **open, unexplained** (**agent**): `CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`
-  stops at Confirm on API 35 in full runs (51979916364, 51986030085: "pending measure/layout" for 26 s, one of them on an idle
-  emulator, just as the label dialog opens over the palette while the keyboard hides). Passed in the full run of `43b1a71d6` with
-  the same dialog code and 5 of 5 alone. Check whether a user can see a stuck label dialog on Android 15.
+- Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,
+  "pending measure/layout" at Confirm): explained, test fixed. The dialog's Compose root can keep that flag until the next touch while
+  the dialog is drawn, focused and answers taps; only the test rule waits for it. Probe, 40 runs each: `43b1a71d6` 10 stuck (52014186915),
+  `bb2bc65d2` 12 stuck (52014194048), a real tap confirmed in all 22, so not from the undo/bar fixes. The test now taps the screen:
+  46 of 46 (run of `6278a32e6`, 20 with a forced switch to our keyboard). An earlier version had 1 unanswered tap in 42 (52017963485,
+  our keyboard starting for the first time as the dialog opened); a moved dialog is likely, not proven, and it did not recur. **watch.**
+- API 35 `SettingsThemeInsetsInstrumentedTest.settingsStayClearOfTheBarsAndTheKeyboard` failed once ("a status bar to keep clear of",
+  51998914932), passed on the rerun. **watch.**
 - **open, minor** (this round, not fixed): Note10+: a bar minimized in portrait shows an empty 126 px strip under it in landscape; a letter within ~60 ms of a deletion misses its automatic capital; with Shift locked Ctrl+A goes out as Ctrl+Shift+A; the bar is empty after a hide and
   show until the next key; the language key and a swipe without a word use up the automatic capital in an empty field; timestamp dialog button and
   names cut or broken; wide kaomoji cut in emoji search; the headless actions refuse `content://` and typed file URIs.
