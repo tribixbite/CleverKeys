@@ -759,6 +759,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.ClipboardEditLineJumpTest',
     // Pre-tag review 2026-11-25 S2: Settings imports outlive the activity (rotation).
     'tribixbite.cleverkeys.ui.settings.io.ImportTrackerTest',
+    // Audit H-2, 2026-12-25: a backup that adds keys starting other apps asks first.
+    'tribixbite.cleverkeys.backup.NewIntentsQuestionTest',
     // 2026-11-26 (2.1): Dictionary Manager loads by tab order, Swiss spelling in its list; search
     // gates for the Swiss switch; no Auto-Detect note without a pair; pack removals outlive Settings.
     'tribixbite.cleverkeys.DictionaryLoadGateTest',
@@ -2204,6 +2206,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BackupRestoreArchiveLimitsTest',
     // Audit remediation (2026-08-25) — CK-150-019/020/022 import rollback
     'tribixbite.cleverkeys.BackupRestoreDbFailureTest',
+    // Audit H-2, 2026-12-25: a backup that adds keys starting other apps asks first.
+    'tribixbite.cleverkeys.backup.ImportedIntentsTest',
+    'tribixbite.cleverkeys.BackupRestoreNewIntentsTest',
     // 2026-11-24 device restores: the media count, the clipboard file's version, a 1.x settings
     // file's custom words.
     'tribixbite.cleverkeys.BackupRestoreImportReportTest',

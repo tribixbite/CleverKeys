@@ -1523,6 +1523,9 @@
     <string name="backup_headless_init_failed">Gagal menginisialisasi: %1$s</string>
     <string name="backup_headless_no_password">Setel kata sandi cadangan di Pengaturan → Cadangkan &amp; Pulihkan terlebih dahulu</string>
     <string name="backup_headless_throttled">Aksi cadangan dibatasi — coba lagi sebentar lagi</string>
+    <string name="backup_intents_message">Cadangan ini menambahkan tombol yang membuka aplikasi lain. Menekan tombol-tombol ini menjalankan intent berikut. Impor hanya jika Anda memercayai asal cadangan ini.</string>
+    <string name="backup_intents_import">Tetap impor</string>
+    <string name="backup_intents_declined">Impor dibatalkan. Tidak ada yang diubah.</string>
     <string name="backup_headless_plaintext_rejected">Impor gagal: cadangan tanpa enkripsi tidak diterima melalui otomatisasi — gunakan tombol Impor di aplikasi</string>
     <string name="backup_headless_invalid_base64">Data base64 tidak valid: %1$s</string>
     <string name="backup_headless_reason_unreadable">file tidak dapat dibaca</string>

@@ -1548,6 +1548,9 @@
     <string name="backup_headless_init_failed">Inicializācijas kļūda: %1$s</string>
     <string name="backup_headless_no_password">Vispirms iestatiet dublējuma paroli sadaļā Iestatījumi → Dublēšana un atjaunošana</string>
     <string name="backup_headless_throttled">Dublēšanas darbība ierobežota — mēģiniet vēlreiz pēc brīža</string>
+    <string name="backup_intents_message">Šis dublējums pievieno taustiņus, kas palaiž citas lietotnes. Nospiežot šos taustiņus, tiek palaisti tālāk norādītie nolūki (intent). Importējiet tikai tad, ja uzticaties šī dublējuma avotam.</string>
+    <string name="backup_intents_import">Tomēr importēt</string>
+    <string name="backup_intents_declined">Importēšana atcelta. Nekas netika mainīts.</string>
     <string name="backup_headless_plaintext_rejected">Importēšana neizdevās: nešifrēti dublējumi netiek pieņemti automatizācijā — izmantojiet lietotnes pogu Importēt</string>
     <string name="backup_headless_invalid_base64">Nederīgi base64 dati: %1$s</string>
     <string name="backup_headless_reason_unreadable">failu nevar nolasīt</string>

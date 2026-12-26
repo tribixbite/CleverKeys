@@ -1082,6 +1082,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                             }
                         )
                     }
+                    // A backup that adds keys starting other apps: import it?
+                    tribixbite.cleverkeys.NewIntentsDialog(tribixbite.cleverkeys.ui.settings.io.SettingsImports.newIntents)
                     // A pack ZIP another app opened with or shared to Settings: import it?
                     ExternalPackImportDialog()
                     // Here, not in their collapsible sections, for the same reason as below.

@@ -1510,6 +1510,9 @@
     <string name="backup_headless_init_failed">初期化エラー: %1$s</string>
     <string name="backup_headless_no_password">先に 設定 → バックアップと復元 でバックアップパスワードを設定してください</string>
     <string name="backup_headless_throttled">バックアップ操作が制限されました — しばらくしてからもう一度お試しください</string>
+    <string name="backup_intents_message">このバックアップは、他のアプリを起動するキーを追加します。これらのキーを押すと次のインテントが起動します。このバックアップの入手元を信頼できる場合のみインポートしてください。</string>
+    <string name="backup_intents_import">このままインポート</string>
+    <string name="backup_intents_declined">インポートをキャンセルしました。何も変更されていません。</string>
     <string name="backup_headless_plaintext_rejected">インポートに失敗しました: 自動化では平文バックアップは受け付けられません — アプリの「インポート」ボタンを使用してください</string>
     <string name="backup_headless_invalid_base64">無効な base64 データ: %1$s</string>
     <string name="backup_headless_reason_unreadable">ファイルを読み込めません</string>

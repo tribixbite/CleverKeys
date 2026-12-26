@@ -179,6 +179,24 @@ From the second pre-tag Fable audit; code in `backup/` and `BackupRestoreManager
   `backup_headless_private_target_refused`. `/sdcard/Download` and
   `/sdcard/Android/data/<pkg>/files` stay allowed. Residual: a symlink swapped in after the check.
   Test: `HeadlessTargetGuardTest`.
+- **Keys that start other apps are asked about** (audit H-2, 2026-12-25): `ImportedIntents.find`
+  (pure, computed by `SettingsImportPlanBuilder` into `SettingsImportPlan.newIntents`) lists the
+  intents of the file's `layouts`, `custom_extra_keys`, the old `custom_layout` (`Config.migrate`
+  makes a layout of it when the keyboard first runs) and short swipes (INTENT actions, and COMMAND
+  actions that are key definitions, macros included) that no key on the phone starts yet. Intents
+  are compared as `IntentDefinition`s, whatever their JSON looks like. It reads every source with
+  the code the keyboard runs it with, down to `IntentDefinition.parseFromGson`, so what is not
+  listed because it cannot be parsed cannot start anything either. `BackupRestoreManager` asks its
+  caller (`approveIntents`) before the first write, about the rows and short-swipe mode chosen;
+  the default answer is no, and a no returns `declined` with nothing changed. The file is read once.
+  A full restore decrypts and unpacks media into one unlinked cache file (`MediaSpool`) and deletes
+  the decrypted archive before it asks, so a process that dies waiting leaves nothing readable.
+  `NewIntentsQuestion` carries the question to the screen: in Settings through
+  `SettingsImports.newIntents` (survives rotation, leaving is a no), in `BackupRestoreActivity` per
+  instance (`configChanges` keep it through a rotation; onStop is a no; a recreated instance imports
+  nothing; other headless actions are refused meanwhile). `NewIntentsDialog` ignores taps outside it
+  and enables Import only after 700 ms in front. Tests: `ImportedIntentsTest`,
+  `NewIntentsQuestionTest`, `BackupRestoreNewIntentsTest`, `BackupRestoreActivityNewIntentsTest`.
 - **JSON-list settings are checked before import** (2026-12-24): `layouts` must be a non-empty list
   of layout names or layout objects, `custom_extra_keys` a list of key names
   (`SettingsValidation.validateJsonBlob`); anything else is a skipped row in the preview and the

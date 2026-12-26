@@ -1547,6 +1547,9 @@
     <string name="backup_headless_init_failed">Erreur d\'initialisation : %1$s</string>
     <string name="backup_headless_no_password">Définissez d\'abord un mot de passe de sauvegarde dans Paramètres → Sauvegarder &amp; Restaurer</string>
     <string name="backup_headless_throttled">Action de sauvegarde limitée — réessayez dans un instant</string>
+    <string name="backup_intents_message">Cette sauvegarde ajoute des touches qui lancent d’autres applis. Appuyer sur ces touches lance les Intents suivants. N’importez que si vous faites confiance à la provenance de cette sauvegarde.</string>
+    <string name="backup_intents_import">Importer quand même</string>
+    <string name="backup_intents_declined">Importation annulée. Rien n’a été modifié.</string>
     <string name="backup_headless_plaintext_rejected">Échec de l\'import : les sauvegardes non chiffrées ne sont pas acceptées via l\'automatisation — utilisez le bouton Importer de l\'application</string>
     <string name="backup_headless_invalid_base64">Données base64 non valides : %1$s</string>
     <string name="backup_headless_reason_unreadable">fichier illisible</string>

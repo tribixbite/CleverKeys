@@ -107,6 +107,8 @@ data class SettingsImportPlan(
      * words were applied unseen, and a file whose words were all present still offered an import).
      */
     val legacyDictionary: DictImportPlan? = null,
+    /** The keys in the file that start other apps and are not on this phone yet: asked about first. */
+    val newIntents: ImportedIntents = ImportedIntents.NONE,
 ) {
     /**
      * True when applying the plan would change nothing: no setting, no skipped key to report,

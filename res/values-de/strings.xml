@@ -1544,6 +1544,9 @@
     <string name="backup_headless_init_failed">Fehler bei der Initialisierung: %1$s</string>
     <string name="backup_headless_no_password">Legen Sie zuerst unter Einstellungen → Sichern &amp; Wiederherstellen ein Sicherungspasswort fest</string>
     <string name="backup_headless_throttled">Sicherungsaktion gedrosselt – bitte gleich erneut versuchen</string>
+    <string name="backup_intents_message">Diese Sicherung fügt Tasten hinzu, die andere Apps starten. Beim Drücken dieser Tasten werden die folgenden Intents gestartet. Importieren Sie nur, wenn Sie der Herkunft dieser Sicherung vertrauen.</string>
+    <string name="backup_intents_import">Trotzdem importieren</string>
+    <string name="backup_intents_declined">Import abgebrochen. Es wurde nichts geändert.</string>
     <string name="backup_headless_plaintext_rejected">Import fehlgeschlagen: Unverschlüsselte Sicherungen werden über die Automatisierung nicht angenommen – verwenden Sie die Import-Schaltfläche der App</string>
     <string name="backup_headless_invalid_base64">Ungültige base64-Daten: %1$s</string>
     <string name="backup_headless_reason_unreadable">Datei nicht lesbar</string>

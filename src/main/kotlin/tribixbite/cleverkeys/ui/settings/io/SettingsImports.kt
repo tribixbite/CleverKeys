@@ -5,6 +5,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.backup.NewIntentsQuestion
 
 /**
  * What a Settings file operation does once it has finished: show its result, reload the shown
@@ -38,13 +39,25 @@ internal object SettingsImports {
     /** The Clipboard section's custom sanitization-rules import (a small JSON file). */
     val clipboardRules = ImportTracker<Unit, SettingsFollowUp>()
 
+    /**
+     * What a settings import or a full restore in [files] asks before it adds keys that start other
+     * apps. The operation waits in [files] meanwhile; leaving Settings for good is a no.
+     */
+    val newIntents = NewIntentsQuestion()
+
     /** Every tracker a Settings activity registers with, the voice-pack import's included. */
     private val all: List<ImportTracker<*, *>>
         get() = listOf(files, gifPack, languagePack, clipboardRules, VoicePackImportTracker.shared)
 
-    fun attach(owner: SettingsActivity) = all.forEach { it.attach(owner) }
+    fun attach(owner: SettingsActivity) {
+        all.forEach { it.attach(owner) }
+        newIntents.attach(owner)
+    }
 
-    fun detach(owner: SettingsActivity, finishing: Boolean) = all.forEach { it.detach(owner, finishing) }
+    fun detach(owner: SettingsActivity, finishing: Boolean) {
+        all.forEach { it.detach(owner, finishing) }
+        newIntents.detach(owner, finishing)
+    }
 }
 
 /**

@@ -1550,6 +1550,9 @@
     <string name="backup_headless_init_failed">Chyba při inicializaci: %1$s</string>
     <string name="backup_headless_no_password">Nejprve nastavte heslo zálohy v Nastavení → Záloha &amp; obnovení</string>
     <string name="backup_headless_throttled">Akce zálohy omezena — zkuste to za chvíli znovu</string>
+    <string name="backup_intents_message">Tato záloha přidává klávesy, které spouštějí jiné aplikace. Stisknutím těchto kláves se spustí následující intenty. Importujte jen tehdy, pokud důvěřujete zdroji této zálohy.</string>
+    <string name="backup_intents_import">Přesto importovat</string>
+    <string name="backup_intents_declined">Import zrušen. Nic se nezměnilo.</string>
     <string name="backup_headless_plaintext_rejected">Import se nezdařil: nešifrované zálohy nejsou přes automatizaci přijímány — použijte tlačítko Importovat v aplikaci</string>
     <string name="backup_headless_invalid_base64">Neplatná data base64: %1$s</string>
     <string name="backup_headless_reason_unreadable">soubor nelze přečíst</string>

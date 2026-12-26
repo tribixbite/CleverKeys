@@ -67,4 +67,22 @@ class LayoutIntentsTest {
             .isEqualTo("Copy · a.b.C · tel:1 · x.y · x.y.Z")
         assertThat(LayoutIntents.describe("not json")).isEqualTo("not json")
     }
+
+    /** What a Termux intent runs is in its extras, so they are shown too. */
+    @Test
+    fun theDescriptionShowsTheExtras() {
+        assertThat(LayoutIntents.describe("""{"name":"T","packageName":"com.termux","extras":{"PATH":"/bin/rm","ARGS":"-r"}}"""))
+            .isEqualTo("T · com.termux · PATH=/bin/rm, ARGS=-r")
+    }
+
+    /** The text is whoever wrote the file's: it can neither hide its target nor fill the screen. */
+    @Test
+    fun theDescriptionIsBoundedAndHidesNothing() {
+        val long = LayoutIntents.describe("""{"name":"${"n".repeat(5_000)}","action":"a.b.C","data":"${"d".repeat(5_000)}","packageName":"x.y"}""")
+        assertThat(long).contains(" · a.b.C · ")
+        assertThat(long).endsWith("… · x.y")
+        assertThat(long.length).isLessThan(250)
+        assertThat(LayoutIntents.describe("""{"name":"a\nb\u202Ec\u200Bd","packageName":"x.y"}""")).isEqualTo("a bcd · x.y")
+        assertThat(LayoutIntents.describe("x\n\u202E" + "y".repeat(5_000))).isEqualTo("x " + "y".repeat(298) + "…")
+    }
 }

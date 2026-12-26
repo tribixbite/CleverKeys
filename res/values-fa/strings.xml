@@ -1562,6 +1562,9 @@
     <string name="backup_headless_init_failed">خطا در راه‌اندازی: %1$s</string>
     <string name="backup_headless_no_password">ابتدا در تنظیمات ← پشتیبان‌گیری و بازیابی یک گذرواژهٔ پشتیبان تعیین کنید</string>
     <string name="backup_headless_throttled">درخواست پشتیبان‌گیری محدود شد — کمی بعد دوباره تلاش کنید</string>
+    <string name="backup_intents_message">این پشتیبان کلیدهایی اضافه می‌کند که برنامه‌های دیگر را اجرا می‌کنند. فشردن این کلیدها اینتنت‌های زیر را اجرا می‌کند. فقط اگر به منبع این پشتیبان اعتماد دارید آن را وارد کنید.</string>
+    <string name="backup_intents_import">در هر صورت وارد شود</string>
+    <string name="backup_intents_declined">وارد کردن لغو شد. چیزی تغییر نکرد.</string>
     <string name="backup_headless_plaintext_rejected">وارد کردن ناموفق بود: پشتیبان‌های متن ساده از راه خودکارسازی پذیرفته نمی‌شوند — از دکمهٔ وارد کردن در برنامه استفاده کنید</string>
     <string name="backup_headless_invalid_base64">دادهٔ base64 نامعتبر: %1$s</string>
     <string name="backup_headless_reason_unreadable">فایل قابل خواندن نیست</string>

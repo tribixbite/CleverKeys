@@ -470,7 +470,8 @@ that key is pressed `KeyEventHandler` starts the intent through
 (`KeyEventHandlerLayoutIntentTest`). Only this syntax makes such a key: text is always typed, also
 text beginning `__intent__:`, which marked an intent inside a text key from 2026-10-30 to
 2026-12-24. Before Layout Manager's editor saves a layout with intents it did not have when opened
-(anywhere in the file, `LayoutIntents`), it lists them and asks. Without the
+(anywhere in the file, `LayoutIntents`), it lists them and asks; a backup import does the same for
+the intents it would add (profile_system_restoration.md). Without the
 `label:` prefix the parser reads `intent:'…'` as a key LABELLED "intent" that types the JSON — the
 form Export XML wrote before 2026-10-30 (profile_system_restoration.md "Export XML values").
 

@@ -1561,6 +1561,9 @@
     <string name="backup_headless_init_failed">Помилка ініціалізації: %1$s</string>
     <string name="backup_headless_no_password">Спершу задайте пароль резервної копії в Налаштування → Резервне копіювання та відновлення</string>
     <string name="backup_headless_throttled">Забагато запитів резервного копіювання — повторіть трохи згодом</string>
+    <string name="backup_intents_message">Ця резервна копія додає клавіші, що запускають інші застосунки. Натискання цих клавіш запускає наведені нижче intent. Імпортуйте, лише якщо довіряєте джерелу цієї резервної копії.</string>
+    <string name="backup_intents_import">Усе одно імпортувати</string>
+    <string name="backup_intents_declined">Імпорт скасовано. Нічого не змінено.</string>
     <string name="backup_headless_plaintext_rejected">Помилка імпорту: незашифровані резервні копії не приймаються через автоматизацію — скористайтеся кнопкою імпорту в застосунку</string>
     <string name="backup_headless_invalid_base64">Недійсні дані base64: %1$s</string>
     <string name="backup_headless_reason_unreadable">файл не читається</string>

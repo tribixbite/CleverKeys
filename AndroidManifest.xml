@@ -147,7 +147,7 @@
          redirect code path stays — an action-less explicit start (the in-app
          SettingsNavigation.openBackupRestore, or a stale launcher shortcut) still degrades
          gracefully — it just is no longer implicitly resolvable from outside the app. -->
-    <activity android:name="tribixbite.cleverkeys.BackupRestoreActivity" android:label="@string/manifest_backup_restore_label" android:theme="@style/settingsTheme" android:exported="true" android:directBootAware="false" tools:targetApi="24">
+    <activity android:name="tribixbite.cleverkeys.BackupRestoreActivity" android:label="@string/manifest_backup_restore_label" android:theme="@style/settingsTheme" android:exported="true" android:directBootAware="false" tools:targetApi="24" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|touchscreen|uiMode|colorMode|locale|layoutDirection|mcc|mnc">
       <!-- #70: Intent filters for programmatic backup/restore automation (Termux, scripts) -->
       <intent-filter>
         <action android:name="tribixbite.cleverkeys.action.EXPORT_SETTINGS"/>

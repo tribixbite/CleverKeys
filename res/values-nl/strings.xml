@@ -1524,6 +1524,9 @@
     <string name="backup_headless_init_failed">Fout bij initialiseren: %1$s</string>
     <string name="backup_headless_no_password">Stel eerst een back-upwachtwoord in via Instellingen → Back-up &amp; herstel</string>
     <string name="backup_headless_throttled">Back-upactie vertraagd – probeer het zo opnieuw</string>
+    <string name="backup_intents_message">Deze back-up voegt toetsen toe die andere apps starten. Als je op deze toetsen drukt, worden de volgende intents gestart. Importeer alleen als je de herkomst van deze back-up vertrouwt.</string>
+    <string name="backup_intents_import">Toch importeren</string>
+    <string name="backup_intents_declined">Importeren geannuleerd. Er is niets gewijzigd.</string>
     <string name="backup_headless_plaintext_rejected">Import mislukt: onversleutelde back-ups worden niet geaccepteerd via automatisering – gebruik de importknop in de app</string>
     <string name="backup_headless_invalid_base64">Ongeldige base64-gegevens: %1$s</string>
     <string name="backup_headless_reason_unreadable">bestand niet leesbaar</string>

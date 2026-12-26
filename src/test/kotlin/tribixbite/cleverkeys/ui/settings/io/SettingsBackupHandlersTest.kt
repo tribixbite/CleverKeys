@@ -1,13 +1,19 @@
 package tribixbite.cleverkeys.ui.settings.io
 
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -232,7 +238,7 @@ class SettingsBackupHandlersTest {
 
         assertThat(vm.settingsPreviewPlan).isSameInstanceAs(changes)
         assertThat(vm.showResultDialog).isFalse()
-        verify(exactly = 0) { h.manager.applySettingsImportPlan(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { h.manager.applySettingsImportPlan(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -323,7 +329,7 @@ class SettingsBackupHandlersTest {
         val full = h.document("full.zip.ckenc")
         every { h.manager.importClipboardHistory(clip) } returns BackupRestoreManager.ClipboardImportResult()
         every { h.manager.importClipboardHistoryZip(zip) } returns BackupRestoreManager.ClipboardImportResult()
-        every { h.manager.importFullBackup(full, h.prefs) } returns fullImport(success = false)
+        every { h.manager.importFullBackup(full, h.prefs, any()) } returns fullImport(success = false)
 
         h.activity.retryEncryptedImport(PendingPassphraseImport(EncryptedImportKind.CLIPBOARD, clip), typed)
         h.finish()
@@ -338,7 +344,7 @@ class SettingsBackupHandlersTest {
             h.manager.setImportPassphraseOverride(typed)
             h.manager.importClipboardHistoryZip(zip)
             h.manager.setImportPassphraseOverride(typed)
-            h.manager.importFullBackup(full, h.prefs)
+            h.manager.importFullBackup(full, h.prefs, any())
         }
         verify(exactly = 0) {
             h.manager.importClipboardHistory(neq(clip))
@@ -354,14 +360,14 @@ class SettingsBackupHandlersTest {
         val p = plan(nothingToImport = false)
         val result = BackupRestoreManager.ImportResult(importedCount = 3)
         every {
-            h.manager.applySettingsImportPlan(p, setOf("x"), ShortSwipeImportMode.MERGE, h.prefs, ShortSwipeImportMode.SKIP, any())
+            h.manager.applySettingsImportPlan(p, setOf("x"), ShortSwipeImportMode.MERGE, h.prefs, ShortSwipeImportMode.SKIP, any(), any())
         } returns result
 
         h.activity.applyPlannedSettings(p, setOf("x"), ShortSwipeImportMode.MERGE, ShortSwipeImportMode.SKIP)
         h.finish()
 
         verifyOrder {
-            h.manager.applySettingsImportPlan(p, setOf("x"), ShortSwipeImportMode.MERGE, h.prefs, ShortSwipeImportMode.SKIP, LegacyWordExclusions.NONE)
+            h.manager.applySettingsImportPlan(p, setOf("x"), ShortSwipeImportMode.MERGE, h.prefs, ShortSwipeImportMode.SKIP, LegacyWordExclusions.NONE, any())
             DirectBootAwarePreferences.copy_preferences_to_protected_storage(h.appContext, h.prefs)
             h.activity.loadCurrentSettings()
         }
@@ -371,7 +377,7 @@ class SettingsBackupHandlersTest {
     @Test
     fun aFailedApplyStillReloadsWhatIsStoredButCopiesNothing() {
         val p = plan(nothingToImport = false)
-        every { h.manager.applySettingsImportPlan(any(), any(), any(), any(), any(), any()) } throws
+        every { h.manager.applySettingsImportPlan(any(), any(), any(), any(), any(), any(), any()) } throws
             IOException("commit failed")
 
         h.activity.applyPlannedSettings(p, emptySet(), ShortSwipeImportMode.SKIP, ShortSwipeImportMode.SKIP)
@@ -456,7 +462,7 @@ class SettingsBackupHandlersTest {
     @Test
     fun aFailedRestoreTouchesNeitherProtectedStorageNorTheShownSettings() {
         val uri = h.document("full.zip")
-        every { h.manager.importFullBackup(uri, h.prefs) } returns
+        every { h.manager.importFullBackup(uri, h.prefs, any()) } returns
             fullImport(success = false, errorReason = IoFailureReason.INVALID_FORMAT)
 
         h.activity.performFullBackupImport(uri)
@@ -473,7 +479,7 @@ class SettingsBackupHandlersTest {
     @Test
     fun anEncryptedFullBackupAsksForAPasswordForThatFile() {
         val uri = h.document("full.zip.ckenc")
-        every { h.manager.importFullBackup(uri, h.prefs) } throws
+        every { h.manager.importFullBackup(uri, h.prefs, any()) } throws
             BackupRestoreManager.BackupDecryptException("no password", reason = IoFailureReason.NO_BACKUP_PASSWORD)
 
         h.activity.performFullBackupImport(uri)
@@ -486,7 +492,7 @@ class SettingsBackupHandlersTest {
     @Test
     fun aRestoreThatThrowsShowsTheFullBackupFailureDialog() {
         val uri = h.document("full.zip")
-        every { h.manager.importFullBackup(uri, h.prefs) } throws java.io.FileNotFoundException("gone")
+        every { h.manager.importFullBackup(uri, h.prefs, any()) } throws java.io.FileNotFoundException("gone")
 
         h.activity.performFullBackupImport(uri)
         h.finish()
@@ -496,5 +502,65 @@ class SettingsBackupHandlersTest {
             R.string.backup_result_full_import_failed_title, R.string.backup_result_full_import_failed,
             IoFailureReason.FILE_NOT_FOUND,
         )
+    }
+
+    // ─── Keys that start other apps ──────────────────────────────────────
+
+    /** Runs [import] with the real question, answers it with [yes], and returns what it asked about. */
+    private fun answering(yes: Boolean, import: () -> Unit): List<String> {
+        mockkStatic(Toast::class)
+        every { Toast.makeText(any(), any<Int>(), any()) } returns mockk(relaxed = true)
+        SettingsImports.newIntents.attach(this)
+        try {
+            import()
+            val asked = runBlocking { withTimeout(5_000) { SettingsImports.newIntents.asked.filterNotNull().first() } }
+            asked.answer(yes)
+            h.finish()
+            return asked.intents
+        } finally {
+            SettingsImports.newIntents.detach(this, finishing = true)
+        }
+    }
+
+    /** No result dialog, nothing copied or reloaded: only a short message that nothing changed. */
+    private fun assertDeclinedQuietly() {
+        verify(exactly = 1) { Toast.makeText(any(), R.string.backup_intents_declined, any()) }
+        verify(exactly = 0) { DirectBootAwarePreferences.copy_preferences_to_protected_storage(any(), any()) }
+        verify(exactly = 0) { h.activity.loadCurrentSettings() }
+        assertThat(vm.showResultDialog).isFalse()
+    }
+
+    @Test
+    fun aSettingsImportAsksOnScreenAndANoReportsNoResult() {
+        val p = plan(nothingToImport = false)
+        every { h.manager.applySettingsImportPlan(p, any(), any(), any(), any(), any(), any()) } answers {
+            BackupRestoreManager.ImportResult(declined = !lastArg<(List<String>) -> Boolean>()(listOf("one")))
+        }
+        val import = { h.activity.applyPlannedSettings(p, emptySet(), ShortSwipeImportMode.MERGE, ShortSwipeImportMode.SKIP) }
+
+        assertThat(answering(yes = false, import)).containsExactly("one")
+        assertDeclinedQuietly()
+
+        answering(yes = true, import)
+        assertThat(vm.resultTitle).isEqualTo(str(R.string.backup_result_import_success_title))
+    }
+
+    @Test
+    fun aFullRestoreAsksOnScreenAndANoReportsNoResult() {
+        val uri = h.document("full.zip")
+        val answers = mutableListOf<Boolean>()
+        // The yes ends in a failure: a success sends a broadcast, whose Intent the JVM cannot build.
+        every { h.manager.importFullBackup(uri, h.prefs, any()) } answers {
+            val yes = lastArg<(List<String>) -> Boolean>()(listOf("one"))
+            answers += yes
+            fullImport(success = false, errorReason = IoFailureReason.READ_WRITE).copy(declined = !yes)
+        }
+
+        assertThat(answering(yes = false) { h.activity.performFullBackupImport(uri) }).containsExactly("one")
+        assertDeclinedQuietly()
+
+        answering(yes = true) { h.activity.performFullBackupImport(uri) }
+        assertThat(vm.showResultDialog).isTrue()
+        assertThat(answers).containsExactly(false, true).inOrder()
     }
 }

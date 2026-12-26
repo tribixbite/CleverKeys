@@ -475,7 +475,8 @@ Export XML and modified layout copies write every action type with one serialize
 same action — e.g. `Open:intent:'{"name":"Open Browser",…}'`, `hell:'hello'`, `{}:template:'…'`.
 `KeyValueParser.parseIntentKeydef()` reads an intent as a key of its own kind (`Kind.Intent`), and
 the keyboard starts that intent when the key is pressed; text is never read as an intent. Saving a
-layout that adds intents lists them and asks first (`LayoutIntents`). Inside the
+layout that adds intents lists them and asks first (`LayoutIntents`), and so does importing a
+backup that adds some (`ImportedIntents`). Inside the
 quotes a backslash escapes the next character (`\\`, `\'`). Files exported before 2026-10-30
 (a bare `'hello'`, `intent:'…'`) import as before: such a subkey types its quoted source until the
 layout is exported again.

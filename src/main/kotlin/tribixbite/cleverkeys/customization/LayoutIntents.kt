@@ -6,7 +6,8 @@ import tribixbite.cleverkeys.KeyboardData
 /**
  * The intents a layout's keys start (`label:intent:'json'`). A layout file can come from anybody
  * and a key shows only its label, so Layout Manager lists the intents a save would add and asks
- * first. Pure; pinned by `LayoutIntentsTest`.
+ * first. Backup imports ask about the same keys ([tribixbite.cleverkeys.backup.ImportedIntents]).
+ * Pure; pinned by `LayoutIntentsTest`.
  */
 internal object LayoutIntents {
 
@@ -21,6 +22,9 @@ internal object LayoutIntents {
         return found
     }
 
+    /** The intent definitions (JSON) [key] starts: itself, or as steps of a macro. */
+    fun of(key: KeyValue): Set<String> = linkedSetOf<String>().also { collect(key, it) }
+
     private fun collect(key: KeyValue?, into: MutableSet<String>) {
         when (key?.getKind()) {
             KeyValue.Kind.Intent -> into += key.getIntentFormat().json
@@ -33,7 +37,7 @@ internal object LayoutIntents {
     fun added(savedXml: String, xml: String): List<String> = (inXml(xml) - inXml(savedXml)).toList()
 
     /** A text that is not a layout has none: it cannot be saved either. */
-    private fun inXml(xml: String): Set<String> = try {
+    fun inXml(xml: String): Set<String> = try {
         of(KeyboardData.load_string_exn(xml))
     } catch (e: Exception) {
         emptySet()
@@ -41,13 +45,34 @@ internal object LayoutIntents {
 
     /**
      * One line saying what [json] starts: its name and every field that chooses the target, since
-     * the name alone is whatever the file's author wrote.
+     * the name alone is whatever the file's author wrote, then the extras it sends (what a Termux
+     * intent runs is in them). All of it is somebody else's text: each field has its own limit, so
+     * a long name cannot push the target out of the line.
      */
     fun describe(json: String): String {
-        val def = IntentDefinition.parseFromGson(json) ?: return json.take(MAX_LINE)
-        return listOfNotNull(def.name, def.action, def.data, def.packageName, def.className)
-            .filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { json }.take(MAX_LINE)
+        val def = IntentDefinition.parseFromGson(json) ?: return shown(json, MAX_LINE)
+        val extras = def.extras?.entries?.joinToString(", ") { (key, value) -> "$key=$value" }
+        val target = listOf(def.action, def.data, def.packageName, def.className, extras)
+            .map { shown(it.orEmpty(), MAX_FIELD) }
+        return (listOf(shown(def.name, MAX_NAME)) + target)
+            .filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { shown(json, MAX_LINE) }
+    }
+
+    /** [text] on one line of at most [max] characters, without characters that hide or reorder others. */
+    private fun shown(text: String, max: Int): String {
+        val clean = StringBuilder()
+        for (c in text) {
+            if (clean.length == max) return clean.dropLastWhile { it.isHighSurrogate() }.toString() + "…"
+            when (c.category) {
+                CharCategory.CONTROL, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR -> clean.append(' ')
+                CharCategory.FORMAT, CharCategory.PRIVATE_USE, CharCategory.UNASSIGNED -> {}
+                else -> clean.append(c)
+            }
+        }
+        return clean.toString()
     }
 
     private const val MAX_LINE = 300
+    private const val MAX_NAME = 60
+    private const val MAX_FIELD = 120
 }

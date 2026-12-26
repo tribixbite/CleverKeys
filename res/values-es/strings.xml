@@ -1555,6 +1555,9 @@
     <string name="backup_headless_init_failed">Error al inicializar: %1$s</string>
     <string name="backup_headless_no_password">Primero define una contraseña de copia de seguridad en Ajustes → Copia de seguridad y restauración</string>
     <string name="backup_headless_throttled">Acción de copia de seguridad limitada: inténtalo de nuevo en un momento</string>
+    <string name="backup_intents_message">Esta copia de seguridad añade teclas que inician otras apps. Al pulsar estas teclas se inician los siguientes intents. Importa solo si confías en el origen de esta copia.</string>
+    <string name="backup_intents_import">Importar de todos modos</string>
+    <string name="backup_intents_declined">Importación cancelada. No se ha cambiado nada.</string>
     <string name="backup_headless_plaintext_rejected">Importación fallida: no se aceptan copias sin cifrar mediante automatización; usa el botón Importar de la app</string>
     <string name="backup_headless_invalid_base64">Datos base64 no válidos: %1$s</string>
     <string name="backup_headless_reason_unreadable">archivo no legible</string>

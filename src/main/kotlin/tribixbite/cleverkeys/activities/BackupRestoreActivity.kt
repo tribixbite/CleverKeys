@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -14,9 +15,12 @@ import kotlinx.coroutines.withContext
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import tribixbite.cleverkeys.backup.HeadlessPayloadLimits
 import tribixbite.cleverkeys.backup.HeadlessTargetGuard
+import tribixbite.cleverkeys.backup.NewIntentsQuestion
 import tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore
 import tribixbite.cleverkeys.backup.crypto.EncryptedBackupFormat
 import tribixbite.cleverkeys.backup.externalTargetVerdict
+import tribixbite.cleverkeys.theme.KeyboardTheme
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Headless backup/restore Intent target.
@@ -36,7 +40,11 @@ import tribixbite.cleverkeys.backup.externalTargetVerdict
  *   - [ACTION_EXPORT_CLIPBOARD]
  *   - [ACTION_IMPORT_CLIPBOARD]
  *
- * Each headless invocation toasts its result and `finish()`es.
+ * Each headless invocation toasts its result and `finish()`es. The one thing it can show is a
+ * question ([NewIntentsDialog]): a settings import that adds keys starting other apps waits for the
+ * user's yes, and leaving the question in any way imports nothing. While it is on screen every
+ * other backup action is refused, so the user answers what they are reading. The manifest's
+ * `configChanges` keep this instance through a rotation, and the import waiting in it.
  *
  * Backend: [BackupRestoreManager] handles all serialization and validation.
  */
@@ -105,6 +113,9 @@ class BackupRestoreActivity : ComponentActivity() {
         @Volatile
         private var lastHeadlessActionMs: Long = 0L
 
+        /** Imports waiting for an answer to their question (see [askAboutNewIntents]). */
+        private val questionsOnScreen = AtomicInteger(0)
+
         /** Test-only: reset the headless rate-limit so sequential instrumented tests
          *  aren't throttled by the static timestamp. */
         @androidx.annotation.VisibleForTesting
@@ -139,7 +150,11 @@ class BackupRestoreActivity : ComponentActivity() {
     private lateinit var passphraseStore: BackupPassphraseStore
 
     /** ARC-033: the `json_base64` scratch file this invocation wrote, deleted in [onDestroy]. */
+    @Volatile
     private var base64TempFile: java.io.File? = null
+
+    /** Asks before a settings import adds keys that start other apps. */
+    private val newIntents = NewIntentsQuestion()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,6 +178,13 @@ class BackupRestoreActivity : ComponentActivity() {
         }
 
         val action = intent.action
+        if (savedInstanceState != null && action == ACTION_IMPORT_SETTINGS) {
+            // The process died, or the system dropped this activity, while the import ran or
+            // asked. Nobody said yes to what a second read of the file would bring.
+            android.util.Log.w(TAG, "Headless $action was interrupted; not started again")
+            finish()
+            return
+        }
         val isKnownBackupAction = action in KNOWN_BACKUP_ACTIONS
         // ARC-032: every headless accept/reject below carries the caller's identity so the
         // audit trail can answer "which app drove this backup action?" — previously the log
@@ -195,6 +217,12 @@ class BackupRestoreActivity : ComponentActivity() {
                 finish()
                 return
             }
+            if (questionsOnScreen.get() > 0) {
+                android.util.Log.w(TAG, "Headless $action refused: an import is waiting for the user's answer [$caller]")
+                Toast.makeText(this, R.string.backup_headless_throttled, Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
             // Design §7 residual-risk #5: rate-limit consecutive headless actions.
             val now = headlessClock()
             val sinceLast = now - lastHeadlessActionMs
@@ -213,6 +241,7 @@ class BackupRestoreActivity : ComponentActivity() {
         // bypasses scoped storage so callers can pipe content inline.
         val fileUri = intent.data
         val importUri = fileUri ?: resolveBase64Extra(intent)
+        intent.removeExtra("json_base64")
 
         // Gated escape hatch: accept `--es passphrase` ONLY for IMPORT, ONLY when the
         // toggle is on. NEVER for export (an attacker-supplied export passphrase would
@@ -226,6 +255,9 @@ class BackupRestoreActivity : ComponentActivity() {
                 }
             }
         }
+        // The manager uses the password up when it reads the file, before any question; this
+        // activity, which may stay open for the answer, does not keep it either.
+        intent.removeExtra("passphrase")
 
         // Headless IMPORT of anything but an encrypted backup → reject (closes injection). A file
         // the app cannot read is refused too, but said so: it is not a plaintext backup.
@@ -262,6 +294,8 @@ class BackupRestoreActivity : ComponentActivity() {
 
         if (actionFn != null) {
             android.util.Log.i(TAG, "Headless $action accepted [$caller]")
+            // Before onStart: a small file can be read, and ask its question, sooner than that.
+            newIntents.attach(this)
             actionFn()
             // perform* coroutines call finish() in their finally block.
         } else {
@@ -412,12 +446,43 @@ class BackupRestoreActivity : ComponentActivity() {
      * `finish()` precedes this callback, so by the time it runs the import has completed.
      */
     override fun onDestroy() {
+        deleteBase64TempFile()
+        super.onDestroy()
+    }
+
+    private fun deleteBase64TempFile() {
         base64TempFile?.let { file ->
             runCatching { file.delete() }
                 .onFailure { android.util.Log.w(TAG, "Could not delete base64 temp file", it) }
             base64TempFile = null
         }
-        super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        newIntents.attach(this)
+    }
+
+    /** Leaving the question, or the screen going off, is a no; nothing waits behind other apps. */
+    override fun onStop() {
+        newIntents.detach(this, finishing = true)
+        super.onStop()
+    }
+
+    /**
+     * Ask on screen whether the settings import may add keys that start [intents], and wait. Runs
+     * on the import's thread, after the file was read for the only time and before anything is
+     * written.
+     */
+    private fun askAboutNewIntents(intents: List<String>): Boolean {
+        deleteBase64TempFile()
+        questionsOnScreen.incrementAndGet()
+        try {
+            runOnUiThread { setContent { KeyboardTheme { NewIntentsDialog(newIntents) } } }
+            return newIntents.ask(intents)
+        } finally {
+            questionsOnScreen.decrementAndGet()
+        }
     }
 
     /**
@@ -487,13 +552,19 @@ class BackupRestoreActivity : ComponentActivity() {
      * Headless settings import — preserves legacy `importConfig` semantics
      * (destructive `merge=false` short-swipe REPLACE). Termux automation
      * callers depend on this; the user-visible preview/approval flow lives
-     * in [SettingsActivity.performConfigImport].
+     * in [SettingsActivity.performConfigImport]. Only keys that start other apps are asked about
+     * ([askAboutNewIntents]).
      */
     private fun performImportHeadless(uri: Uri) {
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    backupRestoreManager.importConfig(uri, prefs)
+                    backupRestoreManager.importConfig(uri, prefs, ::askAboutNewIntents)
+                }
+                if (result.declined) {
+                    android.util.Log.i(TAG, "Import declined: it adds keys that start other apps; nothing imported")
+                    Toast.makeText(this@BackupRestoreActivity, R.string.backup_intents_declined, Toast.LENGTH_LONG).show()
+                    return@launch
                 }
                 DirectBootAwarePreferences.copy_preferences_to_protected_storage(this@BackupRestoreActivity, prefs)
                 // Words a 1.x settings file carried: the keyboard reloads its dictionary.

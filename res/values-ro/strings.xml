@@ -1564,6 +1564,9 @@
     <string name="backup_headless_init_failed">Eroare la inițializare: %1$s</string>
     <string name="backup_headless_no_password">Setați mai întâi o parolă de backup în Setări → Backup și restaurare</string>
     <string name="backup_headless_throttled">Acțiune de backup limitată – reîncercați în câteva momente</string>
+    <string name="backup_intents_message">Acest backup adaugă taste care pornesc alte aplicații. Apăsarea acestor taste pornește următoarele intenturi. Importați numai dacă aveți încredere în sursa acestui backup.</string>
+    <string name="backup_intents_import">Importă oricum</string>
+    <string name="backup_intents_declined">Import anulat. Nu s-a modificat nimic.</string>
     <string name="backup_headless_plaintext_rejected">Import eșuat: backupurile în text simplu nu sunt acceptate prin automatizare – folosiți butonul Import din aplicație</string>
     <string name="backup_headless_invalid_base64">Date base64 invalide: %1$s</string>
     <string name="backup_headless_reason_unreadable">fișier ilizibil</string>

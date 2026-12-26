@@ -112,6 +112,16 @@ dialog before applying any changes:
     (deprecated, internal, dictionary words routed elsewhere,
     type-mismatched) are listed with a clear reason.
 
+### Keys that start other apps
+
+A layout, an extra key or a short swipe can start another app. A backup you got from somebody else
+could use that, and the key shows only its label. So when a settings import or a full backup would
+add such keys, CleverKeys lists what they start and asks before it writes anything: **Import
+anyway** imports everything, **Cancel** (or Back, or leaving the screen) changes nothing. Keys your
+keyboard already has are not listed, so restoring your own setup on the same phone asks nothing; on
+a new phone it asks once. In a settings import only the rows and the short-swipe mode you chose in
+the preview count.
+
 ## Available Exports
 
 ### Configuration Export
@@ -336,6 +346,14 @@ am start -a tribixbite.cleverkeys.action.IMPORT_DICTIONARIES \
 ```
 
 Commands are accepted at most once every 2 seconds; one sent sooner is refused ("throttled").
+
+**`IMPORT_SETTINGS` can ask on the phone's screen** (since 2.0.0). When the backup adds
+[keys that start other apps](#keys-that-start-other-apps), the import waits until somebody taps
+**Import anyway** there; a script cannot answer it. Cancel, Back, leaving the screen, the screen
+turning off or a killed app imports nothing, and every other backup command is refused ("throttled")
+until the question is answered. `am start` returns before that, so a script that needs the result
+should check a setting afterwards. A backup without new keys of this kind is imported silently, so
+an unattended restore works once the phone has them.
 
 ### The `json_base64` Extra
 

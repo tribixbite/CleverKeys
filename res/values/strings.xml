@@ -1982,6 +1982,10 @@
     <string name="backup_headless_init_failed">Error initializing: %1$s</string>
     <string name="backup_headless_no_password">Set a backup password in Settings → Backup &amp; Restore first</string>
     <string name="backup_headless_throttled">Backup action throttled — try again in a moment</string>
+    <!-- A backup import that adds keys starting other apps: asked before anything is written. Title: layout_manager_intents_title. -->
+    <string name="backup_intents_message">This backup adds keys that start other apps. Pressing these keys starts the following intents. Import only if you trust where this backup came from.</string>
+    <string name="backup_intents_import">Import anyway</string>
+    <string name="backup_intents_declined">Import cancelled. Nothing was changed.</string>
     <string name="backup_headless_plaintext_rejected">Import failed: plaintext backups are not accepted via automation — use the app\'s Import button</string>
     <string name="backup_headless_invalid_base64">Invalid base64 data: %1$s</string>
     <string name="backup_headless_reason_unreadable">file not readable</string>
