@@ -174,6 +174,33 @@ class BackupRestoreManagerEncryptionTest {
             nowMillis = 1_700_000_000_000L,
         )
 
+    /**
+     * The documented automation target `Android/data/<package>/files/` (Note10+, 2026-12-26): only
+     * the system may create that folder, through getExternalFilesDir. On a phone where nothing had
+     * asked for it yet the export failed with "The file could not be found or opened".
+     */
+    @Test
+    fun anExportIntoTheAppsOwnExternalFolderHasTheSystemCreateIt() {
+        val shared = java.nio.file.Files.createTempDirectory("ck-shared").toFile()
+        val own = File(shared, "files")
+        every { context.getExternalFilesDir(null) } answers {
+            shared.setWritable(true)
+            own.apply { mkdirs() }
+        }
+        val target = File(own, "settings.json.ckenc")
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.scheme } returns "file"
+        every { uri.path } returns target.absolutePath
+        assertTrue("the test needs a folder the app cannot create in", shared.setWritable(false) && !File(shared, "x").mkdir())
+        try {
+            newManager().exportConfig(uri, prefs)
+            assertTrue("the export is written", target.length() > 0)
+        } finally {
+            shared.setWritable(true)
+            shared.deleteRecursively()
+        }
+    }
+
     // ── preview preservation ────────────────────────────────────────────────
 
     @Test

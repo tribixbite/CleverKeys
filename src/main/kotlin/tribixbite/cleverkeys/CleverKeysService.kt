@@ -77,7 +77,10 @@ class CleverKeysService : InputMethodService(),
     private val _minimizer: KeyboardMinimizer<View> = KeyboardMinimizer(
         show = { setInputView(it) },
         createMinimized = {
-            MinimizedKeyboardView(this).apply { onExpand = { _minimizer.expand() } }
+            MinimizedKeyboardView(this).apply {
+                onExpand = { _minimizer.expand() }
+                onInsetsChanged = ::onKeyboardInsetsChanged
+            }
         },
     )
     private lateinit var _keyeventhandler: KeyEventHandler
@@ -1297,7 +1300,7 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
-     * The keyboard view's system-bar insets changed (Keyboard2View): its height changed with them,
+     * The system-bar insets of the keyboard view or the minimized one changed: its height did too,
      * so the next shown layouts check the window holds it ([WindowHeightRefit.onInsetsChanged];
      * the Note10+ first show, where the navigation bar inset arrives after the window was sized).
      */

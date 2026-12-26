@@ -131,6 +131,14 @@ class MinimizedKeyboardView(context: Context) : View(context) {
     var onExpand: (() -> Unit)? = null
 
     /**
+     * Invoked when the system-bar insets this view pads itself by changed, so its height did: the
+     * window may have been sized before they came (Note10+ rotated back to portrait, 2026-12-26:
+     * the bar stayed inside the gesture strip and took no taps), and [requestLayout] alone does
+     * not reach a parent still marked for layout (see `Keyboard2View.noteInsetsChanged`).
+     */
+    var onInsetsChanged: (() -> Unit)? = null
+
+    /**
      * Whether the button belongs on the left. Replaceable for tests; see [FabSide.isRtl].
      */
     var isRtl: () -> Boolean = { FabSide.isRtl(context) }
@@ -175,6 +183,7 @@ class MinimizedKeyboardView(context: Context) : View(context) {
                 sideInsetRight = insets.right
                 requestLayout()
                 invalidate() // the bar's chevron moves without a change of size
+                onInsetsChanged?.invoke()
             }
             windowInsets
         }

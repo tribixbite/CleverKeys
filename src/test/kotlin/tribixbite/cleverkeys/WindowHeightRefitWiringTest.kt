@@ -160,4 +160,22 @@ class WindowHeightRefitWiringTest {
         assertWithMessage("the service arms the window height check")
             .that(calls(changed, "_windowRefit.onInsetsChanged")).isTrue()
     }
+
+    /**
+     * The minimized bar pads itself for the navigation bar too (Note10+, 2026-12-26): rotated back
+     * to portrait, the inset came after the window was sized, the bar stayed 78 px instead of
+     * 204, inside the system's gesture strip, and no tap reached it.
+     */
+    @Test
+    fun aChangeOfTheMinimizedViewsInsetsArmsTheCheck() {
+        val f = File(KotlinSourceScan.sourceRoot, "minimize/MinimizedKeyboardView.kt")
+        val minimized = KotlinSourceScan.stripComments(f.readText())
+        val listener = bodyIn(minimized, Regex("""\bsetOnApplyWindowInsetsListener\b"""))
+        assertWithMessage("a changed inset is reported after the new layout is asked for")
+            .that(listener).containsMatch("""requestLayout\s*\(\s*\)[\s\S]*onInsetsChanged\?\.invoke\s*\(""")
+        assertWithMessage("the service arms the same check for the minimized view")
+            .that(service).containsMatch(
+                """MinimizedKeyboardView\s*\(\s*this\s*\)\.apply\s*\{[\s\S]{0,80}\bonInsetsChanged\s*=\s*::onKeyboardInsetsChanged"""
+            )
+    }
 }

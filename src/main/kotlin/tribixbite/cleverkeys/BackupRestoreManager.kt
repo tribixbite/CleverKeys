@@ -487,7 +487,9 @@ open class BackupRestoreManager(
             // Try 1: Direct write to requested path (works with MANAGE_EXTERNAL_STORAGE)
             return try {
                 val file = File(path)
-                file.parentFile?.mkdirs()
+                val parent = file.parentFile
+                // Android/data/<package>/files: only the system may create it, and does when asked.
+                if (parent != null && !parent.isDirectory && !parent.mkdirs()) context.getExternalFilesDir(null)
                 FileOutputStream(file).also {
                     lastOutputPath = file.absolutePath
                 }
