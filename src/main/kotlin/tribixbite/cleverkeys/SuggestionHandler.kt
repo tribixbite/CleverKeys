@@ -1992,15 +1992,11 @@ class SuggestionHandler(
             lastAutocorrectOriginal != null &&
             word.equals(lastAutocorrectOriginal, ignoreCase = true)
         ) {
-            if (correctionStandsBeforeCaret(ic, editorInfo)) {
-                handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
-                return null
-            }
-            // The user selected text or moved the caret since: there is no correction here to
-            // undo, so the tap is an ordinary one (over a selection it replaces just that).
-            contextTracker.clearAutocorrectTracking()
-            contextTracker.clearLastAutoInsertedWord()
-            contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
+            // A tap faster than the caret sync that drops the pair ([dropUndoPairTheCaretLeft]):
+            // write nothing. An ordinary commit of the typo would replace the word at the caret.
+            if (dropUndoPairTheCaretLeft(ic, editorInfo)) suggestionBar?.clearSuggestions()
+            else handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
+            return null
         }
 
         if (ic == null) {
@@ -3915,6 +3911,20 @@ class SuggestionHandler(
         val before = editorTextBeforeCursor(ic, corrected.length + 1) ?: return true
         return before.length == corrected.length + 1 && before.startsWith(corrected, ignoreCase = true) &&
             !before.last().isLetterOrDigit()
+    }
+
+    /**
+     * Forgets the autocorrect undo pair (`teh | the`) once the correction no longer stands before
+     * the caret, or text is selected; the bar kept it at every caret without a word before it.
+     * Returns whether it was dropped: the caller then fills or clears the bar, which still shows it.
+     */
+    internal fun dropUndoPairTheCaretLeft(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
+        if (contextTracker.getLastCommitSource() != PredictionSource.AUTOCORRECT ||
+            contextTracker.getLastAutocorrectOriginalWord() == null ||
+            correctionStandsBeforeCaret(ic, editorInfo)
+        ) return false
+        endPromptForCaretMove()
+        return true
     }
 
     /**

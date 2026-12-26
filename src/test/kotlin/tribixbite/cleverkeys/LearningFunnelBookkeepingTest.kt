@@ -2354,7 +2354,7 @@ open class LearningFunnelBookkeepingTest {
 
     /** Pixels, 2026-12-26: the undo deleted `the ` worth of text wherever the caret stood: `One ` went. */
     @Test
-    fun theUndoPairTappedOverASelectionReplacesOnlyTheSelection() {
+    fun theUndoPairTappedOverASelectionWritesNothing() {
         autocorrectTehAndWer()
         type("one hello teh ")
         assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("one hello the ")
@@ -2363,22 +2363,29 @@ open class LearningFunnelBookkeepingTest {
 
         tap("teh")
 
-        assertWithMessage("the text around the selection").that(editor.toString()).startsWith("one teh")
-        assertWithMessage("the text after it").that(editor.toString()).endsWith("the ")
+        assertWithMessage("the text").that(editor.toString()).isEqualTo("one hello the ")
+        assertWithMessage("the pair is gone").that(barWords).isEmpty()
     }
 
-    /** The caret on an empty line above the correction: nothing before it is the corrected word. */
+    /**
+     * The caret on the empty line above the correction, or at the start of the field, where an
+     * ordinary tap would replace the word after the caret (Pixel 11 Pro and Note10+, 2026-12-26).
+     */
     @Test
-    fun theUndoPairTappedElsewhereDeletesNothing() {
+    fun theUndoPairTappedElsewhereWritesNothing() {
         autocorrectTehAndWer()
-        editor.append("hello\n\n")
-        type("teh ")
-        cursorAt = 6
+        for (caret in listOf(6, 0)) {
+            editor.setLength(0)
+            cursorAt = null
+            editor.append("hello\n\n")
+            type("teh ")
+            assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("hello\n\nthe ")
+            cursorAt = caret
 
-        tap("teh")
+            tap("teh")
 
-        assertWithMessage("the line above").that(editor.toString()).startsWith("hello\n")
-        assertWithMessage("the corrected word stays").that(editor.toString()).endsWith("\nthe ")
+            assertWithMessage("the text, caret at $caret").that(editor.toString()).isEqualTo("hello\n\nthe ")
+        }
     }
 
     /** Control: right after the correction the tap still undoes it. */

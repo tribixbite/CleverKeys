@@ -327,6 +327,52 @@ class CursorSyncEchoSkipTest {
         assertWithMessage("the bar is left as it is").that(barWords).isEqualTo(before)
     }
 
+    /** What a space leaves after correcting `teh` in [text]: the undo pair on the bar, held like a prompt. */
+    private fun correctedTehAtTheEndOf(text: String) {
+        editor.append(text)
+        caret = editor.length
+        reportedCaret = caret
+        tracker.setLastAutoInsertedWord("the")
+        tracker.setLastAutocorrectOriginalWord("teh")
+        tracker.setLastCommitSource(PredictionSource.AUTOCORRECT)
+        handler.setField("specialPromptActive", true)
+        barWords = listOf("teh", "the")
+    }
+
+    /** Pixel 11 Pro, Note10+ 2026-12-26: `teh | the` stayed at any caret with no word before it. */
+    @Test
+    fun theUndoPairLeavesTheBarWhenTheCaretLeavesTheCorrection() {
+        correctedTehAtTheEndOf("hello the ")
+        moveCaretTo(0, field())
+
+        assertWithMessage("the bar").that(barWords).doesNotContain("teh")
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    @Test
+    fun theUndoPairLeavesTheBarWhenTextIsSelected() {
+        correctedTehAtTheEndOf("hello the ")
+        caret = 0
+        every { ic.getSelectedText(any()) } returns "hello"
+        selectionUpdate(0, 5, field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).isEmpty()
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    /** Control: the caret update of the correction's own write keeps the pair. */
+    @Test
+    fun theUndoPairStaysWhileTheCaretIsAtTheCorrection() {
+        correctedTehAtTheEndOf("hello the ")
+        reportedCaret = caret - 1
+        selectionUpdate(field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).containsExactly("teh", "the").inOrder()
+        assertWithMessage("still undoable").that(tracker.getLastAutocorrectOriginalWord()).isEqualTo("teh")
+    }
+
     @Test
     fun onlyASelectionThatEndedAtItsStartIsSyncedAtOnce() {
         fun atOnce(oldStart: Int, oldEnd: Int, start: Int, end: Int) =

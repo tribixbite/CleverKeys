@@ -441,7 +441,9 @@ class InputCoordinator(
             } else {
                 // v1.2.6 FIX: Don't clear suggestions if showing special prompts or swipe corrections
                 // After autocorrect/swipe, cursor moves to after space (prefix empty), but we want
-                // to keep showing suggestions for undo/correction/add-to-dictionary
+                // to keep showing suggestions for undo/correction/add-to-dictionary. Only there: at
+                // any other caret the undo pair goes (2026-12-26: a tap on it hit other text).
+                cursorSyncDelegate?.dropUndoPairTheCaretLeft(ic, editorInfo)
                 val hasAutocorrectUndo = contextTracker.getLastAutocorrectOriginalWord() != null
                 val hasSwipeCorrections = contextTracker.getLastCommitSource() == PredictionSource.SWIPE
 
@@ -472,7 +474,8 @@ class InputCoordinator(
      * word used to stay until 100 ms after the first letter over the selection, and typing faster
      * joined the two and corrected the result over the user's text: `One hello two`, `hello`
      * selected, `teh ` gave `Otwitch  two` (Saga, 2026-12-26). Debounced like a caret move (a
-     * dragged handle); only the tracked word is read, the bar is left as it is.
+     * dragged handle); only the tracked word is read and an autocorrect undo pair dropped, the
+     * rest of the bar is left as it is.
      */
     fun onSelectionMade(ic: InputConnection?, language: String = "en", editorInfo: EditorInfo? = null) {
         if (closed) return
@@ -480,6 +483,7 @@ class InputCoordinator(
         pendingSyncRunnable = Runnable {
             if (closed || !isReplayInputStillCurrent(ic, editorInfo)) return@Runnable
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
+            if (cursorSyncDelegate?.dropUndoPairTheCaretLeft(ic, editorInfo) == true) suggestionBar?.clearSuggestions()
         }
         syncHandler.postDelayed(pendingSyncRunnable!!, CURSOR_SYNC_DEBOUNCE_MS)
     }
