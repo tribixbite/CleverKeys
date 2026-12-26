@@ -603,8 +603,9 @@ directory of symlinks to every SDK entry except `ndk/` (and `ANDROID_HOME`/`ANDR
 (build.gradle, pinned by `ReleasePackagingDriftTest`) packages the libraries as the AAR has them on
 every machine: `stripReleaseDebugSymbols` on this box, NDK 27.0.12077973 installed, left both
 arm64 onnxruntime libraries equal to the AAR's (sha256). So hiding the NDK should no longer be needed; the bytes CI and F-Droid produce are
-expected to stay what they were, since neither stripped anything. TODO(maintainer): confirm with a
-dry run (compare with CI's unsigned artifact) before the final v2.0.0 tag (todo.md release gate M7).
+expected to stay what they were, since neither stripped anything. Confirmed 2026-12-26 on `f000fe3e4`: a clean
+clone built here with JDK 17, one ABI, was byte-identical to dry run 51948981877's arm64 APK (sha256
+`895acaed…fedcf`). Use JDK 17 and one ABI: Java 21 with all ABIs differed in the manifest and classes.dex.
 
 Nothing touches the APKs between Gradle and signing: the `normalizeApkPaths` hook (it only ever
 copied them unchanged) and `scripts/normalize_apk.py` were removed on 2026-12-24, and `release.yml`

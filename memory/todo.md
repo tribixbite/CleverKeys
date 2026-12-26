@@ -63,9 +63,17 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   start other apps, emoji, GIF (Saga), rotations, themes, fields. Dictation (Pixel 11 Pro): permission
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
-- **after rc.4, on `develop`** (CI 51922759213 and instrumented 51922759278 green; not on a phone yet; found by that test, all older than rc.4 or not compared): first Backspace ignored in Compose
-  fields while Shift is on; the word after Select all + Backspace joined to the deleted one; the last field's next words offered
-  in a new field; `json_base64` imports refused on Android 13+. **maintainer:** take them into an rc.5 or into 2.0.0 directly?
+- **No rc.5; the v2.0.0 tag waits for the maintainer's own test and explicit word** (2026-12-26). Four fixes found on
+  published rc.4 are on `main` (`f000fe3e4`; CI, instrumented and dry run 51948981877 green). Full round of that build on
+  the four phones: no crash; it found five more, fixed on `develop` (`4787415ab`, `ddf4eccc3`): undo pair and next words
+  kept in a new field, a letter within 0.1 s of a deleted selection, fast typing over a selection damaging text, the
+  minimized bar dead after a rotation, a headless export without the app's folder. **agent:** recheck on phones, send the
+  build. **maintainer:** approve bringing them to `main`, test, then say when to tag.
+- Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
+  in front); fixed in `8ee8c2183`, run 51959996011 green on both.
+- **open, minor** (this round, not fixed): with Shift locked Ctrl+A goes out as Ctrl+Shift+A; the bar is empty after a hide and
+  show until the next key; the language key and a swipe without a word use up the automatic capital in an empty field; timestamp dialog button and
+  names cut or broken; wide kaomoji cut in emoji search; the headless actions refuse `content://` and typed file URIs.
 - **open, minor** (same test): a machine-drawn swipe of `hello` at a sentence start gives "Help" on the Note10+ and Pixel 11 Pro
   ("Hello" second; right on the Pixel 8 Pro), not compared with rc.3; with two languages on, swipes of the second one mostly
   come second (documented ranking); Undo drops a locked Shift in the app's own test field (web fields keep it); in landscape

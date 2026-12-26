@@ -1925,8 +1925,12 @@ editor that used to be listed here already ship in 2.0.)
   some apps' text fields ignored that press.
 - After Select all and Backspace the next word is capitalised, corrected and learned as a new word;
   it was joined to the deleted one.
-- Another text field no longer shows, or lets you insert, the words suggested in the last one.
+- Another text field no longer shows, or lets you insert, the words suggested in the last one, nor its
+  autocorrect undo.
 - The documented automation commands that pass a backup as `json_base64` work on Android 13 and newer.
+- Typing quickly over a selected word no longer damages the text around it in some apps' fields.
+- The minimized bar takes taps after the screen was turned to landscape and back.
+- An automation export to `Android/data/tribixbite.cleverkeys/files/` works when that folder does not exist yet.
 
 ### Known issues
 
