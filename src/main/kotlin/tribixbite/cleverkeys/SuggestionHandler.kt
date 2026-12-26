@@ -5494,7 +5494,12 @@ class SuggestionHandler(
         // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
         // prompt was up — from the first autocorrection until the next typed letter.
         val syncIsAboutThePrompt = specialPromptActive && syncedWordIsThePromptsWord(synced)
-        if (specialPromptActive && !syncIsAboutThePrompt) endPromptForCaretMove()
+        if (specialPromptActive && !syncIsAboutThePrompt) {
+            endPromptForCaretMove()
+            // At once, not when the new words arrive: a tap on the old prompt in between would be
+            // an ordinary one and replace the word at the caret (Pixel 8 Pro, 2026-12-26).
+            suggestionBar?.clearSuggestions()
+        }
         // The caret moved (not the echo of a typed letter): predict from the words before it,
         // not from the words typed last (2026-12-09 finding: a tap into "brown" predicted with
         // [a, book]). The R-7 readback of the prompt's own word is the commit racing its sync,

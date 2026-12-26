@@ -349,6 +349,24 @@ class CursorSyncEchoSkipTest {
         assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
     }
 
+    /**
+     * Pixel 8 Pro, 2026-12-26: 50 ms after a tap on `One` the bar still showed `teh | the` while
+     * the words for `One` were computed, and a tap on `teh` replaced `One`.
+     */
+    @Test
+    fun theUndoPairLeavesTheBarAtOnceWhenTheCaretLandsOnAWord() {
+        correctedTehAtTheEndOf("one hello the ")
+        var shownAtRequest: List<String>? = null
+        every { predictor.predictWordsWithContext("one", any()) } answers {
+            shownAtRequest = barWords
+            WordPredictor.PredictionResult(emptyList(), emptyList())
+        }
+        moveCaretTo(3, field())
+
+        assertWithMessage("the words for the new caret were asked for").that(shownAtRequest).isNotNull()
+        assertWithMessage("the bar meanwhile").that(shownAtRequest).isEmpty()
+    }
+
     @Test
     fun theUndoPairLeavesTheBarWhenTextIsSelected() {
         correctedTehAtTheEndOf("hello the ")
