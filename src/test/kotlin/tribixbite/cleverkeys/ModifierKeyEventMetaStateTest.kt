@@ -9,6 +9,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
@@ -428,6 +429,38 @@ class ModifierKeyEventMetaStateTest {
             Triple(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0),
             Triple(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL, 0),
         ).inOrder()
+    }
+
+    private fun backspaceWith(held: Pointers.Modifiers, pkg: String): List<Int> {
+        // Backspace asks for its two undo settings; both are off in a bare mock.
+        mockkObject(Config.Companion)
+        val config = mockk<Config>(relaxed = true)
+        every { Config.globalConfig() } returns config
+        every { Config.globalConfigOrNull() } returns config
+        every { recv.getCurrentEditorInfo() } returns ObjenesisStd().newInstance(EditorInfo::class.java).apply {
+            packageName = pkg
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        handler.mods_changed(held)
+        sent.clear()
+        handler.key_up(KeyValue.getKeyByName("backspace"), held, false)
+        return sent.filter { it.code == KeyEvent.KEYCODE_DEL }.map { it.meta }
+    }
+
+    /** rc.4, Note10+: a Compose field ignores Shift+Backspace, so Shift after `abc. ` ate the first press. */
+    @Test
+    fun aShiftForTheNextLetterIsNotPartOfBackspace() {
+        assertThat(backspaceWith(mods(shift), "com.example.notes")).containsExactly(0, 0)
+        // Auto-capitalisation sees a plain deletion and asks the editor again.
+        verify { autocap.event_sent(KeyEvent.KEYCODE_DEL, 0) }
+    }
+
+    @Test
+    fun terminalsAndChordsKeepTheirShiftOnBackspace() {
+        assertWithMessage("a terminal").that(backspaceWith(mods(shift), "com.termux")).containsExactly(SHIFT_BITS, SHIFT_BITS)
+        assertWithMessage("Ctrl+Shift").that(backspaceWith(mods(ctrl, shift), "com.example.notes"))
+            .containsExactly(CTRL_BITS or SHIFT_BITS, CTRL_BITS or SHIFT_BITS)
+        assertWithMessage("Ctrl").that(backspaceWith(mods(ctrl), "com.example.notes")).containsExactly(CTRL_BITS, CTRL_BITS)
     }
 
     /** No connection: nobody saw the DOWN, so nothing is recorded as held in the app. */

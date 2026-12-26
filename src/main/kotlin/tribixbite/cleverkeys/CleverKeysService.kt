@@ -2171,8 +2171,8 @@ class CleverKeysService : InputMethodService(),
                 oldSelStart, oldSelEnd, newSelStart, newSelEnd, currentInputConnection
             )
 
-            // Cursor prediction sync applies only to collapsed, moved selections.
-            if (newSelStart == newSelEnd && oldSelStart != newSelStart) {
+            // Cursor prediction sync applies only to a caret that moved or replaced a selection.
+            if (InputCoordinator.leavesCaretToSync(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) {
                 _inputCoordinator.onCursorMoved(
                     newPosition = newSelStart,
                     ic = currentInputConnection,

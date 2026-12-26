@@ -583,6 +583,8 @@ class LearningWiringDriftTest {
         val check = selection.indexOf("_suggestionHandler.onUnownedSelectionUpdate(")
         assertThat(check).isGreaterThan(-1)
         assertThat(selection.indexOf("onCursorMoved(")).isGreaterThan(check)
+        // A deleted selection collapses to its start; the shared rule counts it (rc.4, 2026-12-26).
+        assertThat(selection).contains("InputCoordinator.leavesCaretToSync(oldSelStart, oldSelEnd, newSelStart, newSelEnd)")
         // onStartInput tells the handler that another editor was bound (Fable review 2026-11-27).
         val input = service.substringAfter("override fun onStartInput(").substringBefore("override fun ")
         assertThat(input).contains("_suggestionHandler.onInputStarted(restarting)")

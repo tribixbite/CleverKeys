@@ -2845,6 +2845,10 @@ class SuggestionHandler(
             // Another field's word is no proof about this one's text.
             learnedPlacement = null
             previousPlacement = null
+            // Nor do its words belong in this field: a tap wrote `hello`'s next word into an empty
+            // one (rc.4, Pixels, 2026-12-26). Autofill chips are no words, so a bar they already
+            // fill stays, as does a prompt.
+            if (!specialPromptActive && suggestionBar?.hasSuggestions() == true) suggestionBar?.clearSuggestions()
         }
     }
 

@@ -866,6 +866,14 @@ locked, Undo is `Shift↑ Ctrl↓ Z↓ Z↑ Ctrl↑ Shift↓`, else a remote des
 A call with meta state 0 is still two events, a held Shift left alone. Do not release held modifiers
 around such a plain key: it would put Shift UP/DOWN pairs around every terminal Backspace.
 
+**Backspace with only Shift on goes out plain (2026-12-26).** Compose's text field ignores
+Shift+Backspace, so with auto-capitalisation's Shift on after `abc. ` the first press did nothing.
+Ordinary editors get DEL with meta state 0 (auto-capitalisation then also sees a deletion);
+terminals, blind fields and Ctrl/Alt chords keep Shift.
+
+**A deleted selection moves only its END** ((0,5)→(0,0)): ask `InputCoordinator.leavesCaretToSync`,
+never `oldSelStart != newSelStart`, whether the typed word must be read again.
+
 ## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
 
 The bottom-row Compose key also has arrow subkeys. A deferred tap must fall through to shared

@@ -59,6 +59,9 @@ class CursorSyncEchoSkipTest {
     private var barWords: List<String> = emptyList()
     private var barGeneration = 0
 
+    /** End of the last reported selection; null = a caret at [reportedCaret]. */
+    private var reportedSelectionEnd: Int? = null
+
     @Before
     fun setup() {
         mockkStatic(Log::class)
@@ -204,13 +207,19 @@ class CursorSyncEchoSkipTest {
     }
 
     /** CleverKeysService.onUpdateSelection for a collapsed caret at [caret] (see the class KDoc). */
-    private fun selectionUpdate(info: EditorInfo) {
-        val old = reportedCaret
-        val new = caret
-        reportedCaret = new
-        handler.onEditorSelectionChanged(new, new) {
-            handler.onUnownedSelectionUpdate(old, old, new, new, ic)
-            if (old != new) coordinator.onCursorMoved(new, ic, "en", info)
+    private fun selectionUpdate(info: EditorInfo) = selectionUpdate(caret, caret, info)
+
+    /** CleverKeysService.onUpdateSelection from the last reported selection to [start]..[end]. */
+    private fun selectionUpdate(start: Int, end: Int, info: EditorInfo) {
+        val oldStart = reportedCaret
+        val oldEnd = reportedSelectionEnd ?: oldStart
+        reportedCaret = start
+        reportedSelectionEnd = end
+        handler.onEditorSelectionChanged(start, end) {
+            handler.onUnownedSelectionUpdate(oldStart, oldEnd, start, end, ic)
+            if (InputCoordinator.leavesCaretToSync(oldStart, oldEnd, start, end)) {
+                coordinator.onCursorMoved(start, ic, "en", info)
+            }
         }
     }
 
@@ -239,6 +248,35 @@ class CursorSyncEchoSkipTest {
         caret = position
         selectionUpdate(info)
         elapseDebounce()
+    }
+
+    // ------------------------------------------------------------------ a deleted selection
+
+    /** Note10+, rc.4: `hello`, Select all, Backspace, `teh` offered to add `HelloTeh` to the dictionary. */
+    @Test
+    fun theWordAfterADeletedSelectionIsNotJoinedToTheDeletedOne() {
+        val info = field()
+        type("hello", info)
+        selectionUpdate(0, 5, info) // Ctrl+A
+        editor.setLength(0)
+        caret = 0
+        selectionUpdate(0, 0, info) // the selection is deleted: (0,5) → (0,0)
+        elapseDebounce()
+
+        assertWithMessage("the deleted word is forgotten").that(tracker.getCurrentWord()).isEmpty()
+        type("teh", info)
+        assertWithMessage("the new word").that(tracker.getCurrentWord()).isEqualTo("teh")
+    }
+
+    @Test
+    fun onlyACaretThatMovedOrEndedASelectionIsSynced() {
+        fun syncs(oldStart: Int, oldEnd: Int, start: Int, end: Int) =
+            InputCoordinator.leavesCaretToSync(oldStart, oldEnd, start, end)
+        assertWithMessage("moved").that(syncs(3, 3, 4, 4)).isTrue()
+        assertWithMessage("a selection deleted, collapsing to its start").that(syncs(0, 5, 0, 0)).isTrue()
+        assertWithMessage("a selection typed over").that(syncs(4, 7, 5, 5)).isTrue()
+        assertWithMessage("a selection made").that(syncs(5, 5, 0, 5)).isFalse()
+        assertWithMessage("nothing changed").that(syncs(3, 3, 3, 3)).isFalse()
     }
 
     // ------------------------------------------------------------------ the echo

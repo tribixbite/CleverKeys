@@ -9,6 +9,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.SurroundingText
 import com.google.common.truth.Truth.assertWithMessage
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -234,6 +235,7 @@ open class LearningFunnelBookkeepingTest {
         }
         every { bar.getTopSuggestion() } answers { barWords.firstOrNull() }
         every { bar.clearSuggestions() } answers { barWords = emptyList() }
+        every { bar.hasSuggestions() } answers { barWords.isNotEmpty() }
 
         inputCoordinator = mockk(relaxed = true)
         every { inputCoordinator.getCurrentSwipeData() } returns null
@@ -1784,7 +1786,7 @@ open class LearningFunnelBookkeepingTest {
     ) {
         handler.onEditorSelectionChanged(newStart, newEnd) {
             handler.onUnownedSelectionUpdate(oldStart, oldEnd, newStart, newEnd, ic)
-            if (newStart == newEnd && oldStart != newStart) {
+            if (InputCoordinator.leavesCaretToSync(oldStart, oldEnd, newStart, newEnd)) {
                 tracker.onCursorPositionChanged(newStart)
                 // A newer move replaces a pending sync (InputCoordinator's removeCallbacks).
                 pendingCursorSync = debouncedSync
@@ -2296,6 +2298,51 @@ open class LearningFunnelBookkeepingTest {
     private fun chromeField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
         packageName = "com.android.chrome"
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+    }
+
+    /**
+     * rc.4 on the Pixels (2026-12-26): after `hello ` the next words `to | world | I` stayed in the
+     * bar of an empty number or URL field, and a tap wrote one there. A plain typed word leaves
+     * neither a swipe nor an autocorrect to undo, so nothing cleared the bar.
+     */
+    @Test
+    fun aNewFieldDropsTheWordsOfferedInTheOldOne() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = listOf("to", "world", "I")
+        editor.setLength(0)
+        val number = textField().apply { inputType = InputType.TYPE_CLASS_NUMBER }
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(number, restarting = false, ic)
+
+        assertWithMessage("the old field's next words").that(barWords).isEmpty()
+    }
+
+    /** The same field after a rotation keeps its words: they still fit its caret. */
+    @Test
+    fun aRestartOfTheSameFieldKeepsTheOfferedWords() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = listOf("to", "world", "I")
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(textField(), restarting = true, ic)
+
+        assertWithMessage("the offered words").that(barWords).containsExactly("to", "world", "I").inOrder()
+    }
+
+    /** Autofill chips can reach the bar before the field starts; a bar without words is left alone. */
+    @Test
+    fun aNewFieldLeavesABarWithoutWordsAlone() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = emptyList()
+        clearMocks(bar, answers = false)
+
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+
+        verify(exactly = 0) { bar.clearSuggestions() }
     }
 
     /**

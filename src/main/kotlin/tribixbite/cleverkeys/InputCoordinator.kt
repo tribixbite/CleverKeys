@@ -242,6 +242,16 @@ class InputCoordinator(
         private const val CURSOR_SYNC_DEBOUNCE_MS = 100L
 
         /**
+         * Does a selection update leave a caret whose word must be read again? Yes for a caret at
+         * another place and for a selection that ended, wherever it did: deleting one collapses it
+         * to its START, so (0,5)→(0,0) moves only the end. That case was missed, and after Select
+         * all + Backspace the next word was joined to the deleted one (rc.4, Note10+, 2026-12-26).
+         */
+        @JvmStatic
+        fun leavesCaretToSync(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int): Boolean =
+            newSelStart == newSelEnd && (oldSelStart != newSelStart || oldSelEnd != newSelEnd)
+
+        /**
          * Pure identity check for the cold-start swipe replay guard (F4), extracted so it is
          * unit-testable without constructing an [InputCoordinator].
          *

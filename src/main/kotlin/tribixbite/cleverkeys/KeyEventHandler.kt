@@ -268,7 +268,15 @@ class KeyEventHandler(
                     if (key.getKeyevent() == KeyEvent.KEYCODE_V && (metaState and KeyEvent.META_CTRL_ON) != 0) {
                         learningHooks?.onTextPasted()
                     }
-                    send_key_down_up(key.getKeyevent())
+                    if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && onlyShiftIsHeld() && !isTerminalStyleEditor()) {
+                        // Shift for the next letter (auto-capitalisation after `abc. `, or a tap) is
+                        // no part of Backspace: a Compose text field ignores Shift+Backspace, so the
+                        // first press deleted nothing (rc.4, Note10+, 2026-12-26). Terminals and
+                        // remote desktops still get the chord.
+                        send_key_down_up(KeyEvent.KEYCODE_DEL, 0)
+                    } else {
+                        send_key_down_up(key.getKeyevent())
+                    }
                     // Handle backspace for word prediction
                     if (key.getKeyevent() == KeyEvent.KEYCODE_DEL) {
                         // SAS-1: backspace invalidates the pending auto-space swallow
@@ -485,6 +493,10 @@ class KeyEventHandler(
         }
         sendMetaKey(key, down)
     }
+
+    /** Shift is held, latched or locked, and no other modifier is. */
+    private fun onlyShiftIsHeld(): Boolean =
+        metaState != 0 && (metaState and MetaKey.SHIFT.metaFlags.inv()) == 0
 
     /**
      * A key event sent to the app with the modifiers held now. Behind an inline field (only
