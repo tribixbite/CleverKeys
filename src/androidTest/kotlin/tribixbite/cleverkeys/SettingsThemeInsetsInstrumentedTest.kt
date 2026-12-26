@@ -100,15 +100,32 @@ class SettingsThemeInsetsInstrumentedTest {
         return found!!.visibleBounds
     }
 
-    /** Where each text of the app's window that appears once is on screen. */
-    private fun texts(): Map<String, Rect> {
-        val seen = mutableListOf<Pair<String, Rect>>()
+    /** Visits the nodes of the active window, when it is the app's: the screen, never the keyboard. */
+    private fun forEachNodeOfTheScreen(visit: (AccessibilityNodeInfo) -> Unit) {
         fun walk(node: AccessibilityNodeInfo) {
-            val text = node.text
-            if (!text.isNullOrBlank() && node.isVisibleToUser) seen += text.toString() to Rect().also(node::getBoundsInScreen)
+            visit(node)
             for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
         }
         instrumentation.uiAutomation.rootInActiveWindow?.takeIf { it.packageName == context.packageName }?.let(::walk)
+    }
+
+    /**
+     * The field being typed in. Not `By.focused(true).pkg(...)`: the keyboard under test has the
+     * screen's package, and a view of its window can be focused too (CI, 2026-12-25).
+     */
+    private fun focusedField(): Rect? {
+        var bounds: Rect? = null
+        forEachNodeOfTheScreen { if (it.isFocused && it.isEditable) bounds = Rect().also(it::getBoundsInScreen) }
+        return bounds
+    }
+
+    /** Where each text of the app's window that appears once is on screen. */
+    private fun texts(): Map<String, Rect> {
+        val seen = mutableListOf<Pair<String, Rect>>()
+        forEachNodeOfTheScreen { node ->
+            val text = node.text
+            if (!text.isNullOrBlank() && node.isVisibleToUser) seen += text.toString() to Rect().also(node::getBoundsInScreen)
+        }
         return seen.groupBy({ it.first }, { it.second }).filterValues { it.size == 1 }.mapValues { it.value.single() }
     }
 
@@ -123,11 +140,10 @@ class SettingsThemeInsetsInstrumentedTest {
             device.findObject(By.text(context.getString(R.string.settings_search_hint))).click()
             awaitKeyboard(scenario)
             val keyboardTop = device.displayHeight - insets(scenario, WindowInsetsCompat.Type.ime()).bottom
-            val field = device.findObject(By.focused(true).pkg(context.packageName))
-            assertNotNull("the focused search field", field)
-            assertTrue("the field ${field.visibleBounds} is above the keyboard ($keyboardTop)",
-                field.visibleBounds.bottom <= keyboardTop)
-            assertTrue("the field ${field.visibleBounds} is below the status bar", field.visibleBounds.top >= statusBar)
+            var field: Rect? = null
+            assertTrue("the focused search field", within(5_000L) { focusedField().also { field = it } != null })
+            assertTrue("the field $field is above the keyboard ($keyboardTop)", field!!.bottom <= keyboardTop)
+            assertTrue("the field $field is below the status bar", field!!.top >= statusBar)
 
             closeKeyboard(scenario)
             assertEquals("the header after the keyboard opened and closed", before, boundsOf(R.string.settings_title))
