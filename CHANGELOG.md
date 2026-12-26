@@ -1910,8 +1910,10 @@ editor that used to be listed here already ship in 2.0.)
   screen readers name the GIF categories in the app's language.
 - A layout entry without a type in a backup no longer resets the whole layout list.
 - Switching between layouts prepares swipe typing for the new one at once.
-- Timestamp keys, timestamp short swipes and the pattern dialog read a pattern the same way. A saved
-  short swipe with a rare pattern letter (`u`, `S`, `ZZZZ`) may type something else than before.
+- Timestamp keys, timestamp short swipes and the pattern dialog read a pattern the same way. On
+  Android 8 and later a saved short swipe may type something else than before: a few rare pattern
+  letters (`u`, `S`, `ZZZZ`) and square brackets have another meaning, and in Arabic, Persian, Bangla
+  and similar languages the digits are 0-9, as timestamp keys already typed them.
 - The two Termux presets for short swipes are gone: Termux refuses them without a permission
   CleverKeys does not ask for. Saved ones stay, and say so when they fail.
 - Settings no longer sits lower after the keyboard has been open.
