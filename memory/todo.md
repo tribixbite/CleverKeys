@@ -54,20 +54,18 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   51721639752, 51722369611): rc.3 crashes opening Settings, the new build's screens cannot be opened until
   the unlock and open after it; CleverKeys stays the default keyboard and comes back. Not covered: typing
   a password on the lock screen before the first unlock.
-- **maintainer**: go for the rc.4 tag. Not blocking: Termux's RUN_COMMAND permission for the Termux presets (H-29; proposal: not in
-  2.0), a rebuilt Greek pack (H-16; the app already corrects the published one).
-- **agent**, small leftovers: GIF category
-  names are English in every language (H-28); the new strings had no second read.
-- **maintainer** (H-2, not blocking; checked in the code 2026-12-24): importing a backup does not ask about
-  keys that start other apps. Such keys come in through layouts, extra keys and short swipes. The settings
-  import preview shows only counts and key names; a full backup is written without any preview; the headless
-  import has no screen. Decide: ask for the user's own backups too, or trust them; for which of the three; and
-  what the headless import does (refuse, leave out, allow). It needs new strings: the existing ones are about saving a layout.
+- **done, agent** (2026-12-25): every gap of the [verification report](../docs/audit/2026-12-25-v2.0-remediation-verification.md)
+  (its "Resolution" table names the commits), the Termux presets removed (H-29), GIF category names translated (H-28), and
+  imports ask before adding keys that start other apps (H-2, maintainer's decision), headless imports included.
+- **rc.4**: approved by the maintainer 2026-12-25, published once CI, the instrumented suite and the release dry run are
+  green on the exact `main` commit; then the comprehensive phone test of the published APK (Saga, Pixel 8 Pro, Pixel 11 Pro, Note10+).
+- **maintainer**, not blocking: digits in timestamp short swipes for Arabic, Persian, Bangla and similar languages (now 0-9 as
+  in timestamp keys; they were native); a rebuilt Greek pack (H-16; the app already corrects the published one); Termux's
+  RUN_COMMAND permission, if the presets should come back (`IntentDefinition.TERMUX_PRESETS`).
+- **open, minor**: the strings added 2026-12-25 (GIF categories, import question, Termux refusal; 21 languages) were not read by a
+  native speaker; a first CTC swipe still cancels and restarts its own warm-up; not seen on a phone yet: the import question, the
+  per-key dialog's letters around the key, the Settings header fix, "callback not registered" gone from the log.
 - **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
-- **agent**, minor, seen 2026-12-25: every dictation stop logs "Recording callback not removed" (harmless: Android
-  dropped it with the recorder; unregister before `release()` in `MicrophoneCapture.close`); after a Settings search the
-  header stays one status bar lower (Saga); direction letters overlap the assigned symbols in the per-key dialog (Saga);
-  empty GIF tabs show no text.
 
 **Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:

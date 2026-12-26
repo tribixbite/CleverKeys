@@ -1903,6 +1903,8 @@ editor that used to be listed here already ship in 2.0.)
 - Password manager suggestions no longer vanish when an earlier message times out, and wait until you
   stop dictating instead of covering the stop control.
 - With Shift locked, Undo no longer arrives as Redo in remote desktop apps.
+- Importing a backup that adds keys which start other apps lists them and asks first; cancelling
+  changes nothing. Imports started by a script wait for your answer on the phone.
 - A pack another app sends is copied once and checked, so what you confirm is what is imported.
 - The GIF grid reads no files on the main thread while you scroll, and very long thumbnails no longer
   use excessive memory.
