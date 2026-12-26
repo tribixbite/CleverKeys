@@ -1,9 +1,9 @@
 package tribixbite.cleverkeys
 
-import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -158,22 +158,38 @@ class BackupRestoreActivityNewIntentsTest {
 
     @Test
     fun theQuestionSurvivesARotation() {
-        val automation = instrumentation.uiAutomation
+        // Not UiAutomation.setRotation: its ROTATION_UNFREEZE switches auto-rotate ON whatever it was
+        // before, so on an emulator locked to portrait every later test of the shard ran in landscape
+        // (API 35 and 36, 2026-12-26). UserRotation puts both settings back and reads them.
+        val rotation = UserRotation({ device.executeShellCommand(it).trim() }, ::displayOrientation, ::within, TAG)
         ActivityScenario.launch<BackupRestoreActivity>(importOf(extraKeys)).use { scenario ->
             try {
                 awaitQuestion()
-                automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+                rotation.requirePortrait()
+                rotation.toLandscape()
                 device.waitForIdle()
                 awaitQuestion()
                 tapImport()
                 awaitEnd(scenario)
             } finally {
-                automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-                automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+                rotation.restore()
             }
         }
         assertTrue(imported())
         assertEquals(1, reads.get())
+    }
+
+    private fun displayOrientation(): Int =
+        if (device.displayWidth < device.displayHeight) Configuration.ORIENTATION_PORTRAIT
+        else Configuration.ORIENTATION_LANDSCAPE
+
+    private fun within(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!condition()) {
+            if (System.currentTimeMillis() >= deadline) return false
+            Thread.sleep(50)
+        }
+        return true
     }
 
     /** Well past the 2 s spacing, so it is the open question that refuses the second import. */
@@ -197,6 +213,7 @@ class BackupRestoreActivityNewIntentsTest {
     }
 
     private companion object {
+        const val TAG = "NewIntentsTest"
         const val EXTRA_KEYS = "custom_extra_keys"
         const val TIMEOUT_MS = 15_000L
     }
