@@ -77,7 +77,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   "pending measure/layout" at Confirm): explained, test fixed. The dialog's Compose root can keep that flag until the next touch while
   the dialog is drawn, focused and answers taps; only the test rule waits for it. Probe, 40 runs each: `43b1a71d6` 10 stuck (52014186915),
   `bb2bc65d2` 12 stuck (52014194048), a real tap confirmed in all 22, so not from the undo/bar fixes. The test now taps the screen:
-  46 of 46 (run of `6278a32e6`, 20 with a forced switch to our keyboard). An earlier version had 1 unanswered tap in 42 (52017963485,
+  46 of 46 (run of `6278a32e6`, 20 with a forced switch to our keyboard, which came up before the end in 11). An earlier version had 1 unanswered tap in 42 (52017963485,
   our keyboard starting for the first time as the dialog opened); a moved dialog is likely, not proven, and it did not recur. **watch.**
 - API 35 `SettingsThemeInsetsInstrumentedTest.settingsStayClearOfTheBarsAndTheKeyboard` failed once ("a status bar to keep clear of",
   51998914932), passed on the rerun. **watch.**
