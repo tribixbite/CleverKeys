@@ -176,7 +176,10 @@ class CursorSyncEchoSkipTest {
         // The real coordinator, minus its constructor (which builds a main-looper Handler).
         delayed.clear()
         val syncHandler = mockk<Handler>(relaxed = true)
-        every { syncHandler.postDelayed(any(), any()) } answers { delayed += firstArg<Runnable>(); true }
+        every { syncHandler.postDelayed(any(), any()) } answers {
+            if (secondArg<Long>() == 0L) firstArg<Runnable>().run() else delayed += firstArg<Runnable>()
+            true
+        }
         every { syncHandler.removeCallbacks(any<Runnable>()) } answers { delayed.remove(firstArg<Runnable>()); Unit }
         coordinator = objenesis.newInstance(InputCoordinator::class.java)
         coordinator.setField("config", config)
@@ -218,7 +221,12 @@ class CursorSyncEchoSkipTest {
         handler.onEditorSelectionChanged(start, end) {
             handler.onUnownedSelectionUpdate(oldStart, oldEnd, start, end, ic)
             if (InputCoordinator.leavesCaretToSync(oldStart, oldEnd, start, end)) {
-                coordinator.onCursorMoved(start, ic, "en", info)
+                coordinator.onCursorMoved(
+                    start, ic, "en", info,
+                    selectionDeleted = InputCoordinator.endsSelectionAtItsStart(oldStart, oldEnd, start, end),
+                )
+            } else if (start != end) {
+                coordinator.onSelectionMade(ic, "en", info)
             }
         }
     }
@@ -266,6 +274,68 @@ class CursorSyncEchoSkipTest {
         assertWithMessage("the deleted word is forgotten").that(tracker.getCurrentWord()).isEmpty()
         type("teh", info)
         assertWithMessage("the new word").that(tracker.getCurrentWord()).isEqualTo("teh")
+    }
+
+    /** Pixels, 2026-12-26: the next letter came inside the 100 ms debounce, `teh ` became `Helter `. */
+    @Test
+    fun aLetterTypedRightAfterADeletedSelectionStartsANewWord() {
+        val info = field()
+        type("hello", info)
+        selectionUpdate(0, 5, info)
+        editor.setLength(0)
+        caret = 0
+        selectionUpdate(0, 0, info)
+
+        // No elapseDebounce() before the letter.
+        type("t", info)
+
+        assertWithMessage("the new word").that(tracker.getCurrentWord()).isEqualTo("t")
+        assertWithMessage("never predicted for a joined word").that(predicted).doesNotContain("hellot")
+    }
+
+    /**
+     * Saga, 2026-12-26: `One hello two`, `hello` selected, `teh ` typed fast over it. The letters
+     * joined `two`, the word at the old caret, and its correction deleted the user's text.
+     */
+    @Test
+    fun aLetterTypedOverASelectionGoesOnFromTheTextBeforeIt() {
+        val info = field()
+        type("One hello two", info)
+        caret = 4 // what the editor reads before and after a selection of "hello"
+        every { ic.getTextAfterCursor(any(), any()) } answers {
+            editor.substring(9, minOf(editor.length, 9 + firstArg<Int>()))
+        }
+        selectionUpdate(4, 9, info)
+        elapseDebounce()
+        assertWithMessage("no word stands before the selection").that(tracker.getCurrentWord()).isEmpty()
+
+        handler.handleRegularTyping("t", ic, info)
+        assertWithMessage("the word typed over it").that(tracker.getCurrentWord()).isEqualTo("t")
+    }
+
+    /** Half a word selected: typing over it continues the half that stays. */
+    @Test
+    fun aSelectionInsideAWordLeavesThePartBeforeIt() {
+        val info = field()
+        type("hello", info)
+        val before = barWords
+        caret = 3
+        selectionUpdate(3, 5, info)
+        elapseDebounce()
+
+        assertWithMessage("the part before the selection").that(tracker.getCurrentWord()).isEqualTo("hel")
+        assertWithMessage("the bar is left as it is").that(barWords).isEqualTo(before)
+    }
+
+    @Test
+    fun onlyASelectionThatEndedAtItsStartIsSyncedAtOnce() {
+        fun atOnce(oldStart: Int, oldEnd: Int, start: Int, end: Int) =
+            InputCoordinator.endsSelectionAtItsStart(oldStart, oldEnd, start, end)
+        assertWithMessage("deleted").that(atOnce(0, 5, 0, 0)).isTrue()
+        assertWithMessage("deleted, selected backwards").that(atOnce(7, 4, 4, 4)).isTrue()
+        assertWithMessage("typed over").that(atOnce(4, 7, 5, 5)).isFalse()
+        assertWithMessage("a caret moved").that(atOnce(3, 3, 4, 4)).isFalse()
+        assertWithMessage("a selection resized").that(atOnce(0, 5, 0, 3)).isFalse()
     }
 
     @Test

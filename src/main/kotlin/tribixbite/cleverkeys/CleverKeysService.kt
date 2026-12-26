@@ -2180,7 +2180,14 @@ class CleverKeysService : InputMethodService(),
                     newPosition = newSelStart,
                     ic = currentInputConnection,
                     language = _config?.primary_language ?: "en",
-                    editorInfo = currentInputEditorInfo
+                    editorInfo = currentInputEditorInfo,
+                    selectionDeleted = InputCoordinator.endsSelectionAtItsStart(
+                        oldSelStart, oldSelEnd, newSelStart, newSelEnd
+                    ),
+                )
+            } else if (newSelStart != newSelEnd) {
+                _inputCoordinator.onSelectionMade(
+                    currentInputConnection, _config?.primary_language ?: "en", currentInputEditorInfo
                 )
             }
         }

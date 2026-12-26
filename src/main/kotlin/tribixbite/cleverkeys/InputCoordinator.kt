@@ -252,6 +252,15 @@ class InputCoordinator(
             newSelStart == newSelEnd && (oldSelStart != newSelStart || oldSelEnd != newSelEnd)
 
         /**
+         * Did a selection end at its own start, as deleting one does? The word tracked before it is
+         * gone, so the sync does not wait: a letter typed within the debounce was joined to the
+         * deleted word (Select all, Backspace, `teh ` gave `Helter `; both Pixels, 2026-12-26).
+         */
+        @JvmStatic
+        fun endsSelectionAtItsStart(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int): Boolean =
+            oldSelStart != oldSelEnd && newSelStart == newSelEnd && newSelStart == minOf(oldSelStart, oldSelEnd)
+
+        /**
          * Pure identity check for the cold-start swipe replay guard (F4), extracted so it is
          * unit-testable without constructing an [InputCoordinator].
          *
@@ -385,12 +394,15 @@ class InputCoordinator(
      * @param ic InputConnection to read text from
      * @param language Primary language code (for CJK detection)
      * @param editorInfo Editor info for input type checks
+     * @param selectionDeleted the move ended a selection at its start ([endsSelectionAtItsStart]):
+     *   sync in the next main-thread message, before a following key press is handled
      */
     fun onCursorMoved(
         newPosition: Int,
         ic: InputConnection?,
         language: String = "en",
-        editorInfo: EditorInfo? = null
+        editorInfo: EditorInfo? = null,
+        selectionDeleted: Boolean = false,
     ) {
         if (closed) return
         // SAS-1: cursor movement invalidates the pending auto-space swallow unless
@@ -450,6 +462,24 @@ class InputCoordinator(
             }
 
             debugLogger?.invoke("🎯 Cursor sync: pos=$newPosition, prefix='$prefix', suffix='$suffix'")
+        }
+        syncHandler.postDelayed(pendingSyncRunnable!!, if (selectionDeleted) 0L else CURSOR_SYNC_DEBOUNCE_MS)
+    }
+
+    /**
+     * Text was selected (or the selection changed): what is typed next replaces it, so it goes on
+     * from the word part BEFORE the selection, not from the word tracked at the old caret. That
+     * word used to stay until 100 ms after the first letter over the selection, and typing faster
+     * joined the two and corrected the result over the user's text: `One hello two`, `hello`
+     * selected, `teh ` gave `Otwitch  two` (Saga, 2026-12-26). Debounced like a caret move (a
+     * dragged handle); only the tracked word is read, the bar is left as it is.
+     */
+    fun onSelectionMade(ic: InputConnection?, language: String = "en", editorInfo: EditorInfo? = null) {
+        if (closed) return
+        pendingSyncRunnable?.let { syncHandler.removeCallbacks(it) }
+        pendingSyncRunnable = Runnable {
+            if (closed || !isReplayInputStillCurrent(ic, editorInfo)) return@Runnable
+            contextTracker.synchronizeWithCursor(ic, language, editorInfo)
         }
         syncHandler.postDelayed(pendingSyncRunnable!!, CURSOR_SYNC_DEBOUNCE_MS)
     }

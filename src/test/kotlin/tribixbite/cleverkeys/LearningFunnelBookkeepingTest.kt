@@ -2319,6 +2319,48 @@ open class LearningFunnelBookkeepingTest {
         assertWithMessage("the old field's next words").that(barWords).isEmpty()
     }
 
+    /**
+     * Both Pixels, 2026-12-26: `teh ` became `The ` and the bar offered `Teh | The`; in the next
+     * field the pair stayed and a tap wrote `Teh ` there. The pair holds the bar like a prompt.
+     */
+    @Test
+    fun aNewFieldDropsTheAutocorrectUndoOfTheOldOne() {
+        autocorrectTehAndWer()
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        type("teh ", chromeField())
+        assertWithMessage("the undo pair is offered").that(barWords).containsExactly("teh", "the").inOrder()
+        editor.setLength(0)
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(chromeField(), restarting = true, ic)
+
+        assertWithMessage("the old field's undo pair").that(barWords).isEmpty()
+        // The bar is free again: an ordinary letter's candidates are not held back by the pair.
+        val held = SuggestionHandler::class.java.getDeclaredField("specialPromptActive").apply { isAccessible = true }
+        assertWithMessage("no prompt is held").that(held.getBoolean(handler)).isFalse()
+    }
+
+    /**
+     * Pixel 11 Pro, 2026-12-26: Chrome changes between two fields of a page with a restart, and an
+     * empty text area or text input looks like the old field restarted. It is not: it is empty.
+     */
+    @Test
+    fun aRestartIntoAnEmptyLookAlikeFieldDropsTheOfferedWords() {
+        val textInput = chromeField().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        for (next in listOf(chromeField(), textInput)) {
+            editor.setLength(0)
+            editor.append("hello ")
+            handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+            barWords = listOf("to", "world", "I")
+            editor.setLength(0)
+
+            handler.onEditorSessionChanged()
+            handler.onInputFieldStarted(next, restarting = true, ic)
+
+            assertWithMessage("words of the old field, input type ${next.inputType}").that(barWords).isEmpty()
+        }
+    }
+
     /** The same field after a rotation keeps its words: they still fit its caret. */
     @Test
     fun aRestartOfTheSameFieldKeepsTheOfferedWords() {

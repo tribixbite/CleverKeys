@@ -2833,7 +2833,8 @@ class SuggestionHandler(
         // an alternate replaced the word at B's caret when B's text ended with it, and
         // rolled back A's kept word; the #110 Backspace undo reads the same tracking. Both end
         // here, with the bar that offered them. A proven restart (above) keeps them.
-        if (newField || (windowNeedsProof && (boundAnotherEditor || restartedInput))) dropUndoTargetsOfAnotherField()
+        val unprovenRebind = windowNeedsProof && (boundAnotherEditor || restartedInput)
+        if (newField || unprovenRebind) dropUndoTargetsOfAnotherField()
         fieldShowedOnlyTheFirstWord = null
         if (ic != null) noteFieldBeforeDeletion(ic)
         if (newField) {
@@ -2845,16 +2846,34 @@ class SuggestionHandler(
             // Another field's word is no proof about this one's text.
             learnedPlacement = null
             previousPlacement = null
-            // Nor do its words belong in this field: a tap wrote `hello`'s next word into an empty
-            // one (rc.4, Pixels, 2026-12-26). Autofill chips are no words, so a bar they already
-            // fill stays, as does a prompt.
-            if (!specialPromptActive && suggestionBar?.hasSuggestions() == true) suggestionBar?.clearSuggestions()
+        }
+        // Nor do its words belong in this field: a tap wrote `hello`'s next word into an empty one
+        // (rc.4, Pixels, 2026-12-26). A page moves between its fields with a restart that looks
+        // like the same field's; an EMPTY editor there does not hold the text the words follow
+        // (Pixel 11 Pro, 2026-12-26). Autofill chips are no words, so a bar they already fill stays.
+        // TODO: a restart into a look-alike field WITH text keeps the old words until its caret is
+        // read; telling it from a rotation of the same field needs that field's text.
+        if (suggestionBar?.hasSuggestions() == true &&
+            (newField || (unprovenRebind && info != null && ic != null && editorLooksEmpty(info, ic)))
+        ) {
+            clearBarOfAnotherField()
         }
     }
 
     /**
+     * Empties the bar at a field change. The dismissable prompts are gone by then
+     * ([dismissBarPrompt] runs first), so what still holds the bar ([specialPromptActive]) is the
+     * old field's autocorrect undo pair: it stayed, and a tap on it wrote the typo into the new
+     * field (both Pixels, 2026-12-26).
+     */
+    private fun clearBarOfAnotherField() {
+        specialPromptActive = false
+        suggestionBar?.clearSuggestions()
+    }
+
+    /**
      * M3: forget the swipe REPLACE target and the autocorrect undo of the previous field, and
-     * clear the bar that offered them (unless a prompt owns it). A no-op without either, so a bar
+     * clear the bar that offered them. A no-op without either, so a bar
      * this field filled (inline autofill chips) is left alone.
      */
     private fun dropUndoTargetsOfAnotherField() {
@@ -2864,7 +2883,7 @@ class SuggestionHandler(
         contextTracker.clearLastAutoInsertedWord()
         contextTracker.clearAutocorrectTracking()
         contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
-        if (!specialPromptActive) suggestionBar?.clearSuggestions()
+        clearBarOfAnotherField()
     }
 
     /**
