@@ -1929,6 +1929,8 @@ editor that used to be listed here already ship in 2.0.)
   autocorrect undo.
 - The documented automation commands that pass a backup as `json_base64` work on Android 13 and newer.
 - Typing quickly over a selected word no longer damages the text around it in some apps' fields.
+- Tapping the original word after an autocorrection no longer deletes other text when you selected something
+  or moved the cursor first.
 - The minimized bar takes taps after the screen was turned to landscape and back.
 - An automation export to `Android/data/tribixbite.cleverkeys/files/` works when that folder does not exist yet.
 

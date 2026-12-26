@@ -67,11 +67,12 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   published rc.4 are on `main` (`f000fe3e4`; CI, instrumented and dry run 51948981877 green). Full round of that build on
   the four phones: no crash; it found five more, fixed on `develop` (`4787415ab`, `ddf4eccc3`): undo pair and next words
   kept in a new field, a letter within 0.1 s of a deleted selection, fast typing over a selection damaging text, the
-  minimized bar dead after a rotation, a headless export without the app's folder. **agent:** recheck on phones, send the
-  build. **maintainer:** approve bringing them to `main`, test, then say when to tag.
+  minimized bar dead after a rotation, a headless export without the app's folder. Recheck of `43b1a71d6` on the four phones
+  (CI, API 34 and 51969024850 for 35/36/37.2 green): all held except the bar on the Note10+; it also found that the undo tap
+  deletes other text when something is selected. Both fixed in `390bebc6b`. **agent:** recheck these, send the build. **maintainer:** approve bringing them to `main`, test, then say when to tag.
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
-- **open, minor** (this round, not fixed): with Shift locked Ctrl+A goes out as Ctrl+Shift+A; the bar is empty after a hide and
+- **open, minor** (this round, not fixed): a letter within ~60 ms of a deletion misses its automatic capital; with Shift locked Ctrl+A goes out as Ctrl+Shift+A; the bar is empty after a hide and
   show until the next key; the language key and a swipe without a word use up the automatic capital in an empty field; timestamp dialog button and
   names cut or broken; wide kaomoji cut in emoji search; the headless actions refuse `content://` and typed file URIs.
 - **open, minor** (same test): a machine-drawn swipe of `hello` at a sentence start gives "Help" on the Note10+ and Pixel 11 Pro
