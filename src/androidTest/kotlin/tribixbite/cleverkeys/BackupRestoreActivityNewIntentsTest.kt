@@ -158,15 +158,20 @@ class BackupRestoreActivityNewIntentsTest {
 
     @Test
     fun theQuestionSurvivesARotation() {
-        // Not UiAutomation.setRotation: its ROTATION_UNFREEZE switches auto-rotate ON whatever it was
-        // before, so on an emulator locked to portrait every later test of the shard ran in landscape
-        // (API 35 and 36, 2026-12-26). UserRotation puts both settings back and reads them.
+        // Turned back while the question is still on screen, not after the activity ended: with the
+        // portrait launcher in front, API 35 and 36 kept the window manager's lock on landscape
+        // (userRotation=1 in its log) although the setting read 0 again, and every later screen of
+        // the shard opened in landscape (2026-12-26). UserRotation cannot see that: the launcher
+        // itself is upright.
         val rotation = UserRotation({ device.executeShellCommand(it).trim() }, ::displayOrientation, ::within, TAG)
         ActivityScenario.launch<BackupRestoreActivity>(importOf(extraKeys)).use { scenario ->
             try {
                 awaitQuestion()
                 rotation.requirePortrait()
                 rotation.toLandscape()
+                device.waitForIdle()
+                awaitQuestion()
+                rotation.restore()
                 device.waitForIdle()
                 awaitQuestion()
                 tapImport()
