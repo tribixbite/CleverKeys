@@ -177,8 +177,9 @@ class MinimizedKeyboardView(context: Context) : View(context) {
         // which in landscape can be at the side: the same insets as the key view keeps clear of.
         setOnApplyWindowInsetsListener { _, windowInsets ->
             val insets = WindowLayoutUtils.readSystemBarInsets(windowInsets)
-            if (insets.bottom != navInset || insets.left != sideInsetLeft || insets.right != sideInsetRight) {
-                navInset = insets.bottom
+            val bottom = WindowLayoutUtils.readShortWindowBottomInset(windowInsets)
+            if (bottom != navInset || insets.left != sideInsetLeft || insets.right != sideInsetRight) {
+                navInset = bottom
                 sideInsetLeft = insets.left
                 sideInsetRight = insets.right
                 requestLayout()

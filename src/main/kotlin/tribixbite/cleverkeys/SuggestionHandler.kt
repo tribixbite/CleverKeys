@@ -1992,8 +1992,15 @@ class SuggestionHandler(
             lastAutocorrectOriginal != null &&
             word.equals(lastAutocorrectOriginal, ignoreCase = true)
         ) {
-            handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
-            return null
+            if (correctionStandsBeforeCaret(ic, editorInfo)) {
+                handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
+                return null
+            }
+            // The user selected text or moved the caret since: there is no correction here to
+            // undo, so the tap is an ordinary one (over a selection it replaces just that).
+            contextTracker.clearAutocorrectTracking()
+            contextTracker.clearLastAutoInsertedWord()
+            contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
         }
 
         if (ic == null) {
@@ -3893,6 +3900,21 @@ class SuggestionHandler(
 
         // Tappable confirmation; its undo takes the word out of the dictionary, not the field.
         confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
+    }
+
+    /**
+     * Is the text the bar-tap autocorrect undo deletes (the corrected word and its separator) what
+     * stands before the caret, with nothing selected? The undo used to delete that many characters
+     * unseen: `One hello the `, `hello` selected, a tap on `teh` also took `One ` (both Pixels,
+     * 2026-12-26). Terminals and blind fields, and a read that fails, prove nothing: true, as before.
+     */
+    private fun correctionStandsBeforeCaret(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
+        val corrected = contextTracker.getLastAutoInsertedWord()
+        if (ic == null || corrected.isNullOrEmpty() || isTerminalEditor(editorInfo)) return true
+        if (!runCatching { ic.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return false
+        val before = editorTextBeforeCursor(ic, corrected.length + 1) ?: return true
+        return before.length == corrected.length + 1 && before.startsWith(corrected, ignoreCase = true) &&
+            !before.last().isLetterOrDigit()
     }
 
     /**

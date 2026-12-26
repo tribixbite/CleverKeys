@@ -287,6 +287,18 @@ open class LearningFunnelBookkeepingTest {
             true
         }
         every { ic.deleteSurroundingText(any(), any()) } answers {
+            if (selectionAnchor != null) {
+                // Android deletes around a selection, which stays selected.
+                val low = selectionLow()
+                val high = selectionHigh()
+                editor.delete(high, minOf(editor.length, high + secondArg<Int>()))
+                val start = maxOf(0, low - firstArg<Int>())
+                editor.delete(start, low)
+                selectionAnchor = start
+                cursorAt = start + (high - low)
+                ownSelectionWritten(start, start + (high - low))
+                return@answers true
+            }
             val c = cursor()
             val start = maxOf(0, c - firstArg<Int>())
             val end = minOf(editor.length, c + secondArg<Int>())
@@ -2338,6 +2350,46 @@ open class LearningFunnelBookkeepingTest {
         // The bar is free again: an ordinary letter's candidates are not held back by the pair.
         val held = SuggestionHandler::class.java.getDeclaredField("specialPromptActive").apply { isAccessible = true }
         assertWithMessage("no prompt is held").that(held.getBoolean(handler)).isFalse()
+    }
+
+    /** Pixels, 2026-12-26: the undo deleted `the ` worth of text wherever the caret stood: `One ` went. */
+    @Test
+    fun theUndoPairTappedOverASelectionReplacesOnlyTheSelection() {
+        autocorrectTehAndWer()
+        type("one hello teh ")
+        assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("one hello the ")
+        selectionAnchor = 4
+        cursorAt = 9
+
+        tap("teh")
+
+        assertWithMessage("the text around the selection").that(editor.toString()).startsWith("one teh")
+        assertWithMessage("the text after it").that(editor.toString()).endsWith("the ")
+    }
+
+    /** The caret on an empty line above the correction: nothing before it is the corrected word. */
+    @Test
+    fun theUndoPairTappedElsewhereDeletesNothing() {
+        autocorrectTehAndWer()
+        editor.append("hello\n\n")
+        type("teh ")
+        cursorAt = 6
+
+        tap("teh")
+
+        assertWithMessage("the line above").that(editor.toString()).startsWith("hello\n")
+        assertWithMessage("the corrected word stays").that(editor.toString()).endsWith("\nthe ")
+    }
+
+    /** Control: right after the correction the tap still undoes it. */
+    @Test
+    fun theUndoPairTappedRightAfterTheCorrectionUndoesIt() {
+        autocorrectTehAndWer()
+        type("one teh ")
+
+        tap("teh")
+
+        assertWithMessage("undone").that(editor.toString()).isEqualTo("one teh ")
     }
 
     /**

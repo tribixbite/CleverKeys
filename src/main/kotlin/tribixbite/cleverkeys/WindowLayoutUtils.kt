@@ -233,6 +233,22 @@ object WindowLayoutUtils {
     }
 
     /**
+     * The bottom inset of a window that may be no taller than the navigation bar: the minimized
+     * bar (78 px on the Note10+, the system's bar 126 px). `InsetsSource.calculateInsets` (API 30+)
+     * tests the shared TOP edge first, so a window lying wholly inside the bar gets its whole height
+     * as a top inset and bottom 0; the minimized bar then never grew out of it and took no taps
+     * (Note10+, turned back to portrait, 2026-12-26). The input window never touches the status bar,
+     * so a top inset without a bottom one is that case. It is only the covered part of the bar: a
+     * window grown by it reaches out of the bar, and the next inset is the real bottom one.
+     */
+    @JvmStatic
+    fun readShortWindowBottomInset(wi: WindowInsets): Int {
+        val bottom = readSystemBarInsets(wi).bottom
+        if (bottom > 0 || Build.VERSION.SDK_INT < 30) return bottom
+        return wi.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top
+    }
+
+    /**
      * Keep a content pane's controls (clipboard, emoji, GIF) out of the side system bars and
      * the display cutout, the same left/right insets [readSystemBarInsets] gives the keys.
      *

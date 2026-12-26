@@ -209,6 +209,7 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "teh"
         every { contextTracker.getLastAutoInsertedWord() } returns "the"
+        editorShows("the ") // the undo acts only where the correction still stands
 
         handler().tap("teh")
 
@@ -226,6 +227,7 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "teh"
         every { contextTracker.getLastAutoInsertedWord() } returns "the"
+        editorShows("the ") // the undo acts only where the correction still stands
 
         val handler = handler()
         handler.tap("teh")
@@ -378,10 +380,11 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "Parcero"
         every { contextTracker.getLastAutoInsertedWord() } returns "Parcel"
-        editorShows("Parcero ")
+        editorShows("Parcel ")
 
         val handler = handler()
         handler.tapIn("Parcero", capField())
+        editorShows("Parcero ")
         verify(exactly = 1) { ic.commitText("Parcero ", 1) }
         verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
         handler.tapIn(Suggestion.AddToDictionary("Parcero").wire, capField())
@@ -524,6 +527,7 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "parce"
         every { contextTracker.getLastAutoInsertedWord() } returns "parte"
+        editorShows("parte ")
 
         val handler = handler()
         handler.tap("parce")

@@ -421,6 +421,19 @@ class WindowLayoutUtilsTest {
         }
     }
 
+    /** Note10+, 2026-12-26: a window wholly inside the navigation bar gets the overlap as a TOP inset. */
+    @Test
+    fun aWindowInsideTheNavigationBarReadsTheOverlapAsItsBottomInset() {
+        stubInsetTypeMasks()
+        setSdkInt(31)
+        val covered = mockk<WindowInsets>(relaxed = true)
+        every { covered.getInsets(0b101) } returns insetsOf(left = 0, top = 78, right = 0, bottom = 0)
+        assertThat(WindowLayoutUtils.readShortWindowBottomInset(covered)).isEqualTo(78)
+        val taller = mockk<WindowInsets>(relaxed = true)
+        every { taller.getInsets(0b101) } returns insetsOf(left = 0, top = 0, right = 0, bottom = 126)
+        assertThat(WindowLayoutUtils.readShortWindowBottomInset(taller)).isEqualTo(126)
+    }
+
     @Test
     fun readSystemBarInsets_api29_usesSystemWindowInsets() {
         setSdkInt(Build.VERSION_CODES.Q)
