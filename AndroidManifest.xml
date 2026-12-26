@@ -160,6 +160,15 @@
         <data android:scheme="file"/>
         <data android:scheme="content"/>
       </intent-filter>
+      <!-- An import may carry its file in the json_base64 extra and then has no data URI. Android
+           13+ delivers another app's explicit intent only when it matches a filter, so the
+           documented command failed with "Activity class does not exist" (Saga, 2026-12-26). -->
+      <intent-filter>
+        <action android:name="tribixbite.cleverkeys.action.IMPORT_SETTINGS"/>
+        <action android:name="tribixbite.cleverkeys.action.IMPORT_DICTIONARIES"/>
+        <action android:name="tribixbite.cleverkeys.action.IMPORT_CLIPBOARD"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
     </activity>
 
     <activity android:name="tribixbite.cleverkeys.ShortSwipeCalibrationActivity" android:label="@string/calibration_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="false" tools:targetApi="24"/>

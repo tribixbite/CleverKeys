@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -236,6 +237,24 @@ class BackupRestoreActivityHeadlessDispatchTest {
         assertEquals(Lifecycle.State.DESTROYED, runToEnd(intent(BackupRestoreActivity.ACTION_EXPORT_SETTINGS, target)))
         assertEquals(0, exportCalls.get())
         assertTrue("a refusal is not a redirect", startedActivities.isEmpty())
+    }
+
+    /**
+     * Android 13+ blocks another app's explicit intent that matches no filter, and these tests run
+     * inside the app, where nothing is blocked: ask the package manager. The wiki's
+     * `am start … --es json_base64 …` has no data URI (Saga, 2026-12-26).
+     */
+    @Test
+    fun anImportWithoutADataUriMatchesAFilter() {
+        fun matches(action: String) = context.packageManager
+            .queryIntentActivities(Intent(action).setPackage(context.packageName), 0)
+            .any { it.activityInfo.name == BackupRestoreActivity::class.java.name }
+        for (action in listOf(
+            BackupRestoreActivity.ACTION_IMPORT_SETTINGS,
+            BackupRestoreActivity.ACTION_IMPORT_DICTIONARIES,
+            BackupRestoreActivity.ACTION_IMPORT_CLIPBOARD,
+        )) assertTrue(action, matches(action))
+        assertFalse("an export needs its file", matches(BackupRestoreActivity.ACTION_EXPORT_SETTINGS))
     }
 
     @Test
