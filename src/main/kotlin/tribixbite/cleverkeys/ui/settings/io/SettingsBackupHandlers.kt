@@ -72,6 +72,14 @@ internal fun SettingsActivity.showIoFailure(@StringRes titleRes: Int, @StringRes
     showIoFailure(titleRes, bodyRes, IoFailureClassifier.classify(error))
 }
 
+/**
+ * The user saw the keys that start other apps and did not want the backup. Said out loud, since the
+ * import they started ends without a result dialog.
+ */
+private fun SettingsActivity.showImportDeclined() {
+    Toast.makeText(this, R.string.backup_intents_declined, Toast.LENGTH_LONG).show()
+}
+
 /** Join localized paragraphs with the blank line the result dialogs use between them. */
 internal fun paragraphs(vararg parts: String): String = parts.joinToString("\n\n")
 
@@ -281,7 +289,8 @@ internal fun SettingsActivity.retryEncryptedImport(pending: tribixbite.cleverkey
  * and copies prefs to protected storage for Direct Boot survival.
  *
  * [legacyWords] is what the preview left out of a 1.x settings file's dictionary words
- * (pre-tag review 2026-11-25 S9).
+ * (pre-tag review 2026-11-25 S9). When what is left adds keys that start other apps, the user is
+ * asked before anything is written.
  */
 internal fun SettingsActivity.applyPlannedSettings(
     plan: SettingsImportPlan,
@@ -297,7 +306,9 @@ internal fun SettingsActivity.applyPlannedSettings(
         work = {
             val result = manager.applySettingsImportPlan(
                 plan, excludedKeys, shortSwipeMode, prefs, customThemeMode, legacyWords,
+                approveIntents = SettingsImports.newIntents::ask,
             )
+            if (result.declined) return@runSettingsFileOperation followUp { showImportDeclined() }
             DirectBootAwarePreferences.copy_preferences_to_protected_storage(appContext, prefs)
             // Words or swipe priorities a 1.x settings file carried: the keyboard reloads its
             // dictionary, as after a dictionary restore. A priorities-only change counts too
@@ -415,7 +426,8 @@ internal fun SettingsActivity.performFullBackupImport(uri: Uri, retryPassphrase:
     val prefs = this.prefs
     runSettingsFileOperation(
         work = {
-            val result = manager.importFullBackup(uri, prefs)
+            val result = manager.importFullBackup(uri, prefs, approveIntents = SettingsImports.newIntents::ask)
+            if (result.declined) return@runSettingsFileOperation followUp { showImportDeclined() }
             if (result.success) {
                 // Copy prefs to protected storage so imported values survive Direct Boot, and
                 // tell the keyboard to reload its dictionary: both whether or not Settings is

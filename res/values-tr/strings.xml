@@ -1554,6 +1554,9 @@
     <string name="backup_headless_init_failed">Başlatma hatası: %1$s</string>
     <string name="backup_headless_no_password">Önce Ayarlar → Yedekle &amp; Geri Yükle bölümünden bir yedek parolası belirleyin</string>
     <string name="backup_headless_throttled">Yedekleme işlemi sınırlandı — birazdan tekrar deneyin</string>
+    <string name="backup_intents_message">Bu yedek, başka uygulamaları başlatan tuşlar ekler. Bu tuşlara basmak aşağıdaki intent\'leri başlatır. Yalnızca bu yedeğin kaynağına güveniyorsanız içe aktarın.</string>
+    <string name="backup_intents_import">Yine de içe aktar</string>
+    <string name="backup_intents_declined">İçe aktarma iptal edildi. Hiçbir şey değiştirilmedi.</string>
     <string name="backup_headless_plaintext_rejected">İçe aktarma başarısız: düz metin yedekler otomasyonla kabul edilmez — uygulamadaki İçe Aktar düğmesini kullanın</string>
     <string name="backup_headless_invalid_base64">Geçersiz base64 verisi: %1$s</string>
     <string name="backup_headless_reason_unreadable">dosya okunamıyor</string>

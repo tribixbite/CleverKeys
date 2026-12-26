@@ -1528,6 +1528,9 @@
     <string name="backup_headless_init_failed">初始化出错：%1$s</string>
     <string name="backup_headless_no_password">请先在 设置 → 备份与恢复 中设置备份密码</string>
     <string name="backup_headless_throttled">备份操作过于频繁——请稍后再试</string>
+    <string name="backup_intents_message">此备份会添加可启动其他应用的按键。按下这些按键会启动以下 Intent。仅在信任此备份的来源时才导入。</string>
+    <string name="backup_intents_import">仍然导入</string>
+    <string name="backup_intents_declined">已取消导入。未做任何更改。</string>
     <string name="backup_headless_plaintext_rejected">导入失败：自动化方式不接受明文备份——请使用应用内的“导入”按钮</string>
     <string name="backup_headless_invalid_base64">base64 数据无效：%1$s</string>
     <string name="backup_headless_reason_unreadable">文件无法读取</string>

@@ -1530,6 +1530,9 @@
     <string name="backup_headless_init_failed">초기화 오류: %1$s</string>
     <string name="backup_headless_no_password">먼저 설정 → 백업 및 복원에서 백업 비밀번호를 설정하세요</string>
     <string name="backup_headless_throttled">백업 요청이 너무 잦습니다 — 잠시 후 다시 시도하세요</string>
+    <string name="backup_intents_message">이 백업은 다른 앱을 실행하는 키를 추가합니다. 이 키를 누르면 다음 인텐트가 실행됩니다. 이 백업의 출처를 신뢰하는 경우에만 가져오세요.</string>
+    <string name="backup_intents_import">그래도 가져오기</string>
+    <string name="backup_intents_declined">가져오기가 취소되었습니다. 변경된 내용이 없습니다.</string>
     <string name="backup_headless_plaintext_rejected">가져오기 실패: 자동화로는 평문 백업을 받을 수 없습니다 — 앱의 가져오기 버튼을 사용하세요</string>
     <string name="backup_headless_invalid_base64">잘못된 base64 데이터: %1$s</string>
     <string name="backup_headless_reason_unreadable">파일을 읽을 수 없음</string>

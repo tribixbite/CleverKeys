@@ -1556,6 +1556,9 @@
     <string name="backup_headless_init_failed">Erro ao inicializar: %1$s</string>
     <string name="backup_headless_no_password">Primeiro defina uma senha de backup em Configurações → Backup e restauração</string>
     <string name="backup_headless_throttled">Ação de backup limitada — tente novamente em instantes</string>
+    <string name="backup_intents_message">Este backup adiciona teclas que iniciam outros aplicativos. Pressionar estas teclas inicia os seguintes intents. Importe somente se você confiar na origem deste backup.</string>
+    <string name="backup_intents_import">Importar mesmo assim</string>
+    <string name="backup_intents_declined">Importação cancelada. Nada foi alterado.</string>
     <string name="backup_headless_plaintext_rejected">Falha na importação: backups sem criptografia não são aceitos via automação — use o botão Importar do aplicativo</string>
     <string name="backup_headless_invalid_base64">Dados base64 inválidos: %1$s</string>
     <string name="backup_headless_reason_unreadable">arquivo ilegível</string>

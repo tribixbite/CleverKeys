@@ -21,6 +21,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
@@ -988,6 +989,13 @@ open class BackupRestoreManager(
      */
     open fun buildSettingsImportPlan(uri: Uri, prefs: SharedPreferences): SettingsImportPlan {
         val (jsonString, source) = readJsonWithSource(uri, setOf(EncryptedBackupFormat.SETTINGS_JSON))
+        // ARC-036: the pure planner knows nothing about the crypto layer, so the file's
+        // provenance is attached here rather than threaded through its signature.
+        return planSettingsImport(jsonString, prefs).copy(source = source)
+    }
+
+    /** [configJson] (a settings file, or a full backup's `config.json`) planned against this device. */
+    private fun planSettingsImport(configJson: String, prefs: SharedPreferences): SettingsImportPlan {
         val snapshot: Map<String, Any?> = prefs.all.toMap()
         val dm = context.resources.displayMetrics
         val screen = ScreenMetrics(dm.widthPixels, dm.heightPixels, dm.density)
@@ -1006,12 +1014,10 @@ open class BackupRestoreManager(
         // SETTINGS_DEFAULTS suppresses preview rows where the proposed value
         // equals the compile-time default the user already experiences on
         // unset keys (fresh-install over-report fix, 2026-05-14).
-        // ARC-036: the pure planner knows nothing about the crypto layer, so the file's
-        // provenance is attached here rather than threaded through its signature.
         // A 1.x file's dictionary words are planned against this device's words and levels, so
         // the preview offers only what would change (review 2026-11-25 S9).
         return SettingsImportPlanBuilder.fromJson(
-            jsonString,
+            configJson,
             currentSnapshot = snapshot,
             screen = screen,
             defaultSnapshot = SETTINGS_DEFAULTS,
@@ -1020,13 +1026,18 @@ open class BackupRestoreManager(
             currentCustomWordsByLang = readCurrentCustomWordsByLang(prefs),
             currentDisabledWordsByLang = readCurrentDisabledWordsByLang(prefs),
             currentSwipePrioritiesByLang = readCurrentSwipePrioritiesByLang(prefs),
-        ).copy(source = source)
+        )
     }
 
     /**
      * Apply a previously-built `SettingsImportPlan` against the current prefs.
      * Thin delegator to `SettingsImportApplier.apply` — owns the editor + commit
      * lifecycle and short-swipe importer routing centrally.
+     *
+     * When these choices would install keys that start other apps ([SettingsImportPlan.newIntents]),
+     * [approveIntents] is asked first, on this thread. Without its yes nothing is written and the
+     * result is [ImportResult.declined]; the default says no, so a caller that cannot ask the user
+     * cannot install such keys either.
      */
     fun applySettingsImportPlan(
         plan: SettingsImportPlan,
@@ -1035,15 +1046,20 @@ open class BackupRestoreManager(
         prefs: SharedPreferences,
         customThemeMode: ShortSwipeImportMode,
         legacyWords: LegacyWordExclusions = LegacyWordExclusions.NONE,
-    ): ImportResult = runBlocking {
+        approveIntents: (List<String>) -> Boolean = REFUSE_NEW_INTENTS,
+    ): ImportResult {
+        val newIntents = plan.newIntents.written(excludedKeys, shortSwipeMode)
+        if (newIntents.isNotEmpty() && !approveIntents(newIntents)) return ImportResult(declined = true)
         // A 1.x settings file carries the dictionary too ([SettingsImportPlan.legacyDictionary]):
         // previewed with the settings, applied first less what the user left out, and a failure
         // there fails the import before any setting is written (review 2026-11-25 S9; until then
         // the words were applied unseen after the settings commit, and a failure was only logged).
-        val result = SettingsImportApplier.apply(
-            plan, excludedKeys, shortSwipeMode, prefs, shortSwipeImporter, customThemeMode, customThemeStore,
-            legacyWords,
-        )
+        val result = runBlocking {
+            SettingsImportApplier.apply(
+                plan, excludedKeys, shortSwipeMode, prefs, shortSwipeImporter, customThemeMode, customThemeStore,
+                legacyWords,
+            )
+        }
         // #156 F5: an import can write `clipboard_private_copy_toolbar_enabled` (a normal exportable
         // key) WITHOUT flipping the manifest-disabled PrivateCopyProcessTextActivity component. The
         // Settings-load path reconciles it, but the headless (Termux-intent) restore never re-enters
@@ -1051,7 +1067,7 @@ open class BackupRestoreManager(
         // entry point (headless + inline UI). Idempotent-guarded in the reconciler, so the UI path's
         // subsequent loadCurrentSettings() call is a harmless no-op.
         reconcilePrivateCopyToolbarFromPrefs(prefs)
-        result
+        return result
     }
 
     /**
@@ -1076,12 +1092,20 @@ open class BackupRestoreManager(
      * a `custom_themes` section (every backup before 2026-10-25) leaves the themes alone. The SAF-flow UI uses MERGE by default
      * (see `BackupRestoreActivity.applyPlannedSettings`); flipping the headless
      * default is intentionally out of scope (tracked in `memory/todo.md`).
+     *
+     * [uri] is read once: [approveIntents] (see [applySettingsImportPlan]) is asked about the plan
+     * that is then applied.
      */
-    fun importConfig(uri: Uri, prefs: SharedPreferences): ImportResult {
+    fun importConfig(
+        uri: Uri,
+        prefs: SharedPreferences,
+        approveIntents: (List<String>) -> Boolean = REFUSE_NEW_INTENTS,
+    ): ImportResult {
         return try {
             val plan = buildSettingsImportPlan(uri, prefs)
             applySettingsImportPlan(
                 plan, emptySet(), ShortSwipeImportMode.REPLACE, prefs, ShortSwipeImportMode.REPLACE,
+                approveIntents = approveIntents,
             )
         } catch (e: Exception) {
             Log.e(TAG, "Import failed", e)
@@ -1136,6 +1160,8 @@ open class BackupRestoreManager(
         @JvmField var disabledWordsAdded: Int = 0,
         /** Swipe-priority levels a 1.x settings file carried that this phone did not have. */
         @JvmField var swipePrioritiesAdded: Int = 0,
+        /** The user did not want the keys that start other apps; nothing was imported. */
+        @JvmField val declined: Boolean = false,
     ) {
         /**
          * The import changed the stored dictionary (words or swipe priorities): the keyboard must
@@ -1650,12 +1676,13 @@ open class BackupRestoreManager(
         // Transparently decrypt a CKENC1 container to a verified temp file first
         // (authenticate-then-parse) — decryptTemp is deleted in the finally.
         var decryptTemp: File? = null
+        var mediaSpool: MediaSpool? = null
         var stagingDir: File? = null
         var mediaCommit: MediaCommit? = null
         return try {
             val clipboardDb = ClipboardDatabase.getInstance(context)
             val mediaManager = ClipboardMediaManager(context)
-            val stage = createImportStagingDir().also { stagingDir = it }
+            val spool = MediaSpool(context.cacheDir).also { mediaSpool = it }
             val stagedMedia = ArrayList<StagedMedia>()
             val seenEntries = HashSet<String>()
             val budget = ImportBudget(importLimits.importTotalBytes)
@@ -1706,8 +1733,7 @@ open class BackupRestoreManager(
                                     // a partially-restored backup whose JSON references missing media.
                                     stagedMedia.add(
                                         stageMediaEntry(
-                                            zipIn, entry.name, mediaManager, stage,
-                                            stagedMedia.size, budget,
+                                            zipIn, entry.name, mediaManager, spool, budget,
                                         )
                                     )
                                 }
@@ -1727,7 +1753,8 @@ open class BackupRestoreManager(
 
                     // Commit staged media reversibly, then run the transactional DB import. A DB
                     // failure restores every pre-existing media file and removes every new one.
-                    mediaCommit = commitStagedMedia(stagedMedia, mediaManager, stage)
+                    val stage = createImportStagingDir().also { stagingDir = it }
+                    mediaCommit = commitStagedMedia(stagedMedia, spool, mediaManager, stage)
                     val importResult = try {
                         clipboardDb.importFromJSON(jsonData)
                     } catch (e: Exception) {
@@ -1793,6 +1820,7 @@ open class BackupRestoreManager(
             Log.e(TAG, "Clipboard ZIP import failed", e)
             throw Exception("Clipboard ZIP import failed: ${e.message}", e)
         } finally {
+            mediaSpool?.close()
             stagingDir?.deleteRecursively()
             decryptTemp?.delete()
         }
@@ -1983,6 +2011,8 @@ open class BackupRestoreManager(
         @JvmField val clipboardEntriesTooLarge: Int = 0,
         /** Clipboard rows the file's export left out as too large to read (`oversized_skipped`). */
         @JvmField val clipboardSourceOversized: Int = 0,
+        /** The user did not want the keys that start other apps; nothing was restored. */
+        @JvmField val declined: Boolean = false,
     )
 
     /**
@@ -2177,8 +2207,18 @@ open class BackupRestoreManager(
      * Forward-compat guard: refuses to import if the manifest's
      * `format_version` is strictly greater than the version this build knows
      * about. The user must update the app first.
+     *
+     * [approveIntents] is asked, on this thread, when the backup's settings would install keys that
+     * start other apps (see [applySettingsImportPlan]). By then the archive has been read once and
+     * for all, and nothing has been written: a no leaves the phone as it was. The answer can take
+     * minutes, so no decrypted content has a file name meanwhile ([MediaSpool]) and a process that
+     * dies waiting leaves none behind.
      */
-    fun importFullBackup(uri: Uri, prefs: SharedPreferences): FullBackupImportResult {
+    fun importFullBackup(
+        uri: Uri,
+        prefs: SharedPreferences,
+        approveIntents: (List<String>) -> Boolean = REFUSE_NEW_INTENTS,
+    ): FullBackupImportResult {
         var configKeysApplied = 0
         var configImported = false
         var customWordsImported = 0
@@ -2195,12 +2235,13 @@ open class BackupRestoreManager(
         // Transparently decrypt a CKENC1 container to a verified temp file first
         // (authenticate-then-parse) — decryptTemp is deleted in the finally.
         var decryptTemp: File? = null
+        var mediaSpool: MediaSpool? = null
         var stagingDir: File? = null
         var mediaCommit: MediaCommit? = null
         return try {
             val clipboardDb = ClipboardDatabase.getInstance(context)
             val mediaManager = ClipboardMediaManager(context)
-            val stage = createImportStagingDir().also { stagingDir = it }
+            val spool = MediaSpool(context.cacheDir).also { mediaSpool = it }
             val stagedMedia = ArrayList<StagedMedia>()
             val seenEntries = HashSet<String>()
             val budget = ImportBudget(importLimits.importTotalBytes)
@@ -2280,8 +2321,7 @@ open class BackupRestoreManager(
                                 } else {
                                     stagedMedia.add(
                                         stageMediaEntry(
-                                            zipIn, entry.name, mediaManager, stage,
-                                            stagedMedia.size, budget,
+                                            zipIn, entry.name, mediaManager, spool, budget,
                                         )
                                     )
                                 }
@@ -2302,10 +2342,35 @@ open class BackupRestoreManager(
                 throw ClassifiedIoException(IoFailureReason.INVALID_FORMAT, "Full backup is missing manifest.json")
             }
 
+            // The decrypted archive is not needed any more; do not keep it while the user is asked.
+            decryptTemp?.delete()
+            decryptTemp = null
+
+            // config.json funnels through SettingsImportPlanBuilder + Applier so screen-mismatch
+            // and drift handling stay consistent with the single-file import, a 1.x file's
+            // dictionary keys included (S9).
+            val configPlan = configJsonBytes?.let { planSettingsImport(String(it, Charsets.UTF_8), prefs) }
+            val newIntents = configPlan?.newIntents?.written(emptySet(), ShortSwipeImportMode.REPLACE).orEmpty()
+            if (newIntents.isNotEmpty() && !approveIntents(newIntents)) {
+                return FullBackupImportResult(
+                    success = false,
+                    configImported = false,
+                    configKeysApplied = 0,
+                    customWordsImported = 0,
+                    disabledWordsImported = 0,
+                    clipboardEntriesImported = 0,
+                    clipboardEntriesSkipped = 0,
+                    mediaFilesRestored = 0,
+                    sourceAppVersion = sourceAppVersion,
+                    declined = true,
+                )
+            }
+
             // The entire archive is now parsed, bounded, duplicate-free, and has a valid
             // manifest. Only now may media enter the live tree; the commit remains reversible
             // until all logical sections finish applying.
-            mediaCommit = commitStagedMedia(stagedMedia, mediaManager, stage)
+            val stage = createImportStagingDir().also { stagingDir = it }
+            mediaCommit = commitStagedMedia(stagedMedia, spool, mediaManager, stage)
             // Counted once the clipboard rows are in (below): only the files this restore added
             // that a row uses — not every archive member (2026-11-24).
             val addedMedia = mediaCommit?.addedEntryNames().orEmpty()
@@ -2314,8 +2379,8 @@ open class BackupRestoreManager(
             // media commit (reversible via `mediaCommit`) and the clipboard import (one SQLite
             // transaction) — has no rollback of its own. Snapshot prefs BEFORE the first applier
             // runs; if any section fails, restore the snapshot so a half-applied settings /
-            // dictionary state cannot survive a failed import. Nothing writes prefs between here
-            // and the config apply, so this snapshot is also the plan builder's `currentSnapshot`.
+            // dictionary state cannot survive a failed import. Taken after the question above, so
+            // that a rollback keeps what the user changed while it was on screen.
             val prefsSnapshot: Map<String, Any?> = prefs.all.toMap()
             // The DIY themes are a second store the config apply writes; snapshot them too, so a
             // failed import cannot leave the file's themes behind (null: nothing readable to keep).
@@ -2330,24 +2395,8 @@ open class BackupRestoreManager(
             // section that can still fail has succeeded (review 2026-11-14 M6).
             var learnedDataJson: String? = null
             try {
-                // Apply config.json — funnel through SettingsImportPlanBuilder + Applier
-                // so screen-mismatch + drift handling stay consistent with single-file import.
-                configJsonBytes?.let { bytes ->
-                    val configString = String(bytes, Charsets.UTF_8)
-                    val dm = context.resources.displayMetrics
-                    val screen = ScreenMetrics(dm.widthPixels, dm.heightPixels, dm.density)
-                    // A 1.x config.json carries the dictionary as settings keys; plan it against
-                    // this device's words and levels, as the single-file import does (S9).
-                    val plan = SettingsImportPlanBuilder.fromJson(
-                        configString,
-                        currentSnapshot = prefsSnapshot,
-                        screen = screen,
-                        defaultSnapshot = SETTINGS_DEFAULTS,
-                        currentShortSwipeRawJson = null,
-                        currentCustomWordsByLang = readCurrentCustomWordsByLang(prefs),
-                        currentDisabledWordsByLang = readCurrentDisabledWordsByLang(prefs),
-                        currentSwipePrioritiesByLang = readCurrentSwipePrioritiesByLang(prefs),
-                    )
+                // Apply config.json: the very plan the question was about.
+                configPlan?.let { plan ->
                     val result = runBlocking {
                         SettingsImportApplier.apply(
                             plan, emptySet(), ShortSwipeImportMode.REPLACE, prefs, shortSwipeImporter,
@@ -2516,6 +2565,7 @@ open class BackupRestoreManager(
                 errorReason = IoFailureClassifier.classify(e),
             )
         } finally {
+            mediaSpool?.close()
             stagingDir?.deleteRecursively()
             decryptTemp?.delete()
         }
@@ -2595,6 +2645,9 @@ open class BackupRestoreManager(
          */
         const val FULL_BACKUP_FORMAT_VERSION = 1
 
+        /** The answer of an import with nobody to ask about keys that start other apps. */
+        private val REFUSE_NEW_INTENTS: (List<String>) -> Boolean = { false }
+
         // Canonical ZIP entry names — referenced by both export + import so the
         // names stay in lockstep.
         const val ENTRY_MANIFEST = "manifest.json"
@@ -2650,7 +2703,50 @@ open class BackupRestoreManager(
         }
     }
 
-    private data class StagedMedia(val entryName: String, val file: File)
+    /** An archive's media member, held in a [MediaSpool] at [start]. */
+    private data class StagedMedia(val entryName: String, val start: Long, val bytes: Long)
+
+    /**
+     * The media members of an archive, unpacked but not yet committed: decrypted clippings. They
+     * share one cache file whose name is deleted as soon as it is open, so the system frees it when
+     * it is closed or the process ends, however long the user is asked about the restore.
+     */
+    private class MediaSpool(cacheDir: File) : java.io.Closeable {
+        private val file: RandomAccessFile =
+            File.createTempFile("ck_import_media_", null, cacheDir.apply { mkdirs() }).let { named ->
+                try {
+                    RandomAccessFile(named, "rw")
+                } finally {
+                    named.delete()
+                }
+            }
+
+        /** Append what [write] passes on, as the member [entryName]. */
+        fun append(entryName: String, write: (sink: (ByteArray, Int) -> Unit) -> Unit): StagedMedia {
+            val start = file.length()
+            file.seek(start)
+            write { buffer, count -> file.write(buffer, 0, count) }
+            return StagedMedia(entryName, start, file.length() - start)
+        }
+
+        /** Replace [target] with [media]'s content. */
+        fun copyTo(media: StagedMedia, target: File) {
+            if (target.exists() && !target.delete()) {
+                throw java.io.IOException("Cannot replace '${media.entryName}'")
+            }
+            target.outputStream().use { out ->
+                val end = media.start + media.bytes
+                var position = media.start
+                while (position < end) {
+                    val copied = file.channel.transferTo(position, end - position, out.channel)
+                    if (copied <= 0) throw java.io.IOException("Staged media '${media.entryName}' ends early")
+                    position += copied
+                }
+            }
+        }
+
+        override fun close() = file.close()
+    }
 
     private data class CommittedMedia(
         /** The archive member's name, which is also the path a clipping stores. */
@@ -2789,8 +2885,7 @@ open class BackupRestoreManager(
         input: InputStream,
         entryName: String,
         mediaManager: ClipboardMediaManager,
-        stagingDir: File,
-        ordinal: Int,
+        spool: MediaSpool,
         budget: ImportBudget,
     ): StagedMedia {
         // Resolve now solely to validate traversal/canonical-path rules. Nothing is written to
@@ -2803,8 +2898,7 @@ open class BackupRestoreManager(
                 "Media entry '$entryName' names an existing directory",
             )
         }
-        val staged = File(stagingDir, "media_$ordinal")
-        staged.outputStream().use { out ->
+        return spool.append(entryName) { write ->
             val buffer = ByteArray(64 * 1024)
             var entryBytes = 0L
             while (true) {
@@ -2820,10 +2914,9 @@ open class BackupRestoreManager(
                     )
                 }
                 budget.add(read)
-                out.write(buffer, 0, read)
+                write(buffer, read)
             }
         }
-        return StagedMedia(entryName, staged)
     }
 
     /**
@@ -2856,6 +2949,7 @@ open class BackupRestoreManager(
 
     private fun commitStagedMedia(
         staged: List<StagedMedia>,
+        spool: MediaSpool,
         mediaManager: ClipboardMediaManager,
         stagingDir: File,
     ): MediaCommit {
@@ -2884,7 +2978,7 @@ open class BackupRestoreManager(
                 // Record the rollback instruction before replacing the target so a partial copy
                 // is still recoverable.
                 committed.add(CommittedMedia(media.entryName, target, backup, existed))
-                media.file.copyTo(target, overwrite = true)
+                spool.copyTo(media, target)
             }
             return MediaCommit(stagingDir, committed)
         } catch (e: Exception) {

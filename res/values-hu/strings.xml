@@ -1549,6 +1549,9 @@
     <string name="backup_headless_init_failed">Hiba az inicializáláskor: %1$s</string>
     <string name="backup_headless_no_password">Előbb állítson be biztonsági mentési jelszót: Beállítások → Biztonsági mentés &amp; Visszaállítás</string>
     <string name="backup_headless_throttled">Mentési művelet korlátozva — próbálja újra egy kicsit később</string>
+    <string name="backup_intents_message">Ez a biztonsági mentés más alkalmazásokat indító billentyűket ad hozzá. E billentyűk lenyomása a következő intenteket indítja el. Csak akkor importálja, ha megbízik a mentés forrásában.</string>
+    <string name="backup_intents_import">Importálás mindenképp</string>
+    <string name="backup_intents_declined">Importálás megszakítva. Semmi sem változott.</string>
     <string name="backup_headless_plaintext_rejected">Az importálás sikertelen: titkosítatlan mentések automatizáláson keresztül nem fogadhatók el — használja az alkalmazás Importálás gombját</string>
     <string name="backup_headless_invalid_base64">Érvénytelen base64-adat: %1$s</string>
     <string name="backup_headless_reason_unreadable">a fájl nem olvasható</string>

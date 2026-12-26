@@ -1558,6 +1558,9 @@
     <string name="backup_headless_init_failed">Lỗi khởi tạo: %1$s</string>
     <string name="backup_headless_no_password">Hãy đặt mật khẩu sao lưu trong Cài đặt → Sao lưu &amp; Khôi phục trước</string>
     <string name="backup_headless_throttled">Thao tác sao lưu bị giới hạn — hãy thử lại sau giây lát</string>
+    <string name="backup_intents_message">Bản sao lưu này thêm các phím khởi chạy ứng dụng khác. Nhấn các phím này sẽ khởi chạy những intent sau. Chỉ nhập nếu bạn tin tưởng nguồn của bản sao lưu này.</string>
+    <string name="backup_intents_import">Vẫn nhập</string>
+    <string name="backup_intents_declined">Đã hủy nhập. Không có gì thay đổi.</string>
     <string name="backup_headless_plaintext_rejected">Nhập thất bại: không chấp nhận bản sao lưu văn bản thuần qua tự động hóa — hãy dùng nút Nhập trong ứng dụng</string>
     <string name="backup_headless_invalid_base64">Dữ liệu base64 không hợp lệ: %1$s</string>
     <string name="backup_headless_reason_unreadable">không đọc được tệp</string>

@@ -1596,6 +1596,9 @@
     <string name="backup_headless_init_failed">Errore di inizializzazione: %1$s</string>
     <string name="backup_headless_no_password">Imposta prima una password di backup in Impostazioni → Backup e ripristino</string>
     <string name="backup_headless_throttled">Azione di backup limitata — riprova tra un momento</string>
+    <string name="backup_intents_message">Questo backup aggiunge tasti che avviano altre app. Premendo questi tasti si avviano i seguenti Intent. Importa solo se ti fidi della provenienza di questo backup.</string>
+    <string name="backup_intents_import">Importa comunque</string>
+    <string name="backup_intents_declined">Importazione annullata. Non è stato modificato nulla.</string>
     <string name="backup_headless_plaintext_rejected">Importazione non riuscita: i backup non cifrati non sono accettati tramite automazione — usa il pulsante Importa dell\'app</string>
     <string name="backup_headless_invalid_base64">Dati base64 non validi: %1$s</string>
     <string name="backup_headless_reason_unreadable">file non leggibile</string>

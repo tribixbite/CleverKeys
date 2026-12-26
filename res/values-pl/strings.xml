@@ -1579,6 +1579,9 @@
     <string name="backup_headless_init_failed">Błąd inicjalizacji: %1$s</string>
     <string name="backup_headless_no_password">Najpierw ustaw hasło kopii zapasowej w Ustawienia → Kopia zapasowa &amp; przywracanie</string>
     <string name="backup_headless_throttled">Akcja kopii zapasowej ograniczona — spróbuj ponownie za chwilę</string>
+    <string name="backup_intents_message">Ta kopia zapasowa dodaje klawisze uruchamiające inne aplikacje. Naciśnięcie tych klawiszy uruchamia poniższe intencje. Importuj tylko wtedy, gdy ufasz źródłu tej kopii.</string>
+    <string name="backup_intents_import">Importuj mimo to</string>
+    <string name="backup_intents_declined">Import anulowany. Niczego nie zmieniono.</string>
     <string name="backup_headless_plaintext_rejected">Import nie powiódł się: nieszyfrowane kopie zapasowe nie są przyjmowane przez automatyzację — użyj przycisku Importuj w aplikacji</string>
     <string name="backup_headless_invalid_base64">Nieprawidłowe dane base64: %1$s</string>
     <string name="backup_headless_reason_unreadable">nie można odczytać pliku</string>

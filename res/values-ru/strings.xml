@@ -1574,6 +1574,9 @@
     <string name="backup_headless_init_failed">Ошибка инициализации: %1$s</string>
     <string name="backup_headless_no_password">Сначала задайте пароль резервной копии в Настройки → Резервное копирование и восстановление</string>
     <string name="backup_headless_throttled">Слишком частые запросы резервного копирования — повторите чуть позже</string>
+    <string name="backup_intents_message">Эта резервная копия добавляет клавиши, запускающие другие приложения. Нажатие этих клавиш запускает перечисленные ниже Intent. Импортируйте, только если доверяете источнику этой резервной копии.</string>
+    <string name="backup_intents_import">Всё равно импортировать</string>
+    <string name="backup_intents_declined">Импорт отменён. Ничего не изменено.</string>
     <string name="backup_headless_plaintext_rejected">Импорт не удался: незашифрованные резервные копии не принимаются через автоматизацию — используйте кнопку импорта в приложении</string>
     <string name="backup_headless_invalid_base64">Недопустимые данные base64: %1$s</string>
     <string name="backup_headless_reason_unreadable">файл не читается</string>

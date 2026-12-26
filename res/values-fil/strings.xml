@@ -1555,6 +1555,9 @@
     <string name="backup_headless_init_failed">Error sa pag-initialize: %1$s</string>
     <string name="backup_headless_no_password">Magtakda muna ng password ng backup sa Mga Setting → Backup at Restore</string>
     <string name="backup_headless_throttled">Nilimitahan ang backup action — subukan ulit mamaya</string>
+    <string name="backup_intents_message">Nagdaragdag ang backup na ito ng mga key na nagbubukas ng ibang app. Sisimulan ng pagpindot sa mga key na ito ang mga sumusunod na intent. I-import lang kung pinagkakatiwalaan mo ang pinagmulan ng backup na ito.</string>
+    <string name="backup_intents_import">I-import pa rin</string>
+    <string name="backup_intents_declined">Kinansela ang pag-import. Walang nabago.</string>
     <string name="backup_headless_plaintext_rejected">Nabigo ang import: hindi tinatanggap ang mga hindi naka-encrypt na backup sa pamamagitan ng automation — gamitin ang Import button ng app</string>
     <string name="backup_headless_invalid_base64">Invalid na base64 data: %1$s</string>
     <string name="backup_headless_reason_unreadable">hindi mabasa ang file</string>

@@ -247,6 +247,7 @@ object SettingsImportPlanBuilder {
                     )
                 }
                 ?.takeIf { it.hasChanges },
+            newIntents = ImportedIntents.find(changes, shortSwipeRaw, currentSnapshot, currentShortSwipeRawJson),
         )
     }
 
