@@ -992,9 +992,10 @@ editor that used to be listed here already ship in 2.0.)
   now counts from the restore; how often you used each word is kept.
 - Word pairs learned on 1.5 are no longer lost when the keyboard is closed within seconds of its
   first start after the update.
-- Release builds no longer write words you typed or learned to the system log (the "Added to
-  dictionary" message, the emoji search, removed learned words, GIF search failures, a sample
-  of the dictionary's words at load, the values of saved settings).
+- Release builds no longer write words you typed or learned to the system log (corrected words,
+  tapped suggestions, text macros, the "Added to dictionary" message, the emoji search, removed
+  learned words, GIF search failures, a sample of the dictionary's words at load, the values of
+  saved settings). The published v1.5.0 APK did this too, not only local builds.
 - Editing a History clipping into the text of another History clipping now saves: the two become
   one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
   saved text. It was refused as a duplicate, and because the message never reached the screen the
