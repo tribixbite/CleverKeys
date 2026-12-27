@@ -1932,6 +1932,12 @@ editor that used to be listed here already ship in 2.0.)
 - Tapping the original word after an autocorrection no longer deletes other text when you selected something
   or moved the cursor first.
 - The minimized bar takes taps after the screen was turned to landscape and back.
+- The minimized bar and the floating button stay in place when an Android 14 tablet is turned in split screen.
+- Words in the suggestion bar are no longer cut off at the bottom at large font sizes.
+- The emoji grid no longer shows an empty cell and a cut row after a search.
+- A tap or swipe that starts at the very left edge of the screen counts for the first key of its row.
+- On Android 9, windows over the keyboard, such as the clipboard filters, are shown whole.
+- The Extra Keys search list can be scrolled above the keyboard in landscape.
 - An automation export to `Android/data/tribixbite.cleverkeys/files/` works when that folder does not exist yet.
 
 ### Known issues
