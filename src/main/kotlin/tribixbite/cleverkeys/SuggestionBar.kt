@@ -308,7 +308,19 @@ class SuggestionBar : LinearLayout {
             ViewGroup.LayoutParams.MATCH_PARENT
         ).apply {
             setMargins(0, 0, dpToPx(context, 4), 0)
+            useFullBarHeight()
         }
+
+    /**
+     * Lets a suggestion reach over the bar's vertical padding, as the temporary message does: the
+     * padding leaves 24 dp of the 40 dp strip, less than one line of [SUGGESTION_TEXT_SP] text from
+     * font size 1.5 on, and the descenders were cut off (Tab S6 Lite, 2026-12-27). The text stays
+     * centred, so nothing moves at the sizes that already fitted.
+     */
+    private fun LayoutParams.useFullBarHeight() {
+        topMargin = -this@SuggestionBar.paddingTop
+        bottomMargin = -this@SuggestionBar.paddingBottom
+    }
 
     /**
      * R3: Reconcile the child views to the current [currentSuggestions] by
@@ -412,7 +424,7 @@ class SuggestionBar : LinearLayout {
 
     /** Equal-width slot of a look's bar (the bar is stretched to the viewport, see [onMeasure]). */
     private fun slotLayoutParams(): LayoutParams =
-        LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { useFullBarHeight() }
 
     /**
      * A look's slots share the bar's width. The parent HorizontalScrollView measures its child
@@ -547,7 +559,7 @@ class SuggestionBar : LinearLayout {
                 view.layoutParams = LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                ).apply { useFullBarHeight() }
                 view.gravity = Gravity.CENTER
                 view.typeface = Typeface.DEFAULT_BOLD
                 // Audit H-4: highlight prompt with the high-confidence colour.

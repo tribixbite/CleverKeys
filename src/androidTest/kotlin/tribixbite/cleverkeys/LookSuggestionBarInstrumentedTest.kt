@@ -68,6 +68,32 @@ class LookSuggestionBarInstrumentedTest {
         ComposeKeyData.initialize(context)
     }
 
+    /** Tab S6 Lite, 2026-12-27: from font size 1.5 the bar's padding cut the letters' descenders. */
+    @Test
+    fun suggestionTextFitsTheStripUpToTheLargestFontSize() {
+        for (scale in listOf(1f, 1.5f, 2f)) InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val config = android.content.res.Configuration(context.resources.configuration).apply { fontScale = scale }
+            val scaled = android.view.ContextThemeWrapper(context, R.style.CleverKeysDark)
+                .apply { applyOverrideConfiguration(config) }
+            val bar = SuggestionBar(scaled)
+            val strip = HorizontalScrollView(scaled).apply { isFillViewport = true; addView(bar) }
+            bar.setSuggestionsWithScores(listOf("happy", "gypsy"), listOf(900, 500))
+            val height = SuggestionBarPane.stripHeightPx(scaled)
+            strip.measure(
+                View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            strip.layout(0, 0, 1200, height)
+            val word = bar.getChildAt(0) as TextView
+            val baseline = word.top + word.baseline
+            val descent = word.paint.fontMetrics.descent
+            assertTrue(
+                "font size $scale: descenders end at ${baseline + descent} of $height px",
+                baseline + descent <= height && word.bottom >= baseline + descent,
+            )
+        }
+    }
+
     private fun lookTheme(id: String, light: Boolean): Theme =
         ThemeProvider.getInstance(context).lookTheme(KeyboardLooks.byId(id)!!, light)
 
