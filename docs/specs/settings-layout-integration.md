@@ -9,7 +9,7 @@ Integration between GUI customization options, settings storage, and the keyboar
 | File | Class/Function | Purpose |
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/customization/ShortSwipeCustomizationManager.kt` | JSON persistence | Per-key actions storage |
-| `src/main/kotlin/tribixbite/cleverkeys/prefs/ExtraKeysPreference.kt` | `getExtraKeys()` | Extra key definitions |
+| `src/main/kotlin/tribixbite/cleverkeys/prefs/ExtraKeysPreference.kt` | `get_extra_keys()` / `getExtraKeys()` | Extra key definitions |
 | `src/main/kotlin/tribixbite/cleverkeys/prefs/LayoutsPreference.kt` | Layout serialization | Layout persistence |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigurationManager.kt` | Preference listener | Settings change handling |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigPropagator.kt` | `propagateConfig()` | Updates all managers |
@@ -68,7 +68,7 @@ Integration between GUI customization options, settings storage, and the keyboar
 
 ### Storage
 - **File**: `short_swipe_customizations.json`
-- **Hot-reload**: by cache + change listeners, not by re-reading the file. `ShortSwipeCustomizationManager` (process singleton) loads the JSON once (`loadMappings()`) into a `ConcurrentHashMap` (`mappingCache`) plus a `@Volatile` per-key index (`byKeyIndex`, rebuilt under `fileMutex` on every mutation). `Pointers` reads `getMapping()` from that cache on each short swipe; `Keyboard2View` registers `addChangeListener` (`Keyboard2View.kt:266`) and redraws its custom labels when a mapping changes (`9c909048`)
+- **Hot-reload**: by cache + change listeners, not by re-reading the file. `ShortSwipeCustomizationManager` (process singleton) loads the JSON once (`loadMappings()`) into a `ConcurrentHashMap` (`mappingCache`) plus a `@Volatile` per-key index (`byKeyIndex`, rebuilt under `fileMutex` on every mutation). `Pointers` reads `getMapping()` from that cache on each short swipe; `Keyboard2View` registers `addChangeListener` (`Keyboard2View.kt:345`) and redraws its custom labels when a mapping changes (`9c909048`)
 - **Priority**: Custom mappings override built-in sublabel gestures
 
 ### Integration Flow
@@ -101,7 +101,7 @@ prefs.edit().putBoolean("extra_key_<name>", enabled).apply()
     ↓
 ConfigurationManager.onSharedPreferenceChanged()
     ↓
-Config.refresh() → ExtraKeysPreference.getExtraKeys(prefs)
+Config.refresh() → ExtraKeysPreference.get_extra_keys(prefs)
     ↓
 Config.extra_keys_param = Map<KeyValue, PreferredPos>
     ↓
@@ -131,7 +131,7 @@ KeyboardReceiver handles SWITCH_FORWARD event
     ↓
 layoutManager.incrTextLayout(1)
     ↓
-newIndex = (currentIndex + 1) % layoutCount
+newIndex = floorMod(currentIndex + delta, layoutCount)   (only when more than one layout)
     ↓
 config.set_current_layout(newIndex)
     ↓

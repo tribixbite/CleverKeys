@@ -2,7 +2,7 @@
 title: User Dictionary - Technical Specification
 user_guide: /wiki/typing/user-dictionary/
 status: implemented
-version: v1.2.7
+version: v2.0.0
 ---
 
 # User Dictionary Technical Specification
@@ -15,10 +15,10 @@ The user dictionary system stores custom words with their original capitalizatio
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| WordPredictor | `WordPredictor.kt:68-382` | Stores and applies user word case |
-| InputCoordinator | `InputCoordinator.kt:343-349` | Applies case to swipe predictions |
-| PredictionContextTracker | `PredictionContextTracker.kt:436-447` | Preserves raw prefix case |
-| SuggestionHandler | `SuggestionHandler.kt:617-626` | Applies case to tap selections |
+| WordPredictor | `WordPredictor.kt` (`userWordOriginalCase` `:673`, `applyUserWordCase` `:1725`) | Stores and applies user word case |
+| SuggestionHandler | `SuggestionHandler.kt:1440` | Applies case to swipe predictions |
+| PredictionContextTracker | `PredictionContextTracker.kt:133-134` | Preserves raw prefix case |
+| SuggestionHandler | `SuggestionHandler.kt` | Applies case to tap selections |
 
 ## Architecture
 
@@ -43,8 +43,8 @@ Display with correct capitalization
 ### User Word Case Map
 
 ```kotlin
-// WordPredictor.kt:68
-private val userWordOriginalCase: MutableMap<String, String> = mutableMapOf()
+// WordPredictor.kt:673
+private val userWordOriginalCase: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 ```
 
 Stores mapping from lowercase word → original capitalization:
@@ -54,7 +54,7 @@ Stores mapping from lowercase word → original capitalization:
 ### Raw Prefix Tracking
 
 ```kotlin
-// PredictionContextTracker.kt:70-71
+// PredictionContextTracker.kt:133-134
 private var rawPrefixForDeletion: String = ""
 private var rawSuffixForDeletion: String = ""
 ```
@@ -66,7 +66,7 @@ Preserves user's typed capitalization for add-to-dictionary flow.
 ### Loading Custom Words with Case Preservation
 
 ```kotlin
-// WordPredictor.kt:1253-1263 (sync) and 1122-1131 (async)
+// WordPredictor.kt, loadCustomAndUserWordsIntoMap (:3244), abridged
 val originalWord = keys.next()  // Keep original case
 val lowerWord = originalWord.lowercase()
 // ... add to prediction index ...
@@ -78,7 +78,7 @@ if (originalWord != lowerWord) {
 ### Loading Android User Dictionary with Case Preservation
 
 ```kotlin
-// WordPredictor.kt:1309-1318 (sync) and 1177-1186 (async)
+// WordPredictor.kt, loadCustomAndUserWordsIntoMap (:3244), abridged
 val originalWord = it.getString(wordIndex)
 val lowerWord = originalWord.lowercase()
 targetMap[lowerWord] = frequency
@@ -92,7 +92,7 @@ if (originalWord != lowerWord) {
 ### Applying Case to Predictions
 
 ```kotlin
-// WordPredictor.kt:370-372
+// WordPredictor.kt:1725
 fun applyUserWordCase(word: String): String {
     val lowerWord = word.lowercase()
     return userWordOriginalCase[lowerWord] ?: word
@@ -102,8 +102,8 @@ fun applyUserWordCase(word: String): String {
 ### Batch Application for Lists
 
 ```kotlin
-// WordPredictor.kt:381-382
-fun applyUserWordCaseToList(words: List<String>): List<String> {
+// WordPredictor.kt:1736
+override fun applyUserWordCaseToList(words: List<String>): List<String> {
     return words.map { applyUserWordCase(it) }
 }
 ```
@@ -111,7 +111,7 @@ fun applyUserWordCaseToList(words: List<String>): List<String> {
 ### Swipe Prediction Path (v1.2.7+)
 
 ```kotlin
-// InputCoordinator.kt:343-349
+// SuggestionHandler.kt:1440 (abridged)
 // Apply user word case preservation BEFORE shift transformation
 val casedPredictions = predictionCoordinator.getWordPredictor()
     ?.applyUserWordCaseToList(predictions) ?: predictions
@@ -123,7 +123,7 @@ val transformedPredictions = casedPredictions.map { applyShiftTransformation(it)
 ### Tap Selection Path
 
 ```kotlin
-// SuggestionHandler.kt:617-626
+// SuggestionHandler.kt (abridged)
 val currentWord = contextTracker.getCurrentWord()
 val shouldCapitalize = currentWord.isNotEmpty() && currentWord[0].isUpperCase()
 val capitalizedWord = if (shouldCapitalize && processedWord.isNotEmpty()) {
@@ -211,7 +211,7 @@ default. So the Custom tab OFFERS the raise (`LegacyCustomWordFrequency`, pure):
 ### Dictionary Manager Access
 
 - Settings > Activities > Dictionary Manager
-- Tabs: Active, Disabled, User, Custom
+- Tabs: Active, Disabled, User Dict, Custom
 - Custom tab Add/Edit dialogs: word, frequency (1–255) and Swipe priority (Normal / High /
   Highest radio buttons, with an explanation of what each number does). A raised word's row
   reads "Frequency: N · Swipe priority: High".
@@ -229,7 +229,7 @@ loadCustomAndUserWords()  // Populates userWordOriginalCase
 ### On Dictionary Reload
 
 ```kotlin
-// WordPredictor.kt:247
+// WordPredictor.kt:941
 userWordOriginalCase.clear()  // Reset before reloading
 ```
 
@@ -243,12 +243,10 @@ userWordOriginalCase.clear()  // Reset before reloading
 
 ## Testing
 
-### Unit Test Cases
+### Tests
 
-1. `testUserWordCasePreservation_ProperNoun` - "Boston" stays "Boston"
-2. `testUserWordCasePreservation_BrandName` - "iPhone" stays "iPhone"
-3. `testUserWordCasePreservation_Acronym` - "API" stays "API"
-4. `testSwipePrediction_AppliesUserCase` - Swipe path applies case
+Case preservation is exercised in `WordPredictorTest`, `AddToDictionaryPromptTest` and
+`TypingSimulationTest` (each references `applyUserWordCase` / `userWordOriginalCase`).
 
 ### Integration Test
 

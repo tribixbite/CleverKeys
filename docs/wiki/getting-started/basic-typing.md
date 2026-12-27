@@ -36,7 +36,6 @@ The prediction bar appears above the keyboard showing word suggestions:
 
 - **Tap** a suggestion to insert it
 - Suggestions are ordered by confidence, with the **best match on the left**
-- Up to 6 alternatives may appear depending on beam width
 
 ## Auto-Corrections
 
@@ -54,7 +53,7 @@ CleverKeys automatically corrects common typos:
 | **Backspace** | Delete last character |
 | **Space** | Insert space, slide for cursor |
 | **Enter** | New line or submit |
-| **?123** | Switch to numbers/symbols |
+| **Ctrl**, swipe down-right (123+) | Switch to the numbers/symbols pane; tap ABC there to return |
 
 ## Gestures on Keys
 

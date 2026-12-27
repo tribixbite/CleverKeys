@@ -3,7 +3,7 @@ title: Multi-Language Input - Technical Specification
 description: Primary and secondary dictionaries, auto-detection, and per-layout language binding
 user_guide: /wiki/layouts/multi-language/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Multi-Language Input Technical Specification
@@ -147,7 +147,9 @@ sensitivity (a minimum confidence) and may switch the next-word and learned-cont
 and the chosen secondary language: it does not run without a secondary, and the detector is
 asked about that pair alone. (A `MultiLanguageManager.detectAndSwitch` did this before
 2026-11-26; it was never built in production and was deleted, audit B2.) The two settings are shown only with a secondary language
-(`MultiLanguageSection`). Measured before the change (`LanguageDetectionEvalTest`): with
+(`MultiLanguageSection`), Auto-Detect only for a pair the detector can score
+(`LanguageDetector.canChooseBetween`: English, Spanish, French, Portuguese, German, Swedish) and
+the sensitivity only while Auto-Detect is on. Measured before the change (`LanguageDetectionEvalTest`): with
 English chosen, 1.5–3.4% of words typed in Spanish, Portuguese or French switched the models.
 
 ## Configuration

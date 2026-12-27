@@ -3,7 +3,7 @@ title: Language Packs - Technical Specification
 description: Offline dictionary pack import, bounded validation, and model eligibility
 user_guide: /wiki/layouts/language-packs/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Language Packs Technical Specification
@@ -17,7 +17,8 @@ pack registry, layout installer, or network permission.
 Required members are `manifest.json` and `dictionary.bin`. The manifest records
 `code`, `name`, `version`, `author`, and `wordCount`. Optional members are
 `unigrams.txt`, `contractions.json`, `NOTICE.txt`, and a declared `model.onnx`.
-Legacy `prefix_boost.bin` can be retained but is not used by the current swipe engines.
+Legacy `prefix_boost.bin` is still copied on import but has had no consumer since the neural
+engine was removed (2026-08-18).
 Layouts are selected or imported separately.
 
 A declared model uses a `model` object with `file` and `sha256`; only `model.onnx` is
@@ -49,11 +50,11 @@ path must be a direct child of `files/langpacks`.
 ## Installation and model eligibility
 
 Validated content is copied into a staging directory with the manifest copied last.
-Preflight or staging-copy rejection leaves the existing pack unchanged. The current
-final replacement removes the old directory before renaming staging into place.
-
-<!-- TODO: Make final directory replacement recoverable if rename fails; existing
-preflight preservation tests do not establish rollback of this final swap. -->
+Preflight or staging-copy rejection leaves the existing pack unchanged. The final
+replacement (`langpack/LanguagePackSwap.kt`) renames the installed directory to
+`.backup-<code>`, renames staging into place and then deletes the backup; if the second
+rename fails the backup is renamed back. `recover()` runs before packs are listed or loaded
+and repairs what an interrupted swap left (`LanguagePackSwapTest`).
 
 Model import integrity and runtime execution eligibility are separate checks.
 `CtcPackModel` and its registry require a separately approved model digest and suitable

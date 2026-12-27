@@ -62,7 +62,7 @@ CleverKeys supports 5 specific haptic events:
 |-------|---------|-------------|
 | **Key Press** | On | Vibrate on every key tap |
 | **Suggestion Tap** | On | Vibrate when tapping a suggestion |
-| **TrackPoint Activate** | On | Vibrate when entering navigation mode |
+| **TrackPoint Mode** | On | Vibrate when entering navigation mode |
 | **Long Press** | On | Vibrate when long-press detected |
 | **Swipe Complete** | On | Vibrate when swipe word completes |
 
@@ -93,7 +93,7 @@ Each of the 5 events can be toggled independently:
 |-------|---------|
 | Key Press | On |
 | Long Press | On |
-| TrackPoint Activate | On |
+| TrackPoint Mode | On |
 | Swipe Complete | On |
 
 Strong feedback helps confirm when gestures are recognized.
@@ -124,7 +124,7 @@ Feedback on completions, not every key.
 - **No vibration?**: Check Android system settings for vibration permissions
 
 > [!TIP]
-> Enable TrackPoint Activate haptic to clearly feel when you enter navigation mode.
+> Enable TrackPoint Mode haptic to clearly feel when you enter navigation mode.
 
 ## Common Questions
 

@@ -13,11 +13,11 @@ Timestamp keys insert the current date and/or time formatted according to a user
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:126` | `Kind.Timestamp` | Enum value for timestamp keys |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:162-173` | `TimestampFormat` | Data class holding pattern and symbol |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:460-466` | `makeTimestampKey()` | Factory method to create keys |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt:121-127` | `parseTimestampKeydef()` | Parser for short syntax |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:377-401` | `handleTimestampKey()` | Formats and inserts time |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:176` | `Kind.Timestamp` | Enum value for timestamp keys |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:219-232` | `TimestampFormat` | Class holding pattern and symbol |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:562-566` | `makeTimestampKey()` | Factory method to create keys |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt:160-163` | `parseTimestampKeydef()` | Parser for short syntax (long syntax: the `"timestamp"` branch at `:287-293`) |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:1774-1778` | `handleTimestampKey()` | Formats and inserts time |
 
 ## Architecture
 
@@ -27,12 +27,12 @@ Key Press (timestamp key)
        v
 +----------------------+
 | KeyEventHandler      | -- Receives timestamp KeyValue
-| handleKeyPress()     |
+| key_up()             |
 +----------------------+
        |
        v
 +----------------------+
-| handleTimestampKey() | -- Extract pattern from KeyValue.timestampFormat
+| handleTimestampKey() | -- Pattern from KeyValue.getTimestampFormat()
 +----------------------+
        |
        v
@@ -82,8 +82,8 @@ Uses Java DateTimeFormatter patterns:
 | `mm` | Minute (00-59) | 30 |
 | `ss` | Second (00-59) | 45 |
 | `a` | AM/PM | PM |
-| `E` | Day of week | Wed |
-| `EEEE` | Full day name | Wednesday |
+| `E` | Day of week | Thu |
+| `EEEE` | Full day name | Thursday |
 
 ## Pre-defined Timestamp Keys
 
@@ -96,7 +96,7 @@ Available without specifying patterns:
 | `timestamp_datetime` | 📆 | `yyyy-MM-dd HH:mm` | 2026-01-15 14:30 |
 | `timestamp_time_seconds` | ⏱ | `HH:mm:ss` | 14:30:45 |
 | `timestamp_date_short` | 📅 | `MM/dd/yy` | 01/15/26 |
-| `timestamp_date_long` | 🗓 | `EEEE, MMMM d, yyyy` | Wednesday, January 15, 2026 |
+| `timestamp_date_long` | 🗓 | `EEEE, MMMM d, yyyy` | Thursday, January 15, 2026 |
 | `timestamp_time_12h` | 🕐 | `h:mm a` | 2:30 PM |
 | `timestamp_iso` | 📋 | `yyyy-MM-dd'T'HH:mm:ss` | 2026-01-15T14:30:45 |
 
@@ -105,21 +105,19 @@ Available without specifying patterns:
 ### Data Class
 
 ```kotlin
-data class TimestampFormat(
+class TimestampFormat(
     val pattern: String,
-    val symbol: String
-)
+    private val _symbol: String
+) : Comparable<TimestampFormat>   // toString() returns the symbol
 ```
 
 ### Factory Method
 
 ```kotlin
-fun makeTimestampKey(pattern: String, symbol: String): KeyValue {
-    return KeyValue(
-        kind = Kind.Timestamp,
-        char = '\u0000',
-        timestampFormat = TimestampFormat(pattern, symbol)
-    )
+fun makeTimestampKey(symbol: String, pattern: String, flags: Int = 0): KeyValue {
+    var f = flags
+    if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
+    return KeyValue(TimestampFormat(pattern, symbol), Kind.Timestamp, 0, f)
 }
 ```
 
@@ -136,14 +134,11 @@ private fun handleTimestampKey(format: KeyValue.TimestampFormat) {
 ### Parser Implementation
 
 ```kotlin
-fun parseTimestampKeydef(keydef: String): KeyValue? {
-    // Short syntax: symbol:timestamp:'pattern'
-    val shortMatch = """(.+):timestamp:'(.+)'""".toRegex().matchEntire(keydef)
-    if (shortMatch != null) {
-        val (symbol, pattern) = shortMatch.destructured
-        return makeTimestampKey(pattern, symbol)
-    }
-    return null
+// KeyValueParser.kt: the key_action `timestamp:'pattern'` of the short syntax
+// `symbol:timestamp:'pattern'`; the symbol before the colon is applied by the caller.
+private fun parseTimestampKeydef(m: Matcher): KeyValue {
+    val pattern = parseQuotedPayload(m)
+    return KeyValue.makeTimestampKey("📅", pattern, 0)
 }
 ```
 

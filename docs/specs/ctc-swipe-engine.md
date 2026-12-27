@@ -1,7 +1,7 @@
 # Feature Specification: CTC Swipe Engine (`ctc` mode — the DEFAULT swipe engine)
 
 **Status (2026-08-19):** the **DEFAULT** swipe engine. `Defaults.SWIPE_ENGINE_MODE = "ctc"`
-(`Config.kt:312`) since 2026-08-18, when the neural engine was deleted; the only other mode
+(`Config.kt:519`) since 2026-08-18, when the neural engine was deleted; the only other mode
 is `geometric`. The CleverKeys-trained CTC encoder ships as `models/ctc_swipe_encoder.onnx`
 (CleverKeys-ML `phaseM_kd_fresh_w1_s1234_fp16w`, 2.91 MB — TEST-VALIDATED on the shipping
 configuration: en_enhanced STRIP trie at preset 0.9/4.0/0.25/0.25/0.9882 → test-2400
@@ -44,7 +44,8 @@ truth is the integration study `docs/history/audits/2026-08-06-futo-decoder-inte
 
 `swipe_engine_mode` (Settings → Swipe Typing → "Prediction Engine") selects a
 `SwipeEngineRouter.Mode`; the router itself is **layout-only** (`SwipeEngineRouter.route`,
-Latin-script gate = `script.equals("latin", ignoreCase = true)`). Language is runtime state
+script gate = `CtcScriptSupport.isRoutableScript(script)`: Latin plus every script with a
+`ROUTED` row — Cyrillic, Greek and Hebrew at HEAD; "Latin" in the table below stands for that set). Language is runtime state
 the router deliberately doesn't see — the `ctc` mode's language dimension is handled one
 level up, in `InputCoordinator.performCtcSwipeTyping` (audit M1).
 
@@ -57,8 +58,8 @@ Stated as the three gates in dispatch order, each individually sufficient to sen
 to geometric:
 
 1. **Script** — `SwipeEngineRouter.route` returns `Engine.CTC` iff the layout's `script`
-   attribute resolves to `latin`. `script == null` is false, so an undeclared layout goes
-   geometric.
+   attribute is routable (`CtcScriptSupport.isRoutableScript`). `script == null` is false, so an
+   undeclared layout goes geometric.
 2. **Language** — `InputCoordinator.performCtcSwipeTyping` reads the live language
    (`DictionaryManager.getCurrentLanguage()`, falling back to `config.primary_language`)
    BEFORE dispatch; `CtcEngineAdapter.decodeAsync`/`warmUpAsync` re-check as defense in
@@ -393,7 +394,7 @@ user word already enters the lexicon at the cap (`CtcLexiconMerge`: stored 255 �
   first once raised to 255. The Add/Edit dialog therefore lifts the frequency field to 255 when
   High/Highest is selected, and the Custom tab offers to raise words still at exactly 100
   (`UserWordFrequency.liftedForPriority`, `LegacyCustomWordFrequency`).
-- **Freshness.** `userLexiconInputs` reads the raw `custom_words_<lang>`,
+- **Freshness.** `UserLexiconInputs.read` reads the raw `custom_words_<lang>`,
   `disabled_words_<lang>` and `swipe_priority_<lang>` values that `LexiconContentVersion` hashes,
   so a frequency-only edit changes the memo version and the next decode rebuilds
   (`CustomWordEditLexiconInputTest`).
@@ -556,7 +557,7 @@ gate ship one:
 
 | lang | keys | source | human-trace result (shipped decode) |
 |---|---|---|---|
-| `en` | 93 pronoun contractions | wordfreq zipf of the contraction through the lexicon's isotonic zipf→byte fit (`extract_apostrophe_words.py --en-alias-frequencies`) | FUTO swipe-1/2/3, 1,202 traces: they're 4 → 22 / 39, you're 17 → 23 / 66, I've 36 → 46 / 61, don't 179 → 186 / 200; your/there/were and the 4,000-trace sample unchanged (91.83) |
+| `en` | 81 aliases (93 before the paired / one-hit drop, `29e8f45c`) | wordfreq zipf of the contraction through the lexicon's isotonic zipf→byte fit (`extract_apostrophe_words.py --en-alias-frequencies`) | FUTO swipe-1/2/3, 1,202 traces: they're 4 → 22 / 39, you're 17 → 23 / 66, I've 36 → 46 / 61, don't 179 → 186 / 200; your/there/were and the 4,000-trace sample unchanged (91.83) |
 | `fr` | 5,406 elisions (11,148 before the two-token / paired / one-hit drop, `29e8f45c`) | Leipzig `fra-fr_web_2013_300K` counts, median-window calibrated (`build_elision_frequencies.py`) | FUTO azerty, 2,291 traces: top-1 84.17 → 85.55, top-3 95.32 → 95.73, 2 regressions / 22 improvements |
 | `it` | none | — | gate failed (an in-band table changed nothing; the full mapping needs human Italian traces, which no corpus has) |
 
@@ -588,7 +589,8 @@ so is every language with a `CtcScriptSupport` row, which needs its own encoder,
 (HANDOFF rule 4). `ru` is unaffected: it reaches `CKDT_LANGPACK` through the static table.
 
 **The gate is measured a–z projectability, not a manifest field.** `LanguagePackManifest` carries
-no script (`code`, `name`, `version`, `author`, `wordCount`, `hasPrefixBoost` is the whole of it),
+no script (`code`, `name`, `version`, `author`, `wordCount`, `hasPrefixBoost`, plus the optional
+model and attribution fields),
 and it does not need to: the beam walks a trie over the 26 emission columns, so a word with no a–z
 spelling is absent from the trie and **unswipeable**, which makes one measurement answer both "is
 this Latin" and "can this be decoded". Applying `CtcAzProjection.project` to every
@@ -672,7 +674,7 @@ form has to survive somewhere. `CtcAzProjection`:
 - **Collisions**: several canonical words can share one a–z surface (`côte`/`cote`/`coté`).
   The HIGHEST-frequency canonical wins both the trie frequency and the display slot; ties keep
   insertion order (custom words first, then rank ascending). Every other form is kept in
-  `Projected.alternates` (surface → forms, most frequent first; one entry per collision — 1,745
+  `Projected.alternates` (surface → forms, most frequent first; one entry per collision — 1,746
   fr, 412 de, 1,395 es; fr and es since the 2026-11-20 accent-misspelling drops, de since the
   2026-11-25 ß rebuild (402 between the two); 2,042 / 406 / 2,045 before 2026-11-20),
   and since 2026-11-18 `CtcSurfaceForms.expand` offers them: each
@@ -709,7 +711,7 @@ form has to survive somewhere. `CtcAzProjection`:
 
 | Language | records | untypeable | trie words | accent-strip collisions |
 |---|---:|---:|---:|---:|
-| `fr` | 40,000 | 0 | 38,255 | 1,745 |
+| `fr` | 40,000 | 0 | 38,254 | 1,746 |
 | `de` | 40,000 | 0 | 39,588 | 412 |
 | `es` | 50,000 | 0 | 48,605 | 1,395 |
 
@@ -844,8 +846,9 @@ gate are all exercised on the way to running the graph. All six script graphs ar
 byte-size-identical to each other, so nothing but a hash can tell a Russian encoder from a Greek
 one.
 
-**Known gap (audit HIGH-4):** no workflow runs `connectedAndroidTest`/ew-cli, so the
-behavioural half of this rule **never runs in CI** — it is device-only, on demand.
+**Former gap (audit HIGH-4), closed:** when this was written no workflow ran the instrumented
+suite. `.github/workflows/instrumented-full.yml` now runs `src/androidTest` on GitHub-hosted
+emulators, so the behavioural half is no longer device-only.
 The artifact-path half of that gap is closed — each row derives its source from the app's own
 tables (`CtcEngineAdapter.modelAssetFor` for the Latin asset, the language pack for a script
 row), so a rename breaks the test rather than slipping past it — and the ship `beamWidth` is
@@ -878,8 +881,9 @@ wrong-artifact swap survives every eyeball check and only a hash catches it.
   (`swipe_engine_pack_not_typeable`, with the percentage) instead of the useless "CTC has no
   dictionary for TR" while a Turkish pack sits installed. The measurement runs there, on
   `Dispatchers.IO`, keyed on the primary language: selection time is where the user made the
-  choice and the only place a refusal can be explained. The three new strings are English-only
-  (translation debt tracked in `memory/HANDOFF.md`).
+  choice and the only place a refusal can be explained. The three strings (`swipe_engine_pack_not_typeable`,
+  `swipe_engine_pack_head_not_typeable`, `swipe_engine_pack_unusable`) are translated in every
+  shipped locale.
 - **Bound layouts** (Saga r32, 2026-11-29): the card judges each configured layout in the
   language it is typed in — its Layout Manager binding, else the primary — exactly as the swipe
   path does (`InputCoordinator.performCtcSwipeTyping` reads the dictionary's current language,
@@ -892,7 +896,7 @@ wrong-artifact swap survives every eyeball check and only a hash catches it.
   the primary. Pinned by `SwipeEngineFallbackBoundLayoutTest` (mock tier, shipped boards).
 - Settings search: "CTC Settings" entry (keywords ctc/futo/swipe engine/beam/trie) is
   deliberately UNGATED by the current engine mode — gating made "ctc" unfindable exactly
-  when the user is setting swipe up (`SettingsActivity.kt`).
+  when the user is setting swipe up (`activities/SettingsActivity.kt`).
 - Backup & restore: `ctc_beam_width` is in `SETTINGS_DEFAULTS`
   (`backup/SettingsDefaults.kt`); `swipe_engine_mode` diffs case-insensitively at import
   (`SettingsImportPlanBuilder`, audit L1). Reset presets restore `ctc_beam_width` but
@@ -1222,7 +1226,8 @@ against a greedy-37 model while the generation-4 decoder reads greedy 66, and th
 was monotone decreasing with the optimum off-grid low, so the pre-registered interior-optimum
 rule refused adoption. Changing it is an ML-side phase and would move ru's fixture too.
 
-**What shipped**: `src/main/assets/models/ru_synth_v3_ch80_fp16w.onnx` (589,406 B, sha
+**What shipped**: `ru_synth_v3_ch80_fp16w.onnx` (an APK asset then; since 2026-09-10 the
+`model.onnx` member of `langpack-ru.zip`; 589,406 B, sha
 `8fffa75c…`, learned-generator synthesis, in-dict top-1 **85.07** on eval-only Yandex rows; the
 earlier `ru_synth_ch80_fp16w.onnx` at 77.41 is two generations superseded), its golden fixture in
 both copies, the 31-letter alphabet, and the langpack-sourced trie. Greek followed on 2026-09-01
@@ -1313,9 +1318,7 @@ ports (`scripts/futo_decoder_{eval,ceiling}.py`).
 
 > **Regeneration caveat (2026-08-21)**: the fixture was emitted by
 > `scratchpad/gen_ctc_golden.py`, a throwaway driver in a session-ephemeral scratchpad —
-> that path can never resolve and the script is gone (CtcParityTest.kt:26,57 and
-> `docs/guides/train-ctc-swipe-model.md` still cite it; treat those citations as
-> historical provenance, not a runnable command). The fixture itself is committed, so
+> that path can never resolve and the script is gone. The fixture itself is committed, so
 > regeneration is only needed if the golden CASES change. To regenerate: write a new
 > driver that imports the still-present ports `scripts/futo_decoder_eval.py` /
 > `scripts/futo_decoder_ceiling.py`, runs the case list below through their featurizer and
@@ -1337,10 +1340,10 @@ Cases:
 ### Unit + instrumented coverage
 See the As-Built test inventory for the full wired-mode suite (module/merge/contraction/
 router/provenance/hygiene pure tests; on-device model parity + latency gate). The
-instrumented half is **device-only and not in CI** (audit HIGH-4).
+instrumented half runs on GitHub-hosted emulators (`.github/workflows/instrumented-full.yml`).
 
 ### Verification
-`sh gradlew runPureTests -PtestClass=swipe.ctc.CtcParityTest` → OK. Full `runPureTests` was
+`scripts/gradle-guard.sh runPureTests -PtestClass=swipe.ctc.CtcParityTest` → OK. Full `runPureTests` was
 **1673** green at 2026-08-19. Instrumented: full ew-cli sweep green on-device 2026-08-18
 (1395 tests / 0 failures). Rebuild BOTH APKs before an ew-cli run —
 `assembleDebugAndroidTest` alone leaves a stale app APK and you get `NoSuchMethodError` for

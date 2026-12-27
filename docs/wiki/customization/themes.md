@@ -15,7 +15,7 @@ Customize the appearance of your keyboard with different color themes, from dark
 |------|-------------|
 | **Purpose** | Change keyboard colors and appearance |
 | **Access** | Settings > Theme Manager (in Activities section) |
-| **Options** | 35+ built-in themes + custom DIY colors |
+| **Options** | CleverKeys look, 5 familiar looks, 7 scenes, 18 built-in themes (3 of them Monet, Android 12+), 18 decorative themes + custom DIY themes |
 
 > [!NOTE]
 > Keyboard themes only affect the keyboard itself. The settings screens follow your **system** light/dark mode setting.
@@ -24,18 +24,21 @@ Customize the appearance of your keyboard with different color themes, from dark
 
 CleverKeys includes many pre-designed themes:
 
+The default is **CleverKeys**, the first card under **Built-in Themes**: modern rounded keys,
+light or dark following the system.
+
 ### Dark Themes
 
 | Theme | Description |
 |-------|-------------|
-| **CleverKeys Dark** | Default - deep purple with silver accents |
+| **CleverKeys Dark** | Deep purple with silver accents |
 | **Dark** | Classic dark gray |
 | **Black** | Pure black for OLED screens |
 | **Alt Black** | Alternative black styling |
 | **ePaper Black** | High contrast e-ink dark |
 | **Cobalt** | Blue-tinted dark theme |
 | **Pine** | Dark green nature theme |
-| **Rose Pine** | Muted rose and pine colors |
+| **Rosé Pine** | Muted rose and pine colors |
 
 ### Light Themes
 
@@ -48,18 +51,32 @@ CleverKeys includes many pre-designed themes:
 | **Everforest Light** | Soft green nature theme |
 | **Desert** | Warm sandy tones |
 | **Jungle** | Tropical teal theme |
-| **Jewel** | Vibrant colored theme |
 
 ### System-Following Themes (Android 12+)
 
 | Theme | Description |
 |-------|-------------|
-| **Monet** | Material You - follows system colors |
+| **Monet (Auto)** | Material You - follows system colors |
 | **Monet Light** | Material You - forced light |
 | **Monet Dark** | Material You - forced dark |
 
 > [!NOTE]
-> Monet themes require Android 12+ for dynamic color extraction. On older devices, these themes fall back to default colors.
+> Monet themes require Android 12+ for dynamic color extraction. Theme Manager does not list them on older devices.
+
+### Decorative Themes
+
+Below your custom themes, Theme Manager lists 18 more colour themes in six groups of three:
+Gemstone, Neon, Pastel, Nature, Utilitarian and Modern.
+
+### Scenes
+
+Seven themes draw CleverKeys' keys over a painted scene that shows through them: **CleverKeys
+Aurora**, **Meadow**, **Stream**, **River rocks**, **Forest**, **Snow** and **Beach**. The scene
+moves gently while **Appearance > Animated scenes** is on (Android 10 or later); it pauses
+while you type and stays still in battery saver, when the phone is hot or when the battery is
+low. **Appearance > True Black Scenes** shows the scenes as night views on pure black. The
+`toggle_scene_motion` and `toggle_true_black` commands flip the two switches from the keyboard
+(see [Command Palette](command-palette.md)).
 
 ### Familiar Looks
 
@@ -86,8 +103,8 @@ changed: pick another theme and they apply again.
 
 When you press a letter, a look shows the pressed character the way its keyboard does: a tall
 balloon above the key on iOS-style, a rounded bubble on Gboard-style, a key-wide column on
-SwiftKey-style and a plate on Samsung-style. Turn it off with **Appearance > Key-press preview
-on familiar looks**. The long-press popup of alternative characters also takes the look's
+SwiftKey-style and a plate on Samsung-style. Turn it off with **Appearance > Key-press
+preview**. The long-press popup of alternative characters also takes the look's
 colours. On the top row the preview is drawn lower, because a keyboard cannot draw above its
 own window. The four familiar-style layouts (see
 [Adding Layouts](../layouts/adding-layouts.md#familiar-style-layouts)) use their look
@@ -107,7 +124,7 @@ Apple, Google, Microsoft or Samsung.
 
 ### Step 2: Select Theme
 
-1. Scroll through available themes
+1. Scroll through the sections: Familiar looks, Scenes, Built-in Themes, Custom Themes, then the decorative themes
 2. Each theme shows its name and preview colors
 3. Tap to select
 
@@ -199,6 +216,7 @@ What each theme affects:
 - **Readability**: Ensure good contrast between keys and text
 - **Eye strain**: Dark themes are easier on eyes in low light
 - **Material You**: Use Monet theme on Android 12+ for system color matching
+- **From the keyboard**: the `theme_next` and `theme_previous` commands step through Theme Manager's themes in order
 
 > [!TIP]
 > The **Monet** theme on Android 12+ automatically uses your wallpaper's accent colors.
@@ -210,7 +228,7 @@ Adjust transparency in the **Appearance** section:
 | Setting | Range | Description |
 |---------|-------|-------------|
 | **Keyboard Opacity** | 0-100% | Overall keyboard transparency |
-| **Key Opacity** | 0-100% | Transparency of key backgrounds |
+| **Key Background Opacity** | 0-100% | Transparency of key backgrounds |
 | **Suggestion Bar Opacity** | 0-100% | Prediction bar transparency |
 
 ## Settings Locations
@@ -219,7 +237,7 @@ Adjust transparency in the **Appearance** section:
 |---------|----------|-------------|
 | **Theme Selection** | Activities > Theme Manager | Select theme |
 | **Keyboard Opacity** | Appearance section | Overall transparency |
-| **Key Opacity** | Appearance section | Key transparency |
+| **Key Background Opacity** | Appearance section | Key transparency |
 | **Border Style** | Appearance section | Key borders |
 
 ## Common Questions

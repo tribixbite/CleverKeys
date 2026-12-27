@@ -26,12 +26,12 @@ From `res/xml/bottom_row.xml`:
 
 ```xml
 <!-- Spacebar: Slider-based cursor (continuous) -->
-<key width="4.4" key0="space" key5="cursor_left" key6="cursor_right"
-     key7="switch_forward" key8="switch_backward"/>
+<key width="4.4" key0="space" key7="loc switch_forward" key8="loc switch_backward"
+     key5="cursor_left" key6="cursor_right"/>
 
 <!-- Navigation key: Arrow keys (discrete) -->
-<key key0="loc compose" key5="left" key6="right" key7="up" key8="down"
-     key1="loc home" key2="loc page_up" key3="loc end" key4="loc page_down"/>
+<key width="1.1" key0="loc compose" key7="up" key6="right" key5="left" key8="down"
+     key1="doc_home" key2="loc page_up" key3="doc_end" key4="loc page_down"/>
 ```
 
 **Swipe direction mapping:**
@@ -81,7 +81,8 @@ Device-adaptive scaling ensures consistent behavior across different screen size
 val dpi_ratio = maxOf(dm.xdpi, dm.ydpi) / minOf(dm.xdpi, dm.ydpi)
 val swipe_scaling = minOf(dm.widthPixels, dm.heightPixels) / 10f * dpi_ratio
 
-val slider_sensitivity = prefs.getString("slider_sensitivity", "30").toFloat() / 100f
+val slider_sensitivity = prefs.getString("slider_sensitivity", "30").toFloat()   // clamped to 1..100
+        / 100f
 slide_step_px = slider_sensitivity * swipe_scaling
 ```
 
@@ -102,10 +103,11 @@ inner class Sliding(
     x: Float, y: Float,
     val direction_x: Int,  // ±1 based on initial swipe direction
     val direction_y: Int,
-    val slider: KeyValue.Slider
+    val slider: KeyValue.Slider,
+    val snap: ConfigSnapshot   // the pointer's captured configuration
 ) {
     var d = 0f              // Accumulated fractional cursor movements
-    var speed = 0.5f        // Current speed multiplier (0.5 - max)
+    var speed = 1.0f        // Current speed multiplier (starts at 1.0, up to slider_speed_max)
     var last_move_ms: Long  // Timestamp for speed calculation
 }
 

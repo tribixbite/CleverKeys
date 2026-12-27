@@ -45,7 +45,7 @@ Optimize CleverKeys for better speed, responsiveness, and battery efficiency.
 
 1. **Check haptic timing**
    - Haptic feedback adds slight delay
-   - Settings > Accessibility > Vibration Duration
+   - Settings > Accessibility > Custom Duration (optional)
    - Try reducing or disabling
 
 2. **Reduce visual feedback**
@@ -87,16 +87,16 @@ The swipe model loads on first use. This is normal behavior.
 
 | Factor | Memory Impact |
 |--------|---------------|
-| **Language dictionaries** | 5-30 MB each |
+| **Language dictionaries** | Grows with the number of languages loaded |
 | **Clipboard history** | Varies with content |
-| **Swipe model** | ~3 MB |
+| **Swipe model** | ~3 MB file (CTC encoder) |
 | **Personal dictionary** | Usually < 1 MB |
 
 ### Reduce Memory Usage
 
 1. **Remove unused language packs**
-   - Via Settings > Activities > Layout Manager
-   - Delete unneeded layouts
+   - Settings > Multi-Language > Language Packs > **Manage**
+   - Tap **Delete** on packs you do not use
 
 2. **Reduce clipboard history**
    - Settings > Clipboard > History Limit
@@ -119,12 +119,15 @@ The swipe model loads on first use. This is normal behavior.
 ### Reduce Battery Usage
 
 1. **Reduce haptics**
-   - Settings > Accessibility > Vibration Duration
+   - Settings > Accessibility > Custom Duration (optional)
    - Use lower duration or disable
 
 2. **Disable unneeded haptic events**
    - Settings > Accessibility section
-   - Turn off Haptic Key Press, Haptic Suggestion Tap, etc.
+   - Turn off Key Press, Suggestion Tap, etc.
+
+3. **Turn off animated scenes**
+   - Settings > Appearance > **Animated scenes** (only the Scenes themes animate)
 
 ## Performance Settings
 
@@ -135,7 +138,7 @@ For maximum speed on older devices:
 | Setting | Value |
 |---------|-------|
 | Beam Width (Full CTC Settings) | Below the default 100 (range 10–300) |
-| Vibration | Off or Light |
+| Vibration | Off, or a short Custom Duration |
 | Clipboard Limit | 25 items |
 
 ### Quality vs Speed

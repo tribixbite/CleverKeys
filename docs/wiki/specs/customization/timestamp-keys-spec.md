@@ -15,11 +15,11 @@ Timestamp keys insert the current date and/or time formatted according to a user
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:126` | `Kind.Timestamp` | Enum value for timestamp keys |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:162-173` | `TimestampFormat` | Data class holding pattern and symbol |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:460-466` | `makeTimestampKey()` | Factory method to create keys |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt:121-127` | `parseTimestampKeydef()` | Parser for short syntax |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:377-401` | `handleTimestampKey()` | Formats and inserts time |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:176` | `Kind.Timestamp` | Enum value for timestamp keys |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:219-232` | `TimestampFormat` | Class holding pattern and symbol |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt:562-566` | `makeTimestampKey()` | Factory method to create keys |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt:160-163` | `parseTimestampKeydef()` | Parser for short syntax |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:1774-1778` | `handleTimestampKey()` | Formats and inserts time |
 
 ## Architecture
 
@@ -29,7 +29,7 @@ Key Press (timestamp key)
        v
 +----------------------+
 | KeyEventHandler      | -- Receives timestamp KeyValue
-| handleKeyPress()     |
+| (Kind.Timestamp)     |
 +----------------------+
        |
        v
@@ -45,8 +45,8 @@ Key Press (timestamp key)
        |
        v
 +----------------------+
-| InputConnection      | -- Commit formatted text
-| commitText()         |
+| sendText()           | -- Commit formatted text
+|                      |
 +----------------------+
 ```
 
@@ -70,7 +70,7 @@ Example: `:timestamp symbol='📅':'yyyy-MM-dd HH:mm'`
 
 ## Pattern Format
 
-Uses Java DateTimeFormatter patterns:
+Uses Java DateTimeFormatter patterns (see "The two formatters" below):
 
 | Pattern | Description | Example |
 |---------|-------------|---------|
@@ -84,8 +84,8 @@ Uses Java DateTimeFormatter patterns:
 | `mm` | Minute (00-59) | 30 |
 | `ss` | Second (00-59) | 45 |
 | `a` | AM/PM | PM |
-| `E` | Day of week | Wed |
-| `EEEE` | Full day name | Wednesday |
+| `E` | Day of week | Thu |
+| `EEEE` | Full day name | Thursday |
 
 ## Pre-defined Timestamp Keys
 
@@ -98,7 +98,7 @@ Available without specifying patterns:
 | `timestamp_datetime` | 📆 | `yyyy-MM-dd HH:mm` | 2026-01-15 14:30 |
 | `timestamp_time_seconds` | ⏱ | `HH:mm:ss` | 14:30:45 |
 | `timestamp_date_short` | 📅 | `MM/dd/yy` | 01/15/26 |
-| `timestamp_date_long` | 🗓 | `EEEE, MMMM d, yyyy` | Wednesday, January 15, 2026 |
+| `timestamp_date_long` | 🗓 | `EEEE, MMMM d, yyyy` | Thursday, January 15, 2026 |
 | `timestamp_time_12h` | 🕐 | `h:mm a` | 2:30 PM |
 | `timestamp_iso` | 📋 | `yyyy-MM-dd'T'HH:mm:ss` | 2026-01-15T14:30:45 |
 
@@ -107,47 +107,52 @@ Available without specifying patterns:
 ### Data Class
 
 ```kotlin
-data class TimestampFormat(
+// KeyValue.kt:219 (compareTo/equals/hashCode omitted)
+class TimestampFormat(
     val pattern: String,
-    val symbol: String
-)
+    private val _symbol: String
+) : Comparable<TimestampFormat> {
+    override fun toString(): String = _symbol
+}
 ```
 
 ### Factory Method
 
 ```kotlin
-fun makeTimestampKey(pattern: String, symbol: String): KeyValue {
-    return KeyValue(
-        kind = Kind.Timestamp,
-        char = '\u0000',
-        timestampFormat = TimestampFormat(pattern, symbol)
-    )
+// KeyValue.kt:562
+fun makeTimestampKey(symbol: String, pattern: String, flags: Int = 0): KeyValue {
+    var f = flags
+    if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
+    return KeyValue(TimestampFormat(pattern, symbol), Kind.Timestamp, 0, f)
 }
 ```
 
 ### Handler Implementation
 
 ```kotlin
+// KeyEventHandler.kt:1774
 private fun handleTimestampKey(format: KeyValue.TimestampFormat) {
-    val text = TimestampFormatter.format(format.pattern)
-    if (text == null) Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}")
+    val text = tribixbite.cleverkeys.customization.TimestampFormatter.format(format.pattern)
+    if (text == null) android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}")
     sendText(text ?: format.pattern) // show the pattern itself, so the user sees what is wrong
 }
 ```
 
 ### Parser Implementation
 
+`timestamp:` is one of the key-definition tokens of `KeyValueParser` (`KEYDEF_TOKEN`); the
+quoted payload is the pattern. A `symbol:` prefix, handled by the general key-definition
+parser, replaces the default symbol:
+
 ```kotlin
-fun parseTimestampKeydef(keydef: String): KeyValue? {
-    // Short syntax: symbol:timestamp:'pattern'
-    val shortMatch = """(.+):timestamp:'(.+)'""".toRegex().matchEntire(keydef)
-    if (shortMatch != null) {
-        val (symbol, pattern) = shortMatch.destructured
-        return makeTimestampKey(pattern, symbol)
-    }
-    return null
+// KeyValueParser.kt:160
+private fun parseTimestampKeydef(m: Matcher): KeyValue {
+    val pattern = parseQuotedPayload(m)
+    return KeyValue.makeTimestampKey("📅", pattern, 0)
 }
 ```
+
+The long syntax is parsed in the same file (`"timestamp" ->`, `KeyValueParser.kt:287`).
 
 ### The two formatters
 

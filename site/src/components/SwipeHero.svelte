@@ -199,7 +199,7 @@
           <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75"></span>
           <span class="relative inline-flex h-2 w-2 rounded-full bg-violet-400"></span>
         </span>
-        <span class="text-white/80">decoded in <span class="font-mono font-semibold text-white">142ms</span></span>
+        <span class="text-white/80">decoded <span class="font-semibold text-white">on device</span></span>
       </div>
     </div>
 

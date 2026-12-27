@@ -1,6 +1,6 @@
 # CleverKeys Documentation - Table of Contents
 
-**Last Updated**: 2026-10-23
+**Last Updated**: 2026-12-27
 Current feature guides and paired specs are maintained in `docs/wiki/`. Historical
 review counts are not a current full-tree audit.
 
@@ -50,7 +50,7 @@ review counts are not a current full-tree audit.
 #### Testing
 | File | Purpose | Status |
 |------|---------|--------|
-| `docs/plans/v2.0.0-manual-test-checklist.md` | v2.0.0 manual test checklist (maintainer-owned; carries uncommitted edits — do not stage) | ✅ Active |
+| `docs/plans/v2.0.0-manual-test-checklist.md` | v2.0.0 manual test checklist (agents may edit it and run its items, `CLAUDE.md`) | ✅ Active |
 | `docs/plans/2026-12-12-f2-north-subkey-plan.md` | F2 (north-subkey collision): gesture decision map, Min x Max / metric benchmark on 98,695 real swipes, figures (`assets/2026-12-12-f2/`), recommendation and flick recording protocol; no production change | 📋 Plan |
 | `scripts/test-keyboard-automated.sh` | ADB testing script | ✅ Active |
 | `docs/specs/testing-procedure.md` | Which test suite runs where and when (local, CI, GitHub emulators, emulator.wtf, phones), ew-cli frugality, pre-tag runs (2026-12-03) | ✅ Active |
@@ -105,7 +105,7 @@ review counts are not a current full-tree audit.
 | `voice-input.md` | On-device voice input: engine-neutral `stt/`, voice pack format (manifest v1), Moonshine v2 pack, microphone opt-in; ships in 2.0.0 | ✅ Implemented 2026-10-29 |
 | `architectural-decisions.md` | Architectural Decision Records | ✅ Active |
 
-### `/docs/eval/` Decoder and typing evaluations (2026-07 → 11)
+### `/docs/eval/` Decoder and typing evaluations (2026-07 → 12)
 *CTC / geometric / FUTO-reference head-to-head evidence base, then the pre-registered
 autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule stays off.*
 
@@ -147,6 +147,36 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-11-22-swedish-accent-spellings.md` | Swedish pass: 33 dropped, 56 kept by measured English/ASCII shares; sv.cklm rebuilt under its gate | ✅ Shipped |
 | `2026-12-02-coverage-baseline.md` | First JaCoCo line/branch coverage of `src/main` from the pure and mock JVM tiers (49.8 % / 48.2 %), per package, top gaps, skipped tests, how to re-run | ✅ Complete |
 | `2026-12-06-device-benchmarks-v150-premem-rc1.md` (+ `2026-12-06-device-benchmarks-data/`) | Memory, cold start, swipe/autocorrect latency, dictionary add and clipboard import on the Pixel 8 Pro, Saga and Note10+: v1.5.0 vs pre-memory (`220a5c0d1`) vs RC1 (`00d738c41`), English only and four languages | ✅ Complete |
+| `2026-10-25-static-lm-es-prereg.md` | Spanish static next-word LM — third attempt: PRE-REGISTRATION (2026-10-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-10-25-static-lm-floor-one-prereg.md` | Static LM ratio shape: FLOOR_ONE vs RAW on fresh populations (pre-registration, 2026-10-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-24-autocorrect-gates.md` | Autocorrect candidate gates: 0.65 / 2 vs 0.6778 / 3 (2026-11-24) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-24-swipe-preprocessing-settings.md` | Swipe pre-processing settings: defaults vs the S25U's (2026-11-24) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-contraction-table-cleanup.md` | Contraction frequency tables: three corrections from the pre-tag review (2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-elision-own-frequency.md` | Elisions ranked by their own frequency (2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-english-contraction-frequencies.md` | English contraction aliases at the contraction's own frequency (2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-french-table-heldout-confirmation.md` | French contraction table: held-out confirmation (2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-german-lm-heldout-confirmation.md` | German next-word model: held-out confirmation (pre-registration, 2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-25-german-sharp-s.md` | German dictionary with ß (2026-11-25) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-26-auto-detect-threshold.md` | Auto-Detect Language: default sensitivity (pre-registration, 2026-11-26) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-26-secondary-bypass-gate.md` | Autocorrect: a secondary-language word bypasses only when it is not far rarer (pre-registration, 2026-11-26) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-28-auto-detect-comparative.md` | Auto-Detect Language: a comparative switch rule (pre-registration, 2026-11-28) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-28-auto-detect-comparative-english.md` | Auto-Detect Language: the comparative rule for English + Spanish, German or French (pre-registration, 2026-11-28) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-11-28-auto-detect-comparative-scoped.md` | Auto-Detect Language: the comparative rule for a fixed pair scope (pre-registration, 2026-11-28) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-01-foreign-leaks.md` | Other languages' contraction keys in the bundled dictionaries (2026-12-01) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-02-fix-test-map.md` | Fix → test map for the pre-tag fixes (2026-12-02) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-04-coverage-three-tier.md` | Coverage, three tiers (pure + mock + instrumented), 2026-12-04 | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-06-arabic-langpack.md` | Arabic (`ar`) language pack: sources, filtering and evaluation (2026-12-06) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-09-graphene-pixel-latency-power-ram.md` | Latency, power and RAM on the GrapheneOS Pixel 8 Pro (2026-12-09) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-14-flick-recording-note10plus.md` | First human flick recording: Note10+ (2026-12-14) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-20-bench-pilot-swipe-misses.md` | Bench pilot: why CleverKeys lost swipe items the other keyboards got (2026-12-20) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-20-pixel11-power-rc3.md` | Power, CPU and memory on the Pixel 11 Pro: installed release vs v2.0.0-rc.3 (2026-12-20) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-21-keyboard-bench.md` | Cross-keyboard benchmark: CleverKeys vs Gboard, SwiftKey, FUTO Keyboard and HeliBoard | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-22-ck-rerun.md` | CleverKeys bench rerun: 269 words and sentence context (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-22-context-autocorrect.md` | The previous word in tap autocorrect (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-22-keyboard-bench-languages.md` | Keyboard bench: German QWERTZ, French AZERTY, English Colemak (2026-12-22/23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-22-swipe-context-and-tolerance.md` | Sentence context, sloppy endpoints and modern words for swipes (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-23-accentless-typing.md` | Accented words typed without their accents (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-23-german-swipe-context.md` | German swipes: sentence context (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 
 ### `/docs/research/` Research notes
 
@@ -200,6 +230,13 @@ Only in-force audit records live here; everything superseded is under `docs/hist
 | `2026-12-02-repo-health-audit.md` | Repo health audit and its work queue H1–H26 | 🚧 Open queue (after the tag: H12, H13, H16–H18, H24, H25; maintainer H19, H21, H22) |
 | `2026-12-03-final-pre-tag-checklist.md` | What was verified at the tag candidate, maintainer gates, tag steps, accepted gaps | ✅ Live until the tag |
 | `2026-12-03-instrumented-test-audit-part0.md`, `-part1.md` | Audit of all 152 instrumented test files (tests that cannot fail, stale, CI fragility) | 🚧 Leftovers in `memory/todo.md` A7 |
+| `2026-12-09-test-coverage-gaps.md` | Test coverage gaps, 2026-12-09 | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-10-short-swipe-subkey-audit.md` | Short word swipes that end as a subkey: audit (2026-12-10) | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-10-swipe-robustness-and-settings-audit.md` | Swipe robustness and settings adherence: audit (2026-12-10) | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-18-develop-change-audit.md` | Change audit of `develop` since the 2026-12-10 audit (2026-12-18) | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-18-pinyin-pr183-integration-audit.md` | PR #183 (Pinyin composing IME, gh #177): integration audit and decision report | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-25-v2.0-remediation-verification.md` | CleverKeys 2.0 Audit Remediation Verification Report (2026-12-25) | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
+| `2026-12-27-v2.0-pre-tag-audit.md` | CleverKeys 2.0 pre-tag audit (2026-12-27) | 📖 Reference (row added 2026-12-27 from the document's title; status not re-read) |
 | `gh-issue-resolution.md` | GitHub issue resolution tracker (per-issue status: DONE / FIXED / …) | ✅ Live |
 
 ### `/docs/history/` History

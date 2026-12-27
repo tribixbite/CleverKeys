@@ -2,16 +2,20 @@
 
 **Status (2026-10-23)**: Part 1 was BUILT and then CLOSED on 2026-08-26 — `SwipeContextRescorer`
 runs only behind `swipe_context_rescoring` (`Defaults.SWIPE_CONTEXT_RESCORING = false`,
-`Config.kt:454`), which has no Settings UI entry and stays default-OFF for good after the replay
+`Config.kt:542`; the Settings → Swipe Typing switch "Use context to rank swipes",
+`SwipeTypingSection.kt`), which stays default-OFF for good after the replay
 failed its ship bar on both corpora (`docs/eval/2026-08-22-context-rescoring-first-replay.md`;
-no shadow mode). The next-word predictor is the context consumer instead. Part 2 (the tunables
+no shadow mode). The next-word predictor is the consumer of LEARNED context instead. Separate from
+this design, 2.0 re-ranks English and German swipe slates by the previous word from SHIPPED data
+only (`swipe/SwipeSentenceContext.kt`, `assets/lm_swipe/<lang>.cklm`;
+`docs/eval/2026-12-22-swipe-context-and-tolerance.md`, `docs/eval/2026-12-23-german-swipe-context.md`). Part 2 (the tunables
 inventory) remains the reference. The "Step 1/Step 2/§7.1" anchors are cited by
 `SwipeContextRescorerTest`, `ContextEvidenceLookupTest` and `RescoringMetrics`; keep them.
 Originally written as a plan on 2026-08-19 against `main` @ `31b289c0`.
 **Architecture reference**: `docs/specs/ctc-architecture-and-multiscript-guide.md` (graph
 contract), `docs/specs/ctc-swipe-engine.md` (as-built decoder).
-Every claim below is cited against the code at this commit; where an older doc disagrees
-with the code, the code wins.
+Every claim below is cited against the code at that commit (`31b289c0`), so the `file:line`
+anchors in the body are historical; where an older doc disagrees with the code, the code wins.
 
 Two parts:
 
@@ -403,7 +407,7 @@ bound; the exposure is user custom words and future langpack lexicons.)
 the dictionary manager now warns that the word will only be reachable by tap/prefix
 prediction and the geometric engine, not by CTC swipe. It landed where this section said
 it belonged — the dictionary-manager add path, not the decoder — at
-`WordListFragment.kt:315-324`, gated on `CtcDecodableLength.isDecodable(word)` and
+`WordListFragment.kt:383-392`, gated on `CtcDecodableLength.isDecodable(word)` and
 reporting `framesRequired(word)` against `EMISSION_FRAMES` through the
 `R.plurals.dict_word_too_long_for_swipe_msg` plural. Using the real frame arithmetic
 rather than the ~28-character approximation sketched above means the warning fires

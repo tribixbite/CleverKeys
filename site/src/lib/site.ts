@@ -45,7 +45,7 @@ export const features: Feature[] = [
   {
     title: 'On-device swipe engine',
     blurb:
-      'CTC encoder + trie-beam decoding on ONNX Runtime with XNNPACK, plus a layout-agnostic geometric decoder. Sub-200 ms on a Pixel 7.',
+      'CTC encoder + trie-beam decoding on ONNX Runtime with XNNPACK, plus a layout-agnostic geometric decoder. Median 25–59 ms from lift to word on three test phones.',
     glyph: 'brain',
   },
   {

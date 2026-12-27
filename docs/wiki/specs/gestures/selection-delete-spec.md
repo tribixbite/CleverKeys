@@ -19,13 +19,13 @@ Selection-Delete Mode is a gesture that enables text selection by swiping and ho
 | Pointers | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | Selection mode state machine, `handleSelectionDeleteRepeat()` |
 | KeyEventHandler | `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | Shift+Arrow key simulation |
 | Config | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | Vertical threshold/speed settings |
-| SettingsActivity | `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | Threshold and speed sliders |
+| GestureTuningSection | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/GestureTuningSection.kt` | Selection-Delete Mode controls (movement mode, step, threshold, speed) |
 | VibratorCompat | `src/main/kotlin/tribixbite/cleverkeys/VibratorCompat.kt` | `TRACKPOINT_ACTIVATE` haptic on mode entry |
 
 ## State Flag
 
 ```kotlin
-// Pointers.kt:1716
+// Pointers.kt:3290
 const val FLAG_P_SELECTION_DELETE_MODE = 1 shl 11  // = 0x800 = 2048
 ```
 
@@ -54,7 +54,7 @@ User Input (backspace key short swipe + hold)
        v
 +------------------+
 | handleSelection  | -- Timer-based repeat, sends Shift+Arrow keys
-| DeleteRepeat()   |
+| DeleteRepeat()   |    (follow-finger mode: updateFollowFingerSelection per move)
 +------------------+
        |
        v (on finger release)
@@ -92,10 +92,11 @@ Selection mode active
 ## Activation Code
 
 ```kotlin
-// Pointers.kt:1199 (inside handleLongPress)
-val isBackspace = isBackspaceKey(ptr.value)
-if (_config.keyrepeat_enabled && isBackspace) {
-    if (movementDist >= _config.short_gesture_min_distance) {
+// Pointers.kt:2336 (inside handleLongPress; verbose log line omitted). `snap` is the
+// ConfigSnapshot captured when this press began.
+if (snap.keyrepeat_enabled && isBackspace) {
+    // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
+    if (movementDist >= shortGestureMinDistancePx(ptr.key, snap)) {
         // User did a short swipe then held - enter selection-delete mode
         // Determine direction based on horizontal movement (left/right selection)
         val direction = if (dx > 0) 1 else -1  // 1 = right, -1 = left
@@ -106,8 +107,15 @@ if (_config.keyrepeat_enabled && isBackspace) {
         ptr.keyCenterY = ptr.lastY
         // Vibrate to indicate selection mode activation
         _handler.onPointerFlagsChanged(HapticEvent.TRACKPOINT_ACTIVATE)
-        // Start selection repeat timer
-        startSelectionDeleteRepeat(ptr)
+        if (snap.selection_delete_follow_finger) {
+            // GH #190: follow-finger mode has no timer — every MOVE recomputes the
+            // selection from the finger's travel ([updateFollowFingerSelection]).
+            ptr.selectionStepsX = 0
+            ptr.selectionStepsY = 0
+        } else {
+            // Start selection repeat timer (speed-by-distance joystick)
+            startSelectionDeleteRepeat(ptr)
+        }
         return
     }
     // No significant movement - fall through to normal key repeat handling below
@@ -117,7 +125,8 @@ if (_config.keyrepeat_enabled && isBackspace) {
 ## Joystick Movement
 
 ```kotlin
-// Pointers.kt:979 - handleSelectionDeleteRepeat()
+// Pointers.kt:2048 - handleSelectionDeleteRepeat() (speed-by-distance mode; log lines and the
+// delay bookkeeping shown under "Repeat-Delay Calculation" omitted)
 private fun handleSelectionDeleteRepeat(ptr: Pointer) {
     if (!ptr.hasFlagsAny(FLAG_P_SELECTION_DELETE_MODE)) {
         return
@@ -136,7 +145,7 @@ private fun handleSelectionDeleteRepeat(ptr: Pointer) {
     val maxDistance = keyHypotenuse * 0.5f
 
     // Vertical dead zone is configurable (% of key height)
-    val verticalDeadZone = keyHeight * (_config.selection_delete_vertical_threshold / 100.0f)
+    val verticalDeadZone = keyHeight * (ptr.snap.selection_delete_vertical_threshold / 100.0f)
 
     // Create modifiers with SHIFT for selection
     val shiftMod = KeyValue.makeInternalModifier(KeyValue.Modifier.SHIFT)
@@ -175,14 +184,14 @@ private fun handleSelectionDeleteRepeat(ptr: Pointer) {
 
 ## Vertical Threshold Calculation
 
-The vertical activation threshold is computed against the **key height**, not the horizontal distance — this prevents accidental line selection while still allowing diagonal multi-axis movement.
+The vertical activation threshold is computed against the **key height** (approximated as 0.7 × the key diagonal), not the horizontal distance — this prevents accidental line selection while still allowing diagonal multi-axis movement.
 
 ```kotlin
-// Pointers.kt:997
-val verticalDeadZone = keyHeight * (_config.selection_delete_vertical_threshold / 100.0f)
+// Pointers.kt:2066
+val verticalDeadZone = keyHeight * (ptr.snap.selection_delete_vertical_threshold / 100.0f)
 ```
 
-This means a configured value of `40` requires the finger to travel 40% of the key height vertically before line selection begins.
+This means a configured value of `40` requires the finger to travel 40% of that key height vertically before line selection begins.
 
 ## Independent Axis Handling
 
@@ -199,12 +208,12 @@ Selection direction is determined each repeat cycle from the sign of `dx`/`dy` r
 ## Repeat-Delay Calculation
 
 ```kotlin
-// Pointers.kt:1052
+// Pointers.kt:2121
 val repeatDelay = when {
     movedHorizontal && movedVertical -> {
         // Both axes moved - use faster of the two (horizontal dominates)
         val horizDelay = TRACKPOINT_MAX_DELAY - (maxHorizNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))
-        val vertDelay = (TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / _config.selection_delete_vertical_speed
+        val vertDelay = (TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / ptr.snap.selection_delete_vertical_speed
         minOf(horizDelay, vertDelay).toLong()
     }
     movedHorizontal -> {
@@ -213,7 +222,7 @@ val repeatDelay = when {
     }
     movedVertical -> {
         // Vertical only - slower speed using multiplier (lower multiplier = slower)
-        ((TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / _config.selection_delete_vertical_speed).toLong()
+        ((TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / ptr.snap.selection_delete_vertical_speed).toLong()
     }
     else -> {
         // Finger is in dead zone - check again after a short delay
@@ -222,7 +231,7 @@ val repeatDelay = when {
 }
 ```
 
-`TRACKPOINT_MIN_DELAY = 30L` (Pointers.kt:1728) and `TRACKPOINT_MAX_DELAY = 200L` (Pointers.kt:1731) define the fastest and slowest repeat rates.
+`TRACKPOINT_MIN_DELAY = 30L` (Pointers.kt:3368) and `TRACKPOINT_MAX_DELAY = 200L` (Pointers.kt:3371) define the fastest and slowest repeat rates.
 
 ## Configuration
 
@@ -246,19 +255,22 @@ both modes: one DEL. Both values are captured in `ConfigSnapshot` at pointer-dow
 (`selection_delete_follow_finger`, `selection_delete_step_px` = dp × density). Tests:
 `PointersFollowFingerSelectionTest`.
 
-Defaults are declared in `Config.kt:526-527`:
+Defaults are `Defaults.SELECTION_DELETE_*` (`Config.kt:196-208`), the ranges are
+`SettingsRanges` in the same file, and the fields are declared at `Config.kt:1595-1596`:
 
 ```kotlin
-@JvmField var selection_delete_vertical_threshold = 40  // % of key height to trigger vertical selection
-@JvmField var selection_delete_vertical_speed = 0.4f    // Speed multiplier for vertical (0.1-1.0)
+@JvmField var selection_delete_vertical_threshold = Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD  // % of key height to trigger vertical selection
+@JvmField var selection_delete_vertical_speed = Defaults.SELECTION_DELETE_VERTICAL_SPEED    // Speed multiplier for vertical (0.1-1.0)
 ```
+
+Entering the mode needs `keyrepeat_enabled` (default true).
 
 ## Shift+Arrow Simulation
 
 Selection requires holding Shift while sending arrow keys. The handler builds an internal SHIFT modifier and merges it into the pointer's modifier set before posting the arrow keyevent:
 
 ```kotlin
-// Pointers.kt:1000
+// Pointers.kt:2069
 val shiftMod = KeyValue.makeInternalModifier(KeyValue.Modifier.SHIFT)
 val shiftedMods = ptr.modifiers.with_extra_mod(shiftMod)
 // ... shiftedMods is passed to _handler.onPointerUp(arrowKey, shiftedMods)
@@ -266,12 +278,11 @@ val shiftedMods = ptr.modifiers.with_extra_mod(shiftMod)
 
 ## Release and Delete
 
-When the finger lifts while `FLAG_P_SELECTION_DELETE_MODE` is set, the pending selection is committed and a DEL key event removes the selected text via the active `InputConnection`.
+When the finger lifts while `FLAG_P_SELECTION_DELETE_MODE` is set, `onTouchUp` (`Pointers.kt:573`) stops the repeat timer and sends one `KEYCODE_DEL` key through the handler, which removes the selected text.
 
 ## Error Handling
 
-- Invalid threshold values: clamped to 20-80% by the settings UI
-- Invalid speed values: clamped to 0.1-1.0
+- Threshold values outside 20-80% and speed values outside 0.1-1.0 are clamped when `Config` reads them (`SettingsRanges`)
 - No text to select: arrow key commands are sent but have no visible effect (harmless)
 
 ## Related Specifications

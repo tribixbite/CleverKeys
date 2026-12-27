@@ -20,7 +20,7 @@ This document covers the cross-cutting architecture (defaults, Config singleton,
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Config`, `Defaults` | Global configuration class, centralized defaults |
 | `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | `SettingsActivity` | Settings shell — hosts the Compose screen, launchers, and search index |
 | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/` | `SettingsScreen`, `SettingsSearch`, controls/dialogs/persistence | Decomposed settings UI layer (v1.5.0 refactor) |
-| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/` | 17 per-section composables (`AppearanceSection`, `ClipboardSection`, ...) | One file per collapsible section |
+| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/` | 20 section composables (`AppearanceSection`, `ClipboardSection`, ...) | One file per collapsible section |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigurationManager.kt` | `ConfigurationManager` | Owns Config + FoldStateTracker; observes prefs and notifies listeners |
 | `src/main/kotlin/tribixbite/cleverkeys/DirectBootAwarePreferences.kt` | `DirectBootAwarePreferences` | Device-protected preferences for direct-boot scenarios |
 | `src/main/kotlin/tribixbite/cleverkeys/theme/KeyboardTheme.kt` | `KeyboardTheme` | Theme data and application |
@@ -30,19 +30,19 @@ This document covers the cross-cutting architecture (defaults, Config singleton,
 
 ```
 SettingsActivity (Material 3 Compose)
-    ├── PreferenceScreen (collapsible sections)
-    │   ├── Appearance Section
-    │   ├── Input Behavior Section
-    │   ├── Swipe Typing Section
-    │   ├── Gestures Section
-    │   ├── Layout Section
-    │   ├── Clipboard Section
-    │   └── Advanced Section
+    ├── SettingsScreen (one scrolling column of collapsible sections, in this order,
+    │   ui/settings/SettingsScreen.kt)
+    │   ├── Test Keyboard, Activities
+    │   ├── Swipe Typing, Appearance, Swipe Trail
+    │   ├── Input Behavior, Auto-Correction, Gesture Tuning
+    │   ├── Accessibility, Clipboard, GIF Panel, Voice input
+    │   ├── Backup & Restore, Multi-Language, Privacy & Data, Advanced
+    │   └── Information & Actions, Help & FAQ, Support
     ├── Config (reads SharedPreferences)
     └── ConfigurationManager (observes prefs, notifies ConfigChangeListeners)
 
 Defaults Architecture:
-    └── Defaults object (Config.kt:18)
+    └── Defaults object (Config.kt:24)
         ├── Single source of truth for all compile-time defaults
         ├── Referenced by Config refresh
         ├── Referenced by SettingsActivity loadCurrentSettings()
@@ -59,40 +59,40 @@ Storage Strategy:
 
 ### Defaults Object
 
-The `Defaults` object (`Config.kt:18`) centralizes all app default values:
+The `Defaults` object (`Config.kt:24`) centralizes all app default values:
 
 ```kotlin
 // Config.kt (abridged; line numbers per current source)
 object Defaults {
     // Appearance
-    const val THEME = "cleverkeysdark"          // :20
-    const val KEYBOARD_HEIGHT_PORTRAIT = 27    // :23
-    const val KEYBOARD_HEIGHT_LANDSCAPE = 40   // :24
-    const val KEY_OPACITY = 100                // :27
+    const val THEME = tribixbite.cleverkeys.theme.KeyboardLooks.CLEVERKEYS // :29 ("look_cleverkeys")
+    const val KEYBOARD_HEIGHT_PORTRAIT = 27    // :32
+    const val KEYBOARD_HEIGHT_LANDSCAPE = 40   // :33
+    const val KEY_OPACITY = 100                // :36
 
     // Input Behavior / Haptics
-    const val LONGPRESS_TIMEOUT = 600          // :85
-    const val HAPTIC_ENABLED = true            // :75
-    const val VIBRATE_CUSTOM = false           // :72
-    const val VIBRATE_DURATION = 20            // :73
+    const val LONGPRESS_TIMEOUT = 600          // :127
+    const val HAPTIC_ENABLED = true            // :117
+    const val VIBRATE_CUSTOM = false           // :114
+    const val VIBRATE_DURATION = 20            // :115
 
     // Swipe decoding
-    const val SWIPE_ENGINE_MODE = "ctc"
-    const val CTC_BEAM_WIDTH = 100
-    const val ONNX_XNNPACK_THREADS = 2
-    const val SWIPE_TYPING_ENABLED = true      // :164
+    const val SWIPE_ENGINE_MODE = "ctc"        // :519
+    const val CTC_BEAM_WIDTH = 100             // :529
+    const val ONNX_XNNPACK_THREADS = 2         // :498
+    const val SWIPE_TYPING_ENABLED = true      // :242
 
     // Gestures (units: % of key diagonal)
-    const val SHORT_GESTURE_MIN_DISTANCE = 28  // :119
-    const val SHORT_GESTURE_MAX_DISTANCE = 141 // :120
-    const val TAP_DURATION_THRESHOLD = 150     // :103
+    const val SHORT_GESTURE_MIN_DISTANCE = 28  // :172
+    const val SHORT_GESTURE_MAX_DISTANCE = 140 // :178
+    const val TAP_DURATION_THRESHOLD = 150     // :151
 
     // Clipboard
-    const val CLIPBOARD_HISTORY_ENABLED = true              // :206
-    const val CLIPBOARD_HISTORY_LIMIT = "0"                 // :215 (unlimited)
-    const val CLIPBOARD_EXCLUDE_PASSWORD_MANAGERS = true    // :227
+    const val CLIPBOARD_HISTORY_ENABLED = true              // :367
+    const val CLIPBOARD_HISTORY_LIMIT = "0"                 // :376 (unlimited)
+    const val CLIPBOARD_EXCLUDE_PASSWORD_MANAGERS = true    // :388
 
-    // ... ~100 more constants organized by category
+    // ... the other constants, organized by category
 }
 ```
 
@@ -100,31 +100,34 @@ For exact current values per area, see the per-area specs ([Appearance](appearan
 
 ### Settings Categories
 
-| Category | Settings Count | Key Settings |
-|----------|----------------|--------------|
-| Appearance | ~15 | theme, keyboard_height, opacity, borders |
-| Input Behavior | ~10 | longpress_timeout, vibration, key_repeat |
-| Swipe Typing | ~4 | swipe_engine_mode, ctc_beam_width, swipe_typing_enabled |
-| Gestures | ~12 | short_swipe distances, slider sensitivity |
-| Layout | ~8 | margins, number_row, extra_keys |
-| Clipboard | ~5 | history_enabled, history_size, exclusions |
-| Accessibility | ~6 | sticky_keys, voice_guidance |
-| Debug | ~4 | debug_mode, logging |
+| Section | Key Settings |
+|---------|--------------|
+| Swipe Typing | `swipe_typing_enabled`, `swipe_engine_mode`, `swipe_on_password_fields`; `ctc_beam_width` is on the CTC settings screen (`CtcSettingsActivity`) |
+| Appearance | `keyboard_height`, margins, opacities, borders, look and scene switches |
+| Input Behavior | word prediction, `autocapitalisation`, `smart_punctuation`, `longpress_timeout`, key repeat, `number_row`, `show_numpad` |
+| Gesture Tuning | `short_gesture_min_distance` / `short_gesture_max_distance`, `subkey_popover_enabled`, `double_space_to_period`, swipe-recognition floors, slider speed |
+| Accessibility | `vibration_enabled`, `vibrate_custom`, `vibrate_duration`, five `haptic_*` switches |
+| Clipboard | `clipboard_history_enabled`, `clipboard_history_limit`, exclusions, media |
+| Privacy & Data | `on_device_learning_enabled`, the four use-learned-data switches, `privacy_collect_swipe`, `privacy_collect_performance` |
+| Advanced | `custom_terminal_packages`, `ime_default_prompt_enabled`, `debug_enabled`, `swipe_show_debug_scores` |
+
+The theme is chosen in Theme Manager and the layouts in Layout Manager (both opened from the
+Activities section), not in a settings section.
 
 ## Settings Search
 
 The settings screen has a search box that finds any control by title or keyword and scrolls to it:
 
-- `SearchableSetting` (`ui/settings/SettingsSearch.kt:60`) carries `title`, `keywords`, `sectionName`, an `expandSection` lambda, and an optional `gatedBy` key (e.g. a setting hidden behind the swipe-typing toggle).
+- `SearchableSetting` (`ui/settings/SettingsSearch.kt:135`) carries `title`, `keywords`, `sectionName`, an `expandSection` lambda, and an optional `gatedBy` key (e.g. a setting hidden behind the swipe-typing toggle).
 - The index is **generated from the actual control titles** — `scripts/generate_settings_search_index.py` scans the section composables so every rendered control is findable; a drift test keeps the index complete.
-- Selecting a result expands the owning collapsible section and animates the scroll to the control's measured position (`SettingsSearch.kt:27`: `scrollState.animateScrollTo(maxOf(0, position - 16))`).
-- Gated results (`gatedBy != null`) are handled at `SettingsSearch.kt:136-139`: when the gate is disabled, search navigates to the gate toggle instead of a hidden control.
+- Selecting a result expands the owning collapsible section and animates the scroll to the control's measured position (`SettingsSearch.kt:95`: `scrollState.animateScrollTo(maxOf(0, position - 16))`).
+- Gated results (`gatedBy != null`) are handled at `SettingsSearch.kt:236-237`: when the gate is disabled, search navigates to the gate toggle instead of a hidden control.
 
 ## Public API
 
 ### Config
 
-`Config` is constructed by `ConfigurationManager` and exposed as a global singleton via the companion object (`Config.kt:1101-1121`):
+`Config` is constructed by `ConfigurationManager` and exposed as a global singleton via the companion object (`Config.kt:2397`, `globalConfig` at `:2516`; the snippet is abridged):
 
 ```kotlin
 class Config private constructor(
@@ -137,13 +140,14 @@ class Config private constructor(
     @JvmField var layouts: List<KeyboardData?> = emptyList()
     @JvmField var show_numpad = false
     @JvmField var haptic_enabled = Defaults.HAPTIC_ENABLED
-    // ... ~100 @JvmField vars sourced from Defaults
+    // ... the other @JvmField vars sourced from Defaults
 
     companion object {
         private var _globalConfig: Config? = null
 
-        fun globalConfig(): Config = _globalConfig!!
-        fun globalPrefs(): SharedPreferences = _globalConfig!!._prefs
+        fun globalConfig(): Config          // throws a descriptive error when not yet built
+        fun globalConfigOrNull(): Config? = _globalConfig
+        fun globalPrefs(): SharedPreferences = globalConfig()._prefs
     }
 }
 ```
@@ -174,66 +178,32 @@ Components that need to respond to config changes implement `ConfigChangeListene
 
 ### SettingsActivity
 
-`SettingsActivity` is a `ComponentActivity` that uses Material 3 Compose:
-
-```kotlin
-class SettingsActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            CleverKeysSettingsTheme {
-                SettingsScreen(
-                    onNavigateBack = { finish() }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsScreen(onNavigateBack: () -> Unit) {
-    // Collapsible sections for each category
-    var appearanceExpanded by remember { mutableStateOf(false) }
-    var inputExpanded by remember { mutableStateOf(false) }
-    // ...
-
-    LazyColumn {
-        item { SettingsSection("Appearance", appearanceExpanded, { appearanceExpanded = it }) {
-            ThemePicker()
-            HeightSlider()
-            OpacitySlider()
-        }}
-        item { SettingsSection("Input Behavior", inputExpanded, { inputExpanded = it }) {
-            VibrationToggle()
-            LongpressSlider()
-        }}
-        // ... other sections
-    }
-}
-```
+`SettingsActivity` is a `ComponentActivity` (and a
+`SharedPreferences.OnSharedPreferenceChangeListener`) that uses Material 3 Compose. Its
+`onCreate` calls `setContent { KeyboardTheme { SettingsScreen() … } }`
+(`activities/SettingsActivity.kt:1045-1048`). `SettingsScreen` is an extension function on the
+activity (`ui/settings/SettingsScreen.kt:73`): a `Column` with `verticalScroll` that calls each
+section composable in turn (`TestKeyboardSection()`, `ActivitiesSection()`, … `SupportSection()`).
+Each section is likewise an extension on `SettingsActivity`, which holds the expanded flags and
+the setting values as state.
 
 ## Implementation Details
 
 ### Settings UI Components
 
 ```kotlin
+// ui/settings/SettingsControls.kt:187 (signature; `enabled = false` draws it visible but inert)
 @Composable
-fun SettingsSwitch(
+internal fun SettingsActivity.SettingsSwitch(
     title: String,
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(description, style = MaterialTheme.typography.bodySmall)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
+    onCheckedChange: (Boolean) -> Unit,
+    highlightId: String? = null,
+    enabled: Boolean = true
+)
 
-// ui/settings/SettingsControls.kt:225
+// ui/settings/SettingsControls.kt:250 (further optional parameters left out)
 @Composable
 internal fun SettingsActivity.SettingsSlider(
     title: String,
@@ -245,7 +215,7 @@ internal fun SettingsActivity.SettingsSlider(
     onValueChange: (Float) -> Unit,
     displayValue: String,
     /** False = visible but inert and dimmed; see [SettingsSwitch]'s `enabled` for the rationale. */
-    enabled: Boolean = true
+    enabled: Boolean = true,
 )
 ```
 
@@ -267,9 +237,10 @@ written through the Storage Access Framework (document picker) and the app's own
 ### Theme Application
 
 There is no `applyTheme()`. The `theme` preference is a theme id string; `Config.kt` resolves
-it to an `R.style` (the `when (themeName)` table near `Config.kt:1960`: built-in ids such as
+it to an `R.style` (the `when (themeName)` table near `Config.kt:2789`: built-in ids such as
 `light`, `dark`, `jewel`, `cleverkeysdark`; `monet*` ids fall back to `Light`/`Dark` without
-Material You; `decorative_*`/`custom_*` ids render through `ThemeProvider`, see
+Material You; `look_*` ids, the default `look_cleverkeys` included, take `CleverKeysLight` or
+`CleverKeysDark` by the system mode; `decorative_*`/`custom_*` ids render through `ThemeProvider`, see
 [Themes](../customization/themes-spec.md)). A change reaches the keyboard like every other
 preference: `ConfigurationManager` observes `SharedPreferences`, refreshes `Config`, and the
 registered `ConfigChangeListener`s rebuild their views.
@@ -283,30 +254,15 @@ registered `ConfigChangeListener`s rebuild their views.
 Settings UI uses collapsible sections (not hierarchical navigation):
 
 ```kotlin
+// ui/settings/SettingsControls.kt:39 (signature; the body is a Card with a clickable header)
 @Composable
-fun CollapsibleSection(
+internal fun SettingsActivity.CollapsibleSettingsSection(
     title: String,
     expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+    onExpandChange: (Boolean) -> Unit,
+    sectionId: String? = null,
     content: @Composable ColumnScope.() -> Unit
-) {
-    Column {
-        Row(
-            modifier = Modifier.clickable { onExpandedChange(!expanded) }
-                .fillMaxWidth().padding(16.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.weight(1f))
-            Icon(
-                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null
-            )
-        }
-        AnimatedVisibility(visible = expanded) {
-            Column(content = content)
-        }
-    }
-}
+)
 ```
 
 This pattern means settings paths are "Settings > [expand section] > [setting]" rather than hierarchical navigation like "Settings > Appearance > Theme".

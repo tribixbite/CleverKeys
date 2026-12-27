@@ -12,6 +12,9 @@ accuracy, all editor implementations, device fonts, or translated copy fluency.
 | MockK (`runMockTests`) | 3,170 run | CI, 2026-12-03 (3 skip) |
 | Instrumented (androidTest) | ~1,650 per API | GitHub emulators API 34/35/36 and emulator.wtf Pixel 7 API 34, 2026-12-03, after the instrumented-test audit (`docs/audit/2026-12-03-instrumented-test-audit-part0.md`) |
 
+The 2.0.0 candidate: 4,862 JVM, 4,070 mock and 1,844 instrumented tests
+(`docs/release-notes/v2.0.0.md`).
+
 Which suite runs where and when: `docs/specs/testing-procedure.md`.
 
 The run records below are dated evidence of specific builds (2,741 → 2,757 → 2,790 pure; 953 →

@@ -11,7 +11,7 @@ The dictionary system manages word lookup, frequency ranking, and multi-language
 | `src/main/kotlin/tribixbite/cleverkeys/DictionaryManager.kt` | `DictionaryManager` | Per-language dictionary loading/coordination (`OptimizedVocabulary`/`OptimizedVocabularyImpl` were deleted with the neural engine, 2026-08-18 — ADR-011; the swipe engines' lexicons are now `swipe/ctc/CtcLexiconTrie`+`CtcCkdtLexicon`+`CtcLexiconMerge` and `GeometricEngineAdapter`'s merge) |
 | `src/main/kotlin/tribixbite/cleverkeys/LanguageDetector.kt` | `LanguageDetector` | Word-based language detection |
 | `src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt` | `WordPredictor` | Unified prediction pipeline |
-| `src/main/assets/dictionaries/{lang}_enhanced.bin` | Binary dictionaries | Trie-based word storage |
+| `src/main/assets/dictionaries/{lang}_enhanced.bin` | Binary dictionaries | CKDT V2 word lists (canonical words + rank, normalized forms, accent map) |
 
 ## Architecture
 
@@ -27,7 +27,7 @@ the shipped registry must also approve their hash before ONNX loading.
 - Maximum canonical dictionary count: **100,000**, read from the binary header,
   never trusted from manifest metadata. Larger packs are refused with a localized
   message; no vocabulary is silently truncated. The bundled English dictionary has
-  98,140 entries and published packs normally have 50,000.
+  98,367 entries and published packs normally have 50,000.
 - Maximum decompressed dictionary/other member: **16 MiB**. Model: **8 MiB**.
   Manifest and NOTICE: **64 KiB** each. Entire archive: **64 MiB**, at most **64 entries**.
 - Extraction streams bounded chunks, rejects traversal and duplicate flattened basenames,
@@ -82,7 +82,7 @@ the shipped registry must also approve their hash before ONNX loading.
 │ (Read-Only)  │    │ (System)     │    │ (App-Local)  │
 │              │    │              │    │              │
 │ Language     │    │ Android      │    │ SharedPrefs  │
-│ Pack Asset   │    │ UserDictionary│   │ user_dict    │
+│ Pack Asset   │    │ UserDictionary│   │ custom_words_│
 └──────────────┘    └──────────────┘    └──────────────┘
        │                    │                    │
        └────────────────────┼────────────────────┘
@@ -113,11 +113,12 @@ representation. See `docs/guides/adding-a-new-language.md` for the staged Bangla
 Latin accent lookup:
 
 ```kotlin
-// Accent mapping: normalized → canonical forms
-data class AccentMapping(
+// NormalizedPrefixIndex.LookupResult: normalized → canonical forms
+data class LookupResult(
     val normalized: String,         // "cafe"
-    val canonicalForms: List<String>, // ["café"]
-    val frequencies: List<Int>
+    val canonicals: List<String>,   // ["café"], sorted by frequency
+    val bestCanonical: String,
+    val bestFrequencyRank: Int      // 0-255, lower = more common
 )
 
 // Lookup flow:
@@ -164,22 +165,24 @@ words are not learned under the new one. (A `MultiLanguageManager` branch existe
 ### Dual-Dictionary Mode (as built)
 
 Bilingual typing merges the secondary `NormalizedPrefixIndex` inline in
-`WordPredictor.predictInternal` (`WordPredictor.kt:~2630-2660`), and again in the typo-tolerant
-pass (`~2990-3010`). There is no neural confidence term:
+`WordPredictor.predictInternal` (`WordPredictor.kt:~3620-3655`), and again in the typo-tolerant
+pass (`addFuzzyCandidates`, `~4070-4095`). There is no neural confidence term:
 
 ```kotlin
 // WordPredictor.kt — real signatures
-private fun calculateUnifiedScore(word: String, keySequence: String, frequency: Int, context: List<String>): Int =
-    resolveScoreBreakdown(word, keySequence, frequency, context)?.finalScore ?: 0     // :2745
-private fun secondaryRankToFrequency(rank: Int): Int = ((255 - rank) * 4000) + 1000   // :3044
+private fun calculateUnifiedScore(
+    word: String, keySequence: String, frequency: Int, context: List<String>,
+    scoring: CompletionScoring, prefixScoreOverride: Int? = null,
+): Int = resolveScoreBreakdown(word, keySequence, frequency, context, prefixScoreOverride, scoring)?.finalScore ?: 0   // :3737
+private fun secondaryRankToFrequency(rank: Int): Int = ((255 - rank) * 4000) + 1000   // :4123
 
 // per secondary prefix hit (dedup against primary, disabled words skipped):
 val frequency = secondaryRankToFrequency(result.bestFrequencyRank)
-val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context)
+val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context, scoring, prefixScore)
 val score = (baseScore * (config?.secondary_prediction_weight ?: Defaults.SECONDARY_PREDICTION_WEIGHT)).toInt()
 ```
 
-`secondary_prediction_weight` (`pref_secondary_prediction_weight`, default `0.9f`, Config.kt:411)
+`secondary_prediction_weight` (`pref_secondary_prediction_weight`, default `0.9f`, Config.kt:489)
 is the only secondary-specific factor; it is a fixed multiplier, not a detector-driven
 "language context" term. A word present in both dictionaries is kept once (the primary
 candidate wins; the secondary loop `continue`s on words already present). A contraction alias
@@ -200,7 +203,7 @@ Dutch was secondary changed nothing until the next language change or keyboard r
 No language switch loads ONNX models (there is no session per language — the swipe encoders are
 per-script packs owned by the CTC engine, see `ctc-swipe-engine.md`). Dictionary/n-gram state
 follows through
-`DictionaryManager.setLanguage(code)` (`DictionaryManager.kt:157`), `BigramModel.setLanguage`,
+`DictionaryManager.setLanguage(code)` (`DictionaryManager.kt:161`), `BigramModel.setLanguage`,
 and the `WordPredictor` reload driven by `PredictionCoordinator`. A layout with a `language`
 binding (GH #186/#61) sets `Config.layout_bound_language` and wins over both the manual
 selection and auto-detection; the Globe/long-press-space keys switch layouts, and the
@@ -212,7 +215,7 @@ None of `DictionaryWord`, `WordSource` or `LanguageState` exist. The types in pl
 
 - `NormalizedPrefixIndex` (`NormalizedPrefixIndex.kt`): accent-normalized key → `bestCanonical`
   + `bestFrequencyRank` (0 = most common … 255); `normalizeKey`, `lookup`, `contains`.
-- `WordPredictor.WordCandidate(word, score, fuzzyPrefixScore, fromSecondary)` — the merged
+- `WordPredictor.WordCandidate(word, score, fuzzyPrefixScore, fromSecondary, prefixScoreOverride)` — the merged
   candidate; `fromSecondary` is the only provenance bit for the secondary dictionary.
 - `LanguageDetector.DetectionResult(language, confidence)`.
 - `Config.active_secondary_language: String?` (the loaded secondary),
@@ -223,7 +226,7 @@ None of `DictionaryWord`, `WordSource` or `LanguageState` exist. The types in pl
 
 | Class | Purpose |
 |-------|---------|
-| `DictionaryManager` | Singleton holding active WordPredictor instances, handles language lifecycle |
+| `DictionaryManager` | The active prediction language and the user's custom words for it; holds no `WordPredictor` (the per-language predictor cache was removed, ARC-079) |
 | `WordPredictor` (inline) | Merges primary + secondary candidates in `predictInternal` via `calculateUnifiedScore` × `secondary_prediction_weight` (the standalone `SuggestionRanker` had zero production callers post-ADR-011 and was deleted 2026-09-06 — audit C-6) |
 | `LanguageDetector` | Word/character-pattern language detection (the unigram-frequency `UnigramLanguageDetector` was deleted 2026-08-28 — ARC-006, write-only after `OptimizedVocabulary` went) |
 | `AccentNormalizer` | Unicode normalization (NFD) + accent stripping |

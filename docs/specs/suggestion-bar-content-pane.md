@@ -206,8 +206,7 @@ fun resetContentPaneState() {
 
     // CRITICAL: Always reset pane type to prevent toggle issues
     currentPaneType = PaneType.NONE
-    emojiSearchManager?.onPaneClosed()
-    clipboardManager.resetSearchOnHide()
+    closeCurrentPaneRoutingState(byUser = false)  // clipboard search reset, emojiSearchManager.onPaneClosed(), …
 }
 
 private fun hideContentPane() {
@@ -300,12 +299,11 @@ Text emoticons added as final emoji category:
 Both emoji and clipboard panes now have close buttons (▼ arrow) in their header row:
 
 ```kotlin
-// EmojiSearchManager.kt
+// KeyboardReceiver.kt (the callback setters are in EmojiSearchManager / ClipboardManager)
 emojiSearchManager?.setOnCloseCallback {
     handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
 }
 
-// ClipboardManager.kt
 clipboardManager.setOnCloseCallback {
     handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
 }

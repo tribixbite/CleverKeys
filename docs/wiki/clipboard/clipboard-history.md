@@ -24,7 +24,7 @@ CleverKeys maintains a history of everything you've copied — text, images, vid
 1. Find the **Ctrl** key on the bottom row
 2. **Swipe SW** (down-left) to activate `switch_clipboard`
 3. Clipboard history panel opens
-4. Tap any item to paste
+4. Tap an item's **paste button** to paste it (tapping the text expands or collapses the entry)
 
 ### Method 2: Extra Keys
 
@@ -32,7 +32,7 @@ If you've added a clipboard key to Extra Keys:
 
 1. Tap the **clipboard icon** in your extra keys row
 2. History panel opens
-3. Tap item to paste
+3. Tap the item's **paste button**
 
 ### Method 3: Per-Key Customization
 
@@ -47,7 +47,7 @@ You can assign clipboard access to any key's short swipe:
 ### Paste from History
 
 1. Open clipboard history
-2. **Tap** any item
+2. Tap the **paste button** on the item (tapping the text only expands or collapses it)
 3. Item is pasted at cursor position
 
 ### Edit an Entry
@@ -132,8 +132,8 @@ Pinned items:
 
 You can bind pinned clipboard entries to swipe gestures using the `paste_pinned_1` through `paste_pinned_5` commands. This lets you insert frequently used pinned text with a single swipe, without opening the clipboard panel.
 
-Entries are numbered by position (most-recently-pinned first):
-- `paste_pinned_1` inserts your most recently pinned entry
+Entries are numbered from the top of the Pinned tab. A new pin goes to the end of the list; drag entries to change the order:
+- `paste_pinned_1` inserts the first pinned entry
 - `paste_pinned_2` inserts the second, and so on up to `paste_pinned_5`
 
 To set this up, go to **Settings > Activities > Short Swipe Calibration > Customize Per-Key Actions**, choose a key and direction, select **Command**, and search for "paste_pinned". See [Per-Key Actions](../customization/per-key-actions.md#pinned-clipboard-actions) for full details.
@@ -151,8 +151,8 @@ Mark clipboard items as to-do reminders:
 ### Mark as Done
 
 1. Switch to the **Todos tab** (✓)
-2. Expand the item and tap the **✓ todo button** to remove it from todos
-3. Item is removed from Todos tab (still in history)
+2. Expand the item and tap the **done button** to mark it completed (tap again to make it active); the **status button** cycles active, planned and completed
+3. The item stays in the Todos tab until you delete it there (button or swipe); the History copy is separate
 
 Todo items:
 - Appear in the dedicated Todos tab
@@ -201,7 +201,7 @@ CleverKeys automatically captures images, videos, PDFs, and other files you copy
 1. **Copy** an image/video/file in any app (Gallery, Chrome, Files, etc.)
 2. CleverKeys captures it automatically in the background
 3. A **thumbnail** appears in clipboard history
-4. **Tap** the media entry to paste it into the current app (via `commitContent`)
+4. Tap the entry's **paste button** to paste it into the current app (via `commitContent`)
 
 ### Media Paste
 
@@ -215,9 +215,9 @@ CleverKeys automatically captures images, videos, PDFs, and other files you copy
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Save Media Entries** | Enable/disable media capture | On |
+| **Save media entries** | Enable/disable media capture | On |
 | **Text Only** | Hide all media, show only text entries | Off |
-| **Max Media Size** | Skip copied media larger than this size (1-50 MB) | 10 MB |
+| **Max media size** | Skip copied media larger than this size (1-50 MB) | 10 MB |
 
 To access: **Settings > Clipboard section** (expand it). There is no separate clipboard settings screen.
 
@@ -244,8 +244,8 @@ The clipboard pane organizes items into three tabs:
 
 | Action | History Tab | Pinned Tab | Todos Tab |
 |--------|-------------|------------|-----------|
-| **Pin button** | Pins item | Unpins item | Pins item |
-| **Todo button** | Adds to todos | Adds to todos | Removes from todos |
+| **Pin button** | Pins item | Unpins item | Not shown |
+| **Todo button** | Adds to todos | Adds to todos | Not shown; **done** and **status** buttons set the todo's state |
 | **Delete** | Removes from history | Removes from Pinned | Removes from Todos |
 | **Swipe left/right** | Removes from history (Undo 5 s) | Removes from Pinned (Undo 5 s) | Removes from Todos (Undo 5 s) |
 | **Paste** | Pastes to editor | Pastes to editor | Pastes to editor |
@@ -363,15 +363,6 @@ when Android reveals that a known password manager is in the foreground. That is
 rarely possible without usage access — which CleverKeys never requests — so don't
 rely on it alone; the sensitive-content flag above is the dependable mechanism.
 
-### Password Field Detection
-
-CleverKeys automatically detects password fields:
-
-| Behavior | Description |
-|----------|-------------|
-| **Don't save** | Password field text not saved to history |
-| **Mask display** | Sensitive items may show masked |
-
 ## Tips and Tricks
 
 - **Pin frequently used**: Pin items you paste often
@@ -386,13 +377,17 @@ CleverKeys automatically detects password fields:
 
 | Setting | Location | Description |
 |---------|----------|-------------|
-| **Enable History** | Clipboard section | Turn history on/off |
-| **History Size** | Clipboard section | Maximum items to keep |
-| **History Duration** | Clipboard section | Auto-expiry (default: never) |
+| **Clipboard History** | Clipboard section | Turn history on/off |
+| **Limit Type** | Clipboard section | Limit history by entry count or by total size |
+| **History Limit** | Clipboard section | Maximum items to keep, 0-500 (default 0 = unlimited); shown for the count limit |
+| **Size Limit** | Clipboard section | Maximum total size in MB; shown for the size limit |
+| **Entry Duration** | Clipboard section | Auto-expiry (default: never) |
+| **Pane Height** | Clipboard section | Panel height, 10-50% of the screen (default 30%) |
+| **Swipe to delete clipboard entries** | Clipboard section | Swipe a row sideways to delete it (default on) |
 | **Max Item Size** | Clipboard section | Per-item text size limit (64-1024 KB) |
-| **Save Media Entries** | Clipboard section | Enable/disable media capture |
+| **Save media entries** | Clipboard section | Enable/disable media capture |
 | **Text Only** | Clipboard section | Hide media, show only text |
-| **Max Media Size** | Clipboard section | Skip media larger than this (1-50 MB) |
+| **Max media size** | Clipboard section | Skip media larger than this (1-50 MB) |
 | **Pinned Tab** | Clipboard section | Show/hide the Pinned tab |
 | **Todo Tab** | Clipboard section | Show/hide the Todos tab |
 | **Exclude Password Managers** | Clipboard section | Best-effort skip of copies from known password managers (rarely detectable) |
@@ -400,7 +395,7 @@ CleverKeys automatically detects password fields:
 
 ## Clear History
 
-To clear clipboard history, use the export/import features in Settings > Backup & Restore, or delete items individually (see [Delete Item](#delete-item)).
+To clear clipboard history, tap **Select** in the panel's results row, then **Select all matching results** and delete the selection (see [Filter by Clipping Size and Work with a Batch](#filter-by-clipping-size-and-work-with-a-batch)), or delete items individually (see [Delete Item](#delete-item)).
 
 ## Common Questions
 
@@ -426,15 +421,15 @@ sensitive, is not added back.
 
 ### Q: Can I recover deleted items?
 
-A: No, deleted items cannot be recovered. Pin important items.
+A: Only a swipe delete, and only for 5 seconds: tap **Undo** in the results row. Other deletes are final. Pin important items.
 
 ### Q: Why don't I see images in my clipboard?
 
-A: Check that **Save Media Entries** is enabled and **Text Only** is off in **Settings > Clipboard section**, and that the file is under your **Max Media Size** limit. The source app must also provide a content URI when copying (most apps do).
+A: Check that **Save media entries** is enabled and **Text Only** is off in **Settings > Clipboard section**, and that the file is under your **Max media size** limit. The source app must also provide a content URI when copying (most apps do).
 
 ### Q: Can I paste an image from clipboard into a messaging app?
 
-A: Yes — tap the image entry in clipboard history. It uses Android's `commitContent` API. The receiving app must support media input (most modern messaging apps do).
+A: Yes — tap the paste button on the image entry in clipboard history. It uses Android's `commitContent` API. The receiving app must support media input (most modern messaging apps do).
 
 ## Related Features
 

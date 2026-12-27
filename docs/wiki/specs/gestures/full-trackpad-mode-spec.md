@@ -9,7 +9,7 @@ version: v1.4.0+
 
 > **Status:** Planning. This document is a design proposal in response to
 > [GitHub issue #143](https://github.com/tribixbite/CleverKeys/issues/143).
-> It is NOT implemented yet. Linked from `docs/ROADMAP.md` for tracking.
+> It is NOT implemented yet. Linked from `ROADMAP.md` for tracking.
 
 ## Motivation
 
@@ -78,7 +78,7 @@ override fun onTouch(v: View?, event: MotionEvent?): Boolean {
 | `ACTION_UP` | If `(eventTime - downTimeMs < 200ms) && (maxDisplacement < 10px)`, treat as exit-tap: `_fullTrackpadActive = false`, refresh visual state. Otherwise no action. |
 | `ACTION_CANCEL` | No state change; mode stays active. |
 
-The cursor-movement math is borrowed directly from `Pointers.kt:1083-1157`:
+The cursor-movement math is borrowed directly from `Pointers.handleTrackPointRepeat` (`Pointers.kt:2215-2288`):
 
 ```kotlin
 val maxDistance = (height * 0.5f).coerceAtLeast(1f)

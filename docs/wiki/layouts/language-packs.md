@@ -99,7 +99,7 @@ download the `.zip` and import it (no need to build anything):
 > pack).
 > See [Attribution](#attribution).
 > The bundled *English* dictionary is different: it's built by a dedicated
-> evidence-classification pipeline (98,140 words validated against multiple
+> evidence-classification pipeline (98,367 words validated against multiple
 > spelling oracles, with typo and junk filtering) rather than a raw
 > frequency cut.
 
@@ -115,7 +115,7 @@ download the `.zip` and import it (no need to build anything):
 ### Step 2: Import via Multi-Language
 
 1. Open **Settings**
-2. Go to the **🌐 Multi-Language** section
+2. Go to the **🌐 Multi-Language** section and turn on **Enable Multi-Language**
 3. Tap **Import Pack**
 4. Choose the language pack `.zip` file
 5. The pack is extracted and installed (you'll see "Installed: N language pack(s)")
@@ -158,7 +158,7 @@ python build_langpack.py --lang sv --name "Swedish" --dict ../src/main/assets/di
 # Option 3: Build from your own word list: one entry per line, either "word",
 # "word,frequency", "word<TAB>frequency" or "word frequency" (integer or decimal).
 # The --input of build_langpack.py is the same kind of word list; raw prose is not tokenized.
-python build_dictionary.py --input my_words.csv --output custom.bin
+python build_dictionary.py --lang xx --input my_words.csv --output custom.bin
 python build_langpack.py --lang xx --name "MyLang" --dict custom.bin --output langpack-xx.zip
 ```
 
@@ -179,7 +179,7 @@ langpack-{lang}.zip
 ├── dictionary.bin         # V2 binary dictionary (required)
 ├── unigrams.txt           # Word-frequency list for language detection
 ├── contractions.json      # Language contractions (optional)
-├── prefix_boost.bin       # Aho-Corasick prefix trie (optional, non-English)
+├── prefix_boost.bin       # Prefix trie of older packs (optional; installed but no longer used)
 ├── model.onnx             # CTC swipe encoder (optional; the six non-Latin scripts)
 └── NOTICE.txt             # Attribution, licence and change note for the word data
 ```
@@ -228,12 +228,12 @@ Languages available through the wordfreq Python package:
 
 - **European**: Swedish (sv), Norwegian (nb), Danish (da), Finnish (fi), Polish (pl), Czech (cs), German (de), French (fr), Spanish (es), Italian (it), Portuguese (pt)
 - **Asian**: Japanese (ja), Korean (ko), Chinese (zh)
+- **Other**: Russian (ru), Arabic (ar), Hebrew (he), Hindi (hi), Turkish (tr)
 
 wordfreq having a word list does not make a language typeable. A pack works for languages whose
 words are spelled key by key. Chinese and Japanese need a composing input method (Pinyin or kana →
 a candidate list of characters), which CleverKeys does not have yet (#177; contributor PR #183,
 not merged). Korean Hangul is composed from jamo on its own layout.
-- **Other**: Russian (ru), Arabic (ar), Hebrew (he), Hindi (hi), Turkish (tr)
 
 ## Managing Language Packs
 
@@ -310,7 +310,7 @@ third-party data, and each zip carries a `NOTICE.txt` with the full credit:
 
 | Packs | Source | Licence |
 |-------|--------|---------|
-| en, en-wordfreq, de, es, fr, it, nl, pt, sv, ru, el, tr, he, uk, bg, mk, id, ms, tl, fa | [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer et al.) — incorporating SUBTLEX (Brysbaert et al.), OpenSubtitles, Wikipedia and [Google Books Ngram](http://books.google.com/ngrams) data | CC BY-SA 4.0 |
+| en, en-wordfreq, de, es, fr, it, nl, pt, sv, ru, el, tr, he, uk, bg, mk, id, ms, tl, fa, ar | [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer et al.) — incorporating SUBTLEX (Brysbaert et al.), OpenSubtitles, Wikipedia and [Google Books Ngram](http://books.google.com/ngrams) data | CC BY-SA 4.0 |
 | de, es, fr, it, nl, pt, sv, ru, el, tr, he | [AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/) word lists, used as an inclusion oracle | Apache-2.0 |
 | en-opensubtitles, en-opensubtitles-50k | [FrequencyWords](https://github.com/hermitdave/FrequencyWords) 2018 (Hermit Dave), from [OpenSubtitles.org](http://www.opensubtitles.org/) via the OPUS corpus (Lison & Tiedemann, 2016) | CC BY-SA 4.0 |
 | fa | [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download) (Universität Leipzig; Goldhahn, Eckart & Quasthoff, LREC 2012) — Persian news 2016–2018, news crawl 2019 and Wikipedia 2014 counts | CC BY 4.0 |
@@ -342,7 +342,7 @@ current zip from the `langpacks` release fixes both cases and does not change yo
 
 ## Related Features
 
-- [Adding Layouts](adding-layouts.md) - Use downloaded layouts
+- [Adding Layouts](adding-layouts.md) - Built-in and custom layouts
 - [Multi-Language](multi-language.md) - Type in multiple languages
 - [Autocorrect](../typing/autocorrect.md) - Per-language corrections
 

@@ -23,16 +23,16 @@ Design source: `docs/history/audits/remediation-plans/156-private-copy-paste.md`
 | PROCESS_TEXT activity (entry point B) | `src/main/kotlin/tribixbite/cleverkeys/activities/PrivateCopyProcessTextActivity.kt:73` | Exported selection-toolbar receiver; entire lifecycle in `onCreate` → `handle()` → `finish()` |
 | Intent parser (pure JVM) | `src/main/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyIntentParser.kt:17` | Only intent-reading code; validates action + single `EXTRA_PROCESS_TEXT`, trims, UTF-8 byte cap |
 | Rate limiter (pure JVM) | `src/main/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyRateLimiter.kt:17` | Sliding-window 10/caller/min + 30/min global; injectable clock; process-lifetime state |
-| Merge rule (pure JVM object) | `ClipboardDatabase.kt:68` (`object PrivateClipMergeRule`) | Sticky-privacy dedup: `mergeIsPrivate` (OR), `mergeSourcePackage` (most-recent-non-null) |
-| Write path | `ClipboardHistoryService.kt:288` (`addPrivateClip`), `:301` (`storeClip`), `:923` (`privateCopy`) | Shared core with `addClip`; private path passes `rewriteOsClipboard = false` |
-| V5 migration + schema | `ClipboardDatabase.kt:244` (`onUpgrade` branch), `:1802` (`DATABASE_VERSION = 5`) | `ALTER TABLE ADD COLUMN` on all three tables |
-| Export exclusion | `ClipboardDatabase.kt:1397` (`exportToJSON(textOnly, includePrivate)`) | Option B: exclude from plaintext, include in encrypted, marker round-trips |
-| Confirm gate (read path) | `ClipboardHistoryView.kt:761` (`copyEntryToSystemClipboard`) | Confirm dialog before pushing a private entry to the OS clipboard |
-| Panel badge | `ClipboardHistoryView.kt:1078, :1174` (`privateBadge`) | Lock badge visible for `entry.isPrivate` |
-| Panel provenance line | `ClipboardHistoryView.kt:108` (`provenanceText`), `:1285` (render), `clipboard/ClipboardProvenance.kt` (pure label rule) | "Private copy · via ⟨app label⟩" in the **expanded** row only. Label resolved via `PackageManager`, falling back to the raw package name when the source app is gone (or invisible under API-30+ package filtering); `"direct-launch"` renders as an injection tell. NULL `source_package` renders no line. |
-| Editing key (entry point A) | `KeyValue.kt:103` (`Editing.COPY_PRIVATE`), `:719` (`"copy_private"` → `🔒⎘`) | Named key + glyph, `FLAG_SMALLER_FONT` |
-| Editing-key dispatch | `KeyEventHandler.kt:645` (`handleEditingKey`), `Keyboard2View.kt:763` (`executeEditingCommand`) | `getSelectedText(0)` → `privateCopy`; edit-mode no-op |
-| Settings toggle + component flip | `ClipboardSection.kt:238` (toggle), `:351` (`setPrivateCopyToolbarComponentEnabled`) | Flips the manifest-disabled component via `PackageManager` |
+| Merge rule (pure JVM object) | `ClipboardDatabase.kt:129` (`object PrivateClipMergeRule`) | Sticky-privacy dedup: `mergeIsPrivate` (OR), `mergeSourcePackage` (most-recent-non-null) |
+| Write path | `ClipboardHistoryService.kt:468` (`addPrivateClip`), `:496` (`storeClip`), `:1793` (`privateCopy`) | Shared core with `addClip`; private path passes `rewriteOsClipboard = false` |
+| V5 migration + schema | `ClipboardDatabase.kt:332` (`migrateV4toV5`), `:2473` (`DATABASE_VERSION = 5`) | `ALTER TABLE ADD COLUMN` on all three tables |
+| Export exclusion | `ClipboardDatabase.kt:1944` (`exportToJSON(textOnly, includePrivate)`) | Option B: exclude from plaintext, include in encrypted, marker round-trips |
+| Confirm gate (read path) | `ClipboardHistoryView.kt:2192` (`copyEntryToSystemClipboard`) | Confirm dialog before pushing a private entry to the OS clipboard |
+| Panel badge | `ClipboardHistoryView.kt:3104, :3297` (`privateBadge`) | Lock badge visible for `entry.isPrivate` |
+| Panel provenance line | `ClipboardHistoryView.kt:147` (`provenanceText`), `:3447` (render), `clipboard/ClipboardProvenance.kt` (pure label rule) | "Private copy · via ⟨app label⟩" in the **expanded** row only. Label resolved via `PackageManager`, falling back to the raw package name when the source app is gone (or invisible under API-30+ package filtering); `"direct-launch"` renders as an injection tell. NULL `source_package` renders no line. |
+| Editing key (entry point A) | `KeyValue.kt:130` (`Editing.COPY_PRIVATE`), `:855` (`"copy_private"` → `🔒⎘`) | Named key + glyph, `FLAG_SMALLER_FONT` |
+| Editing-key dispatch | `KeyEventHandler.kt:1252` (`handleEditingKey`), `:1337` (`COPY_PRIVATE` → `handlePrivateCopy()`, `:1714`) | `getSelectedText(0)` → `privateCopy`; edit-mode no-op |
+| Settings toggle + component flip | `ClipboardSection.kt:323` (toggle), `:451` (`setPrivateCopyToolbarComponentEnabled`) | Flips the manifest-disabled component via `PackageManager` |
 
 ## Architecture
 
@@ -40,7 +40,7 @@ Design source: `docs/history/audits/remediation-plans/156-private-copy-paste.md`
 Entry point A (in-IME key)                Entry point B (PROCESS_TEXT toolbar)
 ──────────────────────────                ────────────────────────────────────
 KeyEventHandler.handleEditingKey          PrivateCopyProcessTextActivity.onCreate
-  / Keyboard2View.executeEditingCommand     ├─ Config.initGlobalConfig if null
+  → handlePrivateCopy()                     ├─ Config.initGlobalConfig if null
   COPY_PRIVATE branch                       ├─ Guard: isUserUnlocked()
   ├─ getSelectedText(0)                      ├─ Guard: PREF_TOOLBAR_ENABLED
   ├─ null/empty → "No text selected"         ├─ PrivateCopyIntentParser.parse(...)
@@ -77,17 +77,17 @@ setting.
 
 ### The single load-bearing difference: the private path never rewrites the OS clipboard
 
-`addClip` and `addPrivateClip` share `storeClip`; they differ only in the `rewriteOsClipboard` flag, which gates the one `systemClipboardRewrite` call. From `ClipboardHistoryService.kt:275, :288`:
+`addClip` and `addPrivateClip` share `storeClip`; they differ only in the `rewriteOsClipboard` flag, which gates the one `systemClipboardRewrite` call. From `ClipboardHistoryService.kt:448, :468`:
 
 ```kotlin
 storeClip(clip, rewriteOsClipboard = true, isPrivate = false, sourcePackage = null)
 ```
 ```kotlin
-fun addPrivateClip(text: String?, sourcePackage: String?) {
+fun addPrivateClip(text: String?, sourcePackage: String?): StoreOutcome =
     storeClip(text, rewriteOsClipboard = false, isPrivate = true, sourcePackage = sourcePackage)
 ```
 
-And the guarded call inside `storeClip` (`ClipboardHistoryService.kt:344`):
+And the guarded call inside `storeClip` (`ClipboardHistoryService.kt:558`):
 
 ```kotlin
 if (rewriteOsClipboard) {
@@ -96,7 +96,7 @@ if (rewriteOsClipboard) {
 
 ### Pure-JVM intent parsing (structurally closes the confused-deputy class)
 
-`PrivateCopyIntentParser.parse` takes only primitives + a `CharSequence` — no `Intent`, so it cannot receive `clipData`, `EXTRA_STREAM`, or a URI (`PrivateCopyIntentParser.kt:49`):
+`PrivateCopyIntentParser.parse` takes only primitives + a `CharSequence` — no `Intent`, so it cannot receive `clipData`, `EXTRA_STREAM`, or a URI (`PrivateCopyIntentParser.kt:52`):
 
 ```kotlin
 fun parse(action: String?, text: CharSequence?, maxBytes: Int): Result {
@@ -115,7 +115,7 @@ fun parse(action: String?, text: CharSequence?, maxBytes: Int): Result {
 
 ### Config-init trap in the standalone activity
 
-The activity is a valid cold-start process entry point, and `Config.globalConfig()` throws when the IME hasn't initialized it. It follows the `SwipeCalibrationActivity` precedent (`PrivateCopyProcessTextActivity.kt:55`):
+The activity is a valid cold-start process entry point, and `Config.globalConfig()` throws when the IME hasn't initialized it. It follows the `SwipeCalibrationActivity` precedent (`PrivateCopyProcessTextActivity.kt:97`):
 
 ```kotlin
 if (Config.globalConfigOrNull() == null) {
@@ -126,7 +126,7 @@ if (Config.globalConfigOrNull() == null) {
 
 ## Schema V5 (clipboard DB)
 
-`DATABASE_VERSION = 5` (`ClipboardDatabase.kt:1802`). The `onUpgrade` V4→V5 branch runs an O(1), non-destructive `ALTER TABLE ADD COLUMN` on all three tables (`clipboard_entries`, `pinned_entries`, `todo_entries` — pin/todo use COPY semantics, so the marker must travel). From `ClipboardDatabase.kt:253`:
+`DATABASE_VERSION = 5` (`ClipboardDatabase.kt:2473`). The `onUpgrade` V4→V5 branch runs an O(1), non-destructive `ALTER TABLE ADD COLUMN` on all three tables (`clipboard_entries`, `pinned_entries`, `todo_entries` — pin/todo use COPY semantics, so the marker must travel). From `ClipboardDatabase.kt:332`:
 
 ```kotlin
 db.execSQL("ALTER TABLE $table ADD COLUMN $COLUMN_IS_PRIVATE INTEGER NOT NULL DEFAULT 0")
@@ -135,12 +135,12 @@ db.execSQL("ALTER TABLE $table ADD COLUMN $COLUMN_SOURCE_PACKAGE TEXT")
 
 | Column | Type | Semantics |
 |--------|------|-----------|
-| `is_private` (`COLUMN_IS_PRIVATE`, `:1830`) | `INTEGER NOT NULL DEFAULT 0` | 1 = private. Existing/normal rows default to 0. |
-| `source_package` (`COLUMN_SOURCE_PACKAGE`, `:1831`) | `TEXT` (nullable) | Provenance. Entry A: `EditorInfo.packageName`; entry B: `getCallingPackage()` or `"direct-launch"`; NULL otherwise. |
+| `is_private` (`COLUMN_IS_PRIVATE`, `:2521`) | `INTEGER NOT NULL DEFAULT 0` | 1 = private. Existing/normal rows default to 0. |
+| `source_package` (`COLUMN_SOURCE_PACKAGE`, `:2522`) | `TEXT` (nullable) | Provenance. Entry A: `EditorInfo.packageName`; entry B: `getCallingPackage()` or `"direct-launch"`; NULL otherwise. |
 
 ### Sticky-privacy dedup
 
-`addClipboardEntry` dedups by `content_hash` + `content` and moves a duplicate to the top. On merge it applies `PrivateClipMergeRule` (`ClipboardDatabase.kt:288`):
+`addClipboardEntry` dedups by `content_hash` + `content` and moves a duplicate to the top. On merge it applies `PrivateClipMergeRule` (`ClipboardDatabase.kt:371`):
 
 ```kotlin
 // #156: sticky-privacy merge — is_private ORs; source_package most-recent-non-null.
@@ -152,11 +152,11 @@ val mergedPrivate = PrivateClipMergeRule.mergeIsPrivate(cursor.getInt(1) != 0, i
 
 ### COPY-propagation through pin / todo
 
-`pinEntry` (`ClipboardDatabase.kt:549`) and `addTodoEntry` (`:776`) read the source row's `is_private`/`source_package`, sticky-merge with any explicit args, and write the merged values into the copy — so a pinned private entry stays private forever (pins don't expire).
+`pinEntry` (`ClipboardDatabase.kt:832`) and `addTodoEntry` (`:1062`) read the source row's `is_private`/`source_package`, sticky-merge with any explicit args, and write the merged values into the copy — so a pinned private entry stays private forever (pins don't expire).
 
 ## Export Exclusion (Option B)
 
-`exportToJSON(textOnly = false, includePrivate = true)` (`ClipboardDatabase.kt:1397`) gates private rows across all three tables:
+`exportToJSON(textOnly = false, includePrivate = true)` (`ClipboardDatabase.kt:1944`) gates private rows across all three tables:
 
 ```kotlin
 if (isPrivate && !includePrivate) { privateSkipped++; continue }
@@ -167,11 +167,11 @@ if (isPrivate && !includePrivate) { privateSkipped++; continue }
 
 ## Threat Model — the exported PROCESS_TEXT activity
 
-The activity is exported by design but ships **`android:enabled="false"`** in the manifest (`AndroidManifest.xml:136`); the settings toggle flips the component. While disabled it is invisible to resolvers — zero exported surface for users who never opt in, preserving the prior de-export hardening posture.
+The activity is exported by design but ships **`android:enabled="false"`** in the manifest (`AndroidManifest.xml:215`); the settings toggle flips the component. While disabled it is invisible to resolvers — zero exported surface for users who never opt in, preserving the prior de-export hardening posture.
 
 | Property | Mitigation |
 |----------|-----------|
-| **Default-off** | `android:enabled="false"`; `setPrivateCopyToolbarComponentEnabled` flips via `setComponentEnabledSetting(..., DONT_KILL_APP)`, using `STATE_DISABLED` (not `_DEFAULT`) on the off-path (`ClipboardSection.kt:351`). |
+| **Default-off** | `android:enabled="false"`; `setPrivateCopyToolbarComponentEnabled` flips via `setComponentEnabledSetting(..., DONT_KILL_APP)`, using `STATE_DISABLED` (not `_DEFAULT`) on the off-path (`ClipboardSection.kt:451`). |
 | **Confidentiality** | No read path exists. The activity **never** calls `setResult` — default `RESULT_CANCELED`, no result extras, so a caller learns nothing and the host app's text/selection is never mutated. |
 | **Confused deputy** | The pure-JVM parser is the only intent-reading code and cannot receive `clipData`/URIs — no `ContentResolver`, no file paths, no granted permissions. |
 | **Rate / spam** | `PrivateCopyRateLimiter`: 10 accepts/caller/min + 30/min global, excess dropped silently with `Log.w` (no toast — no UI channel for a flooder). Layered on top of platform background-activity-launch restrictions. |
@@ -183,7 +183,7 @@ The activity is exported by design but ships **`android:enabled="false"`** in th
 
 | Setting | Key | Default | Source |
 |---------|-----|---------|--------|
-| **Private copy in other apps' selection menus** | `clipboard_private_copy_toolbar_enabled` | `false` | `PrivateCopyProcessTextActivity.kt:119` (`PREF_TOOLBAR_ENABLED`), toggle at `ClipboardSection.kt:238`, classified in `backup/SettingsDefaults.kt:231` |
+| **Private copy in other apps** | `clipboard_private_copy_toolbar_enabled` | `false` | `PrivateCopyProcessTextActivity.kt:202` (`PREF_TOOLBAR_ENABLED`), toggle at `ClipboardSection.kt:323`, classified in `backup/SettingsDefaults.kt:250` |
 
 The pref is the single source of truth; the component-enabled state is derived from it (no second source of truth). The `SettingsDefaultsDriftTest` tripwire requires the key to be classified in `SETTINGS_DEFAULTS`.
 
@@ -192,14 +192,14 @@ The pref is the single source of truth; the component-enabled state is derived f
 | Suite | File | Cases |
 |-------|------|-------|
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyIntentParserTest.kt` | 14 |
-| Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyRateLimiterTest.kt` | 7 |
+| Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyRateLimiterTest.kt` | 9 |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateClipMergeRuleTest.kt` | 9 |
 | MockK | `src/test/kotlin/tribixbite/cleverkeys/PrivateCopyServiceTest.kt` | 7 |
 | MockK | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyOsClipboardTest.kt` | 3 |
-| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyProcessTextActivityTest.kt` | 5 |
-| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardDatabaseV5MigrationTest.kt` | 8 |
-| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyEditingKeyTest.kt` | 2 |
-| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardPanelPrivateBadgeTest.kt` | 4 |
+| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyProcessTextActivityTest.kt` | 10 |
+| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardDatabaseV5MigrationTest.kt` | 11 |
+| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyEditingKeyTest.kt` | 5 |
+| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardPanelPrivateBadgeTest.kt` | 14 |
 
 `PrivateCopyOsClipboardTest` pins the load-bearing regression through the real service: a private copy of a link the sanitizer cleans, with the system-clipboard write-back on (the default), stores the cleaned row privately and makes no `setPrimaryClip` (`verify(exactly = 0)`); the same link copied normally IS written back, so the zero is not vacuous. `PrivateCopyServiceTest` pins the entry point (it delegates only to `addPrivateClip`) and the write-back gate function. Both are MockK tests under `runMockTests`. A shared `PrivateCopyClipboardTestHelper.kt` supports the instrumented suites.
 

@@ -3,7 +3,7 @@ title: Emoji - Technical Specification
 description: Native emoji search, font support filtering, and usage history
 user_guide: /wiki/typing/emoji/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Emoji Technical Specification

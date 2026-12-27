@@ -15,16 +15,17 @@ Short swipe gesture detection for quick subkey access in 8 directions from any k
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| Pointers | `Pointers.kt` (`onTouchMove` :1040, `getNearestKeyAtDirection` :852, touch-up short-gesture branch, `DIRECTION_TO_INDEX` :2437) | Swipe detection and direction |
+| Pointers | `Pointers.kt` (`onTouchMove` :1584, `getNearestKeyAtDirection` :1341, touch-up short-gesture branch in `onTouchUp` :491, `DIRECTION_TO_INDEX` :3413) | Swipe detection and direction |
 | KeyboardData | `KeyboardData.kt` | Subkey definitions |
 | Config | `Config.kt` | Distance thresholds |
 | KeyValue | `KeyValue.kt` | Subkey values |
 
 ## Direction Calculation
 
-Direction is a 16-sector index (22.5° slices, 0 = north, clockwise), computed in
-`Pointers.onTouchMove` once the finger has travelled `swipe_dist_px` from the touch-down
-point (`Pointers.kt:1047-1050`). There is no `getSwipeDirection()` and no `DIRECTION_*`
+Direction is a 16-sector index (22.5° slices, 0 = north, clockwise). The touch-up
+short-gesture branch computes it from the release displacement (`Pointers.kt:842-845`), and
+`Pointers.onTouchMove` computes it the same way for slider and event subkeys once the finger
+has travelled `swipe_dist_px` from the touch-down point (`Pointers.kt:1649-1652`). There is no `getSwipeDirection()` and no `DIRECTION_*`
 constant set:
 
 ```kotlin
@@ -41,7 +42,7 @@ The sector selects a layout slot through a lookup table; slot numbers are the la
 `key8` S):
 
 ```kotlin
-// Pointers.kt:2437
+// Pointers.kt:3413
 val DIRECTION_TO_INDEX = intArrayOf(
     7, 2, 2, 6, 6, 4, 4, 8, 8, 3, 3, 5, 5, 1, 1, 7
 //  n ne ne  e  e se se  s  s sw sw  w  w nw nw  n
@@ -49,7 +50,7 @@ val DIRECTION_TO_INDEX = intArrayOf(
 )
 ```
 
-`DIRECTION_TO_SWIPE_DIRECTION` (`Pointers.kt:2455`) maps the same 16 sectors onto the
+`DIRECTION_TO_SWIPE_DIRECTION` (`Pointers.kt:3450`) maps the same 16 sectors onto the
 8-value `SwipeDirection` enum that per-key customization stores.
 
 ## Distance Thresholds
@@ -66,38 +67,48 @@ Distances are measured from the touch-down point and compared against a percenta
 
 ### Threshold Logic
 
-The live logic (Pointers.kt touch-up TAP branch) measures end displacement from the
-touch-down point against the key **diagonal**, with an absolute cap on the minimum so
-wide keys stay easy:
+The live logic (`Pointers.onTouchUp`, the TAP branch) measures release displacement from the
+touch-down point against the key **diagonal**. On a key wider than one unit the minimum is
+capped so wide keys stay easy:
 
 ```kotlin
-val distance = sqrt(dx * dx + dy * dy)            // dx,dy = lastX/Y - downX/Y
-val keyHypotenuse = handler.getKeyHypotenuse(ptr.key)
+// Pointers.kt (touch-up short-gesture branch, abridged)
+val dx = releaseX - ptr.downX
+val dy = releaseY - ptr.downY
+val distance = sqrt(dx * dx + dy * dy)
+val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
+val minDistance = shortGestureMinDistancePx(ptr.key, snap)
+val maxDistance = if (isCharKey) snap.shortGestureMaxDistancePx(keyHypotenuse)
+    else NON_WORD_KEY_MAX_DISTANCE.toPx(keyHypotenuse)
 
-// MIN: the easier of percentage and absolute. The absolute cap
-// (swipe_dist_px * 0.8, from the legacy device-scaled "swipe_dist" pref) only
-// wins on WIDE keys (>~1.3 units, e.g. backspace/shift/space) where the
-// percentage of a large diagonal would demand uncomfortably long swipes.
-// Ordinary letter keys always use the percentage.
-val percentMin = keyHypotenuse * (config.short_gesture_min_distance / 100f)
-val minDistance = min(percentMin, config.swipe_dist_px * 0.8f)
+if (distance >= minDistance && (shortSwipesOnly || distance <= maxDistance)) { /* short swipe */ }
 
-// MAX: the short/long boundary (same value that gates hasLeftStartingKey).
-val maxDistance = keyHypotenuse * (config.short_gesture_max_distance / 100f)
-
-if (distance >= minDistance && distance <= maxDistance) { /* short swipe */ }
+// prefs/ConfigSnapshot.kt:191
+fun shortGestureMinDistancePx(keyDiagonalPx: Float, oneUnitDiagonalPx: Float = keyDiagonalPx): Float {
+    val percentMin = short_gesture_min_distance.toPx(keyDiagonalPx)
+    if (!(keyDiagonalPx > oneUnitDiagonalPx)) return percentMin
+    val oneUnitMin = short_gesture_min_distance.toPx(oneUnitDiagonalPx)
+    val cap = if (swipe_dist_px > 0) maxOf(swipe_dist_px * 0.8f, oneUnitMin) else Float.MAX_VALUE
+    return minOf(percentMin, cap)
+}
 ```
+
+- Keys of one unit or less (ordinary letter keys) always use the percentage.
+- Wider keys (Backspace, Shift, Space, Enter) cap it at `swipe_dist_px * 0.8`, never below
+  what a one-unit key of the same height asks for.
+- A non-character key uses the default boundary (140 % of its own diagonal) as its maximum,
+  whatever the Max Distance slider says (`NON_WORD_KEY_MAX_DISTANCE`, `Pointers.kt:3308`).
 
 ### Short Swipes Only (GH #147, #87)
 
-`short_swipes_only` (default `false`, `Defaults.SHORT_SWIPES_ONLY`, `Config.kt:138`; Settings >
+`short_swipes_only` (default `false`, `Defaults.SHORT_SWIPES_ONLY`, `Config.kt:184`; Settings >
 Gesture Tuning > **Short Swipes Only**; commit 918dc322) removes the upper bound: every swipe of
 at least the minimum distance types the subkey in its direction however long it is, a swipe
 toward a direction with no subkey types nothing, and swipe typing is off while it is on. The
-effective flag is `short_gestures_enabled && short_swipes_only` (`Config.kt:1332-1333`), so it
+effective flag is `short_gestures_enabled && short_swipes_only` (`Config.kt:1974-1975`), so it
 needs short gestures enabled; the Swipe Typing toggle and the max-distance slider show
 "Off while Short Swipes Only is on" / "Not used while Short Swipes Only is on" descriptions
-(`strings.xml:699-702`).
+(`strings.xml:838-839`).
 
 ## Subkey Resolution
 
@@ -106,7 +117,7 @@ a slightly off-axis flick still finds the intended subkey. `modifyKey` is applie
 step so a key removed by the active modifiers counts as absent:
 
 ```kotlin
-// Pointers.kt:841-879 (comments abridged)
+// Pointers.kt:1330-1366 (comments abridged)
 private fun getKeyAtDirection(k: KeyboardData.Key, direction: Int): KeyValue? {
     return k.keys[DIRECTION_TO_INDEX[direction]]
 }
@@ -149,33 +160,20 @@ Intent ordering at the boundary, for a gesture that registered ≥2 keys below t
 
 ## Visual Feedback
 
-Trail drawing during swipe:
-
-```kotlin
-// Keyboard2View.kt
-fun drawSwipeTrail(canvas: Canvas, points: List<PointF>) {
-    trailPaint.strokeWidth = config.trail_width
-    trailPaint.color = config.trail_color
-
-    for (i in 1 until points.size) {
-        canvas.drawLine(
-            points[i-1].x, points[i-1].y,
-            points[i].x, points[i].y,
-            trailPaint
-        )
-    }
-}
-```
+The swipe trail is drawn by `Keyboard2View.drawSwipeTrail(canvas, snap, swipePath)`
+(`Keyboard2View.kt:2403`) from the recognizer's path when `swipe_trail_enabled` is set; width,
+colour and effect come from the Swipe Trail settings in the captured `ConfigSnapshot`.
 
 ## Configuration
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| **Min Distance** | `short_gesture_min_distance` | 28 (% of key diagonal) | 10-60 (`Config.kt:119`) |
-| **Max Distance** (short/long boundary) | `short_gesture_max_distance` | 140 (% of key diagonal) | 50-140 (`SettingsRanges`); 141-200 from before 2026-12-13 is lowered to 140 on upgrade and on import |
-| **Enable Short Swipes** | `short_gestures_enabled` | true | boolean (`Config.kt:118`) |
+| **Min Distance** | `short_gesture_min_distance` | 28 (% of key diagonal) | 10-60 (`SettingsRanges.SHORT_GESTURE_MIN_DISTANCE`, `Config.kt:923`) |
+| **Max Distance** (short/long boundary) | `short_gesture_max_distance` | 140 (% of key diagonal) | 50-140 (`SettingsRanges.SHORT_GESTURE_MAX_DISTANCE`, `Config.kt:932`); the range was 50-200 before 2026-12-13 |
+| **Enable Short Gestures** | `short_gestures_enabled` | true | boolean (`Config.kt:171`) |
+| **Short Swipes Only** | `short_swipes_only` | false | boolean (`Config.kt:184`) |
 
-`short_gesture_max_distance` is the short/long boundary: displacement at or below it is a short swipe (subkey); beyond it the gesture continues as a word swipe. The old "200 = disabled" UI label was never implemented and has been retired (`Config.kt:571`). Both distances are stored as `PercentOfKey` — a value class that makes raw-pixel vs percent confusion uncompilable (`Config.kt:570-571`).
+`short_gesture_max_distance` is the short/long boundary: displacement at or below it is a short swipe (subkey); beyond it the gesture continues as a word swipe. The old "200 = disabled" UI label was never implemented and has been retired (`Config.kt:1579`). Both distances are stored as `PercentOfKey` — a value class that makes raw-pixel vs percent confusion uncompilable (`Config.kt:1578-1579`).
 
 ## Calibration Activity
 

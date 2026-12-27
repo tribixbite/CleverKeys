@@ -30,14 +30,15 @@ that differed from `Defaults`.
 ## Implementation
 
 `KeyboardHeightPrefs` (one rule: `percent(landscape, unfolded)`) is used by `Config.refresh`,
-both `KeyboardDimensionsHelper` readers and the Settings state (`refreshUnfoldedHeights`). A fold
-change already triggers `Config.refresh` through `ConfigurationManager`'s fold callback.
+the one runtime reader, and by the Settings state (`refreshUnfoldedHeights`).
+`KeyboardDimensionsHelper`, which also read it when this was written, was deleted on 2026-10-28.
+A fold change already triggers `Config.refresh` through `ConfigurationManager`'s fold callback.
 
 ## Tests
 
 - `KeyboardHeightPrefsTest` (pure): defaults, the follow-outer rule, independence of the inner
   values and the orientations (#161), and the stored key names.
 - `KeyboardHeightOrientationDriftTest`: Config resolves through the shared rule with the fold
-  state, the helper has no key literals, and the four sliders write four distinct keys.
+  state, and the four sliders write four distinct keys.
 - Device: no foldable test phone exists. The disabled-state rendering was checked on a Saga; the
   fold path itself is covered by the rule test and by the unchanged `FoldStateTracker` wiring.

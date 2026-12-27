@@ -60,7 +60,7 @@ opening the shade hides the keyboard, a tap still means "hide" and the next tap 
 - Ensure CleverKeys is installed
 - Ensure CleverKeys is enabled in **Settings > System > Languages & Input > On-screen keyboard**
 
-### The subtitle says "Switch keyboard" when I expected "Show"?
+### The subtitle says "Switch keyboard" when I expected "Toggle"?
 - CleverKeys is not the current keyboard. Pick it in the picker that opens.
 
 ### Nothing seems to happen when I tap?

@@ -3,7 +3,7 @@ title: Swipe Typing - Technical Specification
 description: CTC and geometric routing, canonical display, and commit boundaries
 user_guide: /wiki/typing/swipe-typing/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Swipe Typing Technical Specification
@@ -30,7 +30,6 @@ suggestion pipeline.
 | ONNX Session Loader | `onnx/ModelLoader.kt` | Builds the CTC encoder's OrtSession (XNNPACK-first) |
 | Geometric Adapter | `swipe/GeometricEngineAdapter.kt` | Geometric engine boundary |
 | Geometric Core | `swipe/geometric/` | SHARK2-style shape decoder |
-| Keyboard Grid | `KeyboardGrid.kt` | Map coordinates to keys |
 
 ## Architecture
 
@@ -143,7 +142,7 @@ is complete.
 Reported `ad`/`wet` accuracy remains unresolved; frozen geometric/timing heuristics
 were rejected, and fresh writer/session-separated calibration evidence is required.
 
-## Continuous phrase pipeline (development)
+## Continuous phrase pipeline
 
 `continuous_swipe_enabled` defaults false and is included in Config, immutable
 pointer-down ConfigSnapshot, Compose settings/search and typed backup defaults.

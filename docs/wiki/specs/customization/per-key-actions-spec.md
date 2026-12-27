@@ -1,9 +1,9 @@
 ---
 title: Per-Key Actions — Technical Specification
-description: Full short-swipe customization system covering all 8 directions per key with TEXT/COMMAND/KEY_EVENT/INTENT/TIMESTAMP/TEMPLATE action types and a 241-command registry
+description: Full short-swipe customization system covering all 8 directions per key with TEXT/COMMAND/KEY_EVENT/INTENT/TIMESTAMP/TEMPLATE action types and a 246-command registry
 user_guide: /wiki/customization/per-key-actions/
 status: implemented
-version: development
+version: v2.0.0
 ---
 
 # Per-Key Actions Technical Specification
@@ -11,7 +11,7 @@ version: development
 
 ## Overview
 
-Short Swipe Customization allows users to fully customize the 8-direction swipe gestures for every key on the keyboard. Each key has 8 subkey positions (N, NE, E, SE, S, SW, W, NW) that can be customized with text input, commands, key events, or Android Intents through a dedicated settings UI.
+Short Swipe Customization allows users to fully customize the 8-direction swipe gestures for every key on the keyboard. Each key has 8 subkey positions (N, NE, E, SE, S, SW, W, NW) that can be customized with text input, commands, key events, Android Intents, timestamps or dynamic templates through a dedicated settings UI or the subkey popover.
 
 ## Key Files
 
@@ -24,10 +24,11 @@ Short Swipe Customization allows users to fully customize the 8-direction swipe 
 | `src/main/kotlin/tribixbite/cleverkeys/customization/CustomShortSwipeExecutor.kt` | `CustomShortSwipeExecutor` | Executes commands via InputConnection |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/IntentDefinition.kt` | `IntentDefinition`, `IntentTargetType` | Intent data model, presets, Gson-safe parsing |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/IntentEditorDialog.kt` | `IntentEditorDialog` | UI for configuring intents (presets, manual fields, extras) |
-| `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRegistry.kt` | `CommandRegistry` | 241 searchable commands in 21 categories (2026-10-29 count) |
+| `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRegistry.kt` | `CommandRegistry` | 246 searchable commands in 21 categories |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlAttributeMapper.kt` | `XmlAttributeMapper` | XML round-trip for all action types incl. INTENT |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt` | `parseIntentKeydef()` | Parses `intent:'json'` from layout XML |
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `handleShortGesture()` | Checks custom mappings first |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | touch-up short-gesture branch of `onTouchUp` | Checks custom mappings first, then calls `IPointerEventHandler.onCustomShortSwipe` |
+| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onCustomShortSwipe()` | Routes a mapping to the key handler (`CommandRouting`) or the executor |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | Integration | Executes custom commands |
 
 ## Architecture
@@ -49,12 +50,18 @@ Settings UI
        |
        v (on gesture)
 +----------------------------------+
-| Pointers.handleShortGesture()    | -- Check custom mapping first
+| Pointers.onTouchUp (short swipe) | -- Check custom mapping first
 +----------------------------------+
        |
        v (if custom found)
 +----------------------------------+
-| CustomShortSwipeExecutor         | -- Execute TEXT/COMMAND/KEY_EVENT/INTENT
+| Keyboard2View.onCustomShortSwipe | -- Typed, editing, key-event, suffix and
+|                                  |    template actions go to KeyEventHandler
++----------------------------------+
+       |
+       v (everything else)
++----------------------------------+
+| CustomShortSwipeExecutor         | -- Execute TEXT/COMMAND/INTENT/TIMESTAMP
 | .execute()                       |
 +----------------------------------+
        |
@@ -87,7 +94,7 @@ enum class SwipeDirection {
 ### ActionType
 
 `ActionType` persists the stable enum names `TEXT`, `COMMAND`, `KEY_EVENT`,
-`INTENT`, and `TIMESTAMP`. Its user-visible labels and descriptions are string
+`INTENT`, `TIMESTAMP` and `TEMPLATE`. Its user-visible labels and descriptions are string
 resources (`displayNameRes` and `descriptionRes`), resolved at the UI boundary.
 Literal TEXT does not interpret a timestamp pattern or a dynamic template.
 
@@ -98,8 +105,8 @@ data class ShortSwipeMapping(
     val keyCode: String,           // Key identifier (e.g., "a", "e", "shift")
     val direction: SwipeDirection, // One of 8 directions
     val displayText: String,       // Max 4 chars for visual display
-    val actionType: ActionType,    // TEXT, COMMAND, KEY_EVENT, or INTENT
-    val actionValue: String,       // Text content, command name, keycode, or JSON IntentDefinition
+    val actionType: ActionType,    // TEXT, COMMAND, KEY_EVENT, INTENT, TIMESTAMP or TEMPLATE
+    val actionValue: String,       // Text content, command name, keycode, JSON IntentDefinition, pattern or template
     val useKeyFont: Boolean = false // Use special_font.ttf for icons
 )
 ```
@@ -114,7 +121,7 @@ File: `short_swipe_customizations.json`
   "mappings": {
     "a": {
       "N": { "displayText": "@", "actionType": "TEXT", "actionValue": "@", "useKeyFont": false },
-      "NE": { "displayText": "sel", "actionType": "COMMAND", "actionValue": "select_all", "useKeyFont": false }
+      "NE": { "displayText": "sel", "actionType": "COMMAND", "actionValue": "selectAll", "useKeyFont": false }
     },
     "e": {
       "NW": { "displayText": "", "actionType": "COMMAND", "actionValue": "home", "useKeyFont": true }
@@ -134,22 +141,22 @@ File: `short_swipe_customizations.json`
 
 ## Available Commands
 
-CommandRegistry contains 246 commands in 21 categories (`Category` enum, `CommandRegistry.kt:56`; `ALL_COMMANDS` counted 2026-11-29, after `ctrl_lock`):
+CommandRegistry contains 246 commands in 21 categories (`Category` enum, `CommandRegistry.kt:56`; `ALL_COMMANDS`). The full list by category is in the [Command Palette guide](../../customization/command-palette.md#available-commands). Examples:
 
 ### Core Categories
 
 | Category | Example Commands |
 |----------|------------------|
 | `CLIPBOARD` | copy, copy_private, clear_clipboard, paste, cut, pasteAsPlainText |
-| `EDITING` | undo, redo, clear |
-| `CURSOR` | cursor_left, cursor_right, home, end |
-| `NAVIGATION` | page_up, page_down, doc_home, doc_end |
-| `SELECTION` | selection_cursor_left, selection_cursor_right, selection_cancel |
-| `DELETE` | delete_word, forward_delete_word |
+| `EDITING` | undo, redo, clear, case_cycle, autofill, append_possessive, append_apostrophe |
+| `CURSOR` | cursor_left, cursor_right, left, right, word_left, word_right |
+| `NAVIGATION` | home, end, page_up, page_down, doc_home, doc_end |
+| `SELECTION` | selection_cursor_left, selection_cursor_right, selection_cancel, select_word, select_line |
+| `DELETE` | delete_word, forward_delete_word, delete_last_word, backspace, delete |
 | `MODIFIERS` | shift, ctrl, alt, meta, fn |
 | `FUNCTION_KEYS` | f1-f12 |
-| `SPECIAL_KEYS` | escape, tab, insert, print_screen |
-| `EVENTS` | config, change_method, action, caps_lock |
+| `SPECIAL_KEYS` | esc, enter, tab, menu, insert, scroll_lock, compose |
+| `EVENTS` | config, change_method, action, capslock, ctrl_lock, voice_input, minimize_bar, theme_next |
 | `MEDIA` | media_play_pause, volume_up, volume_down |
 | `SYSTEM` | search, calculator, calendar, brightness_up |
 
@@ -157,50 +164,59 @@ CommandRegistry contains 246 commands in 21 categories (`Category` enum, `Comman
 
 | Category | Example Commands |
 |----------|------------------|
-| `DIACRITICS` | combining_grave, combining_acute |
+| `DIACRITICS` | accent_aigu, combining_grave, combining_aigu |
 | `DIACRITICS_SLAVONIC` | combining_titlo, combining_palatalization |
-| `DIACRITICS_ARABIC` | arabic_fatha, arabic_kasra, arabic_sukun |
-| `HEBREW` | hebrew_dagesh, hebrew_qamats, hebrew_tsere |
+| `DIACRITICS_ARABIC` | combining_fatha, combining_kasra, combining_sukun |
+| `HEBREW` | dagesh, qamats, tsere |
 
 ## Public API
 
 ### ShortSwipeCustomizationManager
 
 ```kotlin
-class ShortSwipeCustomizationManager(context: Context) {
-    // Get mapping for specific key and direction
+// ShortSwipeCustomizationManager.kt (signatures; a singleton, see getInstance)
+class ShortSwipeCustomizationManager private constructor(private val context: Context) {
+    suspend fun loadMappings()
+
     fun getMapping(keyCode: String, direction: SwipeDirection): ShortSwipeMapping?
-
-    // Save or update a mapping
-    fun saveMapping(mapping: ShortSwipeMapping)
-
-    // Delete a mapping
-    fun deleteMapping(keyCode: String, direction: SwipeDirection)
-
-    // Get all mappings for a key
     fun getMappingsForKey(keyCode: String): Map<SwipeDirection, ShortSwipeMapping>
+    fun getAllMappings(): List<ShortSwipeMapping>
 
-    // Reset all customizations
-    fun resetAll()
+    suspend fun setMapping(mapping: ShortSwipeMapping)
+    suspend fun removeMapping(keyCode: String, direction: SwipeDirection): Boolean
+    suspend fun removeMappingsForKey(keyCode: String): Int
 
-    // Export for backup
+    // Reset All and its Undo
+    suspend fun resetAll(): List<ShortSwipeMapping>
+    suspend fun restoreAfterReset(removed: List<ShortSwipeMapping>): Int
+
+    // Backup
     fun exportToJson(): String
+    suspend fun importFromJson(json: String, merge: Boolean = false): Int
+    suspend fun restoreFromJson(json: String)
 
-    // Import from backup
-    fun importFromJson(json: String)
+    companion object {
+        fun getInstance(context: Context): ShortSwipeCustomizationManager
+    }
 }
 ```
+
+Stored entries this version cannot use (an unknown direction, an invalid pattern or template)
+are kept as stored and written back (`StoredShortSwipes`), so one of them does not cost the
+user the others.
 
 ### CustomShortSwipeExecutor
 
 ```kotlin
-// CustomShortSwipeExecutor.kt:24 (abridged)
+// CustomShortSwipeExecutor.kt:27 (abridged; a null inputConnection returns false first)
 class CustomShortSwipeExecutor(private val context: Context) {
     fun execute(mapping: ShortSwipeMapping, inputConnection: InputConnection?, editorInfo: EditorInfo?): Boolean {
         return when (mapping.actionType) {
             ActionType.TEXT -> executeTextInput(mapping.actionValue, inputConnection)
             ActionType.COMMAND -> executeCommandByName(mapping.actionValue, inputConnection, editorInfo)
-            ActionType.KEY_EVENT -> executeKeyEvent(mapping.getKeyEventCode(), inputConnection)
+            // A raw key code is pressed through KeyEventHandler.key_up by
+            // Keyboard2View.onCustomShortSwipe (CommandRouting.keyEventValue).
+            ActionType.KEY_EVENT -> false
             ActionType.INTENT -> executeIntent(mapping.actionValue)
             ActionType.TIMESTAMP -> executeTimestamp(mapping.actionValue, inputConnection)
             // Templates never reach the executor: Keyboard2View routes them through
@@ -212,9 +228,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
 ```
 
 `ActionType` has six values (`ActionType.kt`): `TEXT`, `COMMAND`, `KEY_EVENT`, `INTENT`,
-`TIMESTAMP`, `TEMPLATE`. Editing command names (`copy`, `paste`, `selectAll`, …) also return
-`false` from the executor and are routed as the equivalent key would be
-(`CommandRouting.editingValue`).
+`TIMESTAMP`, `TEMPLATE`. Editing command names (`copy`, `paste`, `selectAll`, …) and key-event
+commands (`home`, `end`, arrows, `backspace`, …) are pressed as the equivalent layout key would be
+(`CommandRouting.editingValue` / `keyEventValue`) before the executor is reached.
 
 ### Single-apostrophe text actions
 
@@ -227,7 +243,7 @@ retain the normal custom-swipe haptic.
 
 Other text macros remain literal. A multi-character apostrophe-s macro is not a possessive
 transaction and does not provide suffix-only undo. Explicit suffix commands require
-separate verified attachment and undo state; see the October 5 feature roadmap.
+separate verified attachment and undo state; see "Verified suffix transactions and learning" below.
 
 ### Timestamp Action Type
 
@@ -259,36 +275,43 @@ Five commands (`paste_pinned_1` through `paste_pinned_5`) allow direct insertion
 **CommandRegistry registration:**
 
 ```kotlin
-// Category.CLIPBOARD entries in CommandRegistry
-Command("paste_pinned_1", "Paste Pin #1", "Insert 1st pinned clipboard entry", Category.CLIPBOARD,
+// Category.CLIPBOARD entries in CommandRegistry (names and descriptions are string resources)
+Command("paste_pinned_1", R.string.cmd_paste_pinned_1, R.string.cmd_paste_pinned_1_desc, Category.CLIPBOARD,
     keywords = listOf("pin", "pinned", "clipboard", "paste", "1", "first")),
 // ... through paste_pinned_5
 ```
 
-**Execution in CustomShortSwipeExecutor:**
+**Execution in CustomShortSwipeExecutor** (`executePastePinned`, `CustomShortSwipeExecutor.kt:511`, abridged):
 
 ```kotlin
 private fun executePastePinned(commandName: String, inputConnection: InputConnection): Boolean {
+    // Extract the 1-based index from command name (e.g., "paste_pinned_3" -> 3)
     val index = commandName.removePrefix("paste_pinned_").toIntOrNull()
     if (index == null || index < 1) return false
+
+    // The clipboard pane is closed on a locked screen; a gesture must not read out of it either.
+    val directBoot = DirectBootManager.getInstance(context)
+    if (directBoot.isDeviceLocked || !directBoot.isUserUnlocked) return false
 
     val db = ClipboardDatabase.getInstance(context)
     val pinnedEntries = db.getPinnedEntries()
 
     if (index > pinnedEntries.size) {
-        showToast("Pinned entry #$index not found (${pinnedEntries.size} pinned)")
+        showToast(/* R.plurals.short_swipe_pinned_entry_missing: index, pinnedEntries.size */)
         return false
     }
 
-    val entry = pinnedEntries[index - 1]
-    inputConnection.commitText(entry.content, 1)
+    val entry = pinnedEntries[index - 1] // Convert to 0-based
+    // Chunked like every clipboard-entry commit
+    if (!LargeTextCommit.commit(inputConnection, entry.content)) return false
     return true
 }
 ```
 
 Key implementation details:
 - Uses `ClipboardDatabase.getInstance(context)` singleton to access the clipboard database
-- `getPinnedEntries()` returns entries ordered by timestamp DESC (most recently pinned first)
+- `getPinnedEntries()` returns entries ordered by `position` ascending, then id (`ClipboardDatabase.kt:961`: the user-defined sort order)
+- Refused while the device is locked
 - Index is 1-based in the command name, converted to 0-based for list access
 - Graceful failure: shows a toast with the actual pinned count if the index exceeds available entries
 - All exceptions caught and surfaced as a toast ("Failed to read pinned entry"), never crashes
@@ -324,7 +347,7 @@ trailingIcon = {
             }
         }
     }) {
-        Icon(imageVector = Icons.Filled.Create, contentDescription = "Paste from clipboard")
+        Icon(imageVector = Icons.Filled.Create, contentDescription = stringResource(R.string.command_palette_paste_desc))
     }
 }
 ```
@@ -335,21 +358,25 @@ The pasted content is appended to existing text and truncated to `MAX_ACTION_LEN
 
 ```kotlin
 object CommandRegistry {
-    // Get all commands grouped by category
-    fun getAllCommands(): Map<Category, List<Command>>
-
-    // Search commands by keyword
-    fun search(query: String): List<Command>
-
-    // Get display info (icon + useKeyFont flag)
-    fun getDisplayInfo(commandName: String): DisplayInfo?
-
     data class Command(
-        val name: String,
+        val name: String,                      // persisted; KeyValue.getKeyByName() name
+        @StringRes val nameRes: Int,           // cmd_<id>
+        @StringRes val descriptionRes: Int,    // cmd_<id>_desc
         val category: Category,
-        val keywords: List<String>,
-        val description: String
+        val symbol: String? = null,
+        val keywords: List<String> = emptyList()   // English search aids
     )
+
+    val ALL_COMMANDS: List<Command>
+    val totalCount: Int
+
+    fun getByCategory(): Map<Category, List<Command>>
+    fun getByCategory(category: Category): List<Command>
+    internal fun search(query: String, text: ResultText, english: ResultText? = null): List<Command>
+    internal fun searchRanked(query: String, text: ResultText, english: ResultText? = null): List<Command>
+    fun getByName(name: String): Command?
+    fun getKeyValue(commandName: String): KeyValue?
+    fun getDisplayInfo(commandName: String): CommandDisplayInfo
 }
 ```
 
@@ -362,7 +389,7 @@ The INTENT action type allows users to fire Android Intents directly from a swip
 ```kotlin
 data class IntentDefinition(
     val name: String = "",                        // Human-readable label
-    val targetType: IntentTargetType = ACTIVITY,  // ACTIVITY, SERVICE, or BROADCAST
+    val targetType: IntentTargetType = IntentTargetType.ACTIVITY,  // ACTIVITY, SERVICE, or BROADCAST
     val action: String? = null,                   // e.g., "android.intent.action.VIEW"
     val data: String? = null,                     // URI, e.g., "https://google.com"
     val type: String? = null,                     // MIME type, e.g., "text/plain"
@@ -385,6 +412,7 @@ Gson uses `sun.misc.Unsafe` to instantiate Kotlin data classes, bypassing the co
 ```kotlin
 companion object {
     fun parseFromGson(json: String): IntentDefinition? {
+        // (wrapped in try/catch: any exception returns null)
         val raw = Gson().fromJson(json, IntentDefinition::class.java) ?: return null
         return IntentDefinition(
             name = raw.name ?: "",
@@ -485,66 +513,33 @@ The `actionValue` for INTENT mappings is a JSON string capped at `MAX_ACTION_LEN
 
 ### Integration with Pointers.kt
 
-Custom mappings are checked before built-in subkeys:
+Custom mappings are checked before built-in subkeys, in the touch-up short-gesture branch
+of `Pointers.onTouchUp`. There is no `handleShortGesture` method. For a found mapping
+(`Pointers.kt:1440-1466`):
 
-```kotlin
-private fun handleShortGesture(ptr: Pointer, direction: SwipeDirection) {
-    // Check custom mapping first
-    val customMapping = customizationManager.getMapping(ptr.key.name, direction)
-    if (customMapping != null) {
-        customExecutor.execute(customMapping)
-        return
-    }
-
-    // Fall back to built-in subkey
-    val subkey = ptr.key.getSubkey(direction)
-    if (subkey != null) {
-        handleKeyPress(subkey)
-    }
-}
-```
+1. Modifiers, dead keys, compose, timestamp, macro and slider commands are emitted through
+   the key pipeline like a layout subkey (`CommandRouting.keyPipelineValue`).
+2. Otherwise the one-shot modifiers are spent and `_handler.onCustomShortSwipe(mapping, mods)`
+   is called with the user's modifiers.
+3. `Keyboard2View.onCustomShortSwipe` (`Keyboard2View.kt:1288`) routes typed values, the two
+   suffix commands, templates, editing commands and key-event commands through
+   `KeyEventHandler`; anything left goes to `CustomShortSwipeExecutor.execute`.
 
 ### Modifier Key Support
 
-Custom mappings work even with Shift/Ctrl/Alt active:
-
-```kotlin
-private fun shouldBlockBuiltInGesture(): Boolean {
-    // Built-in gestures blocked when modifiers active
-    return modifierState != 0
-}
-
-// But custom mappings always execute
-if (customMapping != null) {
-    customExecutor.execute(customMapping)  // Executes regardless of modifiers
-    return
-}
-
-// Built-in check happens after
-if (shouldBlockBuiltInGesture()) {
-    return  // Block built-in subkey
-}
-```
+Custom mappings are looked up before the check that blocks built-in sublabel gestures while a
+modifier is active on a character key, so they work with Shift/Ctrl/Alt active. A mapping
+that presses a key applies the user's held, latched or locked modifiers; auto-capitalisation's
+Shift is released first and does not apply.
 
 ### Icon Font Rendering
 
-Custom mappings can use `special_font.ttf` for icon display:
-
-```kotlin
-// In Keyboard2View
-private fun drawCustomSubLabel(canvas: Canvas, mapping: ShortSwipeMapping, x: Float, y: Float) {
-    val paint = if (mapping.useKeyFont) {
-        sublabelPaint.apply { typeface = specialFont }
-    } else {
-        sublabelPaint.apply { typeface = Typeface.DEFAULT }
-    }
-    canvas.drawText(mapping.displayText, x, y, paint)
-}
-```
+A mapping with `useKeyFont = true` draws its `displayText` with the keyboard's icon font
+(`Theme.Computed.Key.label_paint(special_font = true, …)`), as layout keys with icon symbols do.
 
 ### Direction Zone Colors (UI)
 
-The customization UI uses distinct colors for each direction:
+The customization UI uses distinct colors for each direction (`ShortSwipeCustomizationActivity.kt:891-898`, drawn at 25% alpha):
 
 | Direction | Color |
 |-----------|-------|
@@ -556,12 +551,6 @@ The customization UI uses distinct colors for each direction:
 | SW | Purple (#AA96DA) |
 | S | Cyan (#72D4E8) |
 | SE | Pink (#FCBAD3) |
-
-### Performance
-
-- Custom mapping lookup: < 1ms (HashMap)
-- UI response time: < 16ms (60fps)
-- JSON storage load: < 100ms
 
 ## October 6 routing regressions
 
@@ -577,7 +566,7 @@ with swipe typing disabled, protecting GH #145 without requiring a model load.
 Full validation is recorded in [testing strategy](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md).
 Explicit suffix transactions and dynamic templates are implemented below.
 
-## Explicit dynamic templates (October 6 development work)
+## Explicit dynamic templates
 
 `ActionType.TEMPLATE` and `KeyValue.Kind.Template` hold a validated template payload.
 `DynamicTemplate` parses doubled brace escapes and the four fixed tokens in one pass.

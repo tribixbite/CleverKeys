@@ -3,7 +3,7 @@ title: Command Palette - Technical Specification
 description: Localized command search and assignment for custom gestures
 user_guide: /wiki/customization/command-palette/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Command Palette Technical Specification

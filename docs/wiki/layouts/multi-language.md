@@ -34,8 +34,8 @@ Instead of switching layouts, CleverKeys can provide predictions from multiple l
 ### Step 1: Open Multi-Language Settings
 
 1. Open **Settings**
-2. Scroll to the **Multi-Language** section (collapsible)
-3. Expand to see language options
+2. Scroll to the **Multi-Language** section (collapsible) and expand it
+3. Turn on **Enable Multi-Language** to see the language options
 
 ### Step 2: Configure Primary Language
 
@@ -58,7 +58,7 @@ Enable a second language for combined predictions:
 With a secondary language chosen, **Auto-Detect Language** follows which of your two languages you
 are typing:
 
-1. It appears under **Secondary Language** once one is chosen (on by default)
+1. It appears under **Secondary Language** once one is chosen (on by default), when both languages are among English, Spanish, French, Portuguese, German and Swedish; for other pairs the section says Auto-Detect is not available
 2. After five words it looks at your recent words (up to the last 20)
 3. When they read as your other language, next-word predictions and learning switch to it
 
@@ -112,12 +112,12 @@ These come pre-installed:
 
 | Language | Code | Dictionary Size |
 |----------|------|-----------------|
-| English | en | 98,140 words |
+| English | en | 98,367 words |
 | Spanish | es | 50,000 words |
-| French | fr | 25,000 words |
-| Portuguese | pt | 25,000 words |
-| German | de | 25,000 words |
-| Italian | it | 25,000 words |
+| French | fr | 40,000 words |
+| Portuguese | pt | 40,000 words |
+| German | de | 40,000 words |
+| Italian | it | 40,000 words |
 | Swedish | sv | 40,000 words |
 
 The English dictionary is built by a dedicated pipeline: the top 150,000 wordfreq candidates are classified against multiple spelling oracles (hunspell, aspell, the AOSP mobile-keyboard wordlist, and more), with typo-pattern and foreign-word filtering plus a curated allowlist/blocklist. That's why it's both larger *and* cleaner than a raw frequency list — common internet slang is in, corpus-noise typos like "teh" are out.
@@ -135,7 +135,7 @@ Via Language Packs:
 | Greek | el | Available |
 | Russian | ru | Available |
 
-See [Language Packs](language-packs.md) for download instructions.
+See [Language Packs](language-packs.md) for the full list and download instructions.
 
 ## Accent Normalization
 
@@ -174,8 +174,10 @@ German (Switzerland) or German (Liechtenstein).
 
 | Setting | Location | Description |
 |---------|----------|-------------|
+| **Enable Multi-Language** | Multi-Language section | Shows the language options below (off by default) |
 | **Primary Language** | Multi-Language section | Main dictionary |
 | **Secondary Language** | Multi-Language section | Additional dictionary |
+| **Secondary Language Weight** | Multi-Language section (with a secondary language) | 0.5-1.5, default 0.9; weight of the secondary dictionary's predictions while typing |
 | **Auto-Detect Language** | Multi-Language section (with a secondary language) | Switch between your two languages as you type |
 | **Detection Sensitivity** | Multi-Language section (with a secondary language) | 0.4-0.9; higher switches less |
 | **Swiss spelling (ss for ß)** | Multi-Language section (while German is selected) | German words with ss in place of ß |
@@ -213,5 +215,5 @@ See [Secondary Language Integration](https://github.com/tribixbite/CleverKeys/bl
 ## Related Features
 
 - [Adding Layouts](adding-layouts.md) - Install language layouts
-- [Language Packs](language-packs.md) - Download language support
+- [Language Packs](language-packs.md) - Import language dictionaries
 - [Swipe Typing](../typing/swipe-typing.md) - How swipe prediction works

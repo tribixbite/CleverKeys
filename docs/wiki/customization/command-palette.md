@@ -132,6 +132,7 @@ The text actions:
 |---------|--------------|
 | **Text Assist** (`textAssist`), **Replace Text** (`replaceText`) | Opens a list of the apps that can process the selected text (translators, AI assistants, dictionaries). If the chosen app returns text (a translation, a rewrite), it replaces the selection. The two commands differ only in the list's title. Shows "no text selected" when nothing is selected. |
 | **Replacement Suggestions (Editor)** (`replaceTextMenu`) | Opens the app's own suggestion popup for the word at the cursor: spelling fixes for a word the spell checker flagged, and the other swipe candidates of a swiped word (see below). Works in stock Android text fields; other apps (Chrome, many Compose apps) show nothing. Collapses a selection to the cursor. |
+| **Show Text Menu** (`showTextMenu`) | Selects the word at the cursor and shows the app's own text toolbar. |
 
 The former **Text Assist (Editor Menu)** (`textAssistMenu`) command was removed: no app handles
 that menu action, so it never did anything. A key or gesture still assigned to it shows "no
@@ -176,9 +177,32 @@ See [Per-Key Actions](per-key-actions.md) for token syntax and editor requiremen
 
 ## Available Commands
 
-The table under [Browse Categories](#browse-categories) lists every category with
-examples. To see the full list, open the palette and scroll, or search by name,
-description or keyword.
+All 246 commands by the name stored in a mapping or a backup (the palette shows a translated
+title and description for each):
+
+| Category | Command names |
+|----------|---------------|
+| **Clipboard** (13) | `copy`, `copy_private`, `clear_clipboard`, `paste`, `cut`, `selectAll`, `pasteAsPlainText`, `shareText`, `paste_pinned_1`, `paste_pinned_2`, `paste_pinned_3`, `paste_pinned_4`, `paste_pinned_5` |
+| **Editing** (7) | `append_possessive`, `append_apostrophe`, `undo`, `redo`, `clear`, `case_cycle`, `autofill` |
+| **Cursor Movement** (10) | `cursor_left`, `cursor_right`, `cursor_up`, `cursor_down`, `left`, `right`, `up`, `down`, `word_left`, `word_right` |
+| **Navigation** (6) | `home`, `end`, `doc_home`, `doc_end`, `page_up`, `page_down` |
+| **Selection** (8) | `selection_cursor_left`, `selection_cursor_right`, `selection_cancel`, `select_word_left`, `select_word_right`, `select_word`, `select_line`, `selection_mode` |
+| **Delete** (5) | `delete_word`, `forward_delete_word`, `delete_last_word`, `backspace`, `delete` |
+| **Keyboard Events** (25) | `config`, `switch_text`, `switch_numeric`, `switch_emoji`, `switch_back_emoji`, `switch_clipboard`, `switch_back_clipboard`, `switch_forward`, `switch_backward`, `switch_greekmath`, `change_method`, `change_method_prev`, `action`, `capslock`, `ctrl_lock`, `voice_typing`, `voice_typing_chooser`, `voice_input`, `minimize_bar`, `minimize_fab`, `hide_keyboard`, `theme_next`, `theme_previous`, `toggle_scene_motion`, `toggle_true_black` |
+| **Modifiers** (5) | `shift`, `ctrl`, `alt`, `meta`, `fn` |
+| **Function Keys** (12) | `f1`, `f2`, `f3`, `f4`, `f5`, `f6`, `f7`, `f8`, `f9`, `f10`, `f11`, `f12` |
+| **Special Keys** (9) | `esc`, `enter`, `tab`, `menu`, `insert`, `scroll_lock`, `compose`, `compose_cancel`, `removed` |
+| **Media Controls** (12) | `media_play_pause`, `media_play`, `media_pause`, `media_stop`, `media_next`, `media_previous`, `media_rewind`, `media_fast_forward`, `media_record`, `volume_up`, `volume_down`, `volume_mute` |
+| **System & Apps** (10) | `brightness_up`, `brightness_down`, `zoom_in`, `zoom_out`, `search`, `calculator`, `calendar`, `contacts`, `explorer`, `notification` |
+| **Spaces & Formatting** (10) | `space`, `nbsp`, `nnbsp`, `\t`, `\n`, `zwj`, `zwnj`, `lrm`, `rlm`, `halfspace` |
+| **Diacritics** (48) | `accent_aigu`, `accent_grave`, `accent_circonflexe`, `accent_tilde`, `accent_trema`, `accent_cedille`, `accent_caron`, `accent_macron`, `accent_ring`, `accent_ogonek`, `accent_dot_above`, `accent_dot_below`, `accent_double_aigu`, `accent_breve`, `accent_slash`, `accent_bar`, `accent_horn`, `accent_hook_above`, `accent_double_grave`, `accent_macron_below`, `accent_ring_below`, `accent_arrow_right`, `superscript`, `subscript`, `ordinal`, `arrows`, `box`, `combining_aigu`, `combining_grave`, `combining_circonflexe`, `combining_tilde`, `combining_trema`, `combining_cedille`, `combining_caron`, `combining_macron`, `combining_ring`, `combining_ogonek`, `combining_dot_above`, `combining_dot_below`, `combining_double_aigu`, `combining_breve`, `combining_slash`, `combining_bar`, `combining_horn`, `combining_hook_above`, `combining_macron_below`, `combining_ring_below`, `combining_arrow_right` |
+| **Slavonic Diacritics** (10) | `combining_vertical_tilde`, `combining_inverted_breve`, `combining_pokrytie`, `combining_slavonic_psili`, `combining_slavonic_dasia`, `combining_payerok`, `combining_titlo`, `combining_vzmet`, `combining_kavyka`, `combining_palatalization` |
+| **Arabic Diacritics** (14) | `combining_arabic_v`, `combining_arabic_inverted_v`, `combining_shaddah`, `combining_sukun`, `combining_fatha`, `combining_dammah`, `combining_kasra`, `combining_hamza_above`, `combining_hamza_below`, `combining_alef_above`, `combining_fathatan`, `combining_kasratan`, `combining_dammatan`, `combining_alef_below` |
+| **Hebrew Marks** (20) | `qamats`, `patah`, `sheva`, `dagesh`, `hiriq`, `segol`, `tsere`, `holam`, `qubuts`, `hataf_patah`, `hataf_qamats`, `hataf_segol`, `geresh`, `gershayim`, `maqaf`, `rafe`, `ole`, `meteg`, `shindot`, `sindot` |
+| **Text Input** (8) | `b(`, `b)`, `b[`, `b]`, `b{`, `b}`, `blt`, `bgt` |
+| **Language** (2) | `primaryLangToggle`, `secondaryLangToggle` |
+| **Text Actions** (4) | `textAssist`, `replaceText`, `replaceTextMenu`, `showTextMenu` |
+| **Timestamps** (8) | `timestamp_date`, `timestamp_time`, `timestamp_datetime`, `timestamp_time_seconds`, `timestamp_date_short`, `timestamp_date_long`, `timestamp_time_12h`, `timestamp_iso` |
 
 ## Tips for Customization
 

@@ -5,7 +5,7 @@ Getting CleverKeys on your Android device is quick and easy.
 ## Requirements
 
 - **Android 7.0 (Nougat)** or higher (minSdk 24)
-- Approximately **25 MB** of storage space (the v2.0.0 APKs are 23.8–25.6 MB; they include the on-device swipe model and the bundled dictionaries)
+- Approximately **26 MB** of storage space (the v2.0.0 arm64-v8a APK is 25.7 MB; it includes the on-device swipe model and the bundled dictionaries)
 - No internet connection required - works fully offline
 
 ## Installation Methods
@@ -88,7 +88,7 @@ CleverKeys requests minimal permissions:
 ### APK won't install
 
 - Check that "Install from unknown sources" is enabled for your file manager
-- Ensure you have enough storage space (~25 MB)
+- Ensure you have enough storage space (~26 MB)
 - Try downloading the APK again (file may be corrupted)
 
 ### App crashes on first launch

@@ -51,8 +51,8 @@ Configure which actions trigger haptic feedback:
 |---------|-------------|
 | **Key Press** | Vibrate on each key tap |
 | **Suggestion Tap** | Vibrate when selecting a prediction |
-| **TrackPoint** | Vibrate when entering trackpoint mode |
-| **Long Press** | Vibrate on long press actions |
+| **TrackPoint Mode** | Vibrate when entering trackpoint mode |
+| **Long Press** | Vibrate when a hold locks a modifier or opens the subkey popover |
 | **Swipe Complete** | Vibrate when swipe word is inserted |
 
 Each trigger can be independently enabled/disabled.

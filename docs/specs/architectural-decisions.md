@@ -56,6 +56,11 @@ This document records intentional architectural changes from the original Unexpe
 - Better prediction quality
 
 ## ADR-004: Coroutines Over HandlerThread
+**Status**: Not the as-built prediction path (checked 2026-12-27). Swipe decodes and typing
+predictions run on executors (`PredictionTaskRunner`'s single-thread executor in
+`InputCoordinator.kt`, `AsyncDictionaryLoader`'s worker); `WordPredictor`, `SuggestionHandler`,
+`InputCoordinator` and `PredictionCoordinator` contain no suspend functions or Flow. Coroutines
+are used elsewhere (settings, backup, dictionary data sources). Kept as the record of the decision.
 
 **Decision**: Replace HandlerThread pattern with Kotlin Coroutines + Flow for async predictions.
 
@@ -162,6 +167,9 @@ When adding new components:
 - Source-scanning JVM tests verify both pipelines contain required logic
 
 ## ADR-009: Paired Contraction Prefix Guard
+**Status**: In force, amended. There is one pipeline since ADR-008 was superseded, and the rule
+now lives in `ContractionInjectionPolicy` (`MIN_BASE_LENGTH = 3`; a two-letter base may inject a
+first-person contraction only, `id` → `i'd`), called from `SuggestionHandler`.
 
 **Decision**: Minimum 3 characters required for paired contraction injection in both prediction pipelines.
 

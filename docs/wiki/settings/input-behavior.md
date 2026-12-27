@@ -14,10 +14,14 @@ Configure how CleverKeys processes your input, including capitalization, punctua
 | What | Description |
 |------|-------------|
 | **Purpose** | Control typing behavior |
-| **Access** | Settings > Input (and related sections) |
+| **Access** | Settings > Input Behavior, Gesture Tuning and Privacy & Data |
 | **Options** | Auto-cap, double-space, smart punct, gestures |
 
 ## Word Prediction Section
+
+These settings are in **Input Behavior**, shown while **Enable Word Predictions** is on. Next-Word
+Prediction, Context Source, Personalization Strength and Learning & Data are under
+**Advanced Prediction Settings** (tap to expand).
 
 ### Auto-Space After Suggestion
 
@@ -27,14 +31,6 @@ Automatically add a space after tapping a suggestion:
 |---------|--------|
 | **Enabled** | "hello" → "hello " (space added) |
 | **Disabled** | "hello" → "hello" (no space) |
-
-### Capitalize I Words
-
-Automatically capitalize "I" and its contractions:
-
-| Words Affected |
-|----------------|
-| I, I'm, I'll, I'd, I've |
 
 ### Show Exact Typed Word
 
@@ -60,9 +56,9 @@ Which phrase model boosts predictions while you type:
 
 | Option | Behavior |
 |--------|----------|
-| **Both** (default) | Best of the built-in phrase model and your learned patterns |
-| **Learned only** | Only your own learned phrase patterns |
-| **Built-in only** | Only the shipped phrase model |
+| **Built-in + Learned** (default) | Best of the built-in phrase model and your learned patterns |
+| **Learned Only** | Only your own learned phrase patterns |
+| **Built-in Only** | Only the shipped phrase model |
 
 ### Personalization Strength
 
@@ -76,16 +72,18 @@ and word-usage stats — with **Browse phrases**, **Browse words**, **Forget phr
 **Forget words** controls. Individual learned entries can be deleted from the browse
 dialogs. Each browse dialog lists everything learned, not just the top entries: type in its
 search field to filter (capitals and accents are ignored, so `cafe` finds `café`); the count
-above the list shows the total, or "12 of 1,234" while searching, and more rows load as you
+above the list shows the total, or "12 of 1234" while searching, and more rows load as you
 scroll. Learned data is included in dictionary exports (Backup & Restore).
 
 #### Max Learned Words
 
-Caps how many words the personalization vocabulary keeps (1000–20000, default 5000).
+Caps how many words the personalization vocabulary keeps (1000–20000 in steps of 500, default 5000).
 When the vocabulary is full — or you lower the cap below the current word count — the
 least-valuable words (rarely and least-recently used) are evicted first.
 
 ## Input Section
+
+In **Input Behavior**, below the word prediction settings.
 
 ### Autocapitalization
 
@@ -96,14 +94,22 @@ Automatically capitalize letters after sentence-ending punctuation:
 | **Enabled** | Capitalize after . ! ? |
 | **Disabled** | Never auto-capitalize |
 
+### Capitalize I Words
+
+Automatically capitalize "I" and its contractions:
+
+| Words Affected |
+|----------------|
+| I, I'm, I'll, I'd, I've |
+
 ### Smart Punctuation
 
 Automatic punctuation formatting:
 
 | Feature | Example |
 |---------|---------|
-| **Auto-space after punct** | "hello," → "hello, " |
-| **Remove space before punct** | "hello ," → "hello," |
+| **Remove the automatic space before punctuation** | "hello " + "," → "hello," (only a space the keyboard added itself, after a suggestion or a swiped word; a space you typed stays) |
+| **Space after sentence-ending punctuation** | "hello " + "." → "hello. " |
 
 ### Long Press Timeout
 
@@ -197,11 +203,15 @@ Insert period and space when tapping space twice:
 
 ### Double-Space Timing
 
-Adjust the timing window for double-space detection.
+Adjust the timing window for double-space detection (200–800 ms, default 500 ms). Shown while
+Double-Space to Period is on.
 
 ### Swipe Distance Threshold
 
-How far to swipe before recognizing a short swipe gesture:
+This slider is in **Input Behavior** (5–30, default 23). It sets how far the finger must move to
+start a slider or event subkey mid-swipe, such as the cursor slider on the space bar, and it caps
+the short-swipe minimum on wide keys such as Backspace. How far a short swipe must travel is
+**Min Distance** under Gesture Tuning > Short Gestures.
 
 | Level | Use Case |
 |-------|----------|
@@ -212,16 +222,16 @@ How far to swipe before recognizing a short swipe gesture:
 
 - **Fast typing**: Lower thresholds and shorter timeouts
 - **Precision**: Higher thresholds, longer timeouts
-- **Error-prone**: Raise swipe distance threshold
+- **Error-prone**: Raise **Min Distance** (Gesture Tuning > Short Gestures)
 
 > [!TIP]
-> If you're getting accidental short swipes, increase the swipe distance threshold.
+> If you're getting accidental short swipes, increase **Min Distance** under Gesture Tuning.
 
 ## Common Questions
 
 ### Q: Why isn't autocapitalization working?
 
-A: Check if it's enabled in Settings > Input section. Some apps may override keyboard behavior.
+A: Check that **Auto-Capitalization** is on in Settings > Input Behavior. Some apps may override keyboard behavior.
 
 ### Q: How do I disable double-space period?
 

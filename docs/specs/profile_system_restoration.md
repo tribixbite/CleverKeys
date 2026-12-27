@@ -1,7 +1,7 @@
 # Profile System
 
 > **Status (2026-10-30):** as built; direction table and root attributes re-transcribed from
-> `KeyboardData.kt:380-392` and `activities/LayoutManagerActivity.kt`; "Export XML values" from
+> `KeyboardData.kt:435-444` and `activities/LayoutManagerActivity.kt`; "Export XML values" from
 > `customization/XmlAttributeMapper.kt` (`layoutValue`) and `KeyValueParser.kt`.
 
 ## Overview
@@ -68,7 +68,7 @@ Gestures are injected as **standard UK XML attributes** (`nw`, `ne`, `sw`, `se`,
 | N | `n` (key7) |
 | S | `s` (key8) |
 
-(`KeyboardData.Key.parse`, `KeyboardData.kt:382-389`: `get_key_attr(parser, "key5", "w")`, `("key6", "e")`, `("key7", "n")`, `("key8", "s")` — an earlier revision of this table had W/E swapped.)
+(`KeyboardData.Key.parse`, `KeyboardData.kt:437-444`: `get_key_attr(parser, "key5", "w")`, `("key6", "e")`, `("key7", "n")`, `("key8", "s")` — an earlier revision of this table had W/E swapped.)
 
 ### Export XML values (2026-10-30)
 
@@ -134,12 +134,12 @@ before, which `getKeyByName` turned into a key typing the whole definition.
 | `indication` | Display string override |
 
 Root `<keyboard>` attributes carried by a profile (parsed into `KeyboardData.declared_language`
-/ `declared_theme`, `KeyboardData.kt:569-571`): `language` (per-layout language binding, GH
+/ `declared_theme`, `KeyboardData.kt:639-643`): `language` (per-layout language binding, GH
 #186/#61) and `theme` (per-layout theme binding, `e237fa95`, 2026-10-15). `XmlLayoutExporter.
 injectMappings(xmlContent, mappings)` rewrites only the start tags of mapped keys in the XML
 text, so both root attributes (and the `<theme>` element, comments, formatting) round-trip
 byte for byte; the Layout Manager editor exposes them as entry fields
-and refuses to save an invalid value (`LayoutManagerActivity.kt:870-873`). Details:
+and refuses to save an invalid value (`LayoutManagerActivity.kt:1215-1229`). Details:
 `layout-system.md` "Language binding" / "Per-layout theme binding".
 
 ### Export fixes (2026-10-30)

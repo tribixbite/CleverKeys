@@ -6,17 +6,17 @@
 
 ## Overview
 
-CleverKeys includes privacy features for the clipboard history system, primarily automatic exclusion of clipboard entries from password managers. When enabled, CleverKeys detects when the foreground app is a password manager and skips storing clipboard content, preventing sensitive credentials from appearing in clipboard history.
+CleverKeys includes privacy features for the clipboard history system, primarily automatic exclusion of clipboard entries from password managers. When enabled, CleverKeys skips storing clipboard content when it can tell that the foreground app is a known password manager. That detection is best effort: the manifest does not request usage access (`PACKAGE_USAGE_STATS`), so Android rarely reveals the foreground app, and the setting's own description says to rely on the sensitive-content flag (`clipboard_respect_sensitive_flag`, Android 13+).
 
 ## Key Files
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `PASSWORD_MANAGER_PACKAGES` | Set of excluded package names |
+| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Defaults.PASSWORD_MANAGER_PACKAGES` | Set of excluded package names |
 | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `getForegroundAppPackage()` | Detects current foreground app |
 | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `isPasswordManagerApp()` | Checks if package is excluded |
-| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `addCurrentClip()` | Skips storage if excluded app |
-| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | Clipboard section | UI toggle for feature |
+| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `addCurrentClip()` → `captureClip()` | Skips storage if excluded app |
+| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/ClipboardSection.kt` | Clipboard section | UI toggle for feature |
 
 ## Architecture
 
@@ -115,23 +115,26 @@ Package names recognized (defined in `Config.kt`):
 
 ### Foreground App Detection
 
-Primary method uses `UsageStatsManager` (Android 5.1+):
+Primary method uses `UsageStatsManager`. It returns a package only when usage access has been
+granted, which CleverKeys never requests (abridged):
 
 ```kotlin
 private fun getForegroundAppPackage(): String? {
     val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE)
         as UsageStatsManager
     val endTime = System.currentTimeMillis()
-    val startTime = endTime - 1000 * 60  // Last minute
+    val startTime = endTime - 5000  // Last 5 seconds
 
     val usageStats = usageStatsManager.queryUsageStats(
         UsageStatsManager.INTERVAL_DAILY, startTime, endTime
     )
-    return usageStats.maxByOrNull { it.lastTimeUsed }?.packageName
+    return usageStats.maxByOrNull { it.lastTimeUsed }
+        ?.takeIf { it.lastTimeUsed > startTime }?.packageName
 }
 ```
 
-Fallback uses `ActivityManager` (deprecated but still works):
+Fallback uses `ActivityManager.getRunningTasks` (deprecated; on current Android it reports only the
+caller's own tasks). A `SecurityException` from either call is caught and read as "unknown":
 
 ```kotlin
 private fun getForegroundAppPackageFallback(): String? {
@@ -147,31 +150,29 @@ private fun getForegroundAppPackageFallback(): String? {
 ```kotlin
 private fun isPasswordManagerApp(packageName: String?): Boolean {
     if (packageName == null) return false
-    return PASSWORD_MANAGER_PACKAGES.contains(packageName)
+    return Defaults.PASSWORD_MANAGER_PACKAGES.contains(packageName)
 }
 
-private fun addCurrentClip() {
-    if (config.clipboardExcludePasswordManagers) {
-        val foregroundApp = getForegroundAppPackage()
-        if (isPasswordManagerApp(foregroundApp)) {
-            return  // Skip storage
-        }
+// captureClip(), abridged
+if (capture.excludePasswordManagers) {
+    val foregroundApp = getForegroundAppPackage()
+    if (isPasswordManagerApp(foregroundApp)) {
+        return  // Skip storage
     }
-    // Proceed with normal storage
-    saveToHistory(clipboardManager.primaryClip)
 }
+// then the IS_SENSITIVE check, then text / URI handling
 ```
 
 ### Settings UI
 
 ```kotlin
 SettingsSwitch(
-    title = "Exclude Password Managers",
-    description = "Don't store clipboard from Bitwarden, 1Password, LastPass, KeePass, etc.",
+    title = stringResource(R.string.clipboard_exclude_password_managers_title),   // "Exclude Password Managers"
+    description = stringResource(R.string.clipboard_exclude_password_managers_desc),
     checked = clipboardExcludePasswordManagers,
     onCheckedChange = {
         clipboardExcludePasswordManagers = it
-        saveSetting("clipboard_exclude_password_managers", it)
+        saveSetting("clipboard_exclude_password_managers", clipboardExcludePasswordManagers)
     }
 )
 ```
@@ -180,12 +181,14 @@ SettingsSwitch(
 
 - **Detection Timing**: Foreground app checked at moment clipboard changes
 - **False Positives**: Very low - package names are specific
-- **False Negatives**: Apps not in list won't be excluded
+- **False Negatives**: Apps not in list won't be excluded, and neither is a listed app whenever
+  Android does not reveal the foreground app (the usual case without usage access)
 - **Privacy**: Detection is purely local, no data leaves device
 
 ### Limitations
 
-- Requires UsageStats permission on some devices (optional, falls back to ActivityManager)
+- Needs usage access to see the foreground app; CleverKeys does not request it, so the exclusion
+  rarely fires. The IS_SENSITIVE flag (Android 13+) is the dependable filter
 - New password managers must be added to the package list manually
 - Does not analyze clipboard content - only checks source app
 
@@ -207,7 +210,7 @@ clipboard entirely.
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `PrivateCopyProcessTextActivity.kt` | `onCreate` → `handle()` | Exported (but `android:enabled="false"`) `ACTION_PROCESS_TEXT` selection-toolbar receiver; entry point B |
+| `activities/PrivateCopyProcessTextActivity.kt` | `onCreate` → `handle()` | Exported (but `android:enabled="false"`) `ACTION_PROCESS_TEXT` selection-toolbar receiver; entry point B |
 | `clipboard/PrivateCopyIntentParser.kt` | `parse()` | Pure-JVM validation; the only intent-reading code (no `Intent` param, so no `clipData`/URI reachable) |
 | `clipboard/PrivateCopyRateLimiter.kt` | `tryAcquire()` | Sliding-window 10/caller/min + 30/min global |
 | `ClipboardHistoryService.kt` | `addPrivateClip()`, `privateCopy()`, `storeClip()` | Shared core with `addClip`; private path passes `rewriteOsClipboard = false` (never `systemClipboardRewrite`) |
@@ -249,9 +252,9 @@ kernel-attested provenance. See the design doc §6 for the full exported-surface
 
 ### Tests
 
-Pure JVM: `PrivateCopyIntentParserTest` (14), `PrivateCopyRateLimiterTest` (7),
+Pure JVM: `PrivateCopyIntentParserTest` (14), `PrivateCopyRateLimiterTest` (9),
 `PrivateClipMergeRuleTest` (9). MockK: `PrivateCopyServiceTest` (7, the entry point and the
 write-back gate), `PrivateCopyOsClipboardTest` (3, pins `verify(exactly = 0) { setPrimaryClip }`
 for a private copy of a link the sanitizer cleans, write-back on). Instrumented:
-`PrivateCopyProcessTextActivityTest` (5), `ClipboardDatabaseV5MigrationTest` (8),
-`PrivateCopyEditingKeyTest` (2), `ClipboardPanelPrivateBadgeTest` (4).
+`PrivateCopyProcessTextActivityTest` (10), `ClipboardDatabaseV5MigrationTest` (11),
+`PrivateCopyEditingKeyTest` (5), `ClipboardPanelPrivateBadgeTest` (14). (`@Test` counts at 2.0.0.)

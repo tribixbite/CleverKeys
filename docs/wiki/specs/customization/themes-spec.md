@@ -10,7 +10,7 @@ version: v1.6.0
 
 ## Overview
 
-The theme system resolves a theme id (preference key `theme`) into a runtime `Theme` object consumed by the keyboard view and suggestion bar. Built-in themes are XML styles; decorative and custom (DIY) themes are runtime `KeyboardColorScheme` values. Since the H-4 wiring (2026-09-08, commit `c9939571`), **all** Theme Creator fields — including per-role key backgrounds, the activated border, ripple, the three suggestion-bar colors, and the keyboard surface — persist, round-trip through JSON, and render; edits to the active theme apply live via broadcast, without a process restart.
+The theme system resolves a theme id (preference key `theme`) into a runtime `Theme` object consumed by the keyboard view and suggestion bar. Built-in themes are XML styles; decorative and custom (DIY) themes are runtime `KeyboardColorScheme` values; keyboard looks (the default CleverKeys look, the familiar looks and the Scenes, `theme/KeyboardLooks.kt`) are runtime themes that also carry shapes and, for Scenes, a backdrop. Since the H-4 wiring (2026-09-08, commit `c9939571`), **all** Theme Creator fields — including per-role key backgrounds, the activated border, ripple, the three suggestion-bar colors, and the keyboard surface — persist, round-trip through JSON, and render; edits to the active theme apply live via broadcast, without a process restart.
 
 ## Key Components
 
@@ -43,14 +43,14 @@ The theme system resolves a theme id (preference key `theme`) into a runtime `Th
 
 ### Theme (runtime model)
 
-`Theme` (`Theme.kt:23`) has two constructors:
+`Theme` (`Theme.kt:34`) has two constructors:
 
-- **XML attrs** — built-in styles. The Theme-Creator fields default to the exact colors their consumers used before the wiring, so built-ins render pixel-identically (`Theme.kt:146-154`: `colorKeyLocked = colorKeyActivated`, `colorKeyModifier = colorKey`, `rippleColor = 0` meaning platform-default, etc.).
-- **KeyboardColorScheme** — decorative and custom themes. Per-role key backgrounds are pre-composited over `keyDefault` (`Theme.kt:203-208`, `compositeOver`) because the shipped schemes express roles as translucent tints while the paint's alpha channel is owned by the user's key-opacity setting.
+- **XML attrs** — built-in styles. The Theme-Creator fields default to the exact colors their consumers used before the wiring, so built-ins render pixel-identically (`Theme.kt:324-328`: `colorKeyLocked = colorKeyActivated`, `colorKeyModifier = colorKey`, `rippleColor = 0` meaning platform-default, etc.).
+- **KeyboardColorScheme** — decorative and custom themes. Per-role key backgrounds are pre-composited over `keyDefault` (`Theme.kt:456-461`, `compositeOver`) because the shipped schemes express roles as translucent tints while the paint's alpha channel is owned by the user's key-opacity setting.
 
 ### Theme.Computed — per-role key frames
 
-`Theme.Computed` (`Theme.kt:251`) precomputes a key frame (background + border paints) per `KeyRole`:
+`Theme.Computed` (`Theme.kt:544`) precomputes a key frame (background + border paints) per `KeyRole`:
 
 ```kotlin
 enum class KeyRole { NORMAL, ACTIVATED, LOCKED, MODIFIER, SPECIAL, ENTER, ACTION, LETTER, LATCHED, TOGGLED }
@@ -65,16 +65,16 @@ enum class KeyRole { NORMAL, ACTIVATED, LOCKED, MODIFIER, SPECIAL, ENTER, ACTION
   white label. A look's latched Shift keeps its LATCHED frame (its glyph shows the state); any
   other latched modifier takes TOGGLED. Corner labels on a toggle frame use its label colour.
 
-- `keyForRole(role)` (`Theme.kt:328`) returns the frame; the ACTIVATED frame's border paint takes `keyBorderColorActivated`.
-- `roleOf(kind, isKeyDown, isLocked)` (`Theme.kt:421`) is a pure mapping used by the draw loop (`Keyboard2View.kt:1583-1584`).
+- `keyForRole(role)` (`Theme.kt:774`) returns the frame; the ACTIVATED frame's border paint takes `keyBorderColorActivated`.
+- `roleOf(kind, isKeyDown, isLocked)` (`Theme.kt:919`, with a look-aware overload at `:941`) is a pure mapping used by the draw loop (`Keyboard2View.kt:2273`).
 
 ### SuggestionBar consumers
 
-`SuggestionBar` reads `suggestionTextColor` (`SuggestionBar.kt:159`), `suggestionBackgroundColor`, `suggestionHighConfidenceColor`, renders the provenance sheet on `colorKeyboardSurface` (`SuggestionBar.kt:449`), and applies a themed `RippleDrawable` from `rippleColor` to chips and icon buttons (`SuggestionBar.kt:163`, `:1091`). A `0` value keeps the platform/default behavior in every consumer.
+`SuggestionBar` reads `suggestionTextColor` (`SuggestionBar.kt:242`), `suggestionBackgroundColor`, `suggestionHighConfidenceColor`, renders the provenance sheet on `colorKeyboardSurface` (`SuggestionBar.kt:732`), and applies a themed `RippleDrawable` from `rippleColor` to chips and icon buttons (`SuggestionBar.kt:246`, `:1821`). A `0` value keeps the platform/default behavior in every consumer.
 
 ## Custom Theme Storage
 
-`CustomThemeManager` persists custom themes as a JSON array under key `themes` in the `custom_keyboard_themes` SharedPreferences file (`CustomThemeManager.kt:63-64`), using Device Encrypted storage on API 24+ for Direct Boot compatibility. Theme ids are `custom_<uuid>`; `getCustomTheme` accepts the id with or without the prefix (`CustomThemeManager.kt:126-127`). All editor fields serialize through the JSON round-trip (pinned by `ThemeCreatorFieldWiringTest`).
+`CustomThemeManager` persists custom themes as a JSON array under key `themes` in the `custom_keyboard_themes` SharedPreferences file (`CustomThemeManager.kt:65-66`), using Device Encrypted storage on API 24+ for Direct Boot compatibility. Theme ids are `custom_<uuid>`; `getCustomTheme` accepts the id with or without the prefix (`CustomThemeManager.kt:128-130`). All editor fields serialize through the JSON round-trip (pinned by `ThemeCreatorFieldWiringTest`).
 
 **Backup (since 2026-10-25).** The settings export (`config.json`, also inside the full backup ZIP) carries the store as a top-level `custom_themes` section, `{"version": 1, "themes": [<CustomTheme.toJson()>…]}` (`backup/CustomThemeBackup.kt`). Import validates every theme (id `[A-Za-z0-9_-]{1,64}`, non-blank name, 17 ARGB colours; invalid entries are listed as not importable), shows a per-theme diff and applies Skip / Merge / Replace like short swipes, through `CustomThemeStore` → `CustomThemeManager.replaceAllThemes` (all or nothing, `commit()`). The themes are written before the settings commit so `theme = custom_<id>` and per-layout bindings resolve on the first refresh; a Replace that removes the selected theme resets `theme` to the fallback (CustomThemePrefPolicy H-2). The full-backup rollback restores the themes too. Headless `importConfig` and the full backup use Replace for both collections. Previously no backup carried the store; that was a gap, not a decision (no size or privacy reason: at most 50 themes of colours and a name). `SettingsDefaultsDriftTest` now checks that every config section the exporter writes is one the importer reads.
 
@@ -82,9 +82,9 @@ enum class KeyRole { NORMAL, ACTIVATED, LOCKED, MODIFIER, SPECIAL, ENTER, ACTION
 
 The `theme` / `swipe_trail_color` prefs and the custom-theme store live in different pref files, so mutations route through `CustomThemePrefPolicy`:
 
-- **Delete the active custom theme** → the `theme` pref is reset to `ThemeProvider.FALLBACK_THEME_ID` (`"cleverkeysdark"`, `ThemeProvider.kt:331`) *before* the delete, so no dangling-id window exists (H-2; a dangling id previously crash-looped the IME).
+- **Delete the active custom theme** → the `theme` pref is reset to `ThemeProvider.FALLBACK_THEME_ID` (`KeyboardLooks.CLEVERKEYS` = `"look_cleverkeys"`, `ThemeProvider.kt:621`) *before* the delete, so no dangling-id window exists (H-2; a dangling id previously crash-looped the IME).
 - **Save the active custom theme** → `swipe_trail_color` is re-synced (H-4 mechanical half; previously edits to the active theme's trail were a silent no-op until re-selection).
-- Writes use `commit()` because the caller surface kills its process right after theme-selection writes.
+- Writes use `commit()`, so a selection or deletion is on disk before the keyboard is told to rebuild.
 
 ## Theme Creator Preview (roadmap 4.1)
 
@@ -99,13 +99,13 @@ The creator dialog shows `ThemeKeyboardPreview(colors)` (`theme/ThemeEditorPrevi
 
 ## Live Apply
 
-`ThemeSettingsActivity` mutates the `ThemeProvider`'s **own** `CustomThemeManager` instance (a private twin previously left the provider's in-memory store stale) and, when the save/delete touches the active theme, fires `CleverKeysService.ACTION_THEME_CHANGED` (package-restricted broadcast, `ThemeSettingsActivity.kt:249-252`). The IME rebuilds its keyboard view on receipt, so every edited color applies immediately. Theme *selection* additionally restarts the settings process for clean Compose re-theming.
+`ThemeSettingsActivity` mutates the `ThemeProvider`'s **own** `CustomThemeManager` instance (a private twin previously left the provider's in-memory store stale) and, when the save/delete touches the active theme, fires `CleverKeysService.ACTION_THEME_CHANGED` (package-restricted broadcast, `notifyKeyboardThemeChanged`, `ThemeSettingsActivity.kt:318-323`). The IME rebuilds its keyboard view on receipt, so every edited color applies immediately. Theme *selection* (`ThemeSettingsActivity.applyTheme`) writes the `theme` and `swipe_trail_color` prefs to both stores and sends the same broadcast.
 
 ## Configuration
 
 | Setting | Key | Default | Source |
 |---------|-----|---------|--------|
-| **Theme** | `theme` | `"cleverkeysdark"` | `ThemeProvider.kt:331` (`FALLBACK_THEME_ID`) |
+| **Theme** | `theme` | `"look_cleverkeys"` (the CleverKeys look) | `Defaults.THEME` (`Config.kt:29`); also `ThemeProvider.FALLBACK_THEME_ID` |
 | **Swipe trail color** | `swipe_trail_color` | per-theme | synced by `CustomThemePrefPolicy` |
 
 Opacity (keyboard/key/suggestion-bar) lives in the Appearance section, not the theme — see [Appearance](../settings/appearance-spec.md).

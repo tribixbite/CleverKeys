@@ -20,16 +20,16 @@ selection. Two drive modes exist since GH #190 (`selection_delete_mode`):
 
 | File | Symbol | Purpose |
 |------|--------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `FLAG_P_SELECTION_DELETE_MODE = 1 shl 11` (`Pointers.kt:2377`) | pointer flag for the mode |
-| same | activation inside the long-press handler (`Pointers.kt:~1580-1600`) | short swipe + hold on backspace → sets the flag |
-| same | `startSelectionDeleteRepeat` / `stopSelectionDeleteRepeat` / `handleSelectionDeleteRepeat` (`:1280-1410`) | speed mode (timer-driven) |
-| same | `updateFollowFingerSelection` / `sendSelectionSteps` (`:1412-1460`), `followFingerSteps` / `followFingerLines` (companion, `:2414-2430`) | follow mode (move-driven) |
-| same | `onTouchUp` branch (`:272-285`) | release → one `KEYCODE_DEL` |
-| same | `SELECTION_ARROW_LEFT/RIGHT/UP/DOWN` (`:2402-2405`) | the Shift+arrow `KeyValue`s |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `FLAG_P_SELECTION_DELETE_MODE = 1 shl 11` (`Pointers.kt:3290`) | pointer flag for the mode |
+| same | activation inside the long-press handler (`handleLongPress`, `Pointers.kt:2338-2362`) | short swipe + hold on backspace → sets the flag |
+| same | `startSelectionDeleteRepeat` / `stopSelectionDeleteRepeat` / `handleSelectionDeleteRepeat` (`:2032-2162`) | speed mode (timer-driven) |
+| same | `updateFollowFingerSelection` / `sendSelectionSteps` (`:2164-2213`), `followFingerSteps` / `followFingerLines` (companion, `:3387-3405`) | follow mode (move-driven) |
+| same | `onTouchUp` branch (`:573-585`) | release → one `KEYCODE_DEL` |
+| same | `SELECTION_ARROW_LEFT/RIGHT/UP/DOWN` (`:3375-3378`) | the Shift+arrow `KeyValue`s |
 | same | `TRACKPOINT_DEAD_ZONE = 15f`, `TRACKPOINT_INITIAL_DELAY = 50L`, `TRACKPOINT_MIN_DELAY = 30L`, `TRACKPOINT_MAX_DELAY = 200L` | timing shared with TrackPoint mode |
-| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `selection_delete_vertical_threshold`, `selection_delete_vertical_speed`, `selection_delete_follow_finger`, `selection_delete_step_px` (`:1008-1013`; read at `:1343-1349`) | live values, also in `ConfigSnapshot` |
+| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `selection_delete_vertical_threshold`, `selection_delete_vertical_speed`, `selection_delete_follow_finger`, `selection_delete_step_px` (`:1595-1600`; read at `:1985-1994`) | live values, also in `ConfigSnapshot` |
 | same | `Defaults.SELECTION_DELETE_*`, `SettingsRanges.SELECTION_DELETE_STEP_DP = 4..40` | defaults and the shared range |
-| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/GestureTuningSection.kt` | sliders + mode dropdown (`:170-250`) | settings UI |
+| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/GestureTuningSection.kt` | sliders + mode dropdown (`:187-260`) | settings UI |
 
 ## Behaviour
 

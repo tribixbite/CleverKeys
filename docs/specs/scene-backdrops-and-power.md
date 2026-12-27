@@ -105,10 +105,10 @@ reading of the phone's state),
 | Setting | Key | Default | Effect on cost |
 |---|---|---|---|
 | Animated scenes | `look_backdrop_motion` | on | off = no frames at all |
-| Scene Motion Speed | `look_motion_speed` | 100 % | none per frame (time runs faster, same frames) |
+| Scene Speed | `look_motion_speed` | 100 % | none per frame (time runs faster, same frames) |
 | Scene Motion Intensity | `look_motion_intensity` | 100 % | none, except 0 (with twinkle 0) lets the visible-change gate skip every frame |
 | Twinkle | `look_motion_twinkle` | 55 % | as intensity |
-| Pause After Typing | `look_motion_resume_ms` | 1 s | typing holds the scene still: no frames while typing |
+| Pause While Typing | `look_motion_resume_ms` | 1 s | typing holds the scene still: no frames while typing |
 | Keep Moving For | `look_motion_idle_s` | 20 s | the motion stops this long after the last touch: the duty cycle |
 | Frame Rate | `look_motion_fps` | scene's own | the main lever: cost per second ≈ frames × per-frame cost (§4) |
 | Blend on Display Hardware | `look_scene_overlay` | on | aurora only: about half the window path's cost on a free-refresh panel (§3.3) |
@@ -253,7 +253,7 @@ Per-frame time (round 8, Aurora): ~1.4 ms main thread + ~2.8 ms RenderThread iss
 ### 4.1 Model (Pixel 8 Pro; other phones scale differently, see round 9)
 
 While a scene moves (from the keyboard showing or the last touch, for Keep Moving For, and not
-while typing within Pause After Typing):
+while typing within Pause While Typing):
 
 - **Refresh free, window path, 5–9 fps** (every default): **~180 mW**, measured flat (rounds 17
   and 18: 153–199 at 5–9 fps and brightness 12–255; round 13's single pair: 115 at 5 fps). Neither
@@ -330,7 +330,7 @@ brightness.
 
 Ideas not built: hardware layers for the other cross-fade scenes (needs the mesh/FLOW layers
 and drifting particles composited elsewhere); a shorter default Keep Moving For or a longer
-Pause After Typing (`docs/eval/2026-11-12-scene-battery-day.md` §8); measuring on an ARR phone.
+Pause While Typing (`docs/eval/2026-11-12-scene-battery-day.md` §8); measuring on an ARR phone.
 Tablet power was measured on battery on 2026-11-14 (§3.2.8: inside its noise).
 
 **Smoothness at the default rates** (absolute per-frame ceilings, round 17 review; the earlier

@@ -66,13 +66,13 @@ Cursor speed depends on finger distance from center:
 ```
 
 - **Near center**: Dead zone (no movement)
-- **Edge of key**: Medium speed
-- **Beyond key**: Maximum speed
+- **Further out**: Faster, on each axis separately
+- **Half the key's diagonal from center, and beyond**: Maximum speed
 
 ## Tips and Tricks
 
 - **Precise positioning**: Stay near center for fine control
-- **Quick jumps**: Move to edge of key for fast movement
+- **Quick jumps**: Move further from center for fast movement
 - **Diagonal movement**: X and Y axes work independently
 - **Center reset**: Your finger position when activated becomes the center
 
@@ -97,14 +97,18 @@ TrackPoint mode uses distinct haptic patterns:
 | **Activation** | Clock tick pattern |
 | **Exit** | None |
 
-Configure in Settings > Accessibility > TrackPoint Activate.
+Configure in Settings > Accessibility > **TrackPoint Mode**.
 
 ## Settings
 
 | Setting | Location | Description |
 |---------|----------|-------------|
-| **Long Press Timeout** | Input section | Time to activate TrackPoint |
-| **TrackPoint Haptic** | Accessibility section | Enable/disable activation feedback |
+| **Long Press Timeout** | Input Behavior | Time to activate TrackPoint (default 600 ms) |
+| **Key Repeat Enabled** | Input Behavior | Must be on (the default) for TrackPoint mode to activate |
+| **TrackPoint Mode** | Accessibility | Enable/disable the activation vibration (default on) |
+
+Any key with arrow-key subkeys (`left`, `right`, `up`, `down`) works the same way. The spacebar
+does not: its left and right swipes are the cursor slider, not arrow keys.
 
 ## Related Features
 

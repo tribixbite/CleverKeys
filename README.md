@@ -44,7 +44,7 @@
 
 # 🗺️ Project Overview
 
-CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe typing with autocorrect, multi-language hot-swap with per-language dictionaries, unlimited clipboard with pinning/todos/tags/regex search/inline editing, offline GIF packs, opt-in on-device voice input, 246 customizable short-swipe commands, TrackPoint cursor control, 35+ themes with DIY creator — all running 100% on-device with zero internet permissions.
+CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe typing with autocorrect, multi-language hot-swap with per-language dictionaries, unlimited clipboard with pinning/todos/tags/regex search/inline editing, offline GIF packs, opt-in on-device voice input, 246 customizable short-swipe commands, TrackPoint cursor control, 49 themes with a DIY creator — all running 100% on-device with zero internet permissions.
 
 </div>
 
@@ -64,7 +64,7 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 | **Gesture Engine Open Source** | ✅ | ❌¹ | ✅² | ✅ | ✅ | ✅ |
 | **ML Training Code Public** | ✅ | N/A | ✅⁶ | N/A³ | N/A³ | N/A¹⁰ |
 | **Model Size** | 2.9MB | Proprietary | 62MB | N/A | N/A | N/A |
-| **APK Size** | ~25MB¹² | ~45MB | ~200MB | ~15MB | ~25MB | ~40MB |
+| **APK Size** | ~26MB¹² | ~45MB | ~200MB | ~15MB | ~25MB | ~40MB |
 | **Clipboard History** | ✅ Unlimited | ⚠️ 10min default⁷ | ✅ 25 items | ✅ 20-100 items | ❌ 15s hint only | ✅ Encrypted |
 | **Short-Swipe Actions**⁸ | ✅ 208 gestures | ⚠️ Limited | ❌ | ⚠️ Limited | ⚠️ Limited | ⚠️ Space/Del only¹¹ |
 | **Per-Key Customization** | ✅ 246 commands | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -99,7 +99,7 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 
 ¹¹ Urik short-swipe is limited to Space (cursor movement) and Backspace (delete word) — no general short-swipe action mapping system.
 
-¹² CleverKeys-v2.0.0-arm64-v8a.apk measured 25,286,923 bytes (25.3 MB) on the 2026-10-22 local release build; the armeabi-v7a and x86_64 splits are 24.7 MB and 26.5 MB.
+¹² CleverKeys-v2.0.0-arm64-v8a.apk measured 25,723,500 bytes (25.7 MB) on the 2026-12-27 release dry run ([audit](docs/audit/2026-12-27-v2.0-pre-tag-audit.md)); on the 2026-10-22 local release build it was 25.3 MB, and the armeabi-v7a and x86_64 splits were 24.7 MB and 26.5 MB.
 
 </details>
 
@@ -155,9 +155,11 @@ SwiftKey are its day-to-day copies. Its Gboard voice was measured after its new 
 was declined ("No thanks"). ⁸ The same paths drawn at half the speed; at normal speed the row
 above. CleverKeys is level from twice as fast to twice as slow; the others drop on the slowest
 swipes (doc: speed curve). ⁹ 30 sentences of tech words, slang and proper nouns (`chatgpt`,
-`rizz`, `kubernetes`, …), Note10+ / Saga / Pixel 8 Pro pooled. 8 of the words are not in
-CleverKeys' dictionary, and it never swiped them right; a slang and tech dictionary supplement
-is an open item.</sub>
+`rizz`, `kubernetes`, …), Note10+ / Saga / Pixel 8 Pro pooled. 8 of the words were not in
+rc.3's dictionary, and it never swiped them right. 269 slang and tech words were added to the
+English dictionary afterwards; the rerun of that later build (slang swipes 54 % → 66 %, real
+human traces whole sentences 59 % → 78 %) is in
+[docs/eval/2026-12-22-ck-rerun.md](docs/eval/2026-12-22-ck-rerun.md).</sub>
 
 ### Why CleverKeys?
 
@@ -194,8 +196,11 @@ CleverKeys is the **only open-source keyboard with reliable swipe typing in Term
 
 CleverKeys features one of the most powerful keyboard theme engines available:
 
-### Built-in Themes (36: 18 classic + 18 decorative)
-- **CleverKeys Dark** — Deep purple with silver accents (default)
+### Built-in Themes (49: 18 classic + 18 decorative + 13 looks)
+- **CleverKeys** — Modern rounded keys; light or dark follows the system (default)
+- **Animated scenes** — Aurora, Meadow, Stream, River rocks, Forest, Snow, Beach
+- **Familiar looks** — iOS-, iOS 18-, Gboard-, SwiftKey- and Samsung-style (not affiliated with Apple, Google, Microsoft or Samsung)
+- **CleverKeys Dark** — Deep purple with silver accents
 - **CleverKeys Light** — Silver keys with purple accents
 - **Neon Electric Blue / Hot Pink / Cyberpunk** — Vibrant neon aesthetic
 - **ePaper / ePaper Black** — High contrast e-ink styles
@@ -213,10 +218,10 @@ Build your own themes on-the-fly with full control over:
 - **Trail Effects** — Swipe trail color and style
 
 <p align="center">
-    <img src="./docs/screenshots/theme-manager.png" width="24%" />
-    <img src="./docs/screenshots/theme-dark-selected.png" width="24%" />
-    <img src="./docs/screenshots/Screenshot_20251205_063059_CleverKeys (Debug).jpg" width="24%" />
-    <img src="./docs/screenshots/Screenshot_20251205_032954_Samsung Notes.jpg" width="24%" />
+    <img src="./docs/screenshots/v2-theme-aurora.jpg" alt="Keyboard with the aurora animated scene" width="24%" />
+    <img src="./docs/screenshots/v2-theme-meadow.jpg" alt="Keyboard with the meadow animated scene" width="24%" />
+    <img src="./docs/screenshots/v2-theme-stream.jpg" alt="Keyboard with the stream animated scene" width="24%" />
+    <img src="./docs/screenshots/v2-theme-forest.jpg" alt="Keyboard with the forest animated scene" width="24%" />
 </p>
 
 <div align="center">
@@ -231,7 +236,7 @@ Build your own themes on-the-fly with full control over:
 - **Sub-200ms predictions** with XNNPACK hardware acceleration
 - **Autocorrect with contraction support** — "dont" to "don't", "im" to "I'm"
 - **Swiped contractions rank by how often they are written** — on real recorded swipes, they're comes first 22 of 39 times (was 4), and French elisions such as d'être, qu'il and l'état are offered beside their look-alikes
-- **Full inference control** — beam width, length normalization, pruning, early stopping
+- **Inference control** — beam width and ONNX thread count (Swipe Typing → Full CTC Settings)
 - **Next-word prediction (on by default)** — built-in phrase suggestions before you type a letter, with optional personalized learning and tap-to-chain
 - **Suggestion transparency** — long-press any suggestion to see which engine produced it and its full score breakdown; optional per-origin markers
 - **100% on-device** — works in airplane mode, no cloud anything
@@ -315,10 +320,10 @@ Assign custom actions to any key's 8 swipe directions:
 - Swipe up on Shift for Caps Lock and on Ctrl to lock Ctrl; 123+ is on Ctrl's bottom-right corner
 - Phone-number fields use the same compact grid as 123+
 
-### 🎨 35+ Themes with DIY Creator
+### 🎨 49 Themes with DIY Creator
 - Material You (Monet), Rose Pine, Everforest, Cobalt, ePaper, and more
 - Full control: key colors, label colors, borders, swipe trail effects
-- Dark and light variants for every theme
+- The looks follow the system's light or dark mode
 
 <div align="center">
 
@@ -373,7 +378,7 @@ oracles with typo/foreign-word negative filters (see the oracle-tier notes).
 
 | Language | Code | Dictionary Size | Oracle tier |
 |----------|:----:|---------------:|-------------|
-| English | en | 98,140 words | A (hunspell + aspell + NLTK + pyspell + AOSP) |
+| English | en | 98,367 words | A (hunspell + aspell + NLTK + pyspell + AOSP) |
 | Spanish | es | 50,000 words | A (aspell + pyspell + AOSP) |
 | French | fr | 40,000 words | A (hunspell + aspell + pyspell + AOSP) |
 | Portuguese | pt | 40,000 words | B (pyspell + AOSP pt_BR∪pt_PT) |
@@ -524,7 +529,7 @@ Download from the [langpacks release](https://github.com/tribixbite/CleverKeys/r
 </div>
 
 - Minimum SDK level 24 (Android 7.0+)
-- [Kotlin](https://kotlinlang.org/) based — 100% Kotlin, zero Java
+- [Kotlin](https://kotlinlang.org/) based — the app is 100% Kotlin (two Java files exist, both instrumented-test fixtures)
 - [ONNX Runtime](https://onnxruntime.ai/) — Microsoft's cross-platform inference engine
 - [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) — Asynchronous processing
 - [Flow](https://kotlin.github.io/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/) — Reactive data streams
@@ -575,7 +580,7 @@ CleverKeys decodes swipes on-device with a CTC model:
 | Component | Details |
 |-----------|---------|
 | Architecture | Convolutional/recurrent encoder emitting per-frame character distributions |
-| Input | Swipe trajectory (x, y, velocity, acceleration) plus the live key geometry — the model is layout-agnostic |
+| Input | Swipe path resampled to 64 (x, y) points, plus the live key geometry — the model is layout-agnostic |
 | Decoding | Pure-JVM Viterbi trie beam over the merged per-language lexicon |
 | Format | ONNX (cross-platform, optimized inference) |
 | Runtime | ONNX Runtime 1.21.1 with XNNPACK acceleration |
@@ -617,14 +622,14 @@ Our projects have since diverged significantly:
 - Offline GIF panel with FTS4 search
 - Multi-language simultaneous prediction with per-language dictionary management
 - Autocorrect with contraction support
-- About 8,800 automated tests: 4,303 pure JVM and 2,787 MockK tests at `30f02f3f`, plus the 1,710-test instrumented suite, run 2026-11-28 on a Saga (API 34) at `46762093` (1,706 passed; the 4 failures were test-environment issues)
+- About 10,800 automated tests: 4,862 JVM, 4,070 mock and 1,844 instrumented (emulator) tests at `15e410c06`, with no failures ([release notes](docs/release-notes/v2.0.0.md))
 
 If you want a lightweight keyboard without gesture typing, we recommend the original Unexpected Keyboard.
 
 ### Swipe Model Research
 - **[Neural Swipe Typing](https://github.com/proshian/neural-swipe-typing)** by [@proshian](https://github.com/proshian) — Initial architecture inspiration
-- **[How We Swipe](https://github.com/nicosio2/how-we-swipe)** — Research paper and dataset on swipe behavior
-- **[FUTO Swipe Dataset](https://huggingface.co/datasets/nicosio2/FUTO-swipe-dataset)** — Hugging Face dataset
+- **[How We Swipe](https://osf.io/sj67f/)** — Research paper and dataset on swipe behavior
+- **[FUTO Swipe Dataset](https://huggingface.co/datasets/futo-org/swipe.futo.org)** — Hugging Face dataset
 
 <div align="center">
 

@@ -4,7 +4,7 @@
 **Feature Name**: Geometric Swipe Engine (`swipe.geometric`) — dictionary-driven, zero-training swipe decoder for arbitrary layouts and scripts
 **Priority**: P1
 **Status**: Implemented AND WIRED (WP9 R-1 steps 7-9 landed 2026-07-21: `swipe/SwipeEngineRouter` + `swipe/GeometricEngineAdapter` + `swipe_engine_mode` pref (ctc|geometric, default ctc since 2026-08-18 — ADR-011; Settings → Swipe Typing → Prediction Engine); see `docs/history/audits/remediation/3-core-ime.md` § "Steps 7-9 — LANDED") — all 6 phases committed and green; as-built deltas in § As-Built Notes (2026-07-20)
-**Target Version**: v1.6.x (engine + pure-JVM tests only; router/wiring deferred to WP9)
+**Target Version**: designed for v1.6.x (engine + pure-JVM tests only); wired since 2026-07-21 and ships in 2.0.0
 
 ### Summary
 A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-layout key centroids and a per-language dictionary, producing `PredictionResult(words, scores 0–1000)` — the same output type every swipe engine emits — for any layout geometry (Cyrillic ЙЦУКЕН, AZERTY, Dvorak, Arabic, user-authored XML) with zero training data.
@@ -15,16 +15,16 @@ A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-l
 > engine was proposed, and two of its premises no longer hold. The v1 transformer was DELETED
 > on 2026-08-18 (ADR-011), and `Config.isSwipeTypingSupportedForLayout` — the allowlist gate
 > cited below — went with it. Routing is now `swipe/SwipeEngineRouter.route(layout, mode)`:
-> CTC for a–z-complete Latin layouts in the seven served languages, geometric everywhere else.
+> CTC for the layouts and languages it serves (`ctc-swipe-engine.md` "Routing"), geometric everywhere else.
 > Every layout swipes; there is no allowlist. Kept because the motivation explains WHY this
 > engine exists.
 
 - The v1 transformer is trained on English+QWERTY only; swipe is gated by an allowlist `script == "latin" && name.contains("QWERTY")` (`Config.isSwipeTypingSupportedForLayout`, `Config.kt:1146-1163`; KDoc: "#9: When algorithmic swipe is implemented, this can expand"; live gate at `InputCoordinator.kt:1124-1126`). Users of ЙЦУКЕН, AZERTY, QWERTZ, Dvorak, Colemak, Arabic, and all custom XML layouts get no swipe at all (`README.md:234-247`).
-- **Correction (verified)**: Greek QWERTY does *not* currently lose swipe — `srcs/layouts/grek_qwerty.xml:2` declares `script="latin"` with name `"QWERTY (Greek)"`, so the allowlist returned TRUE and the QWERTY-trained transformer ran on Greek text (moot since 2026-08-18: that engine and the allowlist are both gone). That is a mis-gating bug (the `Config.kt:1155-1156` comment says "exclude Greek/Georgian QWERTY" but the layout's own metadata defeats it) — **file it as a separate issue**; it is evidence that layout `script` attributes are untrustworthy metadata (see Script Abstraction), not a premise of this spec.
+- **Correction (verified)**: Greek QWERTY does *not* currently lose swipe — `srcs/layouts/grek_qwerty.xml:2` declares `script="latin"` with name `"QWERTY (Greek)"`, so the allowlist returned TRUE and the QWERTY-trained transformer ran on Greek text (moot since 2026-08-18: that engine and the allowlist are both gone; at HEAD the file declares `script="greek"`). That is a mis-gating bug (the `Config.kt:1155-1156` comment says "exclude Greek/Georgian QWERTY" but the layout's own metadata defeats it) — **file it as a separate issue**; it is evidence that layout `script` attributes are untrustworthy metadata (see Script Abstraction), not a premise of this spec.
 - `ROADMAP.md:51-60` mandates the dual-path plan: keep the transformer for QWERTY+Latin; add a geometric/template matcher (Urik/AnySoftKeyboard family) for everything else; first target Russian ЙЦУКЕН, then AZERTY/QWERTZ/Dvorak/Colemak/Neo2; ship behind a feature flag with per-layout auto-routing.
 - Neural per-layout retraining cannot cover **user-authored arbitrary XML layouts** (arbitrary key widths/shifts/row counts/row scale, `KeyboardData.kt:228-241,269`) — only a geometric engine generalizes there. (Swipe corpora for Russian now exist — FUTO ~1.04M swipes, Yandex Cup 2023 — so issue #6's "no datasets" is stale; those corpora become free *evaluation* data, never training data.)
 - **WP9 pipeline unification is DEFERRED** (`docs/history/audits/2026-07-18-grade-a-roadmap.md:89-91`). This work package builds the engine and its test suite only. Zero modifications to `SuggestionHandler`, `InputCoordinator` (gate at `:1124-1126`), `onnx/SwipePredictorOrchestrator`, `CleverKeysService`, or `Config.isSwipeTypingSupportedForLayout`. *(Overtaken by events: WP9 wiring later landed — see Status line — and `SwipePredictorOrchestrator` plus the `isSwipeTypingSupportedForLayout` allowlist were deleted with the neural engine on 2026-08-18, ADR-011. The live router is `swipe/SwipeEngineRouter`.)*
-- Dictionary-scale note: the shipped default English dictionary is **98,140 words** (`memory/todo.md:171-174`, verified: `en_enhanced.json` has 98,140 entries; `README.md`'s "52,000" table row is stale). **98,140 is the primary sizing case for every English budget in this spec.**
+- Dictionary-scale note: the shipped default English dictionary is **98,140 words** (`memory/todo.md:171-174`, verified: `en_enhanced.json` has 98,140 entries; `README.md`'s "52,000" table row is stale). **98,140 is the primary sizing case for every English budget in this spec.** (At HEAD the list holds 98,367 words — `english-dictionary-pipeline.md`; the design-time figure is kept wherever this spec sizes a budget.)
 
 ## Requirements
 
@@ -39,7 +39,7 @@ A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-l
 ### Non-Functional Requirements
 1. **NFR-1 Performance** (single authoritative budget; asserted verbatim in `GeoBenchmarkTest`): steady-state decode over the **98,140-word** English dictionary at N=32 on this device (mid-range ARM64): **median ≤ 30 ms, p95 ≤ 60 ms; all-cold (empty Tier-B memo) median ≤ 45 ms**. No other latency numbers appear in this spec.
 2. **NFR-2 Memory**: **≤ 2.5 MB per active index** at 98,140 words (structural, excluding dictionary-owned word strings — the index retains zero `String` references by construction, see Cache Design); default cache ceiling `indexCacheCapacity=3` ⇒ **≤ 7.5 MB** (vs ~13 MB ONNX runtime footprint, `README.md:395-408`).
-3. **NFR-3 Purity**: zero `android.*`/`androidx.*` usage (imports **or** fully-qualified references) in the engine package; runs under `./gradlew runPureTests` (`build.gradle:360-473`; assets on the pure-test classpath via `build.gradle:219-227`; `-PtestClass` handling at `:467-472`).
+3. **NFR-3 Purity**: zero `android.*`/`androidx.*` usage (imports **or** fully-qualified references) in the engine package; runs under `./gradlew runPureTests` (the `runPureTests` task in `build.gradle`; the design-time line citations `:360-473`, `:219-227`, `:467-472` have moved; on this project run it through `scripts/gradle-guard.sh`).
 4. **NFR-4 Determinism**: same trace + layout + dictionary + config → identical output (no wall-clock, no unseeded randomness, deterministic tie-breaks everywhere — ties in score break by ordinal frequency rank, then lexicographic).
 
 ## Technical Design
@@ -164,7 +164,7 @@ r(w) = ordinal frequency rank of w in the dictionary (0 = most frequent)
 **Projection preference order** (deterministic): for each folded codepoint of a word —
 1. **Single-codepoint center match** → that key. (Catches `й` — never NFD-corrupted to `и` because tier 1 fires first; `ς`; Hebrew finals; `ё` where it is a real key; Arabic center keys `ء ؤ ئ ة ى`.)
 2. **Multi-codepoint-label membership** (fallback): codepoint is a component of an all-letter multi-codepoint center label → that key. On `arab_pc.xml` this contributes nothing for `ل`/`ا` (both have dedicated keys, tier 1 wins) — the `لا` ligature key is effectively ignored, as intended — but a fully digraph-grouped custom layout projects correctly instead of dying.
-3. **NFD base match**: strip Mn marks and retry tiers 1–2. **The Mn gate is per-codepoint `Character.UnicodeScript` of the char under projection** — never the layout `script` attribute (untrustworthy: `grek_qwerty.xml` says `latin`) and never the dictionary language code (wrong for loanwords). Full Mn category (covers Arabic harakat U+064B–0652 + U+0670, which the existing `AccentNormalizer`'s U+0300–036F regex misses — neither `AccentNormalizer` nor `build_dictionary.py`'s all-Mn strip may be reused here; both corrupt Cyrillic `й→и` when applied before tier 1). é→`e` key on QWERTY *and* AZERTY — the swipe for "école" passes over `e`.
+3. **NFD base match**: strip Mn marks and retry tiers 1–2. **The Mn gate is per-codepoint `Character.UnicodeScript` of the char under projection** — never the layout `script` attribute (untrustworthy: `grek_qwerty.xml` said `latin` at design time) and never the dictionary language code (wrong for loanwords). Full Mn category (covers Arabic harakat U+064B–0652 + U+0670, which the existing `AccentNormalizer`'s U+0300–036F regex misses — neither `AccentNormalizer` nor `build_dictionary.py`'s all-Mn strip may be reused here; both corrupt Cyrillic `й→и` when applied before tier 1). é→`e` key on QWERTY *and* AZERTY — the swipe for "école" passes over `e`.
 4. **Corner-host match**: codepoint is a (loc-resolved) corner label → host key centroid. Verified Arabic PC mappings this tier must produce: `أ`→`ا`-host (`arab_pc.xml:24`), `إ`→`غ`-host (`:9`), `آ`→`ى`-host (`:37`), `ذ`→`د`-host (`:15`; ذ/د words share a centroid — a known collision pair seeded into the confusables whitelist, not "fixed"). Cyrillic: `ъ`→`ь`-host, `ё`→`е`-host.
 5. No match → word untypeable on this layout → skip (never guess). Coverage guard per FR-4.
 
@@ -299,7 +299,7 @@ Threading contract: `decode()` is synchronous; the adapter runs it off-main (as-
 | `CandidateRanker.kt` | Score blend, top-K, softmax→0–1000, dedupe. |
 | `GeometricEngineConfig.kt` | All knobs (below). |
 
-**Not in this package, named for later (WP9)**: `tribixbite.cleverkeys.swipe.GeometricEngineAdapter` — `SwipeInput`/`PointF` → `TracePoint`; `KeyboardData` + `a11y/KeyboardGeometry.computeKeyRects` (`KeyboardGeometry.kt:171` — proven rect math for arbitrary widths/shifts) → `LayoutGeometry` (**fingerprint memoized per immutable `KeyboardData` instance — an adapter concern, not a core one**); `DictionaryManager` words → `GeometricDictionary` **including bumping `version` on custom-word/disabled-word mutations** (ContentObserver already exists); and `SwipeEngineRouter`. Reserved pref key: superseded as-built by `swipe_engine_mode` (see Status line). As-built 2026-07-23: three engine knobs are user-tunable via `GeometricSettingsActivity` ("Full Geometric Settings", reachable when the engine mode uses geo) — `geo_max_results` (→ `maxResults`), `geo_frequency_weight` (→ `frequencyWeight`), `geo_endpoint_inset_kw` (→ `endpointInsetKw`); the adapter rebuilds its engine (fresh TemplateCache) on the next decode after any of them changes, and `GeometricSettingsActivity` posts a debounced `CleverKeysService.requestGeometricRewarm()` so that rebuild happens in the BACKGROUND task slot instead of inside the first post-change swipe (WP9 audit m-3, 2026-08-11 — the re-warm was previously claimed but purely lazy). Knobs are clamped to the SAME ranges the sliders expose (`GeoKnobRanges`, single source of truth for UI + adapter — audit m-2). All other knobs remain code-only (calibrated). All three keys classified in `SETTINGS_DEFAULTS`.
+**Not in this package, named for later (WP9)**: `tribixbite.cleverkeys.swipe.GeometricEngineAdapter` — `SwipeInput`/`PointF` → `TracePoint`; `KeyboardData` + `a11y/KeyboardGeometry.computeKeyRects` (`KeyboardGeometry.kt:182` — proven rect math for arbitrary widths/shifts) → `LayoutGeometry` (**fingerprint memoized per immutable `KeyboardData` instance — an adapter concern, not a core one**); `DictionaryManager` words → `GeometricDictionary` **including bumping `version` on custom-word/disabled-word mutations** (ContentObserver already exists); and `SwipeEngineRouter`. Reserved pref key: superseded as-built by `swipe_engine_mode` (see Status line). As-built 2026-07-23: three engine knobs are user-tunable via `GeometricSettingsActivity` ("Full Geometric Settings", reachable when the engine mode uses geo) — `geo_max_results` (→ `maxResults`), `geo_frequency_weight` (→ `frequencyWeight`), `geo_endpoint_inset_kw` (→ `endpointInsetKw`); the adapter rebuilds its engine (fresh TemplateCache) on the next decode after any of them changes, and `GeometricSettingsActivity` posts a debounced `CleverKeysService.requestGeometricRewarm()` so that rebuild happens in the BACKGROUND task slot instead of inside the first post-change swipe (WP9 audit m-3, 2026-08-11 — the re-warm was previously claimed but purely lazy). Knobs are clamped to the SAME ranges the sliders expose (`GeoKnobRanges`, single source of truth for UI + adapter — audit m-2). All other knobs remain code-only (calibrated). All three keys classified in `SETTINGS_DEFAULTS`.
 
 **Purity enforcement**: a drift test scans `swipe/geometric/` sources (comment-stripped) for the token regex `\bandroidx?\.` **anywhere**, not just import lines — the codebase's own leak pattern is a fully-qualified `android.util.Log.w(...)` with no import (`Keyboard2View.kt:1124`); the then-extant `VocabularyTrie.kt:3` (`import android.util.Log` in an otherwise-pure class; deleted 2026-08-18 with the neural engine) was the squeak-by not to copy.
 
@@ -467,9 +467,9 @@ Non-QWERTY layouts: same floors − 3 pts initially (ЙЦУКЕН: 31 center let
 
 > **Superseded (2026-08-21)**: #1 below is no longer true — the engine IS wired into the live
 > pipeline (WP9 R-1 steps 7-9, reflected in this spec's own Status line). `InputCoordinator`
-> delegates to `SuggestionHandler.handleSwipePredictionResults` (`InputCoordinator.kt:446`),
+> delegates to `SuggestionHandler.handleSwipePredictionResults` (`InputCoordinator.handlePredictionResults`),
 > which both engines pass through; the `InputCoordinator.kt:1124-1126` gate cited below no
-> longer exists (that file is now 807 lines) and neither does
+> longer exists and neither does
 > `Config.isSwipeTypingSupportedForLayout` or `onnx/SwipePredictorOrchestrator`. The list is
 > kept because it records what was deliberately deferred at design time.
 
@@ -857,6 +857,10 @@ test lands the geometric half and the identical-input harness it needs.
   (registered in `build.gradle` pureTestClasses; drift-test safe; default suite 1654 green).
 
 ## Neural head-to-head (local corpus) (2026-07-21)
+
+> **Historical record.** The neural engine, its two ONNX models, `tools/test_cli_predict.py`
+> and every `onnx/`/`OptimizedVocabulary`/`PrefixBoostTrie` file cited below were deleted on or
+> after 2026-08-18 (ADR-011). "Current" and "production" in this section mean 2026-07-21.
 
 The NEURAL half of the geometric-vs-neural bridge: the SAME 8,521 in-dict traces the
 geometric replay above decodes were decoded through the CURRENT production ONNX models

@@ -3,7 +3,7 @@ title: Smart Punctuation - Technical Specification
 description: Auto-space tracking, closing-punctuation space swallowing, and opening-punctuation leading-space suppression (SAS-1)
 user_guide: /wiki/typing/smart-punctuation/
 status: implemented
-version: v1.5.0
+version: v2.0.0
 ---
 
 # Smart Punctuation Technical Specification
@@ -24,11 +24,11 @@ No new setting: behavior is gated by the existing `smart_punctuation`, `auto_spa
 | Component | File | Purpose |
 |-----------|------|---------|
 | SmartAutoSpace | `src/main/kotlin/tribixbite/cleverkeys/SmartAutoSpace.kt` | Pure decision logic: opener/closer sets, `needsLeadingSpace`, `isSwallowEligible` (runs under `runPureTests`) |
-| KeyEventHandler | `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:357-431` | Swallow execution in `sendText` + invalidation on other input/backspace |
-| PredictionContextTracker | `src/main/kotlin/tribixbite/cleverkeys/PredictionContextTracker.kt:118-168` | Flag + position stamp state (`markAutoSpacePending` / `invalidateAutoSpacePending` / `onCursorPositionChanged`) |
-| KeyEventReceiverBridge | `src/main/kotlin/tribixbite/cleverkeys/KeyEventReceiverBridge.kt:204-227` | IReceiver bridge to the tracker state |
-| SuggestionHandler | `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt:641-740` | Suggestion-tap commit path: Feature A check + stamp capture |
-| InputCoordinator | `src/main/kotlin/tribixbite/cleverkeys/InputCoordinator.kt:766-841` | Swipe commit path: Feature A check + stamp capture; cursor-move invalidation hook at `:145-154` |
+| KeyEventHandler | `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt:559` (`sendText`) | Swallow execution in `sendText` + invalidation on other input/backspace |
+| PredictionContextTracker | `src/main/kotlin/tribixbite/cleverkeys/PredictionContextTracker.kt:168-260` | Flag + position stamp state (`markAutoSpacePending` / `invalidateAutoSpacePending` / `onCursorPositionChanged`) |
+| KeyEventReceiverBridge | `src/main/kotlin/tribixbite/cleverkeys/wiring/KeyEventReceiverBridge.kt:254-276` | IReceiver bridge to the tracker state |
+| SuggestionHandler | `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt:2354-2520` | Commit path for swiped words and tapped suggestions: Feature A check + stamp capture |
+| InputCoordinator | `src/main/kotlin/tribixbite/cleverkeys/InputCoordinator.kt:411` | Cursor-move invalidation hook (the swipe commit itself runs through `SuggestionHandler`) |
 
 ## Architecture
 
@@ -58,7 +58,7 @@ private val UNAMBIGUOUS_OPENERS = setOf('(', '[', '{', '“', '‘', '¿', '¡')
 ```
 
 ```kotlin
-// SmartAutoSpace.kt:53-61
+// SmartAutoSpace.kt:58
 fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?): Boolean {
     if (prevChar in UNAMBIGUOUS_OPENERS) return true
     if (prevChar == '"' || prevChar == '\'') {
@@ -73,17 +73,17 @@ fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?): Boolean {
 Straight quotes are disambiguated by the char BEFORE the quote: start-of-field / whitespace / another opener → opening quote (suppress the space); letter, digit, or closer → possessive or closing quote (keep the space: `kids'` + swipe → `kids' toys`).
 
 ```kotlin
-// SmartAutoSpace.kt:69-70
+// SmartAutoSpace.kt:74
 fun needsLeadingSpace(prevChar: Char, charBeforePrev: Char?): Boolean =
     !prevChar.isWhitespace() && !isOpeningPunctuation(prevChar, charBeforePrev)
 ```
 
 ### Call sites
 
-Both commit paths read TWO chars before the cursor (identical logic; suggestion-tap path shown):
+The commit path reads TWO chars before the cursor (abridged; the current code has further branches around it):
 
 ```kotlin
-// SuggestionHandler.kt:644-670 (same shape at InputCoordinator.kt:769-789)
+// SuggestionHandler.kt:2354-2390
 val needsSpaceBefore = if (!isSwipeAutoInsert && !config.auto_space_before_suggestion) {
     false  // User disabled leading space before tapped suggestions
 } else if (syncSuppressedField) {
@@ -113,33 +113,33 @@ val needsSpaceBefore = if (!isSwipeAutoInsert && !config.auto_space_before_sugge
 }
 ```
 
-The `#151` `syncSuppressedField` URL-bar branch (`SuggestionHandler.kt:646-650`) is untouched by SAS-1 and short-circuits before `SmartAutoSpace` is consulted.
+The `#151` `syncSuppressedField` URL-bar branch (`SuggestionHandler.kt:2368`) is untouched by SAS-1 and short-circuits before `SmartAutoSpace` is consulted.
 
 ## Feature B — Position-Stamped Space Swallowing
 
 ### State (PredictionContextTracker)
 
 ```kotlin
-// PredictionContextTracker.kt:120
+// PredictionContextTracker.kt:168
 var lastSpaceWasAutoInserted: Boolean = false
 ```
 
 ```kotlin
-// PredictionContextTracker.kt:129-130
+// PredictionContextTracker.kt:177
 var autoSpaceStampedPosition: Int = -1
     private set
 ```
 
 ```kotlin
-// PredictionContextTracker.kt:138-141
-fun markAutoSpacePending(expectedCursorPosition: Int) {
+// PredictionContextTracker.kt:225 (abridged: the transit position is described under Feature C)
+fun markAutoSpacePending(expectedCursorPosition: Int, transitPosition: Int = -1) {
     lastSpaceWasAutoInserted = true
     autoSpaceStampedPosition = expectedCursorPosition
 }
 ```
 
 ```kotlin
-// PredictionContextTracker.kt:148-151
+// PredictionContextTracker.kt:236
 fun invalidateAutoSpacePending() {
     lastSpaceWasAutoInserted = false
     autoSpaceStampedPosition = -1
@@ -172,10 +172,10 @@ fun currentSelection(ic: InputConnection?): Pair<Int, Int>? {
 
 ### Stamp capture at commit
 
-Both commit paths capture the pre-commit position and stamp `preCommit + textToInsert.length` when (and only when) a trailing space was actually added; a re-commit without a fresh trailing space invalidates any stale stamp:
+The commit path captures the pre-commit position and stamp `preCommit + textToInsert.length` when (and only when) a trailing space was actually added; a re-commit without a fresh trailing space invalidates any stale stamp:
 
 ```kotlin
-// SuggestionHandler.kt:723-740 (same shape at InputCoordinator.kt:821-841)
+// SuggestionHandler.kt:2462-2520 (abridged)
 val preCommitCursorPos = if (addedTrailingSpace) {
     PredictionContextTracker.currentCursorPosition(inputConnection)
 } else {
@@ -199,7 +199,7 @@ if (addedTrailingSpace) {
 ### Verify-at-use eligibility
 
 ```kotlin
-// SmartAutoSpace.kt:89-99
+// SmartAutoSpace.kt:176
 fun isSwallowEligible(
     autoSpacePending: Boolean,
     stampedPosition: Int,
@@ -269,7 +269,7 @@ if (smartPuncEnabled && (isPunctChar || isQuote)) {
 In v1.2.7-v1.4.x, the sentence-ending re-added space set the flag *before* the unconditional clear at the end of the punctuation branch, so it never survived and `word.` → `)` produced `word. )`. SAS-1 re-marks AFTER the commit with a fresh stamp:
 
 ```kotlin
-// KeyEventHandler.kt:416-428
+// KeyEventHandler.kt, sendText (abridged; re-mark at :798)
 // SAS-1: capture the pre-commit cursor position for the chaining stamp
 // (after the swallow deletion above, right before the commit)
 val preCommitPos =
@@ -291,19 +291,19 @@ Result: `word` → `.` → `word. ` → `)` → `word.)` — one automatic-space
 
 | Trigger | Site |
 |---------|------|
-| Any other single-char input (cleared AFTER the swallow check) | `KeyEventHandler.kt:406` |
-| Multi-char input (macros, emoji strings) | `KeyEventHandler.kt:411` |
-| Backspace (plain) | `KeyEventHandler.kt:126` |
-| Backspace undo of swiped word (#110) | `KeyEventHandler.kt:538` |
-| Backspace undo of autocorrect (#110) | `KeyEventHandler.kt:580` |
-| Cursor movement away from the stamp | `InputCoordinator.kt:145-154` → `PredictionContextTracker.onCursorPositionChanged` (`:161-168`) |
-| Re-commit without a fresh trailing space | `SuggestionHandler.kt:739` / `InputCoordinator.kt:840` |
-| Field switch | `PredictionContextTracker.clearAll()` (`:368`) |
+| Any other single-char input (cleared AFTER the swallow check) | `KeyEventHandler.kt:752` |
+| Multi-char input (macros, emoji strings) | `KeyEventHandler.kt:757` |
+| Backspace (plain) | `KeyEventHandler.kt:283` |
+| Backspace undo of swiped word (#110) | `KeyEventHandler.kt:1034` |
+| Backspace undo of autocorrect (#110) | `KeyEventHandler.kt:1080` |
+| Cursor movement away from the stamp | `InputCoordinator.kt:411` → `PredictionContextTracker.onCursorPositionChanged` (`:250`) |
+| Re-commit without a fresh trailing space | `SuggestionHandler.kt:2519` |
+| Field switch | `PredictionContextTracker.clearAll()` (`:642`) |
 
 The cursor-movement hook keeps the state alive when the commit's OWN selection callback reports exactly the stamped position:
 
 ```kotlin
-// PredictionContextTracker.kt:161-168
+// PredictionContextTracker.kt:250 (abridged: the current method also consumes the transit position)
 fun onCursorPositionChanged(newPosition: Int) {
     if (lastSpaceWasAutoInserted &&
         autoSpaceStampedPosition >= 0 &&
@@ -369,13 +369,13 @@ Saga 2026-11-09). Terminal and remote fields keep the old rule. Pinned in
 ### Closer set
 
 ```kotlin
-// SmartAutoSpace.kt:39-40
+// SmartAutoSpace.kt:44-45
 private val CLOSING_PUNCTUATION =
-    setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '”', '’', '…', '\'')
+    setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '”', '’', '…', '\'', '।', '॥')
 ```
 
 ```kotlin
-// KeyEventHandler.kt:441
+// KeyEventHandler.kt:826
 private fun isSmartPunctuationChar(c: Char): Boolean = SmartAutoSpace.isClosingPunctuation(c)
 ```
 
@@ -384,7 +384,7 @@ Straight double quote `"` is deliberately absent from the closer set — it is p
 ### Quote detection
 
 ```kotlin
-// KeyEventHandler.kt:462-472
+// KeyEventHandler.kt:847
 private fun isClosingQuote(quote: Char, textBefore: CharSequence?): Boolean {
     if (quote != '"') return false
     if (textBefore.isNullOrEmpty()) return false
@@ -399,7 +399,7 @@ private fun isClosingQuote(quote: Char, textBefore: CharSequence?): Boolean {
 ```
 
 ```kotlin
-// KeyEventHandler.kt:477
+// KeyEventHandler.kt:862
 private fun isQuoteChar(c: Char): Boolean = c == '"'
 ```
 
@@ -408,7 +408,7 @@ private fun isQuoteChar(c: Char): Boolean = c == '"'
 ### Sentence-ending punctuation
 
 ```kotlin
-// KeyEventHandler.kt:444-449
+// KeyEventHandler.kt:829
 private fun isSentenceEndingPunctuation(c: Char): Boolean {
     return when (c) {
         '.', '!', '?' -> true
@@ -420,7 +420,7 @@ private fun isSentenceEndingPunctuation(c: Char): Boolean {
 ### Double-space to period
 
 ```kotlin
-// KeyEventHandler.kt:343-356
+// KeyEventHandler.kt:621
 if (config.double_space_to_period && !isKeyRepeat &&
     text.length == 1 && text[0] == ' ' && lastTypedChar == ' ' &&
     (currentTime - lastTypedTimestamp) < doubleSpaceThresholdMs) {
@@ -441,7 +441,7 @@ if (config.double_space_to_period && !isKeyRepeat &&
 ## IReceiver Interface
 
 ```kotlin
-// KeyEventHandler.kt:978-983 (interface defaults)
+// KeyEventHandler.kt:2212-2217 (interface defaults; `markAutoSpacePendingAfterTransit` follows at :2220)
 // v1.2.7: Smart punctuation - track if last space was auto-inserted
 fun wasLastSpaceAutoInserted(): Boolean = false
 fun setLastSpaceAutoInserted(value: Boolean) {}
@@ -454,7 +454,7 @@ fun markAutoSpacePending(expectedCursorPosition: Int) {}
 ### Bridge Implementation
 
 ```kotlin
-// KeyEventReceiverBridge.kt:205-227
+// wiring/KeyEventReceiverBridge.kt:254-276
 override fun wasLastSpaceAutoInserted(): Boolean {
     return contextTracker?.lastSpaceWasAutoInserted ?: false
 }
@@ -482,21 +482,22 @@ override fun markAutoSpacePending(expectedCursorPosition: Int) {
 
 | Setting | Config Key | Default | Source |
 |---------|------------|---------|--------|
-| Smart Punctuation | `smart_punctuation` | `true` | `Config.kt:581` (default `Config.kt:95`) |
+| Smart Punctuation | `smart_punctuation` | `true` | `Config.kt:1613` (default `Config.kt:140`) |
 | Space before opening punctuation | `space_before_opening_punctuation` | `true` | `Defaults.SPACE_BEFORE_OPENING_PUNCTUATION` (Feature C) |
-| Auto-space before suggestion | `auto_space_before_suggestion` | `true` | `Config.kt:611` (default `Config.kt:309`) |
-| Auto-space after suggestion | `auto_space_after_suggestion` | `true` | `Config.kt:610` (default `Config.kt:308`) |
-| Double Space Period | `double_space_to_period` | `true` | `Config.kt:579` (default `Config.kt:104`) |
-| Double Space Threshold | `double_space_threshold` | `500` ms | `Config.kt:580` (default `Config.kt:105`) |
+| Auto-space before suggestion | `auto_space_before_suggestion` | `true` | `Config.kt:1647` (default `Config.kt:544`) |
+| Auto-space after suggestion | `auto_space_after_suggestion` | `true` | `Config.kt:1646` (default `Config.kt:543`) |
+| Double Space Period | `double_space_to_period` | `true` | `Config.kt:1611` (default `Config.kt:152`) |
+| Double Space Threshold | `double_space_threshold` | `500` ms | `Config.kt:1612` (default `Config.kt:153`) |
 
-SAS-1 introduces no new preference keys.
+SAS-1 introduced no new preference keys; `space_before_opening_punctuation` came with Feature C.
 
 ## Test Coverage
 
 | Suite | File | Cases |
 |-------|------|-------|
-| Pure JVM (`runPureTests`) | `src/test/kotlin/tribixbite/cleverkeys/SmartAutoSpaceLogicTest.kt` | 22 |
-| Instrumented (ew-cli, Pixel7 API 34) | `src/androidTest/kotlin/tribixbite/cleverkeys/SmartAutoSpaceTest.kt` | 31 |
+| Pure JVM (`runPureTests`) | `src/test/kotlin/tribixbite/cleverkeys/SmartAutoSpaceLogicTest.kt` | 25 |
+| Mock JVM | `src/test/kotlin/tribixbite/cleverkeys/OpeningPunctuationSpacingTest.kt` | 11 |
+| Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/SmartAutoSpaceTest.kt` | 75 |
 
 The pure suite covers the opener/closer classification tables and every `isSwallowEligible` branch (no-flag, non-space prev char, empty field, position match/mismatch, unknown-stamp and unknown-position degradation, tab/newline rejection). The instrumented suite drives the real `KeyEventHandler` key path with a `TestInputConnection` implementing `ExtractedText`: opener suppression for swipe and tap commits, all closer swallows (incl. `”` `’` `…` `'`), possessive-apostrophe keep, manual-space preservation, cursor-move/backspace/field-switch invalidation, punctuation chaining, plain-typing regression, and a #151 URL-bar control. The October 6 additions cover literal curly apostrophe attachment, manual-space preservation, and replacing selected text without removing the preceding space. The selected-range regression failed before the fix and passed afterward. Current full-suite evidence is in the [testing strategy](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md); the older 1,371-test July result is historical.
 

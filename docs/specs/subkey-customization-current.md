@@ -10,7 +10,7 @@ Two-layer system for customizing short-swipe subkeys (corner actions) on any key
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/customization/ShortSwipeCustomizationManager.kt` | CRUD operations | JSON persistence |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/ShortSwipeMapping.kt` | Data model | Mapping structure |
-| `src/main/kotlin/tribixbite/cleverkeys/customization/CustomShortSwipeExecutor.kt` | `execute()` | 137 commands |
+| `src/main/kotlin/tribixbite/cleverkeys/customization/CustomShortSwipeExecutor.kt` | `execute()` | Runs a mapping (commands come from `CommandRegistry`) |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlLayoutExporter.kt` | `injectMappings()` | XML export |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlAttributeMapper.kt` | `layoutValue()` | Mapping → XML (export and layout copies) |
 | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | Gesture detection | Runtime lookup |
@@ -20,7 +20,7 @@ Two-layer system for customizing short-swipe subkeys (corner actions) on any key
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                     LAYOUT XML (Static)                         │
-│  Location: res/raw/*.xml or CustomLayout XML string             │
+│  Location: src/main/layouts/*.xml (R.raw) or CustomLayout XML   │
 │  Example: <key c="a" nw="@" ne="#" sw="1" se="2"/>             │
 └─────────────────────────────────────────────────────────────────┘
                               │
@@ -30,7 +30,7 @@ Two-layer system for customizing short-swipe subkeys (corner actions) on any key
 │                  RUNTIME CUSTOMIZATIONS (Dynamic)               │
 │  Location: short_swipe_customizations.json                      │
 │  Scope: GLOBAL (applies to ALL layouts)                         │
-│  Format: { "mappings": { "a:NW": {...}, "a:NE": {...} } }      │
+│  Format: { "version": N, "mappings": { "a": { "NW": {...} } } } │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -38,7 +38,7 @@ Two-layer system for customizing short-swipe subkeys (corner actions) on any key
 
 | Component | Location | Format | Scope |
 |-----------|----------|--------|-------|
-| Built-in layouts | `res/raw/*.xml` | XML | Read-only, per-layout |
+| Built-in layouts | `src/main/layouts/*.xml` (packaged as `R.raw`) | XML | Read-only, per-layout |
 | Custom layouts | SharedPreferences `layouts` | JSON-encoded XML | Per-layout |
 | Subkey customizations | `short_swipe_customizations.json` | JSON | **Global** |
 
@@ -46,24 +46,29 @@ Two-layer system for customizing short-swipe subkeys (corner actions) on any key
 
 ```kotlin
 data class ShortSwipeMapping(
-    val keyCode: String,            // "a", "space", "shift"
+    val keyCode: String,            // runtime key code, see "Runtime key codes"
     val direction: SwipeDirection,  // NW, N, NE, W, E, SW, S, SE
-    val actionType: ActionType,     // TEXT, COMMAND, KEY_EVENT
+    val displayText: String,        // label drawn on the key
+    val actionType: ActionType,
     val actionValue: String,        // Action payload
-    val displayLabel: String?       // Optional custom label
+    val useKeyFont: Boolean = false // draw displayText with the key icon font
 )
 
 enum class ActionType {
     TEXT,      // Insert literal text
     COMMAND,   // Execute command: "copy", "paste", "undo"
-    KEY_EVENT  // Send key event: "66" (Enter)
+    KEY_EVENT, // Send key event: "66" (Enter)
+    INTENT,    // Start an Android intent (JSON)
+    TIMESTAMP, // Insert the current date/time by pattern
+    TEMPLATE   // Insert a text template
 }
 ```
 
 ### Storage Key Format
 
 ```
-"keyCode:direction" → ShortSwipeMapping
+"keyCode:direction" → ShortSwipeMapping   (in-memory cache key, `toStorageKey()`;
+                                           the file nests direction under keyCode)
 
 Examples:
   "a:NW"    → { actionType: TEXT, actionValue: "@" }
@@ -82,7 +87,7 @@ Examples:
 3. CHECK JSON CUSTOMIZATIONS FIRST:
    val customMapping = _customSwipeManager.getMapping(keyCode, swipeDir)
    if (customMapping != null) {
-       _handler.onCustomShortSwipe(customMapping)
+       executeCustomShortSwipe(ptr, customMapping)   // → _handler.onCustomShortSwipe(mapping, mods)
        return
    }
 
@@ -131,8 +136,7 @@ import): profile_system_restoration.md "Export XML values".
   "preferences": { ... },
   "short_swipe_customizations": {
     "mappings": {
-      "a:NW": { "actionType": "TEXT", "actionValue": "!" },
-      "space:E": { "actionType": "COMMAND", "actionValue": "cursor_right" }
+      "a": { "NW": { "displayText": "!", "actionType": "TEXT", "actionValue": "!" } }
     }
   }
 }

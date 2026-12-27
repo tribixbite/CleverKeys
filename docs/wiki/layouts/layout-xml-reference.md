@@ -148,7 +148,7 @@ Gaps here are relative so they fit any keyboard height; the `key_*` gaps on `<ke
 | `pill_keys` | any of `enter`, `action`, `numbers` (space-separated; empty = none) | Keys drawn fully rounded. |
 | `letter_keys` | `emoji` | Draw the emoji key like a letter key. |
 | `function_chars` | up to 16 characters, e.g. `,.` | Characters drawn with the function-key colours. |
-| `preview` | `none` / `bubble` / `balloon` / `column` / `plate` | Key-press preview shape (**Appearance > Key-press preview on familiar looks** turns previews off). |
+| `preview` | `none` / `bubble` / `balloon` / `column` / `plate` | Key-press preview shape (**Appearance > Key-press preview** turns previews off). |
 | `preview_width` | 0.5–3 | Preview width in key widths (needs `preview`). |
 | `preview_height` | 0.5–3 | Preview height in key heights. |
 | `preview_label_scale` | 0.5–3 | Preview label size relative to the key's label. |
@@ -183,7 +183,7 @@ Gaps here are relative so they fit any keyboard height; the `key_*` gaps on `<ke
 |-----------|-------|---------|
 | `c` or `key0` | key value | The key's main value (letter, `shift`, `space`, `label:action`, …). |
 | `nw` `ne` `sw` `se` `w` `e` `n` `s` (or `key1`–`key8`) | key value | Swipe-direction values (`loc …` only when that key is enabled). |
-| `anticircle` | key value | Value of the anticlockwise circle gesture. |
+| `anticircle` | key value | Read and kept for compatibility; CleverKeys has no circle gesture, so nothing produces this value. |
 | `width` | number (default 1) | Key width in key units. |
 | `shift` | number | Empty space to the left of the key. |
 | `indication` | text | Small text printed on the key. |

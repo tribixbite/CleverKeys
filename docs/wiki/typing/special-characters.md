@@ -30,13 +30,16 @@ Quick flick gestures on keys to access subkeys:
 
 Each key has up to 8 subkey positions (N, NE, E, SE, S, SW, W, NW). The available subkeys depend on the keyboard layout (QWERTY, AZERTY, etc.) and are defined in the layout XML files.
 
-Example on 'e' key (QWERTY):
+Example on 'e' key (QWERTY US):
 - **Swipe NE**: Number (3)
-- **Swipe S/SW/SE**: Accented variants (é, è, ê, etc.)
+- **Swipe NW**: `#`
+- **Swipe SE**: `€` (shown when your language uses it)
+
+Accented letters and accent dead keys are added to the layout by the languages you have enabled, or by hand in Extra Keys.
 
 > [!NOTE]
 > With **Settings > Gesture Tuning > Hold for Subkeys > Subkey popover on hold** turned on
-> (the default for new installs), holding a character key opens a grid of the same subkeys;
+> (the default), holding a character key opens a grid of the same subkeys;
 > slide to one and let go to type it. With it off, a long press starts key repeat and special
 > characters are reached by short swipes only. See [Subkey Popover](../gestures/subkey-popover.md).
 
@@ -44,9 +47,9 @@ Example on 'e' key (QWERTY):
 
 For extensive symbols:
 
-1. Tap **?123** to switch to numbers/symbols
-2. Tap **=\<** for more symbols
-3. Find mathematical, currency, and special symbols
+1. Swipe south-east on **Ctrl** (`123+`) to switch to the numeric keyboard
+2. Swipe north-west on **Ctrl**, or tap the bottom-left key of the numeric keyboard, for the Greek & Math pane (shown when it is enabled in Extra Keys)
+3. Tap **ABC** to return to letters
 
 ## Common Special Characters
 
@@ -54,32 +57,32 @@ For extensive symbols:
 
 | Character | How to Type |
 |-----------|-------------|
-| **"** (curly quotes) | Subkey on " key |
-| **—** (em dash) | Subkey on - key |
-| **–** (en dash) | Subkey on - key |
-| **…** (ellipsis) | Subkey on . key |
-| **¿** | Subkey on ? key |
-| **¡** | Subkey on ! key |
+| **“ ”** (curly quotes) | **Fn**, then `(` or `)` |
+| **—** (em dash) | **Fn**, then `_` |
+| **–** (en dash) | **Fn**, then `-` |
+| **…** (ellipsis) | **Fn**, then `.` |
+| **¿** | **Fn**, then `?` |
+| **¡** | **Fn**, then `!` |
 
 ### Currency Symbols
 
 | Character | Location |
 |-----------|----------|
-| **$** | Main symbol keyboard |
-| **€** | Subkey on $ or symbol keyboard |
-| **£** | Subkey on $ or symbol keyboard |
-| **¥** | Subkey on $ or symbol keyboard |
-| **₹** | Symbol keyboard |
+| **$** | Swipe NW on **r** (QWERTY US), or NE on `+` on the numeric keyboard |
+| **€** | Swipe SE on **e** where your language adds it, or **Fn**, then `e` |
+| **£** | **Fn**, then `l` |
+| **¥** | **Fn**, then `y` |
+| **₹** | **Fn**, then `r` |
 
 ### Mathematical Symbols
 
 | Character | Location |
 |-----------|----------|
-| **×** | Subkey on * |
-| **÷** | Subkey on / |
-| **±** | Symbol keyboard |
-| **≠** | Symbol keyboard |
-| **≤ ≥** | Symbol keyboard |
+| **×** | Numeric keyboard: swipe NE on `*` |
+| **÷** | Numeric keyboard: swipe SW on `/` |
+| **±** | Numeric keyboard: swipe NW on Enter |
+| **≠** | Greek & Math pane |
+| **≤ ≥** | Greek & Math pane |
 
 ## Accented Characters (Diacritics)
 
@@ -97,7 +100,7 @@ For languages requiring diacritics:
 - Short swipe on the base letter (e, i, o, u, a) in the direction of the circumflex variant
 
 **Method 2 - Dead key (AZERTY):**
-- Swipe north on **j** key to access circumflex dead key (^)
+- Swipe north-east on the **j** key for the circumflex dead key
 - Then type the base letter (e, i, o, u, a)
 - The combined character appears (ê, î, ô, û, â)
 
@@ -116,7 +119,7 @@ For languages requiring diacritics:
 - **Speed**: Short swipes are faster than long-press once learned
 - **Customize**: You can change subkey assignments in Settings
 - **Language packs**: Some accents only appear with language pack installed
-- **Dead keys (AZERTY)**: Use j-north for ^, d-north for `, d-south for ´, then type the letter
+- **Dead keys (AZERTY)**: Use j north-east for the circumflex, j north-west for the diaeresis, d north-west for the grave and d south-west for the acute accent, then type the letter
 - **All layouts supported**: short swipes and the subkey popover work on QWERTY, AZERTY, Dvorak, etc.
 
 > [!TIP]
@@ -127,7 +130,7 @@ For languages requiring diacritics:
 | Setting | Location | Description |
 |---------|----------|-------------|
 | **Long Press Timeout** | Input Behavior | Time before key repeat or the subkey popover starts (default: 600ms) |
-| **Short Swipe Distance** | Gesture Tuning | Sensitivity for flick gestures |
+| **Short Gesture Min/Max Distance** | Gesture Tuning | How far a flick must travel, and where it stops being a short swipe |
 
 ## Related Features
 

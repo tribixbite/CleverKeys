@@ -14,7 +14,7 @@ Create custom keyboard layouts using XML syntax.
 | What | Description |
 |------|-------------|
 | **Purpose** | Define custom keyboard layouts |
-| **Access** | Settings > Layouts preference |
+| **Access** | Settings > Activities > Layout Manager > Add Layout > Custom |
 | **Format** | XML-based layout definition |
 
 ## How Custom Layouts Work
@@ -28,7 +28,7 @@ Custom layouts use the same XML format as the bundled layouts. A layout is defin
 - **Primary character** (`c="a"`)
 - **Subkeys** by direction (`ne="1"` for northeast)
 - **Width** (`width="2.0"` for wider keys)
-- **Shift variants** (`shift="0.5"` for indent)
+- **Indent** (`shift="0.5"` leaves half a key of empty space to the left)
 
 ### Example Layout Row
 
@@ -44,14 +44,16 @@ Custom layouts use the same XML format as the bundled layouts. A layout is defin
 
 ## Accessing Custom Layouts
 
-1. Open Settings
-2. Find the **Layouts** preference
-3. Use the text entry dialog to specify layout XML
+1. Open **Settings > Activities > Layout Manager**
+2. Tap **Add Layout** and open the **Custom** tab
+3. Tap **Create Custom Layout**, then paste the XML or tap **Import XML** to read it from a file
 
-The dialog includes:
-- Multi-line text entry with line numbers
-- Real-time validation for syntax errors
-- Option to remove custom layout
+The Custom Layout Editor:
+- has a multi-line **Layout XML** field
+- checks the XML and does not save a layout it cannot use
+- can write the layout to a file with **Export XML**
+
+Remove a custom layout from the Layout Manager list like any other layout.
 
 ## Layout Structure
 
@@ -61,7 +63,7 @@ A complete layout consists of:
 |---------|-------------|
 | **Rows** | Horizontal groups of keys |
 | **Keys** | Individual key definitions |
-| **Modkeys** | Modified key layers |
+| **Modmap** | Optional `<modmap>`: what a key becomes under Shift, Fn or Ctrl |
 
 ### Key Properties
 
@@ -144,8 +146,8 @@ Custom layouts use the same XML format as `src/main/layouts/*.xml` in the source
 | Feature | Status |
 |---------|--------|
 | **Visual editor** | Not available |
-| **Layout import** | Via text entry only |
-| **Sharing** | Copy/paste XML text |
+| **Layout import** | Paste XML or **Import XML** from a file |
+| **Sharing** | **Export XML** to a file, or copy/paste the XML text |
 
 ## Common Questions
 
@@ -159,11 +161,11 @@ A: Check the `src/main/layouts/` directory in the source code for XML layout exa
 
 ### Q: How do I share a custom layout?
 
-A: Copy the XML text and share it. Recipients paste it into their custom layout dialog.
+A: Tap **Export XML** in the Custom Layout Editor and share the file, or copy the XML text. Recipients use **Import XML** or paste it into their Custom Layout Editor.
 
 ## Related Features
 
 - [Layout XML Reference](layout-xml-reference.md) - Every attribute, own theme, per-key styling
 - [Adding Layouts](adding-layouts.md) - Built-in layout options
 - [Per-Key Actions](../customization/per-key-actions.md) - Customize subkeys
-- [Language Packs](language-packs.md) - Download language support
+- [Language Packs](language-packs.md) - Import language dictionaries

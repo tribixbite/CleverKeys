@@ -19,7 +19,7 @@ CleverKeys includes 8 ready-to-use timestamp keys:
 | `timestamp_datetime` | 📆 | 2026-01-15 14:30 |
 | `timestamp_time_seconds` | ⏱ | 14:30:45 |
 | `timestamp_date_short` | 📅 | 01/15/26 |
-| `timestamp_date_long` | 🗓 | Wednesday, January 15, 2026 |
+| `timestamp_date_long` | 🗓 | Thursday, January 15, 2026 |
 | `timestamp_time_12h` | 🕐 | 2:30 PM |
 | `timestamp_iso` | 📋 | 2026-01-15T14:30:45 |
 
@@ -108,10 +108,13 @@ Use `timestamp_date_short` for forms:
 
 You can also assign timestamp keys to any key's short swipe:
 
-1. Go to **Settings → Activities → Per-Key Customization**
+1. Go to **Settings → Activities → Short Swipe Calibration → Customize Per-Key Actions**
 2. Select a key
 3. Choose a direction
-4. Enter `timestamp:'yyyy-MM-dd'` or a pre-defined key name
+4. Tap **Timestamp** and pick a preset or type a pattern such as `yyyy-MM-dd`, or pick one of
+   the eight commands in the **Timestamps** category
+
+The pattern dialog shows a preview and checks the pattern before saving.
 
 ## Troubleshooting
 
