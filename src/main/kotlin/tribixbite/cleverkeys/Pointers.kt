@@ -2446,15 +2446,18 @@ class Pointers(
             }
             if (!ptr.repeating) {
                 ptr.repeating = true
+                ptr.backspaceRepeatCount = 0
                 // From here this press is a hold: what it drew so far is no swipe (M-1).
                 resetSwipePathFor(ptr)
             }
             if (backspaceHold) {
                 val deleteWord = KeyValue.getKeyByName("delete_word") ?: kv
                 _handler.onPointerHold(deleteWord, ptr.modifiers)
+                val nextDelay = backspaceWordRepeatDelayMs(ptr.backspaceRepeatCount)
+                ptr.backspaceRepeatCount++
                 _longpress_handler.sendEmptyMessageDelayed(
                     ptr.timeoutWhat,
-                    maxOf(snap.longPressInterval.toLong(), BACKSPACE_WORD_REPEAT_INTERVAL_MS)
+                    nextDelay
                 )
             } else {
                 _handler.onPointerHold(kv, ptr.modifiers)
@@ -2879,6 +2882,8 @@ class Pointers(
          * (audit 2026-12-24, M-1); only a slider may still take it over.
          */
         var repeating: Boolean = false
+        /** Number of words already deleted during the current Backspace hold. */
+        var backspaceRepeatCount: Int = 0
 
         /** Gesture state, see [Gesture]. [null] means the pointer has not moved out of the center region. */
         var gesture: Gesture? = null
@@ -3373,8 +3378,18 @@ class Pointers(
 
         /** Initial delay (ms) before first TrackPoint repeat. */
         const val TRACKPOINT_INITIAL_DELAY = 50L
-        /** Controlled repeat cadence when holding Backspace to delete word by word. */
-        private const val BACKSPACE_WORD_REPEAT_INTERVAL_MS = 180L
+        /**
+         * Delay (ms) before the next word deletion during a Backspace hold.
+         * Gives a clear pause after the first word (450 ms) so users do not overshoot,
+         * then ramps smoothly faster for subsequent words.
+         */
+        internal fun backspaceWordRepeatDelayMs(repeatCount: Int): Long = when {
+            repeatCount <= 0 -> 450L
+            repeatCount == 1 -> 300L
+            repeatCount == 2 -> 220L
+            repeatCount == 3 -> 160L
+            else -> 120L
+        }
 
         /** Minimum repeat delay (ms) when finger at edge of key (fastest movement). */
         const val TRACKPOINT_MIN_DELAY = 30L

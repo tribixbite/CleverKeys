@@ -12,8 +12,8 @@ object ClipboardSuggestionPolicy {
     /** Enabled by default for immediate SwiftKey-style quick paste access. */
     const val DEFAULT_ENABLED = true
 
-    /** Only surface clips copied within the last 30 minutes (when a timestamp is available). */
-    const val MAX_CLIP_AGE_MS = 30L * 60L * 1000L
+    /** Only surface clips copied within the last 5 minutes (when a timestamp is available). */
+    const val MAX_CLIP_AGE_MS = 5L * 60L * 1000L
 
     /** Maximum preview characters shown inside the pill before truncating with `…`. */
     const val MAX_PREVIEW_CHARS = 38

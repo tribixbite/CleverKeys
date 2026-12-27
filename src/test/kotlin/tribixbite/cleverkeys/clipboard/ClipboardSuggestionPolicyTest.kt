@@ -24,8 +24,8 @@ class ClipboardSuggestionPolicyTest {
     @Test
     fun shouldShow_enforcesPrivacyRecencyAndDismissalRules() {
         val now = 1_000_000_000L
-        val recent = now - 5 * 60_000L
-        val stale = now - 45 * 60_000L
+        val recent = now - 3 * 60_000L
+        val stale = now - 6 * 60_000L
         val text = "https://example.com"
         val key = ClipboardSuggestionPolicy.clipKey(text, recent)
 
