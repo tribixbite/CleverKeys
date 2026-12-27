@@ -81,7 +81,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   throwaway branch `agent/flaky-proof`.
 - **Tablet and Android 9 round of `bb2bc65d2`** (2026-12-26/27, no crash or ANR): Tab S11 (SM-X730, API 37) hand round, upgrade from the
   2026-11-15 build with settings kept, full suite at `b89eb2116` OK (1840 tests, 6 skipped themselves, 22 memory budgets ok); Galaxy S8+
-  (SM-G955U, API 28) hand round; Tab S6 Lite (SM-P613, API 34) in progress. Voice engine with the recorded clip, tiny English pack: OK (6) on both, 1 word error
+  (SM-G955U, API 28) hand round; Tab S6 Lite (SM-P613, API 34) hand round, both orientations. Voice engine with the recorded clip, tiny English pack: OK (6) on both, 1 word error
   in 31; 11.1 s of speech took 1.4 s on the S11 and 8.0 s on the S8+. **device:** spoken dictation on these three, daytime.
 - **open** (same round, not fixed): emoji grid after a search: a recycled cell keeps the sideways scroll of a wide text face, one cell is empty and a row is
   cut (S8+, 3 of 3, 0 of 9 without a search; `EmojiGridView.EmojiView.setEmoji`, same code on every version); clipboard filter dialog cut at the top on Android 9
@@ -89,7 +89,13 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   touches in the margin left of the first key do nothing except on the `a` row (`KeyboardGeometry.keyAt`, old behaviour; wide in landscape); Extra Keys search
   results under the keyboard in landscape (`ExtraKeysConfigActivity` lacks `adjustResize`); German swipe `wasser` gives "War" (S11, 3 of 3); the bar is empty after
   a turn while it shows an undo pair or swipe alternatives; white navigation icons on a white bar with the floating button (Android 9).
-  **watch:** minimized bar dead once in split screen after a turn (S6 Lite, 1 of 1); not reproduced on the S11 from 0.37 s after the turn.
+  German `wasser` is "War" on the S6 Lite too, in both orientations (3 of 3 each). The emoji grid and the filter dialog are right on Android 14.
+- **open** (S6 Lite, Android 14, split screen only): after a quarter turn the minimized bar and the floating button are drawn at the old orientation's height:
+  mid-screen in portrait (19 of 19 bar turns; taps work only where it is drawn), off the screen in landscape (14 of 14; a tap on the text field repairs it).
+  Window manager frame right, input frame old. The full keyboard does the same when its height is equal in both orientations (portrait height 24 %), so the
+  likely cause is the system not moving an IME window whose height did not change; untested idea: heights that differ by 1 px. Full screen is fine; not seen on the S11 (API 37).
+- **open** (accessibility): suggestion words lose their descenders from font size 1.5, about the lower third at 2.0 (S6 Lite): 16 sp text in a strip fixed at 40 dp
+  (`SuggestionBarPane.stripHeightPx`, `SuggestionBar.createSuggestionView`). Grow the strip with the font or shrink the text to fit.
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
 - Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,
