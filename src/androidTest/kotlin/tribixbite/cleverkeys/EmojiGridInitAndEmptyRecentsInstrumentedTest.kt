@@ -2,6 +2,8 @@ package tribixbite.cleverkeys
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
@@ -51,15 +53,48 @@ class EmojiGridInitAndEmptyRecentsInstrumentedTest {
     private fun shownGroup(grid: EmojiGridView): Int =
         EmojiGridView::class.java.getDeclaredField("shownGroup").apply { isAccessible = true }.getInt(grid)
 
-    /** Galaxy S8+, 2026-12-26: a cell that had scrolled for a wide face hid the next emoji. */
+    /**
+     * Galaxy S8+, 2026-12-26: a cell reused after a wide face drew the next emoji outside itself.
+     * What a cell draws must depend on its emoji alone, never on a scroll position.
+     */
     @Test
-    fun aReusedCellForgetsItsSidewaysScroll() = instrumentation.runOnMainSync {
-        val cell = EmojiGridView.EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton))
-        val emoji = Emoji.getEmojisByGroup(0).first()
-        cell.setEmoji(emoji)
-        cell.scrollTo(40, 0)
-        cell.setEmoji(emoji)
-        assertEquals(0, cell.scrollX)
+    fun aReusedCellDrawsItsEmojiLikeANewOne() = instrumentation.runOnMainSync {
+        val density = context.resources.displayMetrics.density
+        val width = (45 * density).toInt()
+        val height = (48 * density).toInt()
+        fun draw(cell: EmojiGridView.EmojiView): Bitmap {
+            cell.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            cell.layout(0, 0, width, height)
+            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { cell.draw(Canvas(it)) }
+        }
+        fun cell() = EmojiGridView.EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton))
+        val group = Emoji.getEmojisByGroup(0)
+        val widest = (0 until Emoji.getNumGroups()).flatMap { Emoji.getEmojisByGroup(it) }
+            .maxByOrNull { it.kv().getString().length }!!
+        val blank = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+            cell().apply { text = "" }.let { empty ->
+                empty.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                )
+                empty.layout(0, 0, width, height)
+                empty.draw(Canvas(bitmap))
+            }
+        }
+        val reused = cell()
+        for (emoji in group.take(12)) {
+            reused.setEmoji(widest)
+            draw(reused)
+            reused.setEmoji(emoji)
+            val expected = draw(cell().apply { setEmoji(emoji) })
+            val name = emoji.kv().getString()
+            assertTrue("$name is drawn", !expected.sameAs(blank))
+            assertTrue("$name looks the same in a reused cell", draw(reused).sameAs(expected))
+            assertEquals("$name: the cell does not scroll", 0, reused.scrollX)
+        }
     }
 
     @Test
