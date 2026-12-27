@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsListView
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,7 +71,9 @@ class EmojiGridInitAndEmptyRecentsInstrumentedTest {
             cell.layout(0, 0, width, height)
             return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { cell.draw(Canvas(it)) }
         }
+        // With layout params, as the grid gives every cell: TextView reads them when its text changes.
         fun cell() = EmojiGridView.EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton))
+            .apply { layoutParams = AbsListView.LayoutParams(width, height) }
         val group = Emoji.getEmojisByGroup(0)
         val widest = (0 until Emoji.getNumGroups()).flatMap { Emoji.getEmojisByGroup(it) }
             .maxByOrNull { it.kv().getString().length }!!
