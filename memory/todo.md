@@ -65,6 +65,12 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
 - **Pre-tag audit 2026-12-27** of `main` `3714ec9b8`: [report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md). No blocker.
   **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; repeat the rehearsal on the new `main`.**
+- **Docs audit 2026-12-27 (README, wiki, specs, site against the 2.0 code): corrected, `6484c1cfd`.** Left for after 2.0, no behaviour bug among them:
+  - browsers are in `Defaults.PASSWORD_MANAGER_PACKAGES`: harmless today (the foreground app is rarely visible without usage access), but where it is visible every copy from Chrome, Edge or Firefox is skipped; decide whether they belong there;
+  - `advanced_swipe_debug_log_desc` still says "requires logcat" (string + translations); Character Match Threshold: slider 0.5-0.9, validation to 1.0;
+  - stale comments: `CtcScriptSupport.kt:322` (Ukrainian), `CustomThemePrefPolicy.kt:31`, `ShortSwipeMapping.kt:42` ("143+"), manifest "minSdk 21", `LanguagePackManager.kt:28`; dead: `Pointers.TRACKPOINT_MOVEMENT_THRESHOLD`, layout attribute `anticircle`, unused old copy `srcs/layouts/`;
+  - ADR-004 (coroutines) does not describe the prediction path, which uses executors: mark superseded?
+  - not checked: figures from CleverKeys-ML, dated benchmark tables, silent-mode and touch-feedback statements in the haptics pages, Android settings paths in troubleshooting; the long specs were checked by identifier, limit and label, not sentence by sentence.
   Original list, before the tag (its section 1): the emoji key puts a password's last word into the emoji search box in clear
   (old, also in 1.5.0); the Greek/Math key leaves the ?123 pane on upgrade and its tick is dropped from backups; space-bar layout
   switching is lost where 1.5.0 stored `false`; store text says "100+" layouts and "Sub-100ms" against 92 files and the README;
