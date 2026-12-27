@@ -1,7 +1,11 @@
 package tribixbite.cleverkeys
 
 import android.app.AlertDialog
+import android.os.Build
 import android.os.IBinder
+import android.view.Gravity
+import android.view.View
+import android.view.Window
 import android.view.WindowManager
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -23,9 +27,12 @@ object Utils {
      * a sub-window cannot parent a sub-window). The window flags come from
      * [ImeDialogWindowPolicy]: the dialog must never take window focus from the app being typed
      * into (device report 2026-10-07).
+     * [anchor] is any view of the keyboard window: where the system crops the dialog to that window
+     * ([ImeDialogWindowPolicy.staysInsideKeyboard]) it says how tall the dialog may be.
      */
     @JvmStatic
-    fun show_dialog_on_ime(dialog: AlertDialog, token: IBinder) {
+    @JvmOverloads
+    fun show_dialog_on_ime(dialog: AlertDialog, token: IBinder, anchor: View? = null) {
         val win = dialog.window
         val lp = win!!.attributes
         lp.token = token
@@ -33,8 +40,24 @@ object Utils {
         win.attributes = lp
         win.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
         win.addFlags(ImeDialogWindowPolicy.ADDED_FLAGS)
+        val keyboard = anchor?.rootView
+        val insideKeyboard = keyboard != null && ImeDialogWindowPolicy.staysInsideKeyboard(Build.VERSION.SDK_INT)
+        if (insideKeyboard) win.setGravity(Gravity.BOTTOM)
         dialog.show()
+        if (insideKeyboard) keepInsideKeyboard(win, keyboard!!)
         shownImeDialogs[dialog] = Unit
+    }
+
+    /** Limit the shown dialog window [win] to the height [keyboard], the keyboard's root view, leaves it. */
+    private fun keepInsideKeyboard(win: Window, keyboard: View) {
+        val decor = win.decorView
+        decor.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            // Read at each layout: a turn or a pane opening behind the dialog changes the height.
+            @Suppress("DEPRECATION") // only below API 30
+            val inset = keyboard.rootWindowInsets?.systemWindowInsetBottom ?: 0
+            val limit = ImeDialogWindowPolicy.maxHeight(keyboard.height, inset)
+            if (limit > 0 && bottom - top > limit) decor.post { win.setLayout(win.attributes.width, limit) }
+        }
     }
 
     /**

@@ -108,8 +108,8 @@ internal object VoiceImeSwitcher {
         if (names.isEmpty()) {
             dialog.setMessage(ims.resources.getString(R.string.toast_no_voice_input))
         }
-        ims.window?.window?.decorView?.windowToken?.let {
-            Utils.show_dialog_on_ime(dialog, it)
+        ims.window?.window?.decorView?.let { decor ->
+            decor.windowToken?.let { Utils.show_dialog_on_ime(dialog, it, decor) }
         }
     }
 

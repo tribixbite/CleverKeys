@@ -27,4 +27,15 @@ import android.view.WindowManager
 object ImeDialogWindowPolicy {
     const val ADDED_FLAGS: Int =
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+
+    /**
+     * Android 9 draws an attached dialog only inside the keyboard window it belongs to: centred on
+     * the screen, the clipboard filter dialog lost its title and first choices (Galaxy S8+,
+     * 2026-12-26). Android 14 does not crop. Below API 30 the dialog therefore sits at the bottom,
+     * no taller than [maxHeight].
+     */
+    fun staysInsideKeyboard(sdk: Int): Boolean = sdk < 30
+
+    /** The height the dialog may take in a keyboard window of [keyboardHeight] px; its content scrolls. */
+    fun maxHeight(keyboardHeight: Int, bottomInset: Int): Int = (keyboardHeight - bottomInset).coerceAtLeast(0)
 }

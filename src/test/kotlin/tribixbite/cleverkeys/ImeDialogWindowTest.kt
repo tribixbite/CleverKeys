@@ -49,6 +49,16 @@ class ImeDialogWindowTest {
         assertThat(flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM).isEqualTo(0)
     }
 
+    /** Android 9 crops an attached dialog to the keyboard window (Galaxy S8+, 2026-12-26). */
+    @Test
+    fun belowApi30TheDialogKeepsToTheKeyboardWindowAboveTheNavigationBar() {
+        assertThat(ImeDialogWindowPolicy.staysInsideKeyboard(28)).isTrue()
+        assertThat(ImeDialogWindowPolicy.staysInsideKeyboard(30)).isFalse()
+        // The S8+ with the clipboard pane open: window [860, 2220], navigation bar 126 px.
+        assertThat(ImeDialogWindowPolicy.maxHeight(1360, 126)).isEqualTo(1234)
+        assertThat(ImeDialogWindowPolicy.maxHeight(0, 126)).isEqualTo(0)
+    }
+
     // ── ImeDialogSpinner (2026-10-07 filter-dialog teardown by long-press / press-and-drag) ──
 
     private val down = SpinnerTapTracker.ACTION_DOWN

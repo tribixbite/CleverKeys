@@ -2138,7 +2138,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             }
             .setNegativeButton(R.string.private_copy_expose_dialog_cancel, null)
             .create()
-        Utils.show_dialog_on_ime(dialog, windowToken)
+        Utils.show_dialog_on_ime(dialog, windowToken, this)
     }
 
     /**
@@ -2231,7 +2231,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             }
             .setNegativeButton(R.string.private_copy_expose_dialog_cancel, null)
             .create()
-        Utils.show_dialog_on_ime(dialog, windowToken)
+        Utils.show_dialog_on_ime(dialog, windowToken, this)
     }
 
     /** Actually place [clip] on the OS clipboard + confirm to the user. Only reached after the

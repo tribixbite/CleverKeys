@@ -1200,7 +1200,7 @@ class ClipboardManager(
     private fun showSelectionDialog(dialog: android.app.AlertDialog, anchor: View) {
         bulkDialog = dialog
         dialog.setOnDismissListener { if (bulkDialog === dialog) bulkDialog = null }
-        Utils.show_dialog_on_ime(dialog, anchor.windowToken)
+        Utils.show_dialog_on_ime(dialog, anchor.windowToken, anchor)
     }
 
     private fun dialogBuilder() =
@@ -1764,7 +1764,7 @@ class ClipboardManager(
             dialog.dismiss()
         }
 
-        Utils.show_dialog_on_ime(dialog, anchorView.windowToken)
+        Utils.show_dialog_on_ime(dialog, anchorView.windowToken, anchorView)
     }
 
     /**

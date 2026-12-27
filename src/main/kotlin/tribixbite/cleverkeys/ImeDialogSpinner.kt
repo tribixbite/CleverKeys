@@ -76,7 +76,7 @@ class ImeDialogSpinner @JvmOverloads constructor(
             .create()
         dialog.setOnDismissListener { if (choices === dialog) choices = null }
         choices = dialog
-        Utils.show_dialog_on_ime(dialog, token)
+        Utils.show_dialog_on_ime(dialog, token, this)
         return true
     }
 
