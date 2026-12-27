@@ -5,7 +5,7 @@ CleverKeys is the only open-source keyboard with stable, production-ready gestur
 
 <b>ON-DEVICE SWIPE ENGINE</b>
 • Custom CTC model trained for gesture recognition, plus a layout-agnostic geometric decoder
-• Sub-100ms predictions with XNNPACK hardware acceleration
+• Sub-200ms predictions with XNNPACK hardware acceleration
 • 100% local processing — works offline, no cloud dependency
 • Adjustable beam width, with separate tuning for the geometric decoder
 • Open training code and datasets at github.com/tribixbite/CleverKeys-ML
@@ -46,7 +46,7 @@ As an Input Method Editor, CleverKeys has legitimate clipboard access that other
 • Key colors, label colors, border colors, swipe trail effects
 • ePaper, Neon, Everforest, and more styles
 
-<b>100+ KEYBOARD LAYOUTS</b>
+<b>88 KEYBOARD LAYOUTS</b>
 • QWERTY, AZERTY, QWERTZ, Dvorak, Colemak
 • Programming layouts with special characters
 • International layouts for 30+ languages

@@ -172,7 +172,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `v2.0.0.md` | Detailed GitHub release notes for v2.0.0. Not read by `release.yml` yet (it uses the 500-character fastlane note) | Draft for the maintainer |
+| `v2.0.0.md` | Detailed GitHub release notes for v2.0.0, read by `release.yml` instead of the 500-character fastlane note | ✅ Active |
 
 ### `/docs/audit/` Live audit ledger
 

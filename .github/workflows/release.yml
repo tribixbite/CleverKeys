@@ -480,15 +480,22 @@ jobs:
           } >> CHANGELOG.md
         fi
 
-        # The per-version fastlane changelog is the single source of truth for BOTH the
-        # GitHub release body and F-Droid's in-app "What's New" (materialized per version by
-        # scripts/prepare-release.sh). Do NOT read the mutable repo-root RELEASE_NOTES.md
-        # here: a stale RELEASE_NOTES.md (left at v1.2.9) once shadowed the correct fastlane
+        # The GitHub body is docs/release-notes/v<version>.md when that file exists (detailed
+        # notes, 2026-12-27), else the per-version fastlane changelog, which F-Droid shows
+        # in-app and limits to 500 characters (materialized by scripts/prepare-release.sh).
+        # Both carry the version in their name. Do NOT read the mutable repo-root
+        # RELEASE_NOTES.md here: a stale one (left at v1.2.9) once shadowed the correct fastlane
         # file and shipped v1.2.9 text as the v1.4.0 release body. arm64 ABI suffix = 2.
+        # The notes must hold no "Version:" text: F-Droid's bot reads the first one on the page
+        # (ReleaseNotesSdkTextTest).
+        DETAILED_NOTES="docs/release-notes/v${{ env.VERSION }}.md"
         CHANGELOG_CODE=$((${{ env.VERSION_CODE }} * 10 + 2))
         CHANGELOG_FILE="fastlane/metadata/android/en-US/changelogs/${CHANGELOG_CODE}.txt"
 
-        if [ -f "$CHANGELOG_FILE" ]; then
+        if [ -f "$DETAILED_NOTES" ]; then
+          cat "$DETAILED_NOTES" >> CHANGELOG.md
+          echo "📋 Read detailed notes from $DETAILED_NOTES"
+        elif [ -f "$CHANGELOG_FILE" ]; then
           cat "$CHANGELOG_FILE" >> CHANGELOG.md
           echo "📋 Read changelog from $CHANGELOG_FILE"
         else

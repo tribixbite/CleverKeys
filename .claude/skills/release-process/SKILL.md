@@ -421,6 +421,12 @@ done
 
 ## Lessons Learned
 
+### Detailed GitHub notes: `docs/release-notes/v<version>.md` (2026-12-27)
+- When that file exists for the version being released, `release.yml` uses it as the GitHub body;
+  otherwise the 500-character fastlane note. It must hold no `Version:` / `VersionCode:` text
+  (F-Droid's bot reads the first one on the page; `ReleaseNotesSdkTextTest` checks). Check its test
+  totals and claims against CHANGELOG on the tag commit.
+
 ### The per-version fastlane file is the changelog source — NOT RELEASE_NOTES.md
 - `release.yml` reads `fastlane/.../changelogs/{versionCode}2.txt` (arm64 code) for the GitHub
   body, the same file F-Droid shows in-app. The repo-root `RELEASE_NOTES.md` is only the
