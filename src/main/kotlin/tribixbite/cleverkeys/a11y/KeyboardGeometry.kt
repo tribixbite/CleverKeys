@@ -68,7 +68,8 @@ object KeyboardGeometry {
      * user's tap AND swipe hit-testing (swipe tracing calls this per point).
      *
      *  - left-of-row slop: if `tx < marginLeft` and the row has an 'a' key,
-     *    return 'a' (extends 'a''s zone to the left margin).
+     *    return 'a' (extends 'a''s zone to the left margin); any other row gives its first key
+     *    (2026-12-27; it was null, so touches at the left screen edge did nothing).
      *  - gap slop: if `tx < xRight` for a key, return that key (the gap before a
      *    key belongs to it).
      *  - right slop: if past the last key's right edge, return the last key.
@@ -112,8 +113,10 @@ object KeyboardGeometry {
             return aKey
         }
 
+        // The margin left of any other row belongs to its first key, as the one on the right belongs
+        // to the last: it returned null, so a tap or a swipe that began there was ignored whole.
         if (tx < x) {
-            return null
+            return row.keys.firstOrNull()
         }
 
         for (key in row.keys) {
@@ -277,7 +280,9 @@ object KeyboardGeometry {
                 val physicalRight = physicalLeft + key.width * params.keyWidth
                 val kv = key.keys[0]
                 if (kv != null) {
-                    val left = if (extendLeftToEdge && isCharacterKey(key, 'a')) 0f else x
+                    // The left margin: `a`'s in an a/l row, else the first key's, as in [keyAt].
+                    val ownsLeftMargin = if (extendLeftToEdge) isCharacterKey(key, 'a') else index == 0
+                    val left = if (ownsLeftMargin) 0f else x
                     val right = if (index == row.keys.lastIndex) hostWidth else physicalRight
                     val boundedLeft = left.coerceIn(0f, hostWidth)
                     val boundedRight = right.coerceIn(0f, hostWidth)
