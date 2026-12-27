@@ -277,8 +277,10 @@ trap restore EXIT
 # ── 3. Install ───────────────────────────────────────────────────────────────────────────────
 if [ "$no_install" -eq 0 ]; then
     sh_ settings put global verifier_verify_adb_installs 0
-    adb_ install -r --force-queryable "$orch_apk" >/dev/null || die "orchestrator install failed"
-    adb_ install -r --force-queryable "$svc_apk" >/dev/null || die "test-services install failed"
+    # Package visibility (and the flag) exist from API 30; an older pm refuses the unknown option.
+    queryable=(); [ "$sdk" -ge 30 ] && queryable=(--force-queryable)
+    adb_ install -r "${queryable[@]}" "$orch_apk" >/dev/null || die "orchestrator install failed"
+    adb_ install -r "${queryable[@]}" "$svc_apk" >/dev/null || die "test-services install failed"
     adb_ install -r "$app_apk" >/dev/null || die "debug app install failed"
     adb_ install -r "$test_apk" >/dev/null || die "androidTest install failed"
     put global verifier_verify_adb_installs "$orig_verifier"

@@ -79,6 +79,17 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   forced: old fails, new passes on API 35 and 37.2. `MultiLanguageSectionComposeTest.aPackCardShows…`: `Espresso.pressBack` before the top
   dialog has focus picks the activity and waits 10 s on it; API 37.2 old 4 of 20 failed, new 0 of 20 (API 35: 0 of 20 both). Proof 52037566819,
   throwaway branch `agent/flaky-proof`.
+- **Tablet and Android 9 round of `bb2bc65d2`** (2026-12-26/27, no crash or ANR): Tab S11 (SM-X730, API 37) hand round, upgrade from the
+  2026-11-15 build with settings kept, full suite at `b89eb2116` OK (1840 tests, 6 skipped themselves, 22 memory budgets ok); Galaxy S8+
+  (SM-G955U, API 28) hand round; Tab S6 Lite (SM-P613, API 34) in progress. Voice engine with the recorded clip, tiny English pack: OK (6) on both, 1 word error
+  in 31; 11.1 s of speech took 1.4 s on the S11 and 8.0 s on the S8+. **device:** spoken dictation on these three, daytime.
+- **open** (same round, not fixed): emoji grid after a search: a recycled cell keeps the sideways scroll of a wide text face, one cell is empty and a row is
+  cut (S8+, 3 of 3, 0 of 9 without a search; `EmojiGridView.EmojiView.setEmoji`, same code on every version); clipboard filter dialog cut at the top on Android 9
+  (`Utils.show_dialog_on_ime`); keyboard one navigation bar too tall in portrait split screen on Android 9 (`Keyboard2View.onMeasure`);
+  touches in the margin left of the first key do nothing except on the `a` row (`KeyboardGeometry.keyAt`, old behaviour; wide in landscape); Extra Keys search
+  results under the keyboard in landscape (`ExtraKeysConfigActivity` lacks `adjustResize`); German swipe `wasser` gives "War" (S11, 3 of 3); the bar is empty after
+  a turn while it shows an undo pair or swipe alternatives; white navigation icons on a white bar with the floating button (Android 9).
+  **watch:** minimized bar dead once in split screen after a turn (S6 Lite, 1 of 1); not reproduced on the S11 from 0.37 s after the turn.
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
 - Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,
