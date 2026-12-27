@@ -361,6 +361,10 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         fun setEmoji(emoji: Emoji) {
             val emojiStr = emoji.kv().getString()
             text = EmojiCompatGlyphs.process(emojiStr)
+            // A single-line TextView scrolls sideways to show a face wider than its cell and keeps
+            // that scroll when the grid reuses the cell: the next emoji was drawn outside it, an
+            // empty cell in a cut row (Galaxy S8+, Android 9, after a search, 2026-12-26).
+            scrollTo(0, 0)
 
             // Detect text emoticons (multi-character, ASCII-based like kaomoji)
             // Regular emojis: short strings mostly made of surrogate pairs or high codepoints

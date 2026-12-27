@@ -51,6 +51,17 @@ class EmojiGridInitAndEmptyRecentsInstrumentedTest {
     private fun shownGroup(grid: EmojiGridView): Int =
         EmojiGridView::class.java.getDeclaredField("shownGroup").apply { isAccessible = true }.getInt(grid)
 
+    /** Galaxy S8+, 2026-12-26: a cell that had scrolled for a wide face hid the next emoji. */
+    @Test
+    fun aReusedCellForgetsItsSidewaysScroll() = instrumentation.runOnMainSync {
+        val cell = EmojiGridView.EmojiView(ContextThemeWrapper(context, R.style.emojiGridButton))
+        val emoji = Emoji.getEmojisByGroup(0).first()
+        cell.setEmoji(emoji)
+        cell.scrollTo(40, 0)
+        cell.setEmoji(emoji)
+        assertEquals(0, cell.scrollX)
+    }
+
     @Test
     fun withNothingUsedYetThePaneOpensOnTheFirstCategory() = instrumentation.runOnMainSync {
         val pane = pane()
