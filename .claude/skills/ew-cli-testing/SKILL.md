@@ -603,3 +603,12 @@ sequence and passes alone is order-dependent; re-run it alone before reading it 
 On API 35/36 emulators `user_rotation` put back with the portrait launcher in front leaves the window manager locked to
 landscape (`userRotationMode=1 userRotation=1`), and later classes of the shard fail far from the cause. Call
 `UserRotation.restore()` before the activity closes; look for "rotation changed to 1" without a "to 0" after it in the shard's logcat.
+
+## Espresso.pressBack Over Compose Dialogs, and Cancelling a Load in a Test (2026-12-26)
+
+- `RootViewPicker` picks a window once, then waits up to 10 s for that same one. Pressed before the top
+  dialog has focus, it can pick the activity behind it (`RootViewWithoutFocusException`, root type
+  `BASE_APPLICATION`). Wait for `WindowInspector.getGlobalWindowViews().last().hasWindowFocus()` first.
+- `withContext` returns without a cancellation check when its block ends before the caller suspends, so a
+  `loadJob.cancel()` on the next line can be too late. A test that replaces a load with its own rows must
+  also reset the "loaded" state (`dataReady`), or put the rows in the database.

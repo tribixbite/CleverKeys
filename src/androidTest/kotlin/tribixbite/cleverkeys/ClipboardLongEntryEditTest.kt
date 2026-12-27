@@ -393,6 +393,10 @@ class ClipboardLongEntryEditTest {
                 // here reads the empty table; it is cancelled so that the rows below stand for it.
                 second.chv.setTab(ClipboardTab.PINNED)
                 getField<kotlinx.coroutines.Job>(second.chv, "loadJob")?.cancel()
+                // A read that ends before the launching thread suspends lands inside setTab, too
+                // early to cancel (API 35, run 52031423519): the empty table then counts as loaded
+                // and the draft ends. In the app the read holds the draft's row; here it cannot.
+                setField(second.chv, "dataReady", false)
                 second.chv.resumeEdit(draft)
                 assertFalse("the draft waits for the tab's rows", second.chv.isEditing())
                 second.chv.acceptLoadedHistory(listOf(entry), ClipboardTab.PINNED)

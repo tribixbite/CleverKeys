@@ -70,7 +70,15 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   minimized bar dead after a rotation, a headless export without the app's folder. Recheck of `43b1a71d6` on the four phones
   (CI, API 34 and 51969024850 for 35/36/37.2 green): all held except the bar on the Note10+; it also found that the undo tap
   deletes other text when something is selected. Fixed in `390bebc6b`; its recheck: the bar is right 10 of 10, the undo tap still
-  replaced the word after a moved caret, fixed in `211b7e8f0` (the offer now leaves the bar) and, for a tap within ~50 ms, `d07ce8630`. **agent:** recheck these, send the build. **maintainer:** approve bringing them to `main`, test, then say when to tag.
+  replaced the word after a moved caret, fixed in `211b7e8f0` (the offer now leaves the bar) and, for a tap within ~50 ms, `d07ce8630`. Build sent.
+  Approved for `main` and fast-forwarded there 2026-12-26 (`3714ec9b8`, app code last changed in `bb2bc65d2`): CI 52031386802, API 34
+  52031386742, dry run 52031385416 green; API 35/36/37.2 52031423519 green on the second attempt (two test races, next item).
+  **maintainer:** test the build, then say when to tag.
+- Two test races from that run, fixed on `develop` only (tests, no app change). `ClipboardLongEntryEditTest.aSuspendedEditResumes…`: a very
+  fast read of the empty test table lands inside `setTab`, before the test can cancel it, and ends the draft (the app's read holds the row);
+  forced: old fails, new passes on API 35 and 37.2. `MultiLanguageSectionComposeTest.aPackCardShows…`: `Espresso.pressBack` before the top
+  dialog has focus picks the activity and waits 10 s on it; API 37.2 old 4 of 20 failed, new 0 of 20 (API 35: 0 of 20 both). Proof 52037566819,
+  throwaway branch `agent/flaky-proof`.
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
 - Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,

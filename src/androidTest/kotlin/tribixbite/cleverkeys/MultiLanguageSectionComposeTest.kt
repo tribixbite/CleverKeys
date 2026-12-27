@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -227,6 +228,11 @@ class MultiLanguageSectionComposeTest {
         composeRule.waitUntil(5_000) { exists(text(R.string.multilang_pack_notice_missing)) }
         dialogNode(text(R.string.multilang_pack_notice_title, "Zedish Test")).assertExists()
         // The viewer stacks over the management dialog (both have a Close): Back closes the top one.
+        // Espresso picks a window once and waits only for that one: before the viewer has focus it
+        // can pick the activity behind the dialogs, which never gets it (API 37.2, run 52031423519).
+        composeRule.waitUntil(10_000) {
+            composeRule.runOnUiThread { WindowInspector.getGlobalWindowViews().last().hasWindowFocus() }
+        }
         Espresso.pressBack()
         assertNotShown(R.string.multilang_pack_notice_missing)
         composeRule.onNodeWithText(text(R.string.multilang_packs_dialog_title)).assertExists()
