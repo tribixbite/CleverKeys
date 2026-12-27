@@ -168,6 +168,12 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `adding-a-new-language.md` | The complete procedure: langpack pipeline (incl. corpus-blend `fa`), layout, CTC wiring for a new script, gates | ✅ Active |
 | `train-ctc-swipe-model.md` | From-scratch CTC training → ONNX recipe (2026-08-06); historical — the shipped encoders came from the CleverKeys-ML pipeline | 📚 Historical |
 
+### `/docs/release-notes/` GitHub release bodies
+
+| File | Purpose | Status |
+|------|---------|--------|
+| `v2.0.0.md` | Detailed GitHub release notes for v2.0.0. Not read by `release.yml` yet (it uses the 500-character fastlane note) | Draft for the maintainer |
+
 ### `/docs/audit/` Live audit ledger
 
 Only in-force audit records live here; everything superseded is under `docs/history/audits/`.
