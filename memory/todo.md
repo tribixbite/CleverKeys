@@ -126,6 +126,20 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   come second (documented ranking); Undo drops a locked Shift in the app's own test field (web fields keep it); in landscape
   the start screen's test field is under the keyboard; the Short Swipe screen breaks words at large font sizes. Not checked:
   GIF on the other phones, swipes with a non-Latin language pack.
+- **Hand test 2026-12-27** (agent, by hand; `0a9f12f57`): dictation with the tiny pack on Tab S11 (Android 17), Tab S6 Lite (14) and
+  S8+ (9), first run on the Tab S11, languages, layouts, copy/paste, panes and rotation on the Pixel 11 Pro (17): no crash. Fixed in
+  `4ddd56ff0`: suggestion scores came with "Swipe Debug Log" (maintainer report); checked on the Pixel with the debug log on.
+  **Waits for the maintainer's yes to go to `main`** (build under test: final7, sha256 `16da6755…c036`).
+- **open for 2.0.1** (hand test): German on Neo 2 / Bone: `schön` swiped over its own ö key gives "Schon" (second: "Schön"), every time,
+  because the ö column is folded into o and the more frequent spelling leads; a stroke that reached the ö key should prefer it. Bone: `wie` -> "We",
+  `grüße` -> "Gast", 3 of 3 (24/25 words right on Neo 2, 22/25 on Bone, 10/10 on QWERTY). Swiped or typed German nouns stay lower case.
+  Typed `gruesse` -> "fresse", `schoen` -> "schon"; `moechte`, `fuer` stay (ae/oe/ue spellings are not known).
+  English + Spanish: a swiped Spanish word is always second (`hola` -> "Holds", `gracias` -> "Gravitas"), since the rank merge puts the
+  main language's best word first whatever its score (`CtcRankMerger`); consider comparing scores. With English second, typed
+  `manana`, `deja`, `jai` are not corrected (right without a second language).
+  Dictating in front of existing text adds no space ("effect.by"). Emoji search `rocket` lists three astronauts before the rocket.
+  The bar keeps the old word's suggestions while another word is selected. Straight machine strokes for `good`/`hello` give "God"/"Help";
+  strokes with a small loop on the double letter give the right word (5 of 6, 4 of 4): draw test swipes that way.
 - **maintainer**, not blocking: digits in timestamp short swipes for Arabic, Persian, Bangla and similar languages (now 0-9 as
   in timestamp keys; they were native); a rebuilt Greek pack (H-16; the app already corrects the published one); Termux's
   RUN_COMMAND permission, if the presets should come back (`IntentDefinition.TERMUX_PRESETS`).
