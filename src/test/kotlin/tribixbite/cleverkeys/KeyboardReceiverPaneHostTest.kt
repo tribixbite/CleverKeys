@@ -205,6 +205,46 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 0) { keyboard2.setInputView(any()) }
     }
 
+    /** Opens the emoji pane over a field of [inputType] holding "hunter2"; returns the prefilled query. */
+    private fun emojiQueryOver(inputType: Int): String? {
+        wireContainer()
+        val editor = objenesis.newInstance(android.view.inputmethod.EditorInfo::class.java).apply { this.inputType = inputType }
+        val connection = mockk<android.view.inputmethod.InputConnection>(relaxed = true)
+        every { connection.getTextBeforeCursor(any(), any()) } returns "hunter2"
+        every { keyboard2.currentInputEditorInfo } returns editor
+        every { keyboard2.currentInputConnection } returns connection
+        val search = mockk<EmojiSearchManager>(relaxed = true)
+        every { search.extractWordBeforeCursor(any()) } answers { arg<CharSequence?>(0)?.toString() }
+        val query = mutableListOf<String?>()
+        every { search.onPaneOpened(any()) } answers { query += arg<String?>(0) }
+        receiver.setField("emojiSearchManager", search)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        return query.single()
+    }
+
+    /**
+     * Pre-tag audit 2026-12-27, 1.1: the emoji key copied the word before the cursor into its
+     * search box, a plain text field, so it showed the end of a typed password in clear.
+     */
+    @Test
+    fun theEmojiSearchNeverStartsWithAPassword() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT
+        for (variation in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        )) {
+            seedPaneTypeNone(receiver)
+            assertThat(emojiQueryOver(text or variation)).isNull()
+        }
+        seedPaneTypeNone(receiver)
+        assertThat(emojiQueryOver(
+            android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        )).isNull()
+        seedPaneTypeNone(receiver)
+        assertThat(emojiQueryOver(text)).isEqualTo("hunter2")
+    }
+
     // ── 1b. Autofill chips with predictions off (audit 2026-12-24, H-8) ───────────
 
     /**

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.backup
 
+import tribixbite.cleverkeys.IgnoredExtraKeyTicksMigration
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import com.google.gson.JsonArray
@@ -106,7 +107,7 @@ object SettingsImportPlanBuilder {
         // Legacy-margin migration runs BEFORE the diff so the user sees only
         // the new-format keys in `changes` and the old keys are queued in
         // `internalRemoves` + `parseSkippedKeys`.
-        val (preferences, migration) = applyLegacyMigration(rawPreferences, screen)
+        val (preferences, migration) = applyLegacyMigration(rawPreferences, screen, sourceVersion)
 
         val changes = mutableListOf<SettingsChange>()
         val skipped = mutableListOf<SkippedKey>()
@@ -262,6 +263,7 @@ object SettingsImportPlanBuilder {
     private fun applyLegacyMigration(
         prefs: JsonObject,
         screen: ScreenMetrics,
+        sourceVersion: String,
     ): Pair<JsonObject, MigrationOutputs> {
         val out = prefs.deepCopy()
         val removes = mutableListOf<String>()
@@ -310,6 +312,15 @@ object SettingsImportPlanBuilder {
                 out.remove(SwipeMinDistance.LEGACY_PREF_KEY)
                 removes += SwipeMinDistance.LEGACY_PREF_KEY
                 skipped += SkippedKey(SwipeMinDistance.LEGACY_PREF_KEY, "superseded by ${SwipeMinDistance.PREF_KEY}", SkipKind.SUPERSEDED)
+            }
+        }
+
+        // 4. A 1.x file's false for the space-bar layout gestures: 1.x ignored it, so it imports as
+        //    "never set", as Config.migrate treats a stored one ([IgnoredExtraKeyTicksMigration]).
+        if (sourceVersion.startsWith("1.")) {
+            for (key in IgnoredExtraKeyTicksMigration.LAYOUT_SWITCH_PREF_KEYS) {
+                val value = out.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                if (value?.asBoolean == false) out.remove(key)
             }
         }
 

@@ -23,6 +23,24 @@ class ReleaseNotesSdkTextTest {
             ?.groupValues?.get(1)?.toInt()
             ?: error("$key not found in ${gradle.path}")
 
+    /**
+     * `docs/release-notes/v<version>.md` is the GitHub body when it exists. F-Droid's update bot
+     * takes the FIRST `Version:` / `VersionCode:` of the page, so no notes file may hold one above
+     * the workflow's own lines.
+     */
+    @Test
+    fun theDetailedNotesAreUsedAndHideNoVersionLine() {
+        assertWithMessage("release.yml reads the notes of exactly this version")
+            .that(workflow.readText()).contains("docs/release-notes/v\${{ env.VERSION }}.md")
+        val dir = File("docs/release-notes").takeIf { it.exists() } ?: File("../docs/release-notes")
+        val notes = dir.listFiles { f -> f.name.endsWith(".md") }.orEmpty()
+        assertWithMessage("no notes in ${dir.path}").that(notes).isNotEmpty()
+        for (file in notes) {
+            assertWithMessage("${file.name} carries a line F-Droid's bot would read as the version")
+                .that(Regex("""Version(Code)?:\s""").containsMatchIn(file.readText())).isFalse()
+        }
+    }
+
     @Test
     fun theSdkRowsNameNoLevelOfTheirOwn() {
         val rows = workflow.readLines().filter { "| Min Android |" in it || "| Target Android |" in it }

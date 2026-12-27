@@ -1160,6 +1160,31 @@ class SettingsImportPlanBuilderTest {
             .isEqualTo(PrefValue.IntV(0))
     }
 
+    private fun extraKeyPlan(appVersion: String, prefs: String) = SettingsImportPlanBuilder.fromJson(
+        """{"metadata":{"app_version":"$appVersion"},"preferences":{$prefs}}""",
+        currentSnapshot = emptyMap(), screen = screen, defaultSnapshot = SETTINGS_DEFAULTS,
+    )
+
+    /** 1.x stored false for the space-bar layout gestures and ignored it; 2.0 would hide them. */
+    @Test
+    fun a1xBackupDoesNotSwitchOffTheSpaceBarLayoutSwitches() {
+        val prefs = """"extra_key_switch_forward":false,"extra_key_switch_backward":false,"extra_key_tab":true"""
+        val old = extraKeyPlan("1.5.0", prefs)
+        assertThat(old.changes.map { it.key }).containsExactly("extra_key_tab")
+        // In a 2.0 backup the same value is the user's choice.
+        val new = extraKeyPlan("2.0.0", prefs)
+        assertThat(new.changes.map { it.key })
+            .containsAtLeast("extra_key_switch_forward", "extra_key_switch_backward")
+    }
+
+    /** The Greek/Math tick was listed as never read, so a backup lost it. */
+    @Test
+    fun theGreekMathTickTravelsInABackup() {
+        val plan = extraKeyPlan("2.0.0", """"extra_key_switch_greekmath":true""")
+        assertThat(plan.changes.single().proposed).isEqualTo(PrefValue.Bool(true))
+        assertThat(SettingsValidation.isDeprecatedPreference("extra_key_switch_greekmath")).isFalse()
+    }
+
     @Test
     fun legacySettingsFileWords_areNotSkippedAsASeparateImport() {
         // 1.x settings exports carried the dictionary (`custom_words_<lang>` as a JSON string,

@@ -1222,6 +1222,27 @@ object KeyBorderOpacityMigration {
 }
 
 /**
+ * Extra-key ticks that 1.x stored but ignored, because it drew their keys without `loc`; 2.0's
+ * layouts obey them (#77, #169), so on an upgrade the keys vanished (pre-tag audit 2026-12-27).
+ *
+ *  - The Greek/Math key of the ?123 pane was always there: an upgrade ticks it, whatever 1.x
+ *    stored. (The tick also shows it on Ctrl's top-left corner, as it always has.)
+ *  - The two space-bar layout gestures were always there, and 1.x's "Reset to defaults" stored
+ *    false for them: a stored false is dropped, so the default (on) applies.
+ *
+ * Version 4 is the first 2.0 build, where these ticks work: from there on they are the user's
+ * choice and stay. 1.5.0 sits at version 3, so no version bump is needed.
+ */
+object IgnoredExtraKeyTicksMigration {
+    const val GREEK_MATH_PREF_KEY = "extra_key_switch_greekmath"
+    val LAYOUT_SWITCH_PREF_KEYS = listOf("extra_key_switch_forward", "extra_key_switch_backward")
+    private const val FIRST_VERSION_THAT_READS_THEM = 4
+
+    fun applies(isFreshInstall: Boolean, savedVersion: Int): Boolean =
+        !isFreshInstall && savedVersion < FIRST_VERSION_THAT_READS_THEM
+}
+
+/**
  * v5 (2026-09-30): the hold-then-select subkey popover defaults ON
  * (`Defaults.SUBKEY_POPOVER_ENABLED`) but must not take away what holding a letter does for
  * someone who already uses the keyboard: a key repeat. An upgrade is seeded OFF once, only when
@@ -2821,6 +2842,13 @@ class Config private constructor(
             }
             if (LearningMigration.requestsSelectionHistoryReset(isFreshInstall, saved_version)) {
                 e.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, true)
+            }
+            // Ticks 1.x stored and ignored — rules in [IgnoredExtraKeyTicksMigration].
+            if (IgnoredExtraKeyTicksMigration.applies(isFreshInstall, saved_version)) {
+                e.putBoolean(IgnoredExtraKeyTicksMigration.GREEK_MATH_PREF_KEY, true)
+                for (key in IgnoredExtraKeyTicksMigration.LAYOUT_SWITCH_PREF_KEYS) {
+                    if (prefs.contains(key) && !safeGetBoolean(prefs, key, true)) e.remove(key)
+                }
             }
             // v5 (2026-09-30, revised 2026-11-23): subkey popover — rules in [SubkeyPopoverMigration].
             if (SubkeyPopoverMigration.seedsOff(

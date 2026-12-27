@@ -538,9 +538,11 @@ class KeyboardReceiver(
                 // #41 v4: Initialize emoji search manager with the pane and notify pane opened
                 emojiPane?.let { pane ->
                     emojiSearchManager?.initialize(pane)
-                    // Auto-detect context word for initial search query
-                    val textBeforeCursor = keyboard2.currentInputConnection
-                        ?.getTextBeforeCursor(100, 0)
+                    // Auto-detect context word for initial search query. Never from a password
+                    // field: the search box is plain text and would show its end in clear.
+                    val textBeforeCursor =
+                        if (SuggestionBar.isPasswordField(keyboard2.currentInputEditorInfo)) null
+                        else keyboard2.currentInputConnection?.getTextBeforeCursor(100, 0)
                     val contextWord = emojiSearchManager?.extractWordBeforeCursor(textBeforeCursor)
                     emojiSearchManager?.onPaneOpened(contextWord)
 

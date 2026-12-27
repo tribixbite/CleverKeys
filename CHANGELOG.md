@@ -737,6 +737,11 @@ editor that used to be listed here already ship in 2.0.)
   changed nothing. A backup that carries it imports without it.
 
 ### Fixed
+- The emoji key no longer copies the end of a password into the emoji search box, where it could be
+  read on screen. In password fields the search starts empty. 1.5.0 did this too.
+- Upgrading from 1.x keeps the Greek/Math key on the ?123 pane, and the layout switches on the space
+  bar for people who had used "Reset to defaults" in Extra Keys. 1.x ignored the switches of these
+  keys; 2.0 follows them. The Greek/Math switch is now part of a settings backup.
 - Suggestion scores: the numbers under the suggestions no longer come with "Swipe Debug Log". They have
   their own switch, Settings → Advanced → Suggestion Scores, off by default.
 - Clipboard history records again on phones that report another keyboard as the selected one

@@ -963,7 +963,7 @@ open class BackupRestoreManager(
      * had 8 orphan entries (`enable_multilang`, `primary_language`,
      * `auto_detect_language`, `language_detection_sensitivity`,
      * `double_tap_lock_shift`, `autocorrect_min_frequency`,
-     * `keyboard_height_percent`, `extra_key_switch_greekmath`) that no code
+     * `keyboard_height_percent`) that no code
      * read; they polluted every backup file as "(unset) → default" noise
      * rows on import. Consolidated 2026-05-14 (see SettingsValidation.
      * DEPRECATED_KEYS for the filter that suppresses them in legacy

@@ -120,6 +120,41 @@ class ConfigMigrationStepsTest {
         assertThat(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.last).isEqualTo(Defaults.SHORT_GESTURE_MAX_DISTANCE)
     }
 
+    // ------------------------------- ticks that meant nothing in 1.x (pre-tag audit 2026-12-27)
+
+    /** 1.x drew the Greek/Math key on the ?123 pane whatever its tick said; 2.0 obeys the tick. */
+    @Test
+    fun anUpgradeFrom1xKeepsTheGreekMathKeyOnTheNumberPane() {
+        for (before in listOf(mapOf("version" to 3), mapOf("version" to 3, "extra_key_switch_greekmath" to false))) {
+            assertThat(migrated(before)["extra_key_switch_greekmath"]).isEqualTo(true)
+        }
+    }
+
+    /** 1.x's "Reset to defaults" stored false for the two space-bar gestures, which ignored it. */
+    @Test
+    fun anUpgradeFrom1xKeepsTheSpaceBarLayoutSwitches() {
+        val after = migrated(mapOf(
+            "version" to 3, "extra_key_switch_forward" to false, "extra_key_switch_backward" to false,
+            "extra_key_tab" to false,
+        ))
+        assertThat(after).doesNotContainKey("extra_key_switch_forward")
+        assertThat(after).doesNotContainKey("extra_key_switch_backward")
+        assertThat(after["extra_key_tab"]).isEqualTo(false)
+    }
+
+    /** From version 4 on (2.0 builds) the ticks work, so what they say is the user's choice. */
+    @Test
+    fun a2xInstallAndAFreshOneKeepTheirExtraKeyTicks() {
+        for (version in 4..7) {
+            val after = migrated(mapOf(
+                "version" to version, "extra_key_switch_greekmath" to false, "extra_key_switch_forward" to false,
+            ))
+            assertThat(after["extra_key_switch_greekmath"]).isEqualTo(false)
+            assertThat(after["extra_key_switch_forward"]).isEqualTo(false)
+        }
+        assertThat(migrated(emptyMap())).doesNotContainKey("extra_key_switch_greekmath")
+    }
+
     // ------------------------------------------------- mistyped stored values (audit M-55)
 
     /** The migrations run on every keyboard start, so a wrong-typed key must not throw there. */
