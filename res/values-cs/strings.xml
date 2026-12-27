@@ -719,6 +719,8 @@
     <string name="swipe_engine_mode_desc">CTC: používá CTC přímo v zařízení, pokud jsou vybraný jazyk a rozložení podporovány; stav této konfigurace najdete níže. Geometrický: dostupný pro všechna rozložení.</string>
     <string name="advanced_provenance_markers_title">Značky původu návrhů</string>
     <string name="advanced_provenance_markers_desc">U každého návrhu zobrazí barevnou tečku označující modul, který jej vytvořil (úplné podrobnosti zobrazíte dlouhým stiskem návrhu)</string>
+    <string name="advanced_bar_scores_title">Skóre návrhů</string>
+    <string name="advanced_bar_scores_desc">Pod každým návrhem zobrazí jeho skóre v pořadí</string>
     <string name="input_next_word_title">Předpověď dalšího slova</string>
     <string name="input_next_word_desc">Navrhnout další slovo dříve, než napíšete písmeno. Používá běžné fráze a také vaše naučené fráze, pokud je nevypnete v Soukromí &amp; data</string>
     <string name="input_context_source_title">Zdroj kontextu</string>

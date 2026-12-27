@@ -126,6 +126,7 @@ Play Store or F-Droid address (`id=` or the last part of the URL).
 | **Debug Information** | Off | Shows detailed logging and performance metrics |
 | **Swipe Debug Log** | Off | Real-time analysis of swipe gestures (needs logcat). When on, **Detailed Logging** adds verbose trace information and **Open Debug Log** opens the log screen. |
 | **Suggestion Origin Markers** | Off | Adds a coloured dot to each suggestion showing which engine produced it. Long-press any suggestion for full details. |
+| **Suggestion Scores** | Off | Shows the ranking score under each suggestion. |
 
 ## Related Features
 

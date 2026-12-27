@@ -1512,7 +1512,7 @@ class SuggestionHandler(
         }
 
         suggestionBar?.let { bar ->
-            bar.setShowDebugScores(config.swipe_show_debug_scores)
+            bar.setShowScores(config.suggestion_bar_scores)
             bar.setShowOriginMarkers(config.suggestion_provenance_markers)
             bar.setSuggestionsWithScores(barWords, barScores, barMetas)
 
@@ -1753,7 +1753,7 @@ class SuggestionHandler(
         val swipeOrigin = origin ?: SuggestionOrigin.forSwipeEngineMode(config.swipe_engine_mode)
         val metas = List(words.size) { SuggestionMeta(swipeOrigin) }
         val bar = suggestionBar
-        bar?.setShowDebugScores(config.swipe_show_debug_scores)
+        bar?.setShowScores(config.suggestion_bar_scores)
         bar?.setShowOriginMarkers(config.suggestion_provenance_markers)
         val generationBefore = bar?.contentGeneration()
         bar?.setSuggestionsWithScores(words, scores?.takeIf { it.size == words.size }, metas)
@@ -3289,7 +3289,7 @@ class SuggestionHandler(
                     // M6: abort when the bar changed since submit — this post is stale.
                     if (bar.contentGeneration() != generationAtSubmit) return@post
                     nextWordSuggestionsActive = true
-                    bar.setShowDebugScores(config.swipe_show_debug_scores)
+                    bar.setShowScores(config.suggestion_bar_scores)
                     bar.setShowOriginMarkers(config.suggestion_provenance_markers)
                     bar.setSuggestionsWithScores(displayWords, scores, metas)
                 }
@@ -5939,7 +5939,7 @@ class SuggestionHandler(
                             // (covers the cursor-sync path; the typing path already
                             // cleared the flag in the letter branch).
                             nextWordSuggestionsActive = false
-                            bar.setShowDebugScores(config.swipe_show_debug_scores)
+                            bar.setShowScores(config.suggestion_bar_scores)
                             bar.setShowOriginMarkers(config.suggestion_provenance_markers)
                             // v1.2.0: Use merged scores that include contraction scores
                             // The typed word only places the entries on a keyboard look's bar

@@ -92,7 +92,7 @@ class SuggestionBar : LinearLayout {
      */
     private val lookBar: LookBar?
         get() = theme?.lookBar
-    private var showDebugScores = false
+    private var showScores = false
     private var opacity = 90 // default opacity
     private var alwaysVisible = true // Keep bar visible even when empty (default enabled)
 
@@ -489,8 +489,8 @@ class SuggestionBar : LinearLayout {
             is Suggestion.DeclineSwipePreference ->
                 context.getString(R.string.suggestion_prefer_when_swiping_decline)
             is Suggestion.Word ->
-                if (showDebugScores && index < currentScores.size && currentScores.isNotEmpty()) {
-                    "${suggestion.text}\n${currentScores[index]}"
+                if (showScores && index < currentScores.size && currentScores.isNotEmpty()) {
+                    withScoreLine(suggestion.text, currentScores[index])
                 } else {
                     suggestion.text
                 }
@@ -528,7 +528,7 @@ class SuggestionBar : LinearLayout {
         }
 
         // A look's slot: one line, ellipsized, any width; the scrolling chip: up to two lines
-        // (debug scores) with a minimum touch width. Pooled views move between the two.
+        // (opt-in scores) with a minimum touch width. Pooled views move between the two.
         // A look's slot shrinks a long word to fit and then elides its MIDDLE, keeping the ending
         // that tells candidates apart, as the real products do (Pixel 2026-10-27: Gboard
         // "unchar…stically", SwiftKey shrinks the side slots); END-ellipsis drew three identical
@@ -659,10 +659,23 @@ class SuggestionBar : LinearLayout {
     }
 
     /**
-     * Set whether to show debug scores
+     * [word] with its ranking [score] on a second, smaller line, so that both fit the 40 dp strip
+     * (at full size the score's lower edge was cut off).
      */
-    fun setShowDebugScores(show: Boolean) {
-        showDebugScores = show
+    private fun withScoreLine(word: String, score: Int): CharSequence =
+        android.text.SpannableStringBuilder(word).append('\n').apply {
+            val start = length
+            append(score.toString())
+            setSpan(
+                android.text.style.RelativeSizeSpan(SCORE_LINE_SCALE),
+                start, length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+
+    /** Whether each word carries its ranking score on a second line (opt-in pref `suggestion_bar_scores`). */
+    fun setShowScores(show: Boolean) {
+        showScores = show
     }
 
     /** Task B Tier 2: toggle per-suggestion origin markers (opt-in pref). */
@@ -1561,6 +1574,8 @@ class SuggestionBar : LinearLayout {
 
         /** Suggestion text size (sp); a look's slot auto-sizes down from it. */
         private const val SUGGESTION_TEXT_SP = 16
+        /** Size of the opt-in score line relative to the word above it. */
+        private const val SCORE_LINE_SCALE = 0.6f
 
         /**
          * Check if the given EditorInfo indicates a password or PIN field.

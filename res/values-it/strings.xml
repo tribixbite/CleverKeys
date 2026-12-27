@@ -756,6 +756,8 @@
     <string name="swipe_engine_mode_desc">CTC: usa CTC sul dispositivo quando la lingua e la disposizione selezionate sono supportate; controlla qui sotto lo stato di questa configurazione. Geometrico: disponibile per tutte le disposizioni.</string>
     <string name="advanced_provenance_markers_title">Indicatori di origine dei suggerimenti</string>
     <string name="advanced_provenance_markers_desc">Mostra su ogni suggerimento un punto colorato che indica il motore che lo ha prodotto (tieni premuto un suggerimento per tutti i dettagli)</string>
+    <string name="advanced_bar_scores_title">Punteggi dei suggerimenti</string>
+    <string name="advanced_bar_scores_desc">Mostra il punteggio di classificazione sotto ogni suggerimento</string>
     <string name="input_next_word_title">Previsione della parola successiva</string>
     <string name="input_next_word_desc">Suggerisce la parola successiva prima di digitare una lettera. Usa frasi comuni e anche le frasi apprese, a meno che non sia disattivato in Privacy e dati</string>
     <string name="input_context_source_title">Origine del contesto</string>

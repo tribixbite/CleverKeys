@@ -750,6 +750,8 @@
     <string name="swipe_engine_mode_desc">CTC: وقتی زبان و چیدمان انتخاب‌شده پشتیبانی شوند، از CTC روی دستگاه استفاده می‌کند؛ وضعیت این پیکربندی را در پایین ببینید. هندسی: برای همهٔ چیدمان‌ها در دسترس است.</string>
     <string name="advanced_provenance_markers_title">نشانگرهای منشأ پیشنهاد</string>
     <string name="advanced_provenance_markers_desc">روی هر پیشنهاد یک نقطهٔ رنگی نشان می‌دهد که مشخص می‌کند کدام موتور آن را ساخته است (برای جزئیات کامل، پیشنهاد را لمس طولانی کنید)</string>
+    <string name="advanced_bar_scores_title">امتیاز پیشنهادها</string>
+    <string name="advanced_bar_scores_desc">امتیاز رتبه‌بندی را زیر هر پیشنهاد نشان می‌دهد</string>
     <string name="input_next_word_title">پیش‌بینی واژهٔ بعدی</string>
     <string name="input_next_word_desc">پیش از تایپ حرفی، واژهٔ بعدی را پیشنهاد می‌دهد. از عبارت‌های رایج استفاده می‌کند و عبارت‌های آموختهٔ شما را هم، مگر اینکه در حریم خصوصی و داده‌ها خاموش شده باشد</string>
     <string name="input_context_source_title">منبع بافتار</string>

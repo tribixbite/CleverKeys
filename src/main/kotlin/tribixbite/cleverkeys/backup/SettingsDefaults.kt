@@ -268,6 +268,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "next_word_use_learned_incognito" to PrefValue.Bool(Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO),
     "completions_use_learned_incognito" to PrefValue.Bool(Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO),
     // Task B Tier 2: opt-in suggestion origin markers
+    "suggestion_bar_scores" to PrefValue.Bool(Defaults.SUGGESTION_BAR_SCORES),
     "suggestion_provenance_markers" to PrefValue.Bool(Defaults.SUGGESTION_PROVENANCE_MARKERS),
     "privacy_collect_swipe" to PrefValue.Bool(Defaults.PRIVACY_COLLECT_SWIPE),
     "privacy_collect_performance" to PrefValue.Bool(Defaults.PRIVACY_COLLECT_PERFORMANCE),

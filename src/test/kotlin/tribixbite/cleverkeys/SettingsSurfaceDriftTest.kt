@@ -288,4 +288,22 @@ class SettingsSurfaceDriftTest {
         assertWithMessage("buttonColors with a non-primary container and the default content colour")
             .that(offenders).isEmpty()
     }
+
+    /**
+     * Maintainer report, 2026-12-27: ranking scores stood under the suggestions because "Swipe
+     * Debug Log" was on, whose text does not mention them. Only their own switch may show them, and
+     * under its own key, so that an old "on" of the debug log does not carry over.
+     */
+    @Test
+    fun suggestionScores_showOnlyThroughTheirOwnSwitch() {
+        assertWithMessage("suggestion_bar_scores is opt-in").that(Defaults.SUGGESTION_BAR_SCORES).isFalse()
+        val sources = Regex("""setShowScores\((?!show: Boolean)([^)]*)\)""").let { call ->
+            allMainFiles().flatMap { f -> call.findAll(f.readText()).map { it.groupValues[1] } }.toList()
+        }
+        assertWithMessage("callers of SuggestionBar.setShowScores").that(sources).isNotEmpty()
+        assertThat(sources.toSet()).containsExactly("config.suggestion_bar_scores")
+        assertThat(read("Config.kt"))
+            .contains("""suggestion_bar_scores = safeGetBoolean(_prefs, "suggestion_bar_scores", Defaults.SUGGESTION_BAR_SCORES)""")
+        assertThat(read("ui/settings/sections/AdvancedSection.kt")).contains("""saveSetting("suggestion_bar_scores", it)""")
+    }
 }

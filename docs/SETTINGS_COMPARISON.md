@@ -520,6 +520,7 @@ Canonical reference: `docs/SETTINGS_MAPPING.md` + `docs/specs/context-learning-a
 | Next-Word Prediction | `next_word_prediction_enabled` | false | ⌨️ Input Behavior → Word Prediction | Opt-in Gboard-style next-word from the learned n-gram store |
 | Context Source | `context_source` | "both" | ⌨️ Input Behavior → Word Prediction | both \| learned_only \| static_only |
 | Personalization Strength | `personalization_weight` | 1.0 | ⌨️ Input Behavior → Word Prediction | 0.0–2.0 continuous |
+| Suggestion Scores | `suggestion_bar_scores` | false | 🔧 Advanced | Ranking score under each suggestion; separate from Swipe Debug Log since 2026-12-27 |
 | Suggestion Origin Markers | `suggestion_provenance_markers` | false | 🔧 Advanced | Per-origin colored dot; long-press provenance sheet is always available |
 
 ---

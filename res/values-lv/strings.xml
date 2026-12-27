@@ -728,6 +728,8 @@
     <string name="swipe_engine_mode_desc">CTC: izmanto ierīcē darbinātu CTC, ja izvēlētā valoda un izkārtojums tiek atbalstīti; šīs konfigurācijas statusu skatiet zemāk. Ģeometriskais: pieejams visiem izkārtojumiem.</string>
     <string name="advanced_provenance_markers_title">Ieteikumu izcelsmes atzīmes</string>
     <string name="advanced_provenance_markers_desc">Rāda pie katra ieteikuma krāsainu punktu, kas norāda, kurš dzinis to izveidoja (ilgi nospiediet ieteikumu, lai redzētu visas detaļas)</string>
+    <string name="advanced_bar_scores_title">Ieteikumu vērtējumi</string>
+    <string name="advanced_bar_scores_desc">Rāda ranga vērtējumu zem katra ieteikuma</string>
     <string name="input_next_word_title">Nākamā vārda prognoze</string>
     <string name="input_next_word_desc">Ieteikt nākamo vārdu, pirms ierakstāt burtu. Izmanto izplatītas frāzes un arī jūsu apgūtās frāzes, ja vien tas nav izslēgts sadaļā Privātums un dati</string>
     <string name="input_context_source_title">Konteksta avots</string>

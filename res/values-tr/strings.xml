@@ -723,6 +723,8 @@
     <string name="swipe_engine_mode_desc">CTC: seçilen dil ve düzen desteklendiğinde cihaz üzerinde CTC kullanır; bu yapılandırmanın durumunu aşağıdan kontrol edin. Geometrik: tüm düzenlerde kullanılabilir.</string>
     <string name="advanced_provenance_markers_title">Öneri kaynağı işaretleri</string>
     <string name="advanced_provenance_markers_desc">Her öneride, onu üreten motoru gösteren renkli bir nokta gösterir (tüm ayrıntılar için bir öneriye uzun basın)</string>
+    <string name="advanced_bar_scores_title">Öneri puanları</string>
+    <string name="advanced_bar_scores_desc">Her önerinin altında sıralama puanını gösterir</string>
     <string name="input_next_word_title">Sonraki kelime tahmini</string>
     <string name="input_next_word_desc">Bir harf yazmadan önce sonraki kelimeyi önerir. Yaygın ifadeleri kullanır, Gizlilik &amp; Veri bölümünde kapatılmadıkça öğrenilen ifadelerinizi de kullanır</string>
     <string name="input_context_source_title">Bağlam kaynağı</string>

@@ -713,6 +713,8 @@
     <string name="swipe_engine_mode_desc">CTC: 선택한 언어와 레이아웃이 지원되는 경우 기기 내 CTC를 사용합니다. 이 구성의 상태는 아래에서 확인하세요. 기하 방식: 모든 레이아웃에서 사용할 수 있습니다.</string>
     <string name="advanced_provenance_markers_title">추천 출처 표시</string>
     <string name="advanced_provenance_markers_desc">각 추천 단어에 이를 생성한 엔진을 나타내는 색상 점을 표시합니다(추천을 길게 누르면 전체 정보가 표시됩니다)</string>
+    <string name="advanced_bar_scores_title">추천 점수</string>
+    <string name="advanced_bar_scores_desc">각 추천 단어 아래에 순위 점수를 표시합니다</string>
     <string name="input_next_word_title">다음 단어 예측</string>
     <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반 구문을 사용하며, 개인정보 및 데이터에서 끄지 않으면 학습한 구문도 사용합니다</string>
     <string name="input_context_source_title">문맥 소스</string>

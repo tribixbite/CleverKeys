@@ -737,7 +737,8 @@ editor that used to be listed here already ship in 2.0.)
   changed nothing. A backup that carries it imports without it.
 
 ### Fixed
-
+- Suggestion scores: the numbers under the suggestions no longer come with "Swipe Debug Log". They have
+  their own switch, Settings → Advanced → Suggestion Scores, off by default.
 - Clipboard history records again on phones that report another keyboard as the selected one
   (seen on a POCO with HyperOS 3): History stayed empty, CleverKeys kept asking to be set as the
   default, and the Quick Settings tile and the setup card showed it as not selected (#211).

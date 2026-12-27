@@ -711,6 +711,8 @@
     <string name="swipe_engine_mode_desc">CTC：所选语言和布局受支持时使用设备端 CTC；可在下方查看此配置的状态。几何：适用于所有布局。</string>
     <string name="advanced_provenance_markers_title">候选来源标记</string>
     <string name="advanced_provenance_markers_desc">在每个候选词上显示彩色圆点，指示生成它的引擎（长按候选词可查看完整详情）。</string>
+    <string name="advanced_bar_scores_title">候选分数</string>
+    <string name="advanced_bar_scores_desc">在每个候选词下方显示其排序分数</string>
     <string name="input_next_word_title">下一个词预测</string>
     <string name="input_next_word_desc">在你输入字母前建议下一个词。使用常用短语，并在未于“隐私与数据”中关闭时加入你学习的短语</string>
     <string name="input_context_source_title">上下文来源</string>

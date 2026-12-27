@@ -719,6 +719,8 @@
     <string name="swipe_engine_mode_desc">CTC: использует CTC на устройстве, если выбранные язык и раскладка поддерживаются; состояние этой конфигурации показано ниже. Геометрический: доступен для всех раскладок.</string>
     <string name="advanced_provenance_markers_title">Метки источника подсказок</string>
     <string name="advanced_provenance_markers_desc">Показывать у каждой подсказки цветную точку, обозначающую создавший её движок (долгое нажатие на подсказку — все подробности)</string>
+    <string name="advanced_bar_scores_title">Оценки подсказок</string>
+    <string name="advanced_bar_scores_desc">Показывать оценку ранжирования под каждой подсказкой</string>
     <string name="input_next_word_title">Предсказание следующего слова</string>
     <string name="input_next_word_desc">Предлагать следующее слово до ввода буквы. Использует частые фразы, а также ваши выученные фразы, если это не выключено в разделе «Конфиденциальность и данные»</string>
     <string name="input_context_source_title">Источник контекста</string>

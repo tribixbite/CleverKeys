@@ -729,6 +729,8 @@
     <string name="swipe_engine_mode_desc">CTC: używa CTC na urządzeniu, gdy wybrany język i układ są obsługiwane; stan tej konfiguracji znajduje się poniżej. Geometryczny: dostępny dla wszystkich układów.</string>
     <string name="advanced_provenance_markers_title">Znaczniki pochodzenia podpowiedzi</string>
     <string name="advanced_provenance_markers_desc">Pokazuje przy każdej podpowiedzi kolorową kropkę wskazującą silnik, który ją utworzył (przytrzymaj podpowiedź, aby zobaczyć pełne szczegóły)</string>
+    <string name="advanced_bar_scores_title">Wyniki podpowiedzi</string>
+    <string name="advanced_bar_scores_desc">Pokazuje wynik rankingu pod każdą podpowiedzią</string>
     <string name="input_next_word_title">Przewidywanie następnego słowa</string>
     <string name="input_next_word_desc">Podpowiadaj następne słowo, zanim wpiszesz literę. Używa popularnych fraz, a także wyuczonych fraz, chyba że wyłączysz to w Prywatność &amp; dane</string>
     <string name="input_context_source_title">Źródło kontekstu</string>

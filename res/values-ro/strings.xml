@@ -740,6 +740,8 @@
     <string name="swipe_engine_mode_desc">CTC: folosește CTC pe dispozitiv când limba și aranjamentul selectate sunt acceptate; verificați mai jos starea acestei configurații. Geometric: disponibil pentru toate aranjamentele.</string>
     <string name="advanced_provenance_markers_title">Marcaje de origine a sugestiilor</string>
     <string name="advanced_provenance_markers_desc">Afișează pe fiecare sugestie un punct colorat care indică motorul care a generat-o (apăsare lungă pe o sugestie pentru toate detaliile)</string>
+    <string name="advanced_bar_scores_title">Scorurile sugestiilor</string>
+    <string name="advanced_bar_scores_desc">Afișează scorul de clasare sub fiecare sugestie</string>
     <string name="input_next_word_title">Predicția cuvântului următor</string>
     <string name="input_next_word_desc">Sugerează cuvântul următor înainte să tastați o literă. Folosește expresii comune și expresiile dvs. învățate, dacă nu sunt oprite în Confidențialitate și date</string>
     <string name="input_context_source_title">Sursa contextului</string>

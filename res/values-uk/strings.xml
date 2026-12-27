@@ -730,6 +730,8 @@
     <string name="swipe_engine_mode_desc">CTC: використовує CTC на пристрої, якщо вибрані мова й розкладка підтримуються; стан цієї конфігурації наведено нижче. Геометричний: доступний для всіх розкладок.</string>
     <string name="advanced_provenance_markers_title">Позначки джерела підказок</string>
     <string name="advanced_provenance_markers_desc">Показувати біля кожної підказки кольорову точку, яка вказує рушій, що її створив (довге натискання на підказку — усі подробиці)</string>
+    <string name="advanced_bar_scores_title">Оцінки підказок</string>
+    <string name="advanced_bar_scores_desc">Показувати оцінку ранжування під кожною підказкою</string>
     <string name="input_next_word_title">Передбачення наступного слова</string>
     <string name="input_next_word_desc">Пропонувати наступне слово до введення літери. Використовує поширені фрази, а також ваші вивчені фрази, якщо це не вимкнено в розділі «Конфіденційність і дані»</string>
     <string name="input_context_source_title">Джерело контексту</string>

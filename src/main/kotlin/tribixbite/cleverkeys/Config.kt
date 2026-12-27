@@ -499,7 +499,11 @@ object Defaults {
 
     // Debug
     const val DEBUG_ENABLED = false
+    // The "Swipe Debug Log" switch. It keeps its historical key; since 2026-12-27 it no longer puts
+    // scores in the suggestion bar (SUGGESTION_BAR_SCORES does).
     const val SWIPE_SHOW_DEBUG_SCORES = false
+    // Opt-in ranking score under each suggestion
+    const val SUGGESTION_BAR_SCORES = false
     // Opt-in per-suggestion origin markers (pipeline transparency, audit §2.3 Tier 2)
     const val SUGGESTION_PROVENANCE_MARKERS = false
     const val SWIPE_DEBUG_DETAILED_LOGGING = false
@@ -1461,6 +1465,7 @@ class Config private constructor(
     var focused_field_is_password = false
         private set
     @JvmField var swipe_show_debug_scores = Defaults.SWIPE_SHOW_DEBUG_SCORES
+    @JvmField var suggestion_bar_scores = Defaults.SUGGESTION_BAR_SCORES // Opt-in score under each suggestion
     @JvmField var suggestion_provenance_markers = Defaults.SUGGESTION_PROVENANCE_MARKERS // Opt-in origin markers in the suggestion bar (audit §2.3 Tier 2)
     @JvmField var show_exact_typed_word = Defaults.SHOW_EXACT_TYPED_WORD  // #42: Tap-to-add exact typed word to dictionary
     @JvmField var word_prediction_enabled = Defaults.WORD_PREDICTION_ENABLED
@@ -1867,6 +1872,7 @@ class Config private constructor(
         swipe_typing_enabled = safeGetBoolean(_prefs, "swipe_typing_enabled", Defaults.SWIPE_TYPING_ENABLED)
         swipe_on_password_fields = safeGetBoolean(_prefs, "swipe_on_password_fields", Defaults.SWIPE_ON_PASSWORD_FIELDS)
         swipe_show_debug_scores = safeGetBoolean(_prefs, "swipe_show_debug_scores", Defaults.SWIPE_SHOW_DEBUG_SCORES)
+        suggestion_bar_scores = safeGetBoolean(_prefs, "suggestion_bar_scores", Defaults.SUGGESTION_BAR_SCORES)
         suggestion_provenance_markers = safeGetBoolean(_prefs, "suggestion_provenance_markers", Defaults.SUGGESTION_PROVENANCE_MARKERS)
         show_exact_typed_word = safeGetBoolean(_prefs, "show_exact_typed_word", Defaults.SHOW_EXACT_TYPED_WORD)
         word_prediction_enabled = safeGetBoolean(_prefs, "word_prediction_enabled", Defaults.WORD_PREDICTION_ENABLED)

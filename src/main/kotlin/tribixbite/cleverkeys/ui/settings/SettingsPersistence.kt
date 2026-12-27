@@ -563,6 +563,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // Swipe debug advanced settings
         swipeDebugDetailedLogging = prefs.getSafeBoolean("swipe_debug_detailed_logging", Defaults.SWIPE_DEBUG_DETAILED_LOGGING)
+        suggestionBarScores = prefs.getSafeBoolean("suggestion_bar_scores", Defaults.SUGGESTION_BAR_SCORES)
         suggestionProvenanceMarkers = prefs.getSafeBoolean("suggestion_provenance_markers", Defaults.SUGGESTION_PROVENANCE_MARKERS)
 }
 

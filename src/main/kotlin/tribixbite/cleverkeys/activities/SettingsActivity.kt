@@ -612,6 +612,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     // Swipe debug advanced settings
     internal var swipeDebugDetailedLogging by mutableStateOf(Defaults.SWIPE_DEBUG_DETAILED_LOGGING)
     // Task B Tier 2: opt-in per-suggestion origin markers (pipeline transparency)
+    internal var suggestionBarScores by mutableStateOf(Defaults.SUGGESTION_BAR_SCORES)
     internal var suggestionProvenanceMarkers by mutableStateOf(Defaults.SUGGESTION_PROVENANCE_MARKERS)
 
     // Section expanded states — delegated to settingsViewModel (survive rotation)

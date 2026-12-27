@@ -117,6 +117,19 @@ internal fun SettingsActivity.AdvancedSection() {
                     }
                 )
 
+                // The bar shows ranking scores only through this switch: they used to come with
+                // "Swipe Debug Log", whose text did not say so (2026-12-27).
+                SettingsSwitch(
+                    title = stringResource(R.string.advanced_bar_scores_title),
+                    description = stringResource(R.string.advanced_bar_scores_desc),
+                    checked = suggestionBarScores,
+                    onCheckedChange = {
+                        suggestionBarScores = it
+                        saveSetting("suggestion_bar_scores", it)
+                        tribixbite.cleverkeys.Config.globalConfig()?.suggestion_bar_scores = it
+                    }
+                )
+
                 // The "Keyboard Calibration" button opened SwipeCalibrationActivity, which was
                 // deleted with the neural engine on 2026-08-18: the screen existed to record and
                 // replay traces through the transformer and showed a fatal dialog without its
