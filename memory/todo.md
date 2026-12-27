@@ -129,7 +129,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
 - **Hand test 2026-12-27** (agent, by hand; `0a9f12f57`): dictation with the tiny pack on Tab S11 (Android 17), Tab S6 Lite (14) and
   S8+ (9), first run on the Tab S11, languages, layouts, copy/paste, panes and rotation on the Pixel 11 Pro (17): no crash. Fixed in
   `4ddd56ff0`: suggestion scores came with "Swipe Debug Log" (maintainer report); checked on the Pixel with the debug log on.
-  **Waits for the maintainer's yes to go to `main`** (build under test: final7, sha256 `16da6755…c036`).
+  On `main` since `6aa69dda0` (maintainer's yes, 2026-12-27; build under test: final7, sha256 `16da6755…c036`).
 - **open for 2.0.1** (hand test): German on Neo 2 / Bone: `schön` swiped over its own ö key gives "Schon" (second: "Schön"), every time,
   because the ö column is folded into o and the more frequent spelling leads; a stroke that reached the ö key should prefer it. Bone: `wie` -> "We",
   `grüße` -> "Gast", 3 of 3 (24/25 words right on Neo 2, 22/25 on Bone, 10/10 on QWERTY). Swiped or typed German nouns stay lower case.
