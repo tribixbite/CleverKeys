@@ -64,7 +64,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
 - **Pre-tag audit 2026-12-27** of `main` `3714ec9b8`: [report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md). No blocker.
-  **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; repeat the rehearsal on the new `main`.**
+  **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; rehearsal on `113ba4924` (final notes, audited docs) green: dry run 52141816186.**
 - **Docs audit 2026-12-27 (README, wiki, specs, site against the 2.0 code): corrected, `6484c1cfd`.** Left for after 2.0, no behaviour bug among them:
   - browsers are in `Defaults.PASSWORD_MANAGER_PACKAGES`: harmless today (the foreground app is rarely visible without usage access), but where it is visible every copy from Chrome, Edge or Firefox is skipped; decide whether they belong there;
   - `advanced_swipe_debug_log_desc` still says "requires logcat" (string + translations); Character Match Threshold: slider 0.5-0.9, validation to 1.0;
