@@ -83,19 +83,24 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   2026-11-15 build with settings kept, full suite at `b89eb2116` OK (1840 tests, 6 skipped themselves, 22 memory budgets ok); Galaxy S8+
   (SM-G955U, API 28) hand round; Tab S6 Lite (SM-P613, API 34) hand round, both orientations. Voice engine with the recorded clip, tiny English pack: OK (6) on both, 1 word error
   in 31; 11.1 s of speech took 1.4 s on the S11 and 8.0 s on the S8+. **device:** spoken dictation on these three, daytime.
-- **open** (same round, not fixed): emoji grid after a search: a recycled cell keeps the sideways scroll of a wide text face, one cell is empty and a row is
-  cut (S8+, 3 of 3, 0 of 9 without a search; `EmojiGridView.EmojiView.setEmoji`, same code on every version); clipboard filter dialog cut at the top on Android 9
-  (`Utils.show_dialog_on_ime`); keyboard one navigation bar too tall in portrait split screen on Android 9 (`Keyboard2View.onMeasure`);
-  touches in the margin left of the first key do nothing except on the `a` row (`KeyboardGeometry.keyAt`, old behaviour; wide in landscape); Extra Keys search
-  results under the keyboard in landscape (`ExtraKeysConfigActivity` lacks `adjustResize`); German swipe `wasser` gives "War" (S11, 3 of 3); the bar is empty after
-  a turn while it shows an undo pair or swipe alternatives; white navigation icons on a white bar with the floating button (Android 9).
-  German `wasser` is "War" on the S6 Lite too, in both orientations (3 of 3 each). The emoji grid and the filter dialog are right on Android 14.
-- **open** (S6 Lite, Android 14, split screen only): after a quarter turn the minimized bar and the floating button are drawn at the old orientation's height:
-  mid-screen in portrait (19 of 19 bar turns; taps work only where it is drawn), off the screen in landscape (14 of 14; a tap on the text field repairs it).
-  Window manager frame right, input frame old. The full keyboard does the same when its height is equal in both orientations (portrait height 24 %), so the
-  likely cause is the system not moving an IME window whose height did not change; untested idea: heights that differ by 1 px. Full screen is fine; not seen on the S11 (API 37).
-- **open** (accessibility): suggestion words lose their descenders from font size 1.5, about the lower third at 2.0 (S6 Lite): 16 sp text in a strip fixed at 40 dp
-  (`SuggestionBarPane.stripHeightPx`, `SuggestionBar.createSuggestionView`). Grow the strip with the font or shrink the text to fit.
+- **Fixed on `develop`, checked by hand 2026-12-27** (app code `0a9f12f57`, signed test build sha256 `aebc6741…b6d7`; S11, S6 Lite, S8+ all pass, no crash or ANR):
+  bar words whole at large fonts `082c5626f`; emoji cells after a search `0a9f12f57` (the first try `b7fb831cb` emptied most cells on every version: never hand
+  out a build between the two); left screen margin `1547914cc`; minimized bar and button after a split-screen turn `e0a70e730` (S6 Lite 46 of 46);
+  dialogs whole on Android 9 `6f2429a6b`; Extra Keys results above the keyboard `b04ddc8ae`.
+- **S8+ speed, `bb2bc65d2` then `0a9f12f57`** (median ms): tap to screen 84 / 81, tap to field 30 / 27, swipe to field 99 / 96, warm show first pixels
+  229 / 219.5, cold show 702 / 644 (n=10 / 5), first swipe right after a cold start 1426 / 1434. No change beyond run-to-run spread.
+- **open, for 2.0.1** (that round): first swipe after a cold start waits about 1.4 s on the S8+ (engine still loading); about 30 fps while swiping there;
+  "copy to system clipboard?" and private-share dialogs are light (`ClipboardHistoryView`, bare context); wide kaomoji cut at the cell edge (13 of 119 on the
+  S6 Lite); emoji grid can rest 17-19 px low after a fling to the top; Backspace in the emoji pane with an empty search does nothing; the number pad returns
+  to letters on a turn; Extra Keys in landscape needs one scroll to the results; the left margin counts for the first key at any width; full keyboard with
+  equal heights in split screen on Android 14 not retested; filter dialog 47 px above the keyboard window after some turns on Android 9 (title whole);
+  keyboard one navigation bar too tall in portrait split screen on Android 9 (`Keyboard2View.onMeasure`); German swipe `wasser` gives "War", English+German
+  `mädchen` "Maven"; the bar is empty after a turn while it shows an undo pair or swipe alternatives; white navigation icons on a white bar with the
+  floating button (Android 9).
+- Full run 52086903013 (`68e7f33a8`, API 35/36/37.2): 5 failures in 4 of 12 shards, API 34 green. Two were tests, fixed in `82d5c56a4`: the clipboard selection test
+  selected while the list was reloading (selecting does nothing then), the extra-keys test looked for a row while the window was shrinking for the
+  keyboard (new with `adjustResize`). **watch:** `ProcessTextResultInstrumentedTest` on 37.2, 2 tests: the system chooser started the Google app as the only
+  target, our test target was not offered; `SettingsThemeInsets…` "a status bar to keep clear of" on 37.2 (second time, see below).
 - Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
   in front); fixed in `8ee8c2183`, run 51959996011 green on both.
 - Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,
