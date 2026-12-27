@@ -8,12 +8,12 @@ CleverKeys provides gesture typing and cursor control within terminal emulators 
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/TerminalUtils.kt` | `editorKind(editorInfo, customPackages)` → `EditorKind { TEXT, TERMINAL, REMOTE }` (`:73-110`), `isTerminalApp` | THE blind-field detector |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `isTerminalStyleEditor()` (`:643`), `handlePaste` / `pasteFromSystemClipboard`, `deleteBeforeCursor`, `moveCursorFallback()` (`:1496`) | deletion, paste, undo and cursor-movement routing for terminal-style editors |
+| `src/main/kotlin/tribixbite/cleverkeys/TerminalUtils.kt` | `editorKind(editorInfo, customPackages)` → `EditorKind { TEXT, TERMINAL, REMOTE }` (`:85-122`), `isTerminalApp` | THE blind-field detector |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `isTerminalStyleEditor()` (`:980`), `handlePaste` / `pasteFromSystemClipboard`, `deleteBeforeCursor`, `moveCursorFallback()` (`:1918`) | deletion, paste, undo and cursor-movement routing for terminal-style editors |
 | `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt` | `isTerminalEditor`, `TerminalSuggestionPolicy` | no-rewrite suggestion/autocorrect policy |
 | `src/main/kotlin/tribixbite/cleverkeys/swipe/CtcEngineAdapter.kt` | Swipe recognition | ONNX-based recognition (Play Services independent) |
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `custom_terminal_packages` | Validated immutable package snapshot |
-| same | `parseCustomPackages` | Shared custom-package parsing (settings, Config, backup validator) |
+| `src/main/kotlin/tribixbite/cleverkeys/TerminalUtils.kt` | `parseCustomPackages` | Shared custom-package parsing (settings, Config, backup validator) |
 
 ## Architecture
 

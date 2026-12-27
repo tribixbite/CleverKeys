@@ -42,7 +42,7 @@ When ON, CleverKeys builds private, on-device models from what you type:
 | **Word usage** (personal vocabulary) | Personalized suggestion ranking |
 | **Suggestion selections** | Adapting which suggestions rank higher |
 | **Swipe corrections** (a swiped word you replaced, and what you chose instead) | Offering "Prefer “word” when swiping?" after the same correction twice (not recorded in private/incognito or password fields) |
-| **Swipe traces** (only if Swipe Data Collection is also on) | Potential future model tuning |
+| **Swipe traces** (only if **Swipe Pattern Data** is also on) | Potential future model tuning |
 
 When OFF:
 
@@ -51,8 +51,8 @@ When OFF:
   switches below say so (since 2026-11-29). To stop using it, turn those off; to remove it,
   forget it (below).
 - Turning the switch off offers a one-tap **"Also forget learned data?"** dialog that
-  deletes everything already learned (phrase patterns, word usage, and selection
-  history). Choose "Keep it" to retain the data in case you re-enable learning later.
+  deletes everything already learned (phrase patterns, word usage, selection
+  history and swipe corrections). Choose "Keep it" to retain the data in case you re-enable learning later.
 
 > [!NOTE]
 > The switch covers *automatic* recording of typing behavior. Data you explicitly create
@@ -118,9 +118,9 @@ Found under the **Clipboard** section in Settings:
 | Setting | Description |
 |---------|-------------|
 | **Clipboard History** | Enable/disable clipboard history |
-| **Clipboard History Limit** | Maximum entries to keep (default: 0 = unlimited; 1–500) |
-| **Clipboard Size Limit** | Total size limit in MB |
-| **Clipboard Max Item Size** | Maximum size per text item in KB (64-1024) |
+| **History Limit** | Maximum entries to keep (default: 0 = unlimited; 1–500). Shown while **Limit Type** is By Count |
+| **Size Limit** | Total size limit in MB. Shown while **Limit Type** is By Size |
+| **Max Item Size** | Maximum size per text item in KB (64-1024, default 512) |
 | **Save Media Entries** | Enable/disable media capture (images, videos, PDFs) |
 | **Text Only** | Hide media entries and stop media capture |
 | **Max Media Size** | Skip copied media larger than this size (1-50 MB) |
@@ -133,7 +133,7 @@ CleverKeys automatically protects sensitive content:
 
 | Protection | How It Works |
 |------------|--------------|
-| **Password Fields** | Detected automatically, clipboard disabled |
+| **Password Fields** | Detected automatically: no predictions, no learning, no voice input. Text you copy out of one is treated like any other copy (see Sensitive Flag) |
 | **Sensitive Flag** | Android 13+ password managers mark copies as sensitive; CleverKeys skips them — this is the reliable protection |
 | **Password Managers** | Best-effort extra layer: skips a copy only when Android reveals a known password manager in the foreground (rarely possible without usage access, which CleverKeys never requests) |
 
@@ -145,7 +145,7 @@ tells it about the field:
 - **Incognito fields** (a private browser tab, or any field an app flags "no personalized
   learning"): nothing is learned from what you type there, and your earlier suggestion
   choices are not used to rank suggestions. The built-in word and phrase models still work.
-- **Password fields**: predictions and clipboard capture are off while you are in the field,
+- **Password fields**: predictions and learning are off while you are in the field,
   and swipe typing too unless you enabled it for password fields (see
   [Password Fields](password-fields.md)).
 
@@ -160,7 +160,6 @@ nothing from the clipboard, turn off **Clipboard History** (Clipboard).
 |------|----------|---------|
 | **Settings** | App preferences | Your configuration |
 | **Dictionary** | App data | Personal words |
-| **Profiles** | App data | Saved configurations |
 | **Clipboard** | App data | Recent clips (up to limit) |
 | **Clipboard Media** | App data | Copied images, videos, PDFs |
 | **Voice pack** | App data | The speech model you imported for [voice input](../typing/voice-input.md); audio itself is never stored |
@@ -172,7 +171,7 @@ All data is stored locally on your device:
 ```
 /data/data/tribixbite.cleverkeys/
 ├── shared_prefs/         # Settings
-├── files/                # Dictionary, profiles
+├── files/                # Imported language packs and GIF packs
 │   └── clipboard_media/  # Copied images, videos, PDFs (excluded from backup)
 └── databases/            # Clipboard history (text + media metadata)
 ```
@@ -188,8 +187,8 @@ When a text field is marked as password:
 
 - Predictions disabled
 - Learning disabled
-- Clipboard disabled
-- Keyboard behaves in secure mode
+- Voice input refused
+- Copies are not filtered by field: Android 13+ apps can mark them as sensitive, and CleverKeys skips those
 
 ## Data Export and Deletion
 
@@ -198,7 +197,7 @@ When a text field is marked as password:
 Use Settings > Backup & Restore to:
 - Export settings and preferences
 - Export clipboard history
-- Export profiles
+- Export your custom dictionary
 
 ### Clear Data
 
@@ -206,17 +205,17 @@ Use Settings > Backup & Restore to:
 |--------|----------------|
 | **Clear system clipboard** command | Android’s current copied item; saved history, pinned items and todos stay |
 | **Select** → **Delete selected** in clipboard panel | The confirmed selection in the current tab; "select all matching" covers every page, and searches and size filters can build the batch |
-| **Reset Settings** | Settings > Backup & Restore > Reset |
+| **Reset All** | Settings > Information & Actions > Reset All: settings go back to their defaults; dictionary, clipboard history and learned data stay |
 | **Clear App Data** | Android Settings > Apps > CleverKeys > Clear Data |
 
 ## Privacy Settings Reference
 
 | Setting | Section | Default |
 |---------|---------|---------|
-| **Learn From My Typing** | Privacy & Data | Off on a fresh install (an upgrade from before 2.0 keeps learning on, as it was) |
+| **Learn From My Typing** | Privacy & Data | Off on a fresh install (an upgrade from before 2.0 keeps learning on unless both 1.x learning switches were off) |
 | **Clipboard History** | Clipboard | On |
 | **History Limit** | Clipboard | 0 (unlimited) |
-| **History Duration** | Clipboard | Never expire |
+| **Entry Duration** | Clipboard | Never expire |
 | **Save Media Entries** | Clipboard | On |
 | **Text Only** | Clipboard | Off |
 | **Max Media Size** | Clipboard | 10 MB |
@@ -253,7 +252,7 @@ A: No. All processing happens locally on your device.
 
 ### Q: Are my passwords safe?
 
-A: Password fields are automatically protected - no learning, no clipboard, no predictions.
+A: CleverKeys makes no predictions in password fields and learns nothing from them. A password you copy is kept out of the clipboard history when the app marks it as sensitive (Android 13+). On older Android, delete such an entry yourself or turn Clipboard History off.
 
 ### Q: How do I completely clear my data?
 
@@ -265,9 +264,9 @@ A: Yes. Leave **Learn From My Typing** off (it is off by default on a fresh inst
 
 ### Q: How do I stop the keyboard from learning my typing?
 
-A: Turn off Privacy & Data > Learn From My Typing. Nothing new will be recorded, and
-already-learned data stops being used. You will also be offered a one-tap delete of
-everything already learned.
+A: Turn off Privacy & Data > Learn From My Typing. Nothing new will be recorded. What was
+already learned is still used while the **Use Learned Data** switches are on; you are offered a
+one-tap delete of everything already learned.
 
 ## Related Features
 

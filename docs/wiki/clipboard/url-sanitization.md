@@ -42,7 +42,7 @@ All in Settings → Clipboard → **URL handling**:
 |--------|-------------|--------------|
 | **Sanitize tracking parameters** | `clipboard_sanitize_links_enabled` | Master switch for the bundled ClearURLs ruleset. Strips `utm_*`, `fbclid`, `gclid`, per-provider trackers like AliExpress `spm`/`scm*`/`aff_*`/`pdp_*`, Amazon `ref`/`tag`, Reddit share trackers, etc. |
 | **Enrich embeds for sharing** | `clipboard_embed_enrich_enabled` | Separate ruleset that rewrites social-media hosts for richer link previews (`x.com` → `fxtwitter.com`, `reddit.com` → `rxddit.com`, etc.). |
-| **Use custom rules** | `clipboard_custom_rules_enabled` | Load your own ClearURLs-format JSON. When enabled, a **Browse…** button appears for picking the file via SAF. |
+| **Use custom rules** | `clipboard_custom_rules_enabled` | Load your own ClearURLs-format JSON. When enabled, a **Browse for custom.substitutions.json** button appears for picking the file via SAF. |
 | **Also clean system clipboard** | `clipboard_sanitize_system_clipboard` | When a URL was actually cleaned, write the cleaned form back to the Android system clipboard so pasting in *any* app gets the clean link. On by default; inert until one of the rule toggles above is enabled. |
 
 > [!NOTE]
@@ -96,16 +96,16 @@ This is a redirect rewrite, not a parameter strip. Rewrites ship for Twitter/X, 
 
 Toggle **Use custom rules** to load your own ClearURLs-format JSON. The format is documented at [docs.clearurls.xyz](https://docs.clearurls.xyz/1.27.3/specs/rules/) — a `providers` object keyed by name, each provider has `urlPattern`, `rules` (regex per-param to strip), `rawRules` (regex per-URL substring to strip), `redirections`, and optional `exceptions`.
 
-After enabling the toggle, tap **Browse…** to pick the file via the Android file picker. It's copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json`. The file may be up to 1 MiB. The custom rules are MERGED with the bundled ClearURLs rules (if the master toggle is also on), with custom providers added alongside bundled ones.
+After enabling the toggle, tap **Browse for custom.substitutions.json** to pick the file via the Android file picker. It's copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json`. The file may be up to 1 MiB. The custom rules are MERGED with the bundled ClearURLs rules (if the master toggle is also on), with custom providers added alongside bundled ones.
 
 > [!TIP]
-> Common reason to add custom rules: a small domain you use frequently isn't covered by the bundled ~100 providers. Write a minimal `urlPattern` + `rules` block for it. The bundled set updates with app releases; custom rules let you patch in coverage between releases.
+> Common reason to add custom rules: a small domain you use frequently isn't covered by the bundled ~200 providers. Write a minimal `urlPattern` + `rules` block for it. The bundled set updates with app releases; custom rules let you patch in coverage between releases.
 
 ## What This Does NOT Do
 
 - **Doesn't follow short URLs.** `bit.ly`, `t.co`, etc. are not expanded — the rules can rewrite some short URLs to their long forms via redirect rules, but there's no live HTTP resolution.
 - **Doesn't run on typed text.** If you type a URL with tracking params directly into a text field, it's not touched. Only clipboard inserts (system copy events) trigger sanitization. (Autocorrect separately *avoids* URLs you type — see [Autocorrect](../typing/autocorrect.md) — but that's a typing guard, not sanitization.)
-- **Doesn't notify you.** No toast, no badge, no log entry. Sanitization is silent. To verify it's working, copy a known tracking URL and inspect the clipboard history entry (Settings → Clipboard → History).
+- **Doesn't notify you.** No toast, no badge, no log entry. Sanitization is silent. To verify it's working, copy a known tracking URL and inspect the entry in the clipboard panel's History tab.
 - **Doesn't have per-provider granularity in the UI.** You can't toggle "strip Google only" — it's all-or-nothing per ruleset. For fine-grained control, write a custom rules file with just the providers you want.
 
 ## Troubleshooting

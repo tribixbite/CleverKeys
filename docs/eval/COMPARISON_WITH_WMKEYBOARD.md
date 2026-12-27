@@ -131,7 +131,7 @@ In `GlideTuningSweepTest.kt` and `GlideBeam.kt`, WM Keyboard quotes swipe accura
 
 | Resource | **CleverKeys** | **WM Keyboard** |
 | :--- | :--- | :--- |
-| **ML Training Datasets** | **Real Human Swipes:**<br>• [FUTO Swipe Dataset](https://huggingface.co/datasets/nicosio2/FUTO-swipe-dataset) (2.4M real human swipes)<br>• [How We Swipe](https://github.com/nicosio2/how-we-swipe) dataset<br>• Proshian neural-swipe-typing corpus | **None.** No machine learning model is trained. |
+| **ML Training Datasets** | **Real Human Swipes:**<br>• [FUTO Swipe Dataset](https://huggingface.co/datasets/futo-org/swipe.futo.org) (2.4M real human swipes)<br>• [How We Swipe](https://osf.io/sj67f) dataset<br>• Proshian neural-swipe-typing corpus | **None.** No machine learning model is trained. |
 | **Lexicon Construction & Provenance** | Strict automated evidence classifier (`scripts/build_wordlist.py`). Evaluates candidates against spelling oracles (Hunspell, Aspell, PySpell, AOSP LatinIME) with negative typo/foreign-word filters. | Curated wordlists from AOSP LatinIME, Wiktionary, FreeDict, Subtlex, HermitDave OpenSubtitles, and Avro phonetic data (`wordlist-sources.txt`). |
 | **Licensing Integrity & Auditing** | **Meticulous legal hygiene.** Explicitly audited all wordlists. Withdrew the `en-norvig-50k` pack on 2026-09-26 because Google Web 1T lacked a redistribution grant. Every language pack zip contains `NOTICE.txt` and SPDX metadata. | Permissive licenses (MIT/Apache) for core code, but standard builds incorporate Google's closed-source ML Kit libraries under Google's Terms of Service. |
 

@@ -3,7 +3,7 @@ title: Subkey Popover - Technical Specification
 description: Hold-then-select popover of a key's eight subkey slots, with assign and edit screens
 user_guide: /wiki/gestures/subkey-popover/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Subkey Popover Technical Specification
@@ -27,26 +27,37 @@ The internal engineering note is
 | SubkeyPopoverRenderer | `popover/SubkeyPopoverRenderer.kt` | Draws the open popover last in `Keyboard2View.onDraw` |
 | SubkeyAssignActivity | `popover/SubkeyAssignActivity.kt` | Translucent dialog activity for assign/edit |
 | Pointers | `Pointers.kt` (`handleLongPress`, `isSubkeyPopoverKey`, `tryOpenSubkeyPopover`) | Opens, tracks and resolves the popover |
-| SubkeyPopoverMigration | `Config.kt` | Seeds the setting OFF once for upgraded installs (config v5) |
+| SubkeyPopoverMigration | `Config.kt` | Seeds the setting OFF once for an upgraded install whose letter keys repeat when held (config v5) |
 | GestureTuningSection | `ui/settings/sections/GestureTuningSection.kt` | Toggle and the two neutral-zone sliders |
 
 ## Behaviour
 
 1. **Open.** In `handleLongPress`, after the TrackPoint and backspace selection-delete
-   branches, the popover is tried when `subkey_popover_enabled` is set and the finger moved
-   no more than the hold-stillness threshold:
+   branches and the hold-stillness test (the finger stayed within `hold_stillness_px`, 8 dp, of
+   the touch-down point), the popover is tried when `subkey_popover_enabled` is set:
 
    ```kotlin
    // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
-   if (snap.subkey_popover_enabled && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
+   // The stillness test above already holds for every key the popover opens on.
+   if (snap.subkey_popover_enabled && tryOpenSubkeyPopover(ptr, snap)) {
+       ptr.trace?.popoverOpened = true
        return
    }
    ```
 
-2. **Eligible keys** (`isSubkeyPopoverKey`): a Char or String value that is not blank and
-   not special, not a modifier (latchable or latched), not backspace, no navigation
-   subkeys, and not remapped by `KeyModifier.modify_long_press`. A key with no mappable key
-   code and only empty slots keeps its old hold behaviour.
+   With touch exploration (TalkBack) on, `tryOpenSubkeyPopover` returns false and the key
+   keeps its old hold.
+
+2. **Eligible keys** (`isSubkeyPopoverKey`):
+   - a Char or String value that is not blank and not special, and not backspace;
+   - Shift, Ctrl, Fn, Alt and Meta (`isPopoverModifier`), only while Double Tap to Lock
+     (`double_tap_lock_shift`) is on and the press is not already latched;
+   - command keys (`isPopoverCommandKey`): Event keys except the editor action key, Editing
+     keys, and key events not in `KEYEVENTS_KEEPING_THEIR_HOLD` (Esc, Tab and similar).
+
+   Never eligible: keys with arrow-key subkeys (TrackPoint), keys remapped by
+   `KeyModifier.modify_long_press`, and other latchable or latched keys. A key with no
+   mappable key code and only empty slots keeps its old hold behaviour.
 3. **Slots.** Each slot is the user's custom mapping if any, else the layout subkey with the
    current modifiers applied, else empty. A mapping to the `removed` placeholder counts as
    empty.
@@ -80,13 +91,14 @@ and short-swipe mappings are one store.
 
 | Setting | Key | Default | Range | Source |
 |---------|-----|---------|-------|--------|
-| **Subkey popover on hold** | `subkey_popover_enabled` | `true` (upgrades seeded `false`) | Boolean | `Config.kt` `Defaults.SUBKEY_POPOVER_ENABLED` |
+| **Subkey popover on hold** | `subkey_popover_enabled` | `true` (seeded `false` once for an upgrade whose letter keys repeat) | Boolean | `Config.kt` `Defaults.SUBKEY_POPOVER_ENABLED` |
 | **Neutral zone width** | `subkey_popover_neutral_width` | 60 | 20–150 % of key width | `Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH` |
 | **Neutral zone height** | `subkey_popover_neutral_height` | 60 | 20–150 % of key height | `Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT` |
 
 `SubkeyPopoverMigration.seedsOff` returns true for a non-fresh install whose saved config
-version is below 5 and that has no explicit value for the key (a value restored from a
-backup is kept). Settings are read through `ConfigSnapshot`, captured at touch-down.
+version is below 5, that has no explicit value for the key (a value restored from a
+backup is kept) and whose letter keys repeat when held (`keyrepeat_enabled` on and
+`keyrepeat_backspace_only` off). Settings are read through `ConfigSnapshot`, captured at touch-down.
 
 ## Test Coverage
 
@@ -94,6 +106,7 @@ backup is kept). Settings are read through `ConfigSnapshot`, captured at touch-d
 |-------|------|
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/popover/SubkeyPopoverGeometryTest.kt` |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/popover/SubkeyPopoverSlotsTest.kt` |
+| Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/popover/SubkeyAssignExtrasTest.kt`, `SubkeyAssignSlotTest.kt` |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/SubkeyPopoverMigrationTest.kt` |
 | Mock | `src/test/kotlin/tribixbite/cleverkeys/PointersSubkeyPopoverTest.kt` |
 

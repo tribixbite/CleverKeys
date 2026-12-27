@@ -158,11 +158,12 @@ the time instead of 92.1% in English, and 85.6% instead of 84.2% in German.
 
 ### CTC Settings
 
-With the CTC engine selected, a **Full CTC Settings** button appears with one tuning knob:
+With the CTC engine selected, a **Full CTC Settings** button appears with two controls:
 
 | Setting | Default | Range | Description |
 |---------|---------|-------|-------------|
 | **Beam Width** | 100 | 10–300 | How many word hypotheses the decoder keeps while tracing your swipe. 100 is the validated default; higher values cost CPU per swipe for marginal accuracy. |
+| **ONNX Threads** | 2 | 1–8 | CPU threads for the CTC encoder. Applies when the keyboard is restarted. |
 
 The CTC scoring constants are calibrated offline and deliberately not user-tunable.
 
@@ -172,10 +173,13 @@ Tune swipe typing in Settings > Swipe Typing:
 
 | Setting | Description |
 |---------|-------------|
-| **Swipe Typing** | Enable/disable swipe input |
+| **Enable Swipe Typing** | Enable/disable swipe input |
 | **Prediction Engine** | CTC / Geometric (see above) |
 | **Swipe on Password Fields** | Allow swipe typing in password fields (default: off) |
-| **Backspace Undo Swipe** | Backspace deletes entire swiped word + auto-space (default: on) |
+| **Continuous swipe** | Several words in one gesture, with a spacebar hold between them (default: off; see below) |
+| **Use context to rank swipes** | Break near-ties between swipe candidates with word pairs learned on this device; needs on-device learning (default: off) |
+
+**Backspace Undo Swipe** (default: on) is in Settings > Input Behavior, shown while word predictions and swipe typing are enabled. With the geometric engine selected, a **Full Geometric Settings** button replaces the CTC one.
 
 ## Undoing a Swipe
 
@@ -185,7 +189,7 @@ If the wrong word was predicted after swiping:
 
 Press **backspace immediately** after swiping (before typing anything else). The entire swiped word and its trailing auto-space are deleted in one press, so you can swipe again.
 
-This behavior is controlled by the **Backspace Undo Swipe** toggle in Settings > Word Prediction (enabled by default). When disabled, backspace deletes a single character as normal.
+This behavior is controlled by the **Backspace Undo Swipe** toggle in Settings > Input Behavior (enabled by default). When disabled, backspace deletes a single character as normal.
 
 ### Choose an Alternative
 
@@ -258,7 +262,7 @@ Manager. Similar words then lose some swipes; for example, `as` loses some swipe
 Continuous multiword swipe is optional and disabled by default; enable it to use
 intentional spacebar dwells between words, as described below.
 
-## Continuous Multiword Swipe (development build)
+## Continuous Multiword Swipe
 
 Enable **Continuous swipe** under **Settings → Swipe Typing**. It is off by default.
 Swipe a word, hold in the center of the physical spacebar for about 280 ms, then
@@ -284,6 +288,4 @@ Password fields, selected ranges, unreadable editors and active clipboard/emoji/
 editors do not start continuous mode. With no intentional boundary, the normal
 single-word recognizer and its full original path still handle the gesture.
 
-The new automated tests cover segmentation and queue behavior. Human phrase accuracy,
-spacebar hold comfort and latency still need device testing before release. These
-changes do not repair the separate shipped CTC `ad`/`wet` ranking problem.
+Continuous swipe does not change how a single word is ranked.

@@ -102,7 +102,7 @@ If it still closes, note the app and whether a panel was open, and report it on 
 
 1. Check if predictions enabled:
    - Settings > Input Behavior section, Word Prediction group
-   - Ensure **Word Predictions** is enabled
+   - Ensure **Enable Word Predictions** is enabled
 
 2. Check language support:
    - Predictions require a dictionary for your language
@@ -116,10 +116,10 @@ If it still closes, note the app and whether a panel was open, and report it on 
 
 1. **Adjust swipe distance**
    - Settings > Gesture Tuning section
-   - Adjust **Short Gesture Min Distance**
+   - Adjust **Min Distance** (under Short Gestures)
 
 2. **Check if enabled**
-   - Settings > Gesture Tuning > Short Gestures toggle
+   - Settings > Gesture Tuning > **Enable Short Gestures**
 
 3. **Practice technique**
    - Swipe must be from key center, not edge
@@ -134,26 +134,11 @@ If it still closes, note the app and whether a panel was open, and report it on 
    - Wait for haptic feedback
 
 2. **Adjust threshold**
-   - Settings > Input section > Long Press Timeout
+   - Settings > Input Behavior section > Long Press Timeout
 
 3. **Wait for feedback**
    - Haptic vibration indicates activation
    - Enable haptics in Accessibility section
-
-### Issue: Circle gestures not recognized
-
-**Solutions:**
-
-1. **Circle must be complete**
-   - Draw full circle, not arc
-   - End near start point
-
-2. **Adjust sensitivity**
-   - Settings > Gesture Tuning > Circle Sensitivity
-
-3. **Practice size**
-   - Circle should span 2-3 keys
-   - Too small or too large won't register
 
 ## App Compatibility
 
@@ -210,9 +195,9 @@ Some apps override keyboard behavior:
    - Use tap typing instead
 
 2. **Why this happens**
-   - Swipe prediction uses an on-device machine learning model
+   - The default CTC engine runs an on-device model (ONNX encoder) for each swipe
    - Older devices may lack sufficient memory or CPU power
-   - The model requires real-time inference during gestures
+   - The Geometric engine (Swipe Typing > **Prediction Engine**) decodes swipes without that model
 
 > [!NOTE]
 > CleverKeys' swipe prediction is optimized for modern devices. If your device is from 2017 or earlier, disabling swipe typing — or switching the Prediction Engine to Geometric — provides a stable experience while retaining all other features.
@@ -227,7 +212,7 @@ Some apps override keyboard behavior:
 
 2. **Disable haptic feedback**
    - Settings > Accessibility section
-   - Disable Vibration
+   - Turn off **Vibration Feedback**
    - Haptics can cause lag on some devices
 
 3. **Clear app cache**
@@ -264,7 +249,7 @@ Tablets running Android 12+ with limited color extraction now fall back graceful
 
 1. Go to **Settings > Appearance > Keyboard Opacity**
 2. Increase to 100% for solid background
-3. Also check **Key Opacity** if keys appear transparent
+3. Also check **Key Background Opacity** if keys appear transparent
 
 > [!TIP]
 > If using a custom theme, ensure both key and background opacity are set to your preference in the theme creator.
@@ -273,7 +258,7 @@ Tablets running Android 12+ with limited color extraction now fall back graceful
 
 **Solution:**
 
-- Settings > Appearance section > Key Height
+- Settings > Appearance section > **Keyboard Height (Portrait)** and **Keyboard Height (Landscape)**
 - Adjust to preference
 
 ### Issue: Keys hard to see
@@ -288,7 +273,7 @@ Tablets running Android 12+ with limited color extraction now fall back graceful
    - Settings > Appearance > Label Brightness
 
 3. **Enable key borders**
-   - Settings > Appearance > Key Borders
+   - Settings > Appearance > Custom Border Config
 
 ### Issue: Theme not applying
 
@@ -305,7 +290,7 @@ Tablets running Android 12+ with limited color extraction now fall back graceful
 **Solutions:**
 
 1. **Check CleverKeys setting**
-   - Settings > Accessibility section > Vibration
+   - Settings > Accessibility section > **Vibration Feedback**, then the per-event switches
 
 2. **Check system setting**
    - Android Settings > Sound > Vibration
@@ -317,7 +302,7 @@ Tablets running Android 12+ with limited color extraction now fall back graceful
 
 **Solution:**
 
-- Settings > Accessibility section > Vibration Duration
+- Settings > Accessibility section > turn off **Use System Vibration**, then set **Custom Duration (optional)**
 - Adjust to preference
 
 ## Testing Your Keyboard

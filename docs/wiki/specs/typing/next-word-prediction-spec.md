@@ -3,7 +3,7 @@ title: Next-Word Prediction — Technical Specification
 description: Two-tier next-word generation (shipped static model + learned n-grams), tier gating, provenance, and the four suggestion-bar call-sites
 user_guide: /wiki/typing/next-word-prediction/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Next-Word Prediction Technical Specification

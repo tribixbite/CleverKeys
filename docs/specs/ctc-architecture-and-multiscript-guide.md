@@ -30,8 +30,8 @@ languages, the neural engine deleted, and the 2026-08-20 remediation wave landed
 >   rank-only merge (`swipe/ctc/CtcRankMerger`), a two-slot language-keyed trie LRU.
 > - `CtcAzProjection` gained deterministic expansions `ß→ss, œ→oe, æ→ae, ø→o`; the fr shape was
 >   40,000 records / 0 untypeable / 37,958 surfaces / 2,042 collisions (the §2/§3 counts
->   below predate this); since the 2026-11-20 accent-misspelling drops it is 38,255 surfaces /
->   1,745 collisions (`docs/specs/ctc-swipe-engine.md` has the current table).
+>   below predate this); at HEAD it is 38,254 surfaces /
+>   1,746 collisions (`CtcCkdtLexiconTest`) (`docs/specs/ctc-swipe-engine.md` has the current table).
 > - Version metadata is 1.6.0 with drift tests pinning `CtcLanguageSupport.SUPPORTED` =
 >   en/fr/de/es/it/pt/sv — adding a script language will trip `ReleaseMetadataDriftTest` by
 >   design.
@@ -94,6 +94,23 @@ languages, the neural engine deleted, and the 2026-08-20 remediation wave landed
 >   row's alphabet IS a model's emission slot order and no tr model exists.
 > - Body sections below that say five scripts are unwired, a script lexicon "must be built",
 >   or only ru+el ship are historical and superseded by this addendum.
+
+> **Fifth app-state addendum — 2026-12-27 (app 2.0.0, docs audit).** Checked against the source
+> at HEAD; the body below still describes `d717bda7`.
+>
+> - The first addendum's "still **not** `CtcEmissionModelParityTest`" is superseded: the class is
+>   in the curated emulator gate (`.github/scripts/emulator-ci.sh`, the `CLASSES` list), and
+>   `.github/workflows/instrumented-full.yml` runs the whole `src/androidTest` suite on
+>   GitHub-hosted emulators. §5's "the emission matrices are not [asserted in CI]" and §7 item 5
+>   (MEDIUM-2, closed in `716f7be9`) are historical for the same reason.
+> - Version metadata is 2.0.0. `ReleaseMetadataDriftTest.SERVED_BUT_NOT_YET_ANNOUNCED` is empty:
+>   all 13 static `CtcLanguageSupport.SUPPORTED` languages are announced, with
+>   `PROVISIONAL` = it/pt/sv/el/uk/bg/mk/he.
+> - `src/main/layouts/` holds 93 files (86 at `d717bda7`, §2.1); the §2.1 bucket counts were not
+>   re-measured.
+> - §1.2's a–z sites and line numbers are historical: the adapter builds its layout through
+>   `swipe/CtcMappedLayoutBuilder.kt` per language, and the router asks
+>   `CtcScriptSupport.isRoutableScript`.
 
 This document exists to kill four recurring confusions permanently:
 
@@ -634,11 +651,12 @@ published before 2026-08-11 is at that footing.
 
 **Trie / dictionary.** Russian is **not** a bundled asset. `src/main/assets/dictionaries/`
 ships `en_enhanced.json` plus `en/de/es/fr/it/pt/sv_enhanced.bin`, all Latin. Russian exists
-only as an **importable langpack**: `scripts/dictionaries/langpack-ru.zip` (1,057,020 B since
-the 2026-09-10 model rebuild; 533,916 B before it),
-`manifest.json` = `{"code":"ru","name":"Russian","version":2,"wordCount":50000,"hasPrefixBoost":false,"model":{"file":"model.onnx","sha256":"8fffa75c…"}}`,
+only as an **importable langpack**: `scripts/dictionaries/langpack-ru.zip` (1,058,900 B at HEAD, with
+the attribution fields and `NOTICE.txt` of `19c132f7`; 1,057,020 B at the 2026-09-10 model rebuild;
+533,916 B before it),
+`manifest.json` = `{"code":"ru","name":"Russian","version":2,"wordCount":50000,"hasPrefixBoost":false,"model":{"file":"model.onnx","sha256":"8fffa75c…"}}` plus `author`, `license`, `attribution` and `source`,
 `dictionary.bin` = 2,088,865 B, magic `CKDT` v2, lang `ru` — the same container as the bundled
-`*_enhanced.bin`, and byte-identical across that rebuild (the dictionaries were not
+`*_enhanced.bin`, and byte-identical across the 2026-09-10 rebuild (the dictionaries were not
 regenerated; only `manifest.json` changed and `model.onnx` was added). `eval_cyrillic.build_trie` reads exactly this zip, so the campaign's ru
 numbers are on the app's own lexicon, not a research one. Projection policy for both targets
 and lexicon: lowercase, strip `-` and `'`, ё→е, ъ→ь, and **no Unicode NFD** — NFD decomposes

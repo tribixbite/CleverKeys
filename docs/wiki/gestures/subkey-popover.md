@@ -90,7 +90,8 @@ Keys that already do something when held keep that behaviour:
 |-----|------------------|
 | Accent (dead) keys | Latches the accent |
 | Backspace | Repeats, or selects with a short swipe then hold ([Selection-Delete](selection-delete.md)) |
-| Space, the arrow key between space and Enter, and other keys with arrow subkeys | [TrackPoint mode](trackpoint-mode.md) |
+| The arrow key between space and Enter, and other keys with arrow subkeys | [TrackPoint mode](trackpoint-mode.md) |
+| Space | Repeats when **Backspace Only Repeat** is off; with it on (the default) nothing happens until you let go |
 | Enter and the Send / Go / Search key | Unchanged, so a slow press still sends; swipe to reach their subkeys |
 | Arrow keys | Repeat (with **Backspace Only Repeat** on or off) |
 | Page Up/Down, Home/End, Delete, volume and brightness keys | Repeats when **Backspace Only Repeat** is off; with it on (the default) the key acts once |

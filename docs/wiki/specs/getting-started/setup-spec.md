@@ -48,8 +48,8 @@ mark the first run as done.
 ## Enable / Select Keyboard Flow (LauncherActivity)
 
 The launcher wires **Enable Keyboard** to `launchKeyboardSettings()` and **Select Keyboard**
-to `launchInputMethodPicker()` (`LauncherActivity.kt:118-119`). `Select Keyboard` never calls
-`showInputMethodPicker()` in crash-prone states (UT-6, `LauncherActivity.kt:151-162`):
+to `launchInputMethodPicker()` (`LauncherActivity.kt:121-122`). `Select Keyboard` never calls
+`showInputMethodPicker()` in crash-prone states (UT-6, `LauncherActivity.kt:149-182`):
 
 - CleverKeys **not yet enabled** as an input method → opens the system IME settings screen
   instead of the picker (`isCleverKeysEnabledCompat()` check → `launchKeyboardSettings()`).
@@ -71,13 +71,13 @@ while the IME isn't enabled or the window is unfocused can crash or no-op silent
 ## Default Values
 
 Defaults live in `Config.kt` `object Defaults`; the values below were read from HEAD on
-2026-10-23 (line numbers are omitted because they shift with every edit):
+2026-10-23 and re-read on 2026-12-27 (line numbers are omitted because they shift with every edit):
 
 | Setting | Default |
 |---------|---------|
-| `THEME` | `"cleverkeysdark"` |
+| `THEME` | `KeyboardLooks.CLEVERKEYS` (`"look_cleverkeys"`, the CleverKeys look; light or dark follows the system) |
 | `KEYBOARD_HEIGHT_PORTRAIT` / `KEYBOARD_HEIGHT_LANDSCAPE` | 27 / 40 (% of screen height; sliders 20–60) |
-| `SHORT_GESTURE_MIN_DISTANCE` / `SHORT_GESTURE_MAX_DISTANCE` | 28 / 141 (% of key diagonal; max is the short/long boundary) |
+| `SHORT_GESTURE_MIN_DISTANCE` / `SHORT_GESTURE_MAX_DISTANCE` | 28 / 140 (% of key diagonal; max is the short/long boundary) |
 | `AUTOCORRECT_ENABLED` | `true` |
 | `LONGPRESS_TIMEOUT` | 600 ms |
 | `SWIPE_ENGINE_MODE` | `"ctc"` |
@@ -98,7 +98,7 @@ CleverKeys has **no INTERNET permission** — language packs are never downloade
 1. Obtain a prebuilt `langpack-<lang>.zip` (repo `scripts/dictionaries/`, or the
    [langpacks release](https://github.com/tribixbite/CleverKeys/releases/tag/langpacks)) or
    build one with `scripts/build_langpack.py`
-2. Settings → 🌐 Multi-Language → **Import Pack** (SAF file picker)
+2. Settings → 🌐 Multi-Language → turn on **Enable Multi-Language** → **Import Pack** (SAF file picker)
 3. Pack contents (`manifest.json` + `dictionary.bin` + `unigrams.txt`, optional `NOTICE.txt`
    and swipe model) are installed under `files/langpacks/<code>/`
 4. The language becomes selectable; installed packs are detected alongside bundled dictionaries

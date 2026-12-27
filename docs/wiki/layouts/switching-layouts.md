@@ -54,9 +54,9 @@ Add dedicated layout switching keys:
 
 Control which layouts appear in rotation:
 
-1. Go to **Settings** and scroll to **Multi-Language** section
-2. Configure your enabled languages/layouts
-3. Only enabled layouts are included in switching
+1. Go to **Settings > Activities > Layout Manager**
+2. Add, remove or reorder layouts
+3. Only the layouts in that list are included in switching, in that order
 
 ### Switching Keyboards (Input Methods)
 
@@ -129,7 +129,7 @@ A: If you only have 2 layouts enabled, any switch action toggles between them. G
 
 ### Q: Where are the layout switch keys?
 
-A: By default, check the Shift key subkeys (swipe to see). You can also assign switch actions to any key via Per-Key Customization.
+A: By default, swipe up or down on the spacebar. You can also assign switch actions to any key via Per-Key Customization.
 
 ### Q: Can I have different layouts per app?
 

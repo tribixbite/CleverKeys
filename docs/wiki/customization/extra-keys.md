@@ -18,24 +18,24 @@ Enable additional keyboard actions, modifiers and characters. Their positions fo
 4. Toggle a key's checkbox to enable or disable it. Changes save immediately.
 5. Return to a text field to check its placement on your selected layout.
 
-Search, the enabled-key summary, **Reset to Defaults** and key rows scroll together, so rows remain reachable in landscape and on shorter screens. Search text survives rotation. **Reset to Defaults** restores every predefined key to its default enabled state.
+Search, the enabled-key summary, **Reset to Defaults** and key rows scroll together, so rows remain reachable in landscape and on shorter screens. Search text survives rotation. **Reset to Defaults** asks for confirmation, then restores every predefined key to its default enabled state.
 
 ## Available Categories
 
 | Category | Examples |
 |----------|----------|
 | Layout Switching | Next Layout, Previous Layout, Greek/Math |
-| System | Alt, Meta, Compose, voice typing, clipboard panel, Autofill |
+| System | Alt, Meta, Compose, voice typing, voice input, Next/Previous Theme, Animated Scenes On/Off, True Black On/Off, clipboard panel, switch keyboard, Caps Lock, Autofill |
 | Navigation | Tab, Escape, Page Up/Down, Home, End, Word Left/Right |
-| Editing | Copy, private copy, paste, cut, selection, undo/redo, delete word, Clear system clipboard, Select Word Left/Right, Select Word, Select Line, Cycle Case |
+| Editing | Copy, private copy, paste, paste as plain text, cut, select all, share, undo/redo, delete word, Clear system clipboard, Append 's, Append apostrophe, Select Word Left/Right, Select Word, Select Line, Cycle Case |
 | Formatting | Superscript, subscript |
 | Accents | Accent transformations |
 | Symbols | Currency and special symbols |
 | Special Characters | Joiners and nonbreaking spaces |
 | Combining Characters | Combining marks |
-| Function Keys | Function-key placeholders, Menu, Scroll Lock |
+| Functions | Function-key placeholders, Menu, Scroll Lock |
 
-The screen currently lists 110 predefined keys. The enabled count describes saved choices; placement depends on the layout and available slots. Next/Previous Layout keys are omitted from the keyboard when only one layout is enabled.
+The screen currently lists 126 predefined keys. The enabled count describes saved choices; placement depends on the layout and available slots. Next/Previous Layout keys are omitted from the keyboard when only one layout is enabled.
 
 **Autofill** appears under System. **Clear system clipboard** appears under Editing and is disabled by default; it clears Android's current clip rather than deleting CleverKeys' saved history.
 
@@ -67,9 +67,8 @@ Use [Per-Key Actions](per-key-actions.md) for custom text, commands and directio
 
 See [Extra Keys Technical Specification](../specs/customization/extra-keys-spec.md).
 
-### Explicit apostrophe suffix keys (development build)
+### Explicit apostrophe suffix keys
 
 The editing group includes **Append 's** (`append_possessive`) and **Append apostrophe**
 (`append_apostrophe`). They use verified word ownership and suffix-only undo; see
-[per-key actions](per-key-actions.md#explicit-apostrophe-suffix-commands-development-build).
-The current catalog contains 110 keys; enabled counts depend on your selections.
+[per-key actions](per-key-actions.md#explicit-apostrophe-suffix-commands).

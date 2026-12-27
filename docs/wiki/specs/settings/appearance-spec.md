@@ -11,14 +11,14 @@ version: v1.5.0
 
 | Fact | Source File | Line(s) | Value |
 |------|------------|---------|-------|
-| Default theme | `Config.kt` | 21 | `THEME = "cleverkeysdark"` |
-| Portrait height default | `Config.kt` | 24 | `KEYBOARD_HEIGHT_PORTRAIT = 27` (percent of screen height) |
-| Landscape height default | `Config.kt` | 25 | `KEYBOARD_HEIGHT_LANDSCAPE = 40` |
-| Border defaults | `Config.kt` | 43-45 | `BORDER_CONFIG = false`, `CUSTOM_BORDER_RADIUS = 0`, `CUSTOM_BORDER_LINE_WIDTH = 0` |
-| Preference reads | `Config.kt` | 743-839 | height, margins, opacities, border, label sizes |
-| Row height + margins | `Theme.kt` | 294-308 | `Theme.Computed.init` |
-| Per-key paints | `Theme.kt` | 362-390 | `Theme.Computed.Key.init` |
-| Key frame drawing | `Keyboard2View.kt` | 1729-1738 | `drawKeyFrame` |
+| Default theme | `Config.kt` | 29 | `THEME = KeyboardLooks.CLEVERKEYS` (`"look_cleverkeys"`, `theme/KeyboardLooks.kt:31`; `cleverkeysdark` until 2026-11-06) |
+| Portrait height default | `Config.kt` | 32 | `KEYBOARD_HEIGHT_PORTRAIT = 27` (percent of screen height) |
+| Landscape height default | `Config.kt` | 33 | `KEYBOARD_HEIGHT_LANDSCAPE = 40` |
+| Border defaults | `Config.kt` | 58, 85-86 | `BORDER_CONFIG = false`, `CUSTOM_BORDER_RADIUS = 0`, `CUSTOM_BORDER_LINE_WIDTH = 0` |
+| Preference reads | `Config.kt` | 1716-1838 | height, margins, opacities, border, label sizes |
+| Row height + margins | `Theme.kt` | 612-645 | `Theme.Computed.init` |
+| Per-key paints | `Theme.kt` | 836-888 | `Theme.Computed.Key.init` |
+| Key frame drawing | `Keyboard2View.kt` | 2492-2510 | `drawKeyFrame` |
 | Settings UI section | `ui/settings/sections/AppearanceSection.kt` | whole file | every control listed below |
 
 ## Overview
@@ -32,9 +32,9 @@ label sizing. It has three layers:
    `Paint` objects for each key role from the active theme plus those `Config` values.
 3. **`Keyboard2View`** draws with them.
 
-There is no separate dimension calculator, animation controller, key-popup view or
-prediction-bar view — those are the responsibility of the three types above plus
-`SuggestionBar`.
+There is no separate dimension calculator, animation controller or prediction-bar view —
+those are the responsibility of the three types above plus `SuggestionBar`. The key-press
+preview of the looks is drawn by `theme/LookPopups.kt`.
 
 ## Key Components
 
@@ -54,22 +54,19 @@ portrait or landscape key by orientation (and the `_unfolded` variant on a folda
 reports itself unfolded):
 
 ```kotlin
-// Config.kt:746-760
+// Config.kt:1719-1725
 if (orientation_landscape) {
-    keyboardHeightPercent = safeGetInt(
-        _prefs,
-        if (this.foldable_unfolded) "keyboard_height_landscape_unfolded" else "keyboard_height_landscape",
-        Defaults.KEYBOARD_HEIGHT_LANDSCAPE
-    )
+    if ("landscape" == show_numpad_s) show_numpad = true
+    keyboardHeightPercent = KeyboardHeightPrefs.percent(_prefs, landscape = true, unfolded = this.foldable_unfolded)
     characterSizeScale = 1.25f
 } else {
-    keyboardHeightPercent = safeGetInt(
-        _prefs,
-        if (this.foldable_unfolded) "keyboard_height_unfolded" else "keyboard_height",
-        Defaults.KEYBOARD_HEIGHT_PORTRAIT
-    )
+    keyboardHeightPercent = KeyboardHeightPrefs.percent(_prefs, landscape = false, unfolded = this.foldable_unfolded)
 }
 ```
+
+`KeyboardHeightPrefs` (`KeyboardHeightPrefs.kt`) names the four keys (`keyboard_height`,
+`keyboard_height_landscape`, `keyboard_height_unfolded`, `keyboard_height_landscape_unfolded`),
+lets an unset inner-screen key follow the outer one and clamps to `SettingsRanges.KEYBOARD_HEIGHT`.
 
 Row height then divides that by a fixed `3.95` layout-unit constant, so a layout with more
 rows makes the keyboard taller rather than squashing the rows — except for numeric layouts
@@ -78,7 +75,7 @@ by the layout's own height so the rows stretch to fill (#58). Omitting the botto
 does not opt a compact custom layout into numeric scaling (#90):
 
 ```kotlin
-// Theme.kt:291-303
+// Theme.kt:624-632
 val heightDivisor = if (config.scale_numpad_height && layout.numpad_height) {
     layout.keysHeight
 } else {
@@ -94,16 +91,23 @@ row_height = min(
 
 Outer margins are percentages of the screen dimension, resolved per orientation with the same
 `_portrait`/`_landscape`/`_unfolded` suffix scheme (`Config.get_percent_pref_oriented_width`
-and `..._height`, `Config.kt:1190-1224`). Bottom margins clamp to 0-30%, left/right to 0-45%
+and `..._height`, `Config.kt:2334-2370`). Bottom margins clamp to 0-30%, left/right to 0-45%
 each; the Settings sliders additionally cap left+right at 90% combined so the keyboard can
 never be squeezed to nothing.
 
-Per-key margins are separate and multiplicative against the computed cell:
+Per-key margins are separate and multiplicative against the computed cell. The user's values
+are the starting point; the active look and the layout's own key geometry can override them
+(`KeyboardLookGeometry.resolve`, `LayoutKeyGeometry.applyTo`):
 
 ```kotlin
-// Theme.kt:303-308
-vertical_margin = config.key_vertical_margin * row_height
-horizontal_margin = config.key_horizontal_margin * keyWidth
+// Theme.kt:684-685 (geometryFor)
+verticalMargin = config.key_vertical_margin * row_height,
+horizontalMargin = config.key_horizontal_margin * keyWidth,
+
+// Theme.kt:637-645
+vertical_margin = geometry.verticalMargin
+horizontal_margin = geometry.horizontalMargin
+// ...
 margin_top = config.marginTop + vertical_margin / 2
 margin_left = horizontal_margin / 2
 ```
@@ -115,9 +119,11 @@ margin_left = horizontal_margin / 2
 Every key is a rounded rect plus an optional border, from a per-role `Theme.Computed.Key`:
 
 ```kotlin
-// Keyboard2View.kt:1729-1738
-private fun drawKeyFrame(canvas: Canvas, x: Float, y: Float, keyW: Float, keyH: Float, tc: Theme.Computed.Key) {
-    val r = tc.border_radius
+// Keyboard2View.kt:2492-2510 (the look's key shadow, drawn first, left out)
+private fun drawKeyFrame(
+    canvas: Canvas, x: Float, y: Float, keyW: Float, keyH: Float, tc: Theme.Computed.Key,
+    r: Float = tc.border_radius,
+) {
     val w = tc.border_width
     val padding = w / 2f
     _tmpRect.set(x + padding, y + padding, x + keyW - padding, y + keyH - padding)
@@ -128,14 +134,18 @@ private fun drawKeyFrame(canvas: Canvas, x: Float, y: Float, keyW: Float, keyH: 
 }
 ```
 
-There is no key-shape preference. The corner radius comes from the theme unless
-`border_config` is on, in which case both radius and line width come from the two custom
-sliders — the radius being a **fraction of key width** (the stored 0-100 int is divided by
-100 at `Config.kt:834`), not a dp value:
+There is no key-shape preference. A look (the default CleverKeys look included) supplies its
+own key geometry; otherwise the corner radius comes from the theme unless `border_config` is
+on, in which case both radius and line width come from the two custom sliders — the radius
+being a **fraction of key width** (the stored 0-100 int is divided by 100 at `Config.kt:1832`),
+not a dp value:
 
 ```kotlin
-// Theme.kt:369-377
-if (config.borderConfig) {
+// Theme.kt:843-875 (shadow and colour lines left out)
+if (geometry != null) {
+    border_radius = geometry.borderRadius
+    border_width = if (activated) geometry.borderWidthActivated else geometry.borderWidth
+} else if (config.borderConfig) {
     border_radius = config.customBorderRadius * keyWidth
     border_width = config.customBorderLineWidth
 } else {
@@ -147,20 +157,26 @@ if (config.borderConfig) {
 // (LookGeometry.keyFillOpacity / keyBorderOpacity, 1 unless a theme sets it); a pressed key
 // keeps its whole fill.
 val fillShare = if (activated) 1f else geometry?.fillOpacity ?: 1f
-bg_paint.alpha = ((if (activated) config.keyActivatedOpacity else config.keyOpacity) * fillShare).roundToInt()
-border_paint.alpha = (config.keyBorderOpacity * (geometry?.borderOpacity ?: 1f)).roundToInt()
+val fillAlpha = if (opaqueFill) 255f
+    else (if (activated) config.keyActivatedOpacity else config.keyOpacity) * fillShare
+bg_paint.alpha = fillAlpha.roundToInt()
+// border_paint alpha:
+(config.keyBorderOpacity * (geometry?.borderOpacity ?: 1f)).roundToInt()
 ```
 
-`Theme.Computed.roleOf` (`Keyboard2View.kt:1584`) selects one of five prebuilt frames —
-NORMAL, ACTIVATED, LOCKED, MODIFIER, SPECIAL — from the key's kind plus pointer state.
+`Theme.Computed.roleOf` (`Theme.kt:919` and `:941`, called at `Keyboard2View.kt:2273`) selects a
+prebuilt frame by `KeyRole` — NORMAL, ACTIVATED, LOCKED, MODIFIER, SPECIAL, ENTER, ACTION,
+LETTER, LATCHED, TOGGLED (`Theme.kt:771`) — from the key's value plus pointer state.
 
 ### Press feedback
 
 Press feedback is a **frame swap, not an animation**: a held key renders with the ACTIVATED
 frame, whose background alpha is `key_activated_opacity` (default 80%, deliberately below the
 100% at-rest `key_opacity` so the state change reads as press feedback rather than a pure
-colour shift — see the `KEY_ACTIVATED_OPACITY` comment at `Config.kt:29-32`). There is no
-scale/highlight animation setting and no key-preview popup above the key.
+colour shift — see the `KEY_ACTIVATED_OPACITY` comment at `Config.kt:37-40`). There is no
+scale/highlight animation setting. The CleverKeys look and the iOS-, Gboard-, SwiftKey- and
+Samsung-style looks also show the pressed character in a pop-up above the key while
+`look_key_preview` is on (default; `theme/LookPopups.kt`); the other themes have none.
 
 A toggled modifier is a state, not a press (2026-11-22): a latched one draws the TOGGLED frame
 and a locked one the LOCKED frame, both opaque whatever `key_activated_opacity` says, with
@@ -172,20 +188,25 @@ used to fade the CleverKeys look's Caps Lock fill away under its dark label.
 The five 0-100 percentage preferences are converted to 0-255 alpha once, at read time:
 
 ```kotlin
-// Config.kt:828-831
-labelBrightness = safeGetInt(_prefs, "label_brightness", Defaults.LABEL_BRIGHTNESS) * 255 / 100
-keyboardOpacity = safeGetInt(_prefs, "keyboard_opacity", Defaults.KEYBOARD_OPACITY) * 255 / 100
-keyOpacity = safeGetInt(_prefs, "key_opacity", Defaults.KEY_OPACITY) * 255 / 100
-keyActivatedOpacity = safeGetInt(_prefs, "key_activated_opacity", Defaults.KEY_ACTIVATED_OPACITY) * 255 / 100
-keyBorderOpacity = safeGetInt(_prefs, KeyBorderOpacityMigration.PREF_KEY, Defaults.KEY_BORDER_OPACITY) * 255 / 100
+// Config.kt:1804-1813
+labelBrightness = safeGetIntIn(_prefs, "label_brightness", Defaults.LABEL_BRIGHTNESS,
+    SettingsRanges.OPACITY_PERCENT) * 255 / 100
+keyboardOpacity = safeGetIntIn(_prefs, "keyboard_opacity", Defaults.KEYBOARD_OPACITY,
+    SettingsRanges.OPACITY_PERCENT) * 255 / 100
+keyOpacity = safeGetIntIn(_prefs, "key_opacity", Defaults.KEY_OPACITY,
+    SettingsRanges.OPACITY_PERCENT) * 255 / 100
+keyActivatedOpacity = safeGetIntIn(_prefs, "key_activated_opacity", Defaults.KEY_ACTIVATED_OPACITY,
+    SettingsRanges.OPACITY_PERCENT) * 255 / 100
+keyBorderOpacity = safeGetIntIn(_prefs, KeyBorderOpacityMigration.PREF_KEY, Defaults.KEY_BORDER_OPACITY,
+    SettingsRanges.OPACITY_PERCENT) * 255 / 100
 ```
 
 `key_border_opacity` (2026-11-10) is the key outline's; until then `key_opacity` drew fill and
 outline alike, so the v6 config migration (`KeyBorderOpacityMigration`) starts an upgraded
 install's border opacity at its key opacity.
 
-`keyboardOpacity` is applied to the view background (`Keyboard2View.kt:1548`); the other
-three land on the per-role paints (`Theme.kt:377`, `Theme.kt:389`), with label brightness
+`keyboardOpacity` is applied to the view background (`Keyboard2View.kt:2223`); the other
+four land on the per-role paints (`Theme.kt:870`, `Theme.kt:874`, `Theme.kt:887`), with label brightness
 packed into the label paint's alpha bits so it multiplies every label colour uniformly.
 
 ## Prediction Bar
@@ -196,8 +217,8 @@ visible suggestions is not capped by a preference either (the bar scrolls horizo
 one appearance preference is opacity, and it lives in the Input Behavior section's Word
 Prediction block rather than here:
 
-- `suggestion_bar_opacity` (default `80`, range 0-100) — read at `Config.kt:901`, applied
-  via `PreferenceUIUpdateHandler.kt:62` / `PredictionViewSetup.kt:101`.
+- `suggestion_bar_opacity` (default `80`, range 0-100) — read at `Config.kt:1900`, applied
+  via `PreferenceUIUpdateHandler.kt:75` / `PredictionViewSetup.kt:110`.
 
 See [Input Behavior](./input-behavior-spec.md) for that control.
 
@@ -209,11 +230,11 @@ are shown.
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| **Theme** | `theme` | `cleverkeysdark` | theme id — see [Themes](../customization/themes-spec.md) |
+| **Theme** | `theme` | `look_cleverkeys` | theme id — see [Themes](../customization/themes-spec.md) |
 | **Portrait Height** | `keyboard_height` | 27 | 20-60 (% of screen height); `SettingsRanges.KEYBOARD_HEIGHT` is shared by the slider, the reader and the import validator (audit M1, 2026-10-20) |
 | **Landscape Height** | `keyboard_height_landscape` | 40 | 20-60, same shared range |
-| **Keyboard Height (Inner Screen)** | `keyboard_height_unfolded` | follows Portrait Height until set | 20-60; slider enabled only when `FoldStateTracker.isFoldableDevice` (`AppearanceSection.kt:59`) |
-| **Landscape Height (Inner Screen)** | `keyboard_height_landscape_unfolded` | follows Landscape Height until set | 20-60; same foldable gate (`AppearanceSection.kt:73`) |
+| **Keyboard Height (Inner Screen)** | `keyboard_height_unfolded` | follows Portrait Height until set | 20-60; slider enabled only when `FoldStateTracker.isFoldableDevice` (`AppearanceSection.kt:57`) |
+| **Landscape Height (Inner Screen)** | `keyboard_height_landscape_unfolded` | follows Landscape Height until set | 20-60; same foldable gate (`AppearanceSection.kt:57`) |
 | **Scale Numpad Height** | `scale_numpad_height` | true | bool — explicitly opted-in layouts (`numpad_height=true`) stretch rows to the full keyboard height; bottom-row-free compact layouts retain normal row height (consumer `Theme.kt`; #58/#90) |
 | **Bottom Margin (Portrait)** | `margin_bottom_portrait` | 0 | 0-30 (% of screen height) |
 | **Bottom Margin (Landscape)** | `margin_bottom_landscape` | 0 | 0-30 |
@@ -230,7 +251,10 @@ are shown.
 | **Secondary Label Size** | `secondary_label_size_scale` | 1.0 (100% = unchanged) | 0.5-2.0 (UI slider 50%-200%) |
 | **Key Vertical Margin** | `key_vertical_margin` | 1.5 | stored 0-5 (UI slider 0-500, divided by 100) |
 | **Key Horizontal Margin** | `key_horizontal_margin` | 2.0 | stored 0-5 (UI slider 0-500, divided by 100) |
-| **Custom Border** | `border_config` | false | bool — gates the two rows below |
+| **Show gesture hints on familiar looks** | `look_show_hints` | false | bool — off: the iOS-, Gboard-, SwiftKey- and Samsung-style looks hide corner hints; gestures work either way |
+| **Key-press preview** | `look_key_preview` | true | bool — the CleverKeys look and those four looks show the pressed character in a pop-up above the key |
+| **Language name on the space bar** | `look_space_language` | true | bool — the Samsung-style look prints the current language on the space bar |
+| **Custom Border Config** | `border_config` | false | bool — gates the two rows below |
 | **Border Radius** | `custom_border_radius` | 0 | slider 0-20; validator 0-100. Stored value / 100 = fraction of key width |
 | **Border Line Width** | `custom_border_line_width` | 0 | 0-10 dp (`SettingsRanges.CUSTOM_BORDER_LINE_WIDTH`) |
 | **Animated scenes** | `look_backdrop_motion` | true (the default theme is static, so it applies once a scene is chosen) | bool — the Scenes themes move (`AuroraMotion`, `SceneMotion`); gates the six sliders and the hardware-blend switch below |
@@ -246,7 +270,7 @@ are shown.
 
 On a foldable that reports itself unfolded, `Config` reads `_unfolded` variants of the height
 and margin keys (`keyboard_height_unfolded`, `margin_left_portrait_unfolded`, …) with the same
-defaults and ranges (`KeyboardHeightPrefs`, `Config.kt:1635-1644`). The two inner-screen height
+defaults and ranges (`KeyboardHeightPrefs.kt`). The two inner-screen height
 sliders above write the height keys (2026-10-20); they are visible but disabled on phones
 without a fold, with the note "No foldable screen detected on this device." The `_unfolded`
 margin keys still have no control and follow the outer-screen value unless a settings import
@@ -255,8 +279,8 @@ sets them.
 ### Secondary Label Size (#133, v1.5.0)
 
 Independent scale for the small corner (short-swipe/flick) labels, decoupled from Character
-Size. Default `SECONDARY_LABEL_SIZE_SCALE = 1.0f` (`Config.kt:40`); applied multiplicatively
-against the theme's `SUBLABEL_TEXT_SIZE_FACTOR` in `Keyboard2View.kt:1480`:
+Size. Default `SECONDARY_LABEL_SIZE_SCALE = 1.0f` (`Config.kt:53`); applied multiplicatively
+against the theme's `SUBLABEL_TEXT_SIZE_FACTOR` in `Keyboard2View.kt:2023`:
 
 ```kotlin
 _subLabelSize = labelBaseSize * snap.sublabelTextSize * snap.secondary_label_size_scale

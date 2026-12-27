@@ -3,7 +3,7 @@ title: Switching Layouts - Technical Specification
 description: Layout cycling, the narrow/wide layout selection, and language changes on bound layouts
 user_guide: /wiki/layouts/switching-layouts/
 status: implemented
-version: v2.0.0 development
+version: v2.0.0
 ---
 
 # Switching Layouts Technical Specification
@@ -33,9 +33,7 @@ language switch; see [Multi-Language Input](./multi-language-spec.md).
 ```kotlin
 // KeyboardReceiver.kt
 KeyValue.Event.SWITCH_FORWARD -> {
-    if (layoutManager.getLayoutCount() > 1) {
-        keyboardView.setKeyboard(layoutManager.incrTextLayout(1))
-    }
+    if (layoutManager.getLayoutCount() > 1) showTextLayout(layoutManager.incrTextLayout(1))
 }
 ```
 
@@ -43,8 +41,8 @@ KeyValue.Event.SWITCH_FORWARD -> {
 // LayoutManager.kt
 fun incrTextLayout(delta: Int): KeyboardData {
     val s = config.layouts.size
-    val newIndex = (config.get_current_layout() + delta + s) % s
-    return setTextLayout(newIndex)
+    if (s == 0) return clearSpecialLayout() // nothing to cycle through: show the current layout
+    return setTextLayout(Math.floorMod(config.get_current_layout() + delta, s))
 }
 ```
 
@@ -72,8 +70,11 @@ snapshot when they changed, so gesture paths never read the old language:
 // now and re-publish the snapshot (gesture hot paths read primary_language from it), so
 // nothing reads the old language between this call and the preference-listener refresh
 // that follows the write below and drives ActiveLanguageSync.
-if (recomputeActiveLanguages()) edit { }
+if (recomputeActiveLanguages() || keyGeometryChanged) edit { }
 ```
+
+`keyGeometryChanged` is true when the two layouts differ in their per-layout key gaps or
+border (`LayoutKeyGeometry`), so the new spacing is drawn at once.
 
 The preference write that follows triggers a Config refresh; `CleverKeysService.onConfigChanged`
 hands the active languages to `ActiveLanguageSync`, which reloads only what changed.

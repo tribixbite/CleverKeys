@@ -1,7 +1,7 @@
 # Short Swipe Customization
 
 > **Status (2026-10-23):** API blocks below re-transcribed from `customization/` at HEAD
-> (6 `ActionType`s, `CustomShortSwipeExecutor(context)`, 246 commands / 21 categories (2026-11-29) / 12 presets).
+> (6 `ActionType`s, `CustomShortSwipeExecutor(context)`, 246 commands / 21 categories (2026-11-29) / 10 intent presets).
 >
 > Canonical public documentation: [per-key actions guide](../wiki/customization/per-key-actions.md)
 > and [paired specification](../wiki/specs/customization/per-key-actions-spec.md).
@@ -33,9 +33,9 @@ Short Swipe Customization allows users to fully customize the 8-direction swipe 
 | `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRouting.kt` | `CommandRouting.editingValue` | which COMMAND names are editing keys owned by `KeyEventHandler.handleEditingKey` |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlAttributeMapper.kt` | `XmlAttributeMapper` | XML round-trip for all action types incl. INTENT |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt` | `parseIntentKeydef()` | Parses `intent:'json'` from layout XML |
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | short-swipe branch of `onTouchUp` (`:534-544`), `resolveShortSwipe` scan (`:920-930`), `executeCustomShortSwipe` (`:948`) | `_customSwipeManager.getMapping(keyCode, dir)` is checked before built-in subkeys |
-| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onCustomShortSwipe(mapping)` (`:1088`), `drawCustomSubLabel` (`:2135`) | routes editing commands / templates through `KeyEventHandler`, everything else to the executor; draws the custom sublabel |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `handleEditingKey`, `handlePaste`, `execute_template` (`:1330`) | the one implementation of editing commands and templates |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | short-swipe branch of `onTouchUp` (`:922-930`), the ±1 scan `resolveNearestShortSwipe` (`:1404`), `executeCustomShortSwipe` (`:1437`) | `_customSwipeManager.getMapping(keyCode, dir)` is checked before built-in subkeys |
+| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onCustomShortSwipe(mapping, mods)` (`:1288`), `drawCustomSubLabel` (`:2896`) | routes editing commands / templates through `KeyEventHandler`, everything else to the executor; draws the custom sublabel |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `handleEditingKey`, `handlePaste`, `execute_template` (`:1756`) | the one implementation of editing commands and templates |
 
 ## Architecture
 
@@ -116,7 +116,7 @@ data class ShortSwipeMapping(
     val keyCode: String,           // Key identifier (e.g., "a", "e", "shift")
     val direction: SwipeDirection, // One of 8 directions
     val displayText: String,       // Max 4 chars for visual display
-    val actionType: ActionType,    // TEXT, COMMAND, KEY_EVENT, or INTENT
+    val actionType: ActionType,    // one of the six ActionType values
     val actionValue: String,       // Text content, command name, keycode, or JSON IntentDefinition
     val useKeyFont: Boolean = false // Use special_font.ttf for icons
 )
@@ -244,7 +244,7 @@ resolved through the legacy `AvailableCommand` enum, then `CommandRegistry.getBy
 ### Terminal-Aware Paste
 
 `paste` is an editing command, so a custom short swipe reaches `KeyEventHandler.handlePaste`
-(`KeyEventHandler.kt:~757`), the same path as the paste key. There is no Ctrl+V: terminal-style
+(`KeyEventHandler.kt:1100`), the same path as the paste key. There is no Ctrl+V: terminal-style
 editors (Termux, ConnectBot, and BLIND remote fields such as RustDesk — `isTerminalStyleEditor()`,
 backed by `TerminalUtils.editorKind`) get `pasteFromSystemClipboard()`, which reads the OS clip
 and commits its text through the `InputConnection`; every other editor gets
@@ -259,8 +259,7 @@ Five commands (`paste_pinned_1` through `paste_pinned_5`) allow direct insertion
 
 ```kotlin
 // Category.CLIPBOARD entries in CommandRegistry
-Command("paste_pinned_1", "Paste Pin #1", "Insert 1st pinned clipboard entry", Category.CLIPBOARD,
-    keywords = listOf("pin", "pinned", "clipboard", "paste", "1", "first")),
+Command("paste_pinned_1", R.string.cmd_paste_pinned_1, R.string.cmd_paste_pinned_1_desc, Category.CLIPBOARD, …),
 // ... through paste_pinned_5
 ```
 
@@ -270,12 +269,13 @@ Command("paste_pinned_1", "Paste Pin #1", "Insert 1st pinned clipboard entry", C
 private fun executePastePinned(commandName: String, inputConnection: InputConnection): Boolean {
     val index = commandName.removePrefix("paste_pinned_").toIntOrNull()
     if (index == null || index < 1) return false
+    // refused while the device is locked (DirectBootManager): the clipboard pane is closed there too
 
     val db = ClipboardDatabase.getInstance(context)
     val pinnedEntries = db.getPinnedEntries()
 
     if (index > pinnedEntries.size) {
-        showToast("Pinned entry #$index not found (${pinnedEntries.size} pinned)")
+        showToast(/* R.plurals.short_swipe_pinned_entry_missing: index and pinned count */)
         return false
     }
 
@@ -287,7 +287,7 @@ private fun executePastePinned(commandName: String, inputConnection: InputConnec
 
 Key implementation details:
 - Uses `ClipboardDatabase.getInstance(context)` singleton to access the clipboard database
-- `getPinnedEntries()` returns entries ordered by timestamp DESC (most recently pinned first)
+- `getPinnedEntries()` returns entries in the pinned tab's order (`position` ASC, then id; `ClipboardDatabase.kt`)
 - Index is 1-based in the command name, converted to 0-based for list access
 - Graceful failure: shows a toast with the actual pinned count if the index exceeds available entries
 - All exceptions caught and surfaced as a toast ("Failed to read pinned entry"), never crashes
@@ -353,8 +353,8 @@ object CommandRegistry {
 }
 ```
 
-Search over names, localized descriptions and keywords is done by the palette UI
-(`CommandPaletteDialog`), not by a `CommandRegistry.search` function.
+Search over names, localized names and descriptions, and keywords is `CommandRegistry.search` /
+`searchRanked` (internal; the palette UI `CommandPaletteDialog` supplies the localized text).
 
 ## Intent Action Type
 
@@ -500,7 +500,7 @@ The `actionValue` for INTENT mappings is a JSON string of at most `MAX_ACTION_LE
 Custom mappings are checked before built-in subkeys:
 
 ```kotlin
-// Pointers.kt:534-544 (onTouchUp, short-swipe branch) — abridged
+// Pointers.kt:922-930 (onTouchUp, short-swipe branch) — abridged
 val swipeDir = directionToSwipeDirection(direction)          // 16 → 8 directions
 val keyCode = ptr.key.keys[0]?.getString() ?: ""
 val customMapping = _customSwipeManager.getMapping(keyCode, swipeDir)
@@ -544,7 +544,7 @@ runtime key code except where a mapping made since the reset holds the same key 
 and no undo (Saga finding, todo item 31). Tests: `ShortSwipeResetUndoTest` (pure),
 `ShortSwipeChangeListenerTest.resetAllCanBeUndone` (mock: persisted, listeners notified).
 
-The forgiving ±1 scan that resolves built-in subkeys (`resolveShortSwipe`, `Pointers.kt:920-930`)
+The forgiving ±1 scan that resolves built-in subkeys (`resolveNearestShortSwipe`, `Pointers.kt:1404`)
 also checks a custom mapping at each scanned direction, in the same 0, −1, +1 order.
 
 ### Modifier Key Support
@@ -556,13 +556,13 @@ modifier gating), which is deliberate; built-in subkeys go through `modifyKey(�
 
 Custom mappings can use `special_font.ttf` for icon display:
 
-`Keyboard2View.drawCustomSubLabel(…, useKeyFont, …)` (`Keyboard2View.kt:2135`) uses the same base
+`Keyboard2View.drawCustomSubLabel(…, useKeyFont, …)` (`Keyboard2View.kt:2896`) uses the same base
 size and factors as layout sublabels (`drawSubLabel`); `useKeyFont` only selects the paint
 (`tc_key.sublabel_paint(useKeyFont, color, textSize, alpha)`), i.e. `special_font.ttf` for icons.
 
 ### Direction Zone Colors (UI)
 
-The customization UI uses distinct colors for each direction:
+The customization UI tints each direction zone (`ShortSwipeCustomizationActivity.kt:891-898`, each colour at alpha 0x40):
 
 | Direction | Color |
 |-----------|-------|
@@ -581,7 +581,7 @@ The customization UI uses distinct colors for each direction:
 - UI response time: < 16ms (60fps)
 - JSON storage load: < 100ms
 
-## Dynamic templates (development)
+## Dynamic templates
 
 The canonical [per-key guide](../wiki/customization/per-key-actions.md) and
 [paired spec](../wiki/specs/customization/per-key-actions-spec.md) describe the explicit

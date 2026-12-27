@@ -10,7 +10,7 @@ evaluation documents named at the end.
 
 | File | Symbol | Role |
 |------|--------|------|
-| `src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt` | `autoCorrect(typedWord)` (`:3136`), `autoCorrect(typedWord, tuning, probe)` (`:3186`), `gatedCandidates` (`:3506`), the band fold (`:3698-3720`), the channel decision (`:3737-3795`) | the pipeline |
+| `src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt` | `autoCorrect(typedWord)` (`:4215`), `autoCorrect(typedWord, tuning, …, probe)` (`:4267`), `autoCorrectWord` (`:4381`), `gatedCandidates` (`:4800`), the band fold (`autocorrectSweep` / `bandBeats`, `:4780`, `:4967`), the channel decision (`channelDecide`, `:5023`) | the pipeline |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectTuning.kt` | `AutocorrectTuning`, `ChannelWeights`, `AutocorrectRanking { BAND, CHANNEL }`, `ShortDeletionScope { HEBREW, ALL }`, `AutocorrectTuning.Keys` | every weight as one immutable snapshot; keys, defaults and ranges in one place |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/ChannelRanking.kt` | `ChannelEditCost.cost`, `ChannelRanker.totalCost` / `pick` / `rankSteps` | the noisy-channel cost and the argmin |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/KeyAdjacency.kt`, `LayoutLetterGrid.kt` | `keyDistance`, `substitutionScore`, `weightedEditDistance`, `areNeighbors` | key geometry (QWERTY and the Hebrew `hebr_1_il` grid) |
@@ -19,7 +19,7 @@ evaluation documents named at the end.
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectContextGuard.kt` | URL / path / identifier detection | skips autocorrect in non-prose tokens |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/SpaceCommitPreview.kt` | what SPACE will commit | the bar highlights the real space commit |
 | `src/main/kotlin/tribixbite/cleverkeys/WordChars.kt` | `crossesHalfSpace`, `hasEdgeZwnj` | the Persian half-space rules (§7) |
-| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Defaults.AUTOCORRECT_*` (`:215-278`), `autocorrect_tuning`, `autocorrect_prefix_length`, `SettingsRanges.AUTOCORRECT_MIN_WORD_LENGTH = 2..5` | defaults, live values, ranges |
+| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Defaults.AUTOCORRECT_*` (`:261-353`), `autocorrect_tuning`, `autocorrect_prefix_length`, `SettingsRanges.AUTOCORRECT_MIN_WORD_LENGTH = 2..5` | defaults, live values, ranges |
 | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/AutoCorrectionSection.kt`, `ui/settings/AutocorrectTuningSliders.kt` | the basic settings and the "Ranking & Tuning" group | every weight is user-tunable (maintainer request, 2026-10-18); slider increments make the shipped defaults exact positions |
 
 `Config.refresh()` builds `Config.autocorrect_tuning` with `AutocorrectTuning.fromPrefs(prefs)`,
@@ -197,7 +197,7 @@ a whole extra wrong key (`devixe` → `decide` instead of `device`).
 
 ## 6. Prefix length ("Starting Letter Accuracy")
 
-`autocorrect_prefix_length` (default **0**, slider 0..4, `AutoCorrectionSection.kt:173`): the
+`autocorrect_prefix_length` (default **0**, slider 0..4, `AutoCorrectionSection.kt:174`): the
 number of leading letters a candidate must share with the typed word, clamped to the word's
 length. 0 skips the prefix filter, so a wrong first letter (`wuestion` → `question`) is
 correctable; 1 or more never fixes the first letter. The 2026-10-21 run (descriptive, seen
@@ -218,7 +218,7 @@ also a real word and the joined string cannot say where a split belongs. So:
   letters with the half-space elsewhere (`نامه‌ای` vs `نام‌های`). A typed word with a dangling
   edge ZWNJ is returned untouched (`WordChars.hasEdgeZwnj`).
 - **The bar offers the other spellings.** `WordPredictor.addHalfSpaceVariants(seq, context,
-  candidates)` (`WordPredictor.kt:2491`) adds, as whole-word matches with the direct-match
+  candidates)` (`WordPredictor.kt:3470`) adds, as whole-word matches with the direct-match
   prefix score, every dictionary word that is a half-space variant of the typed word
   (`halfSpaceVariantsFor(dict).variantsOf(seq)`), skipping disabled words and duplicates. Space
   keeps the typed word; these are bar candidates only. Not yet done (TODO in the source):

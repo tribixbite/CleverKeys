@@ -32,7 +32,7 @@ CleverKeysService (InputMethodService)
 > **Note (2026-08-21)**: there is no `InputConnectionManager` class — a dead file of that
 > name was pruned on 2026-07-17 (`21616bbb`). Nothing wraps `InputConnection`: consumers
 > obtain the framework object directly. `KeyEventHandler` gets it via its `IReceiver`
-> interface (`KeyEventHandler.kt:970` — implemented by `KeyboardReceiver`, which returns
+> interface (`KeyEventHandler.kt:2142` — implemented by `KeyboardReceiver`, which returns
 > `CleverKeysService.currentInputConnection`); `SuggestionHandler` (the single commit
 > engine) and `InputCoordinator` (cursor sync + swipe decode replay) receive the
 > `InputConnection`/`EditorInfo` pair captured at event time.
@@ -47,28 +47,15 @@ CleverKeysService (InputMethodService)
 
 ## Dual Prediction Pipeline
 
-CleverKeys has two independent prediction pipelines that both target the same SuggestionBar:
+> **Superseded 2026-07-20 (ADR-008, `63ebf231`).** The heading is kept because other documents
+> link to it. There is ONE prediction pipeline now.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Typing Path (SuggestionHandler)                             │
-│  handleRegularTyping() → updatePredictionsForCurrentWord()  │
-│  Has: contractions, exact_add, I-word capitalization         │
-│  Trigger: each keystroke via commitText()                    │
-├─────────────────────────────────────────────────────────────┤
-│  Cursor Sync Path (InputCoordinator)                         │
-│  onCursorMoved() → synchronizeWithCursor() →                │
-│  triggerPredictionsForPrefix()                               │
-│  Has: contractions, exact_add, I-word capitalization         │
-│  Trigger: onUpdateSelection (100ms debounce)                 │
-├─────────────────────────────────────────────────────────────┤
-│                    SuggestionBar                              │
-│  setSuggestionsWithScores() — deduplicates identical content │
-│  Last pipeline to post wins; dedup prevents re-render flicker│
-└─────────────────────────────────────────────────────────────┘
-```
-
-**Pipeline symmetry rule**: Both pipelines MUST produce identical results for the same input. Any feature added to SuggestionHandler (contractions, exact_add, capitalization, prefix guards) must also exist in InputCoordinator's `triggerPredictionsForPrefix()`. Without this, the cursor sync path overwrites the typing path's results ~100ms later, causing visible flicker.
+`SuggestionHandler` owns the typing path and the cursor-sync prediction and post phase, and is
+the single commit engine. `InputCoordinator` keeps the swipe-decode request and the cursor-sync
+bookkeeping (`onCursorMoved`: position invalidation, the 100 ms debounce
+`CURSOR_SYNC_DEBOUNCE_MS`, `PredictionContextTracker.synchronizeWithCursor`), then hands over to
+`SuggestionHandler.handleCursorSyncPrediction`. Its own `triggerPredictionsForPrefix` pipeline
+was deleted, so no feature has to be mirrored in two places (`InputCoordinator` class KDoc).
 
 **Key safety mechanisms**:
 - `contextTracker.clearAll()` in `onFinishInputView()` prevents cross-app text leaking
@@ -96,11 +83,11 @@ Layout switching is EVENT-driven, not method-per-layout (verified 2026-08-21 —
 User releases a layout key (e.g. SWITCH_NUMERIC, SWITCH_FORWARD)
     → KeyEventHandler.key_up() — Kind.Event → recv.handle_event_key(ev)
     → KeyboardReceiver.handle_event_key(ev) dispatches:
-        SWITCH_TEXT      → keyboardView.setKeyboard(layoutManager.clearSpecialLayout())
+        SWITCH_TEXT      → showTextLayout(layoutManager.clearSpecialLayout())
         SWITCH_NUMERIC   → keyboardView.setKeyboard(layoutManager.loadNumpad(R.raw.numeric))
         SWITCH_GREEKMATH → keyboardView.setKeyboard(layoutManager.loadNumpad(R.xml.greekmath))
         SWITCH_FORWARD / SWITCH_BACKWARD
-                         → keyboardView.setKeyboard(layoutManager.incrTextLayout(±1))
+                         → showTextLayout(layoutManager.incrTextLayout(±1))   (more than one layout)
         SWITCH_EMOJI / SWITCH_CLIPBOARD / SWITCH_GIF
                          → open a CONTENT PANE above the keyboard (not a layout change)
     → Keyboard2View.setKeyboard() re-renders
@@ -125,10 +112,9 @@ delegators to `LayoutBridge` (see Public API below) used by subtype/config plumb
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `keyboard_height` | Int (percent) | 27 portrait / 40 landscape | Keyboard height, a percentage of the FULL display height in the current orientation (`ScreenSize`, `WindowLayoutUtils.kt`: WindowManager maximum window bounds, `getRealMetrics` below API 30; installed as `Config.screenSize` by the service). Not `Resources.displayMetrics`: on Android 15+ its height drops by the system bars after the IME's first configuration change (night-mode switch → shorter keyboard, 2026-10-27; `NightModeKeyboardHeightInstrumentedTest`). `keyboard_height_unfolded` is used instead when the device is a folded-open foldable (`Config.kt:673`) |
-| `hardware_acceleration` | Boolean | true | Enable GPU rendering (AndroidManifest) |
+| `keyboard_height` | Int (percent) | 27 portrait / 40 landscape | Keyboard height, a percentage of the FULL display height in the current orientation (`ScreenSize`, `WindowLayoutUtils.kt`: WindowManager maximum window bounds, `getRealMetrics` below API 30; installed as `Config.screenSize` by the service). Not `Resources.displayMetrics`: on Android 15+ its height drops by the system bars after the IME's first configuration change (night-mode switch → shorter keyboard, 2026-10-27; `NightModeKeyboardHeightInstrumentedTest`). `keyboard_height_unfolded` is used instead when the device is a folded-open foldable (`KeyboardHeightPrefs.percent`, called at `Config.kt:1721`; see foldable-keyboard-height.md) |
 | `longpress_timeout` | Int (ms) | 600 | Milliseconds before long-press triggers |
-| `vibration_enabled` | Boolean | true | Master haptic toggle; read into `Config.haptic_enabled` (`Config.kt:698`) |
+| `vibration_enabled` | Boolean | true | Master haptic toggle; read into `Config.haptic_enabled` (`Config.kt:1762`) |
 | `swipe_typing_enabled` | Boolean | true | Enable swipe typing |
 
 ## Public API
@@ -157,10 +143,10 @@ fun loadPinentry(layout_id: Int): KeyboardData?
 ### KeyEventHandler
 
 ```kotlin
-// Implements Config.IKeyEventHandler (Config.kt:1112); driven by Pointers.
-override fun key_down(key: KeyValue?, isSwipe: Boolean)                        // KeyEventHandler.kt:65
-override fun key_up(key: KeyValue?, mods: Pointers.Modifiers, isKeyRepeat: Boolean)  // :89
-override fun mods_changed(mods: Pointers.Modifiers)                            // :144
+// Implements Config.IKeyEventHandler (Config.kt:2386); driven by Pointers.
+override fun key_down(key: KeyValue?, isSwipe: Boolean)                        // KeyEventHandler.kt:127
+override fun key_up(key: KeyValue?, mods: Pointers.Modifiers, isKeyRepeat: Boolean)  // :153
+override fun mods_changed(mods: Pointers.Modifiers)                            // :324
 
 // Lifecycle hooks called by the service
 fun started(info: EditorInfo)                                  // editing began
@@ -180,7 +166,7 @@ Text editing calls go straight to the framework `InputConnection` — there is n
 `InputConnectionManager` wrapper (see the note under Architecture). The access seam is:
 
 ```kotlin
-// KeyEventHandler.kt:970 — the interface KeyEventHandler edits text through
+// KeyEventHandler.kt:2142 — the interface KeyEventHandler edits text through
 interface IReceiver {
     fun getCurrentInputConnection(): InputConnection?
     // ... event routing callbacks
@@ -209,8 +195,8 @@ view requires `Config.initGlobalConfig(...)` to have run first (the service does
 ```kotlin
 // Keyboard2View.kt init block (abridged)
 _config = Config.globalConfig()
-_theme = if (_config.isRuntimeTheme()) {
-    ThemeProvider.getInstance(context).getTheme(_config.themeName)
+_theme = if (snap.isRuntimeTheme) {            // snap: the ConfigSnapshot taken in init
+    ThemeProvider.getInstance(context).getTheme(snap.themeName)
 } else {
     Theme(getContext(), attrs)
 }
@@ -222,7 +208,7 @@ There is no custom `META_SHIFT`/`modifierState` bitmask (an earlier revision of 
 invented one). `KeyEventHandler` tracks two pieces of state (verified 2026-08-21):
 
 ```kotlin
-// KeyEventHandler.kt:31,36
+// KeyEventHandler.kt:38,43
 private var mods: Pointers.Modifiers = Pointers.Modifiers.EMPTY  // logical modifier set
 private var metaState = 0   // Android KeyEvent.META_* flags, kept consistent with mods
 ```
@@ -230,7 +216,7 @@ private var metaState = 0   // Android KeyEvent.META_* flags, kept consistent wi
 `updateMetaState(newMods)` diffs the old and new modifier sets and, for each changed
 CTRL/ALT/SHIFT/META modifier, sends a synthetic `KEYCODE_{CTRL,ALT,SHIFT,META}_LEFT`
 down/up event while or-ing/clearing the matching `KeyEvent.META_*_LEFT_ON | META_*_ON`
-flags in `metaState` (`sendMetaKeyForModifier` / `sendMetaKey`, KeyEventHandler.kt:226-279).
+flags in `metaState` (`sendMetaKeyForModifier` / `sendMetaKey`, KeyEventHandler.kt:417-500).
 `key_up` brackets each key action with `updateMetaState(mods)` before and
 `updateMetaState(oldMods)` after, so system modifiers are held only for the duration of the
 key event they modify. `mods_changed` applies modifier changes with no key attached.

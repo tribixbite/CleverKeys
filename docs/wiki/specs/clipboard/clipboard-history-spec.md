@@ -148,7 +148,8 @@ class ClipboardEntry(
 ### PinnedEntry (v4)
 
 ```kotlin
-// PinnedEntry.kt — independent table, COPY semantics from history
+// PinnedEntry.kt — independent table, COPY semantics from history (abridged: the class also
+// carries the row id and, since v5, isPrivate and sourcePackage)
 data class PinnedEntry(
     val content: String,
     val contentHash: String,
@@ -165,7 +166,8 @@ data class PinnedEntry(
 ### TodoEntry (v4)
 
 ```kotlin
-// TodoEntry.kt — independent table, COPY semantics from history
+// TodoEntry.kt — independent table, COPY semantics from history (abridged: the class also
+// carries the row id and, since v5, isPrivate and sourcePackage)
 data class TodoEntry(
     val content: String,
     val contentHash: String,
@@ -180,7 +182,7 @@ data class TodoEntry(
 )
 ```
 
-## Storage Schema (v4)
+## Storage Schema (v5)
 
 ### clipboard_entries — history only
 
@@ -253,7 +255,7 @@ CREATE INDEX idx_todo_status ON todo_entries(status);
 | v1→v2 | Add `is_todo` column | ALTER TABLE ADD COLUMN |
 | v2→v3 | Independent pinned/todo tables | CREATE-COPY-DROP-RENAME (pre-API 34 compat) |
 | v3→v4 | Media columns (mime_type, thumbnail_blob, media_path) | ALTER TABLE ADD COLUMN × 9 |
-| v4→v5 | Private copy (#156): `is_private INTEGER NOT NULL DEFAULT 0`, `source_package TEXT` on all three tables | ALTER TABLE ADD COLUMN × 6 (`migrateV4toV5`, `ClipboardDatabase.kt:250`); `DATABASE_VERSION = 5` (`:1956`) |
+| v4→v5 | Private copy (#156): `is_private INTEGER NOT NULL DEFAULT 0`, `source_package TEXT` on all three tables | ALTER TABLE ADD COLUMN × 6 (`migrateV4toV5`, `ClipboardDatabase.kt:332`); `DATABASE_VERSION = 5` (`:2473`) |
 
 All migrations are non-destructive. v2→v3 uses COPY semantics: pinned/todo entries are copied to new tables AND remain in history.
 
@@ -262,8 +264,8 @@ All migrations are non-destructive. v2→v3 uses COPY semantics: pinned/todo ent
 ### System Clipboard Listener
 
 ```kotlin
-// ClipboardHistoryService.kt
-private fun addCurrentClip() {
+// ClipboardHistoryService.kt — outline of captureClip(catchUp); addCurrentClip() = captureClip(false)
+private fun captureClip(catchUp: Boolean) {
     // 1. Check clipboard_history_enabled
     // 2. Check password manager exclusion (best-effort foreground app detection)
     // 3. Check Android 13+ IS_SENSITIVE flag
@@ -278,7 +280,7 @@ private fun addCurrentClip() {
 Copying text that is already in history does NOT create a second row and does NOT get silently ignored — the existing entry is moved to the top by refreshing its timestamps:
 
 ```kotlin
-// ClipboardDatabase.kt:186-199 (inside addClipboardEntry)
+// ClipboardDatabase.kt:360-372 (inside addClipboardEntry)
 db.rawQuery(duplicateQuery, arrayOf(contentHash, trimmedContent, currentTime.toString())).use { cursor ->
     if (cursor.moveToFirst()) {
         // #108: Move duplicate to top by updating its timestamp instead of ignoring
@@ -293,7 +295,7 @@ db.rawQuery(duplicateQuery, arrayOf(contentHash, trimmedContent, currentTime.toS
 }
 ```
 
-Duplicates are detected by `content_hash` + exact content match against non-expired entries. Media entries get the same treatment via their SHA-256 content hash (`ClipboardDatabase.kt:245-252`, "Duplicate media moved to top"). Pinned and todo tables behave differently: adding an already-pinned/already-todo item is rejected (`return false`) with no timestamp refresh — their ordering is user-managed (drag positions), not recency-based.
+Duplicates are detected by `content_hash` + exact content match against non-expired entries. Media entries get the same treatment via their SHA-256 content hash (`ClipboardDatabase.kt:445`, "Duplicate media moved to top"). Pinned and todo tables behave differently: adding an already-pinned/already-todo item is rejected (`return false`) with no timestamp refresh — their ordering is user-managed (drag positions), not recency-based.
 
 ### Content URI Processing (IO thread)
 
@@ -330,14 +332,14 @@ private fun processClipUri(uri: Uri) {
 ```
 filesDir/
 └── clipboard_media/
-    ├── 000/          ← partition 0 (IDs 0-999)
+    ├── 000/          ← partition 000 (content hash bucket)
     │   ├── a1b2c3.jpg
     │   └── d4e5f6.webp
-    ├── 001/          ← partition 1 (IDs 1000-1999)
+    ├── 001/          ← partition 001
     └── ...
 ```
 
-- **Partitioned storage**: `{id / 1000}/{sha256_hash}.{ext}` — avoids >1000 files per directory
+- **Partitioned storage**: `{partition}/{sha256_hash}.{ext}`, where the partition is the content hash's `hashCode()` (as unsigned) modulo 1000, zero-padded to three digits (`ClipboardMediaManager.kt:119-124`) — spreads files over up to 1000 directories
 - **Max media file**: configurable `clipboard_max_media_size_mb` (default 10MB, max 50MB)
 - **External URIs copied immediately**: content:// URIs expire when clipboard changes
 
@@ -447,13 +449,14 @@ fun paste_entry(pos: Int) {
 }
 ```
 
-## Export/Import (v4 dual format)
+## Export/Import (dual format)
 
 ### JSON Export (text-only)
 
 ```json
 {
-    "export_version": 4,
+    "export_version": 5,
+    "app_version": "2.0.0",
     "export_date": "2026-03-26 12:00:00",
     "active_entries": [
         { "content": "text here", "timestamp": 1711468800000, "expiry_timestamp": ...,
@@ -485,10 +488,10 @@ clipboard_backup.zip
 
 | Source Format | Target Schema | Behavior |
 |--------------|---------------|----------|
-| v2 JSON | v4 | Entries get `mime_type='text/plain'`, no media fields |
-| v3 JSON | v4 | Entries get `mime_type='text/plain'`, no media fields |
-| v4 JSON | v4 | Text entries imported, media entries skipped (no files) |
-| v4 ZIP | v4 | Media extracted, thumbnails regenerated, full restore |
+| v2 JSON | v5 | Entries get `mime_type='text/plain'`, no media fields |
+| v3 JSON | v5 | Entries get `mime_type='text/plain'`, no media fields |
+| v4 / v5 JSON | v5 | Text entries imported, media entries skipped (no files) |
+| v4 / v5 ZIP | v5 | Media extracted, thumbnails regenerated, full restore |
 
 ### Full Backup ZIP
 
@@ -498,9 +501,9 @@ Clipboard data is also included in the new one-click **Full Backup** ZIP (`cleve
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| Enable History | `clipboard_history_enabled` | true | bool |
+| Clipboard History | `clipboard_history_enabled` | true | bool |
 | History Limit | `clipboard_history_limit` | 0 (unlimited) | 0–500 entries (`SettingsRanges.CLIPBOARD_HISTORY_LIMIT`; stored as a string) |
-| History Duration | `clipboard_history_duration` | -1 (never) | minutes, -1=never |
+| Entry Duration | `clipboard_history_duration` | -1 (never) | minutes, -1=never |
 | Max Item Size (text) | `clipboard_max_item_size_kb` | 512 | 64-1024 KB |
 | Text-Only Mode | `clipboard_text_only` | false | bool — hides all media |
 | Media Clipboard | `clipboard_media_enabled` | true | bool — enables media capture |

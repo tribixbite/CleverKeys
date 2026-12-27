@@ -58,7 +58,7 @@ Enabled in AndroidManifest.xml:
 ### Resource cleanup (as built: `CleanupHandler`)
 
 `CleverKeysService.onDestroy` unregisters its receivers and then delegates the manager
-teardown (`CleverKeysService.kt:535-544`, extracted in v1.32.404):
+teardown (`CleverKeysService.kt:747-758`, extracted in v1.32.404):
 
 ```kotlin
 CleanupHandler.create(

@@ -23,7 +23,8 @@ Technical documentation for CleverKeys, an Android keyboard with on-device swipe
 | [Geometric Swipe Engine](./geometric-swipe-engine.md) | Layout-agnostic geometric swipe decoder (`swipe/geometric/`) |
 | [CTC Swipe Engine](./ctc-swipe-engine.md) | CTC trie-beam swipe engine — the DEFAULT `ctc` mode, CleverKeys-trained ONNX encoder |
 | [CTC Architecture & Multi-Script Guide](./ctc-architecture-and-multiscript-guide.md) | Reference: CTC graph contract, routing rule, multi-script recipe |
-| [CTC Context Rescoring & Tunables](./ctc-context-rescoring-and-tunables.md) | Bigram/trigram swipe rescoring (built, CLOSED default-OFF 2026-08-26) and the decode-time tunables inventory |
+| [CTC Context Rescoring & Tunables](./ctc-context-rescoring-and-tunables.md) | Learned bigram/trigram swipe rescoring (built, CLOSED default-OFF 2026-08-26; 2.0's shipped-data sentence context for English and German is separate) and the decode-time tunables inventory |
+| [Swipe Playground](./swipe-playground.md) | `SwipeDebugActivity` (Swipe Debug Log): candidate rankings and recorded gesture sessions (implemented 2026-09-03 / 2026-12-13) |
 
 > The ONNX transformer engine's specs (`neural-prediction`, `neural-multilanguage-architecture`,
 > `kv-cache-optimization`, `nn-inference-optimization`, `memory-pool-optimization`) moved to
@@ -44,7 +45,7 @@ Technical documentation for CleverKeys, an Android keyboard with on-device swipe
 | Spec | Description |
 |------|-------------|
 | [Short Swipe Customization](./short-swipe-customization.md) | Per-key gesture customization, CommandRegistry |
-| [Per-Layout Subkey](./per-layout-subkey-customization.md) | Proposal only — NOT BUILT (mappings are global) |
+| [Per-Layout Subkey](./per-layout-subkey-customization.md) | Proposal only — NOT BUILT as written (custom mappings are global; 2.0 changes a layout's own subkeys through modified layout copies, see Subkey Customization) |
 | [Subkey Customization](./subkey-customization-current.md) | Current subkey implementation details |
 | [Subkey Popover](./subkey-popover.md) | Hold-then-select 3×3 subkey grid, neutral zone, assign/edit screens |
 | [Profile System](./profile_system_restoration.md) | Settings backup/restore, layout import/export |
@@ -72,6 +73,7 @@ Technical documentation for CleverKeys, an Android keyboard with on-device swipe
 | [Termux Integration](./termux_integration.md) | Terminal keyboard optimizations |
 | [Voice Input](./voice-input.md) | On-device dictation with an imported voice pack; engine-neutral `stt/`, microphone opt-in (2.0.0) |
 | [GIF Panel](./gif-panel-spec.md) | Offline GIF panel and pack system |
+| [Scene Backdrops](./scene-backdrops-and-power.md) | Animated scene looks (Aurora, Meadow, Stream, River rocks, Forest, Snow, Beach): architecture, settings, measured power and frame rates (as built, 2026-11-14) |
 
 ### Reference
 
@@ -79,6 +81,7 @@ Technical documentation for CleverKeys, an Android keyboard with on-device swipe
 |------|-------------|
 | [Architectural Decisions](./architectural-decisions.md) | ADRs for major design choices (ADR-001 … ADR-011; ADR-008 superseded) |
 | [Testing Strategy](./testing-strategy.md) | Executed JVM/MockK/native evidence, expanded gap coverage and pinned ew-cli workflow |
+| [Testing Procedure](./testing-procedure.md) | Which suite runs where and when: local classes, GitHub CI, emulator.wtf, the LAN phones, the pre-tag list (2026-12-03) |
 | [Performance Optimization](./performance-optimization.md) | Targets and strategies; `CleanupHandler`; no monitoring system exists |
 | [Typo-Drop Rescue Pipeline](./typo-drop-rescue-pipeline.md) | Superseded 2026-07-02 by `scripts/build_wordlist.py`; kept for provenance |
 | [SPEC_TEMPLATE.md](./SPEC_TEMPLATE.md) | Template for new specifications |
@@ -149,9 +152,9 @@ internal fun SettingsActivity.saveSetting(key: String, value: Any)   // ui/setti
 
 ```kotlin
 // KeyEventHandler.kt — the IKeyEventHandler entry points called by Pointers
-override fun key_down(key: KeyValue?, isSwipe: Boolean)                                   // :75
-override fun key_up(key: KeyValue?, mods: Pointers.Modifiers, isKeyRepeat: Boolean)      // :99
-private fun handleEditingKey(ev: KeyValue.Editing)                                        // :861 — the one implementation of editing commands
+override fun key_down(key: KeyValue?, isSwipe: Boolean)                                   // :127
+override fun key_up(key: KeyValue?, mods: Pointers.Modifiers, isKeyRepeat: Boolean)      // :153
+private fun handleEditingKey(ev: KeyValue.Editing)                                        // :1252 — the one implementation of editing commands
 ```
 
 ### Gesture Classification

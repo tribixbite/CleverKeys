@@ -17,11 +17,11 @@ For the underlying database schema, pinned/todo tables, and overall clipboard da
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Defaults.PASSWORD_MANAGER_PACKAGES` | Set of excluded package names (Config.kt:243) |
-| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `getForegroundAppPackage()` | Attempts foreground-app detection; returns `null` without usage access (`ClipboardHistoryService.kt:625`) |
-| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `isPasswordManagerApp()` | Checks if package is excluded (`ClipboardHistoryService.kt:670`) |
-| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `addCurrentClip()` | Skips storage if excluded app detected or sensitive flag set (`ClipboardHistoryService.kt:687`) |
-| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/ClipboardSection.kt` | Clipboard section | UI toggles for both settings (`ClipboardSection.kt:177`, `:188`) |
+| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Defaults.PASSWORD_MANAGER_PACKAGES` | Set of excluded package names (Config.kt:428) |
+| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `getForegroundAppPackage()` | Attempts foreground-app detection; returns `null` without usage access (`ClipboardHistoryService.kt:1202`) |
+| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `isPasswordManagerApp()` | Checks if package is excluded (`ClipboardHistoryService.kt:1248`) |
+| `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt` | `addCurrentClip()` → `captureClip()` | Skips storage if excluded app detected or sensitive flag set (`ClipboardHistoryService.kt:1264`, `:1283`) |
+| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/ClipboardSection.kt` | Clipboard section | UI toggles for both settings (`ClipboardSection.kt:209`, `:220`) |
 
 ## Architecture
 
@@ -79,7 +79,7 @@ Media capture is gated by two independent settings plus a size cap:
 
 - `clipboard_media_enabled` (default: true) — master toggle for media capture
 - `clipboard_text_only` (default: false) — hides media from display AND blocks capture
-- `clipboard_max_media_size_mb` (default: 10, range 1-50) — larger files are skipped at capture (`ClipboardHistoryService.kt:774`); the shared range constant is `SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB` (`Config.kt:456`), consumed by the slider, `SettingsValidation`, and the `Config` read site
+- `clipboard_max_media_size_mb` (default: 10, range 1-50) — larger files are skipped at capture (near `ClipboardHistoryService.kt:1429`); the shared range constant is `SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB` (`Config.kt:857`), consumed by the slider, `SettingsValidation`, and the `Config` read site
 
 Both toggles must allow media for it to be captured. Since 2026-09-08 (F-8, `68bafddc`) all three have controls in the Clipboard settings section — the media switch and MB slider are disabled-not-hidden while Text Only is on, which wins at the capture site. Media files are stored in app-private `filesDir/clipboard_media/` and excluded from Android Auto Backup.
 
@@ -97,7 +97,7 @@ Both toggles must allow media for it to be captured. Since 2026-09-08 (F-8, `68b
 
 ### Recognized Password Manager Packages
 
-Package names checked when foreground detection succeeds (defined in `Config.kt` inside the `Defaults` object as `PASSWORD_MANAGER_PACKAGES`, `Config.kt:243`):
+Package names checked when foreground detection succeeds (defined in `Config.kt` inside the `Defaults` object as `PASSWORD_MANAGER_PACKAGES`, `Config.kt:428`):
 
 | App | Package Name |
 |-----|--------------|
@@ -105,8 +105,9 @@ Package names checked when foreground detection succeeds (defined in `Config.kt`
 | 1Password | `com.onepassword.android`, `com.agilebits.onepassword` |
 | LastPass | `com.lastpass.lpandroid` |
 | Dashlane | `com.dashlane` |
-| KeePass2Android | `keepass2android.keepass2android` |
-| KeePassDX | `com.kunzisoft.keepass.free`, `com.kunzisoft.keepass.pro` |
+| KeePass2Android | `keepass2android.keepass2android`, `keepass2android.keepass2android_nonet` |
+| KeePassDX | `com.kunzisoft.keepass.free`, `com.kunzisoft.keepass.pro`, `com.kunzisoft.keepass.libre` |
+| openKeePass | `de.slackspace.openkeepass` |
 | Enpass | `io.enpass.app` |
 | NordPass | `com.nordpass.android.app.password.manager` |
 | RoboForm | `com.siber.roboform` |
@@ -116,10 +117,14 @@ Package names checked when foreground detection succeeds (defined in `Config.kt`
 | mSecure | `com.msecure` |
 | Zoho Vault | `com.zoho.vault` |
 | Sticky Password | `com.stickypassword.android` |
+| Chrome (its password manager) | `com.android.chrome`, `com.chrome.beta`, `com.chrome.dev`, `com.chrome.canary` |
+| Edge | `com.microsoft.emmx` |
+| Samsung Pass | `com.samsung.android.samsungpass` |
+| Firefox | `org.mozilla.firefox`, `org.mozilla.firefox_beta`, `org.mozilla.fenix` |
 
 ### Foreground App Detection (why the exclusion is best-effort)
 
-Primary method uses `UsageStatsManager` with `ActivityManager.getRunningTasks` as a fallback. Both paths are wrapped in `try/catch` and the method returns `null` on failure (`ClipboardHistoryService.kt:625`). In practice **both paths fail on effectively every device**:
+Primary method uses `UsageStatsManager` with `ActivityManager.getRunningTasks` as a fallback. Both paths are wrapped in `try/catch` and the method returns `null` on failure (`ClipboardHistoryService.kt:1202`). In practice **both paths fail on effectively every device**:
 
 - `UsageStatsManager.queryUsageStats` returns an empty list unless the user has granted usage access, and the manifest **never declares** `PACKAGE_USAGE_STATS` — so the grant screen isn't even reachable for CleverKeys (maintainer decision D-1: the app-op stays undeclared).
 - `getRunningTasks` has returned only the caller's own tasks since API 21, so the fallback can never observe another app.
@@ -175,10 +180,13 @@ private fun isPasswordManagerApp(packageName: String?): Boolean {
     return Defaults.PASSWORD_MANAGER_PACKAGES.contains(packageName)
 }
 
-private fun addCurrentClip() {
+// Abridged from captureClip(catchUp) (addCurrentClip() = captureClip(catchUp = false)). The real
+// method reads the stored settings once (storedCapture()), returns first when history is off,
+// and on a password-manager skip marks the clip's set time as observed.
+private fun captureClip(catchUp: Boolean) {
     try {
         // Check if password manager exclusion is enabled
-        if (Config.globalConfig().clipboard_exclude_password_managers) {
+        if (capture.excludePasswordManagers) {
             val foregroundApp = getForegroundAppPackage()
             if (isPasswordManagerApp(foregroundApp)) {
                 return // Don't store clipboard from password managers
@@ -202,7 +210,7 @@ private fun addCurrentClip() {
 
 ### Settings UI
 
-`ClipboardSection.kt:175-183`:
+`ClipboardSection.kt:209`:
 
 ```kotlin
 // Privacy: Exclude password managers

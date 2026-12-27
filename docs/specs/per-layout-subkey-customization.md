@@ -5,6 +5,10 @@
 > none of the `layoutId`-scoped APIs below (`getMapping(layoutId, …)`, `getMappingsForLayout`,
 > `copyMappings`, a `layoutId` field on `ShortSwipeMapping`) exist in `src/main`. Kept as a design
 > note; the as-built system is `short-swipe-customization.md` and `subkey-customization-current.md`.
+> What 2.0 ships instead for per-layout changes: editing a layout's own subkeys through a modified
+> copy of the layout (`LayoutSubkeyEditor`, `subkey-customization-current.md` "Layout subkeys and
+> modified copies"). `LayoutsPreference.getLayoutId()` and the layout selector named under Key Files
+> are part of the proposal and do not exist either.
 
 ## Overview
 

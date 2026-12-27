@@ -139,8 +139,9 @@ Each closer removes exactly one automatic space; a manually typed space in betwe
 | Setting | Location | Default | Description |
 |---------|----------|---------|-------------|
 | **Smart Punctuation** | Settings > Input Behavior | On | Enable/disable punctuation attachment |
-| **Auto-space before suggestion** | Settings > Input Behavior | On | Leading space before tapped suggestions (openers suppress it) |
-| **Auto-space after suggestion** | Settings > Input Behavior | On | Trailing space after swipe/suggestion commits |
+| **Space before opening punctuation** | Settings > Input Behavior, below Smart Punctuation | On | After a swiped word, put a space before `(` `"` `'` `$` `@` and similar; closing marks still attach |
+| **Auto-Space Before Suggestion** | Settings > Input Behavior (shown while word predictions are on) | On | Leading space before tapped suggestions (openers suppress it) |
+| **Auto-Space After Suggestion** | Settings > Input Behavior (shown while word predictions are on) | On | Trailing space after swipe/suggestion commits |
 
 There is no separate toggle for the v1.5.0 smart auto-space behavior — it refines the existing auto-space and smart punctuation features and follows their settings.
 
@@ -154,8 +155,8 @@ Type "Hello" → space → space → Result: "Hello. "
 
 | Setting | Location | Default | Description |
 |---------|----------|---------|-------------|
-| **Double Space to Period** | Settings > Gesture Tuning | On | Enable double-space shortcut |
-| **Threshold** | Settings > Gesture Tuning | 500ms | Max time between spaces |
+| **Double-Space to Period** | Settings > Gesture Tuning | On | Enable double-space shortcut |
+| **Double-Space Timing** | Settings > Gesture Tuning | 500ms | Max time between spaces |
 
 ## Tips and Tricks
 
@@ -187,7 +188,7 @@ A: If you manually pressed spacebar before the colon, CleverKeys respects your i
 
 ### Q: Can I disable this for specific punctuation?
 
-A: Currently, smart punctuation is all-or-nothing. You can disable it entirely in Settings > Input Behavior.
+A: Not per character. You can turn off **Space before opening punctuation** on its own, or disable smart punctuation entirely, in Settings > Input Behavior.
 
 ### Q: Does this work in all apps?
 

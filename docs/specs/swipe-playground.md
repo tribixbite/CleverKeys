@@ -4,7 +4,7 @@
 **Feature Name**: Swipe Playground and its recorded gesture sessions
 **Priority**: P2 (developer and data-collection tool)
 **Status**: Playground implemented 2026-09-03; recorded sessions implemented 2026-12-13
-**Target Version**: develop (after 2.0.0)
+**Target Version**: 2.0.0
 
 ### Summary
 `SwipeDebugActivity` (Settings > Advanced > Swipe Debug Log) is the swipe-testing surface: while it

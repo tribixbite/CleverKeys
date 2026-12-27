@@ -135,6 +135,8 @@ Default values:
 - Selection Movement: Speed by distance
 - Step Size: 12 dp
 
+Selection Delete needs **Key Repeat Enabled** (Settings > Input Behavior, on by default).
+
 ## Related Features
 
 - [TrackPoint Mode](trackpoint-mode.md) - Similar joystick for cursor

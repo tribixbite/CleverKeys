@@ -111,10 +111,10 @@ If autocorrect changes a word you didn't want changed:
    bar confirms with "Added “word” to dictionary" — tap that message twice to undo the add
    (see below).
 
-### Method 2: Backspace and Retype
-1. Press backspace to delete the corrected word.
-2. Retype your intended word.
-3. Add it to your dictionary via the prompt that appears.
+### Method 2: Backspace
+1. Press backspace right after the correction: with **Backspace Undo Autocorrect** on (the default), the word you typed comes back.
+2. With that setting off, backspace deletes one character; delete the word and retype it.
+3. Add the word to your dictionary via the prompt that appears.
 
 ## Adding Words to the Dictionary
 
@@ -150,17 +150,18 @@ All in the Settings → **Auto-Correction** section. Most users only ever touch 
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| **Autocorrect** (`autocorrect_enabled`) | on | Master toggle |
-| **Min word length** (`autocorrect_min_word_length`) | 2 | Skip autocorrect on very short words |
+| **Enable Auto-Correction** (`autocorrect_enabled`) | on | Master toggle |
+| **Backspace Undo Autocorrect** (`backspace_undo_autocorrect`) | on | Backspace right after an autocorrection restores the word you typed |
+| **Minimum Word Length** (`autocorrect_min_word_length`) | 2 | Skip autocorrect on words shorter than this (2–5) |
 | **Starting Letter Accuracy** (`autocorrect_prefix_length`) | 0 | Letters at the start of a word that autocorrect keeps (0–4). `0` also fixes a wrong first letter (`wuestion → question`); `1` or more never does. |
 
 ### Advanced Tuning
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| **Score threshold** (`autocorrect_char_match_threshold`) | 0.65 | Minimum match score (0.0–1.0) a candidate must reach. Higher = more conservative. |
-| **Max length difference** (`autocorrect_max_length_diff`) | 2 | Allow candidates whose length differs by up to this many characters. Handles insertion/deletion typos like `questin → question`. |
-| **Min frequency floor** (`autocorrect_confidence_min_frequency`) | 100 | How common the winning candidate must be before it replaces your word. The slider (100–2000) maps onto the loaded dictionary's own frequency scale: 100 = no floor (any dictionary word can win), 2000 = only fairly common words win. Words you added yourself are always exempt. |
+| **Character Match Threshold** (`autocorrect_char_match_threshold`) | 0.65 | Minimum match score (slider 0.5–0.9) a candidate must reach. Higher = more conservative. |
+| **Typo Forgiveness** (`autocorrect_max_length_diff`) | 2 | Allow candidates whose length differs by up to this many characters. Handles insertion/deletion typos like `questin → question`. |
+| **Minimum Word Frequency** (`autocorrect_confidence_min_frequency`) | 100 | How common the winning candidate must be before it replaces your word. The slider (100–2000) maps onto the loaded dictionary's own frequency scale: 100 = no floor (any dictionary word can win), 2000 = only fairly common words win. Words you added yourself are always exempt. |
 
 ### Swipe Typing
 
@@ -180,7 +181,7 @@ you can test the result on your own typos.
 | **Score Band Width** | 0.10 | (Band method) words whose scores differ by less than this count as a tie, and the more common word wins |
 | **Swapped Letters Penalty** | 0.15 | (Band method) score lost by a word reached by swapping two neighbouring letters (`teh → the`), divided by word length |
 | **Restore Missing Double Letter** | On | (Band method) correct a double letter typed once (`helo → hello`) even when another correction is more common |
-| **Double-Letter Frequency Margin** | 64 | How much rarer the double-letter word may be and still win |
+| **Double-Letter Frequency Margin** | 64 | (Band method) how much rarer the double-letter word may be and still win |
 | **Same-Length Match Minimum** | 0.50 | Share of letters already in place before a same-length word is considered |
 | **Maximum Wrong Letters** | 2 | Most letters a same-length correction may replace |
 | **Length-Change Allowance** | 0.5 | Extra edit distance allowed, beyond the added or missing letters, for a correction of another length |

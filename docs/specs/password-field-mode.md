@@ -9,7 +9,8 @@ Password field mode disables predictions/autocorrect and provides a visibility t
 | File | Class/Function | Purpose |
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/SuggestionBar.kt` | Password mode UI | RelativeLayout, eye toggle, text display |
-| `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt` | `isPasswordField()` | Password field detection |
+| `src/main/kotlin/tribixbite/cleverkeys/SuggestionBar.kt` | `SuggestionBar.isPasswordField()` (companion) | Password field detection |
+| `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt` | `setPasswordMode()` | Prediction bypass while the field is a password field |
 | `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | Password mode wiring | InputConnectionProvider, field detection |
 | `res/drawable/ic_visibility.xml` | Eye icon | Material Design eye (visible state) |
 | `res/drawable/ic_visibility_off.xml` | Eye with slash | Material Design eye (hidden state) |
@@ -73,7 +74,8 @@ fun isPasswordField(info: EditorInfo?): Boolean {
 When in password mode:
 - Word predictions are disabled
 - Autocorrect is disabled
-- Swipe typing predictions are disabled
+- Swipe typing is disabled: a swipe types its first letter only, unless "Swipe on Password Fields"
+  (`swipe_on_password_fields`, default off, Settings → Swipe Typing) is on
 - SuggestionHandler bypasses all prediction logic
 
 ### Eye Toggle UI
@@ -97,8 +99,8 @@ SuggestionBar (LinearLayout)
 ```
 
 **Icon States:**
-- Hidden: `ic_visibility_off.xml` - Eye with slash, `theme.subLabelColor` (gray)
-- Visible: `ic_visibility.xml` - Open eye, `theme.activatedColor` (cyan/accent)
+- Hidden: `ic_visibility_off.xml` - Eye with slash, `theme.suggestionSecondaryTextColor` (gray fallback)
+- Visible: `ic_visibility.xml` - Open eye, `theme.suggestionHighConfidenceColor` (cyan fallback)
 
 **Password Display:**
 - Hidden: Shows bullet dots `●●●●●●●●` with letter spacing `0.15f`

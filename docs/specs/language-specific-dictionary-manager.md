@@ -40,19 +40,22 @@ object LanguagePreferenceKeys {   // LanguagePreferenceKeys.kt — codes are low
     fun disabledWordsKey(languageCode: String) = "disabled_words_${languageCode.lowercase()}"
     fun swipePriorityKey(languageCode: String) = "swipe_priority_${languageCode.lowercase()}"   // 2026-10-08
 
-    fun migrateToLanguageSpecific(prefs: SharedPreferences, targetLang: String = "en") {
-        // Copy global data to language-specific keys
-        val version = prefs.getInt("lang_pref_migration_version", 0)
-        if (version >= 1) return
+    // Copies the global keys to the "en" keys once; returns true when it ran.
+    fun migrateToLanguageSpecific(prefs: SharedPreferences): Boolean {
+        if (prefs.getInt("lang_pref_migration_version", 0) >= 1) return false
 
+        val editor = prefs.edit()
         val globalCustom = prefs.getString("custom_words", null)
+        if (globalCustom != null && globalCustom != "{}" && !prefs.contains(customWordsKey("en"))) {
+            editor.putString(customWordsKey("en"), globalCustom)
+        }
         val globalDisabled = prefs.getStringSet("disabled_words", null)
-
-        prefs.edit().apply {
-            if (globalCustom != null) putString(customWordsKey(targetLang), globalCustom)
-            if (globalDisabled != null) putStringSet(disabledWordsKey(targetLang), globalDisabled)
-            putInt("lang_pref_migration_version", 1)
-        }.apply()
+        if (globalDisabled != null && globalDisabled.isNotEmpty() && !prefs.contains(disabledWordsKey("en"))) {
+            editor.putStringSet(disabledWordsKey("en"), globalDisabled)
+        }
+        editor.putInt("lang_pref_migration_version", 1)
+        editor.apply()
+        return true
     }
 }
 ```
@@ -65,8 +68,11 @@ engine on 2026-08-18 (ADR-011). The per-language keys are now read in two places
 ```kotlin
 // WordPredictor.kt (tap prediction) — language-specific keys since v1.1.92:
 private fun loadDisabledWords() {
-    val disabledWordsKey = LanguagePreferenceKeys.disabledWordsKey(currentLanguage)
-    val disabledSet = prefs.getStringSet(disabledWordsKey, emptySet()) ?: emptySet()
+    val language = dictionaryLanguage
+    val disabledWordsKey = LanguagePreferenceKeys.disabledWordsKey(language)
+    val disabledSet = CtcGreekOrthography.withRepairedSpellings(
+        language, prefs.getStringSet(disabledWordsKey, emptySet()) ?: emptySet(),
+    )
     // ...
 }
 // custom words: prefs.getString(LanguagePreferenceKeys.customWordsKey(language), "{}")
@@ -83,18 +89,19 @@ it also runs the CTC merge over `en_enhanced.json` for contraction base frequenc
 ### DisabledDictionarySource
 
 ```kotlin
-class DisabledDictionarySource(
+class DisabledDictionarySource(          // DictionaryDataSource.kt
     private val prefs: SharedPreferences,
-    private val languageCode: String? = null  // null = global fallback
-) {
-    fun getWords(): Set<String> {
-        val key = if (languageCode != null) {
+    private val languageCode: String? = null  // null = legacy global key
+) : DictionaryDataSource {
+    private val disabledWordsKey: String
+        get() = if (languageCode != null) {
             LanguagePreferenceKeys.disabledWordsKey(languageCode)
         } else {
-            "disabled_words"
+            PREF_DISABLED_WORDS_LEGACY
         }
-        return prefs.getStringSet(key, emptySet()) ?: emptySet()
-    }
+
+    fun getDisabledWords(): Set<String> =
+        prefs.getStringSet(disabledWordsKey, emptySet()) ?: emptySet()
 }
 ```
 
@@ -102,47 +109,30 @@ class DisabledDictionarySource(
 
 ### Tab Generation
 
-When multilang enabled with secondary language:
+The tab order is `DictionaryTabPlan.plan(primary, secondary, bindings, installedPacks)` (a pure
+object at the end of `DictionaryManagerActivity.kt`, pinned by `DictionaryTabPlanTest`):
 
-```
-▼ English
-  - Active
-  - Disabled
-  - Custom
-▼ Spanish
-  - Active
-  - Disabled
-  - Custom
-```
+- Single language: `Active`, `Disabled`, `User Dict`, `Custom` for the primary. The titles carry
+  the language (`Active [Spanish]`) unless it is English.
+- Multi-Language with a secondary: `Active [..]`, `Disabled [..]`, `Custom [..]` for the primary,
+  then `User Dict`, then the same three for the secondary.
+- Then `Active` / `Disabled` / `Custom` for every language a layout is bound to that is not
+  already shown, in layout order.
+- Then one `Custom` tab for each installed language pack not already shown.
 
 ### Implementation
 
-```kotlin
-fun setupViewPager() {
-    val languages = mutableListOf(_primaryLanguageCode)
-    if (_secondaryLanguageCode != "none") {
-        languages.add(_secondaryLanguageCode)
-    }
-
-    for (lang in languages) {
-        addTab("Active [$lang]", WordListFragment.newInstance(ACTIVE, lang))
-        addTab("Disabled [$lang]", WordListFragment.newInstance(DISABLED, lang))
-        addTab("Custom [$lang]", WordListFragment.newInstance(CUSTOM, lang))
-    }
-
-    // Use scrollable tabs when > 4 tabs
-    if (tabLayout.tabCount > 4) {
-        tabLayout.tabMode = TabLayout.MODE_SCROLLABLE
-    }
-}
-```
+`setupViewPager()` builds one `WordListFragment.newInstance(type, code)` per planned tab
+(`TabType.ACTIVE` / `DISABLED` / `USER` / `CUSTOM`; `code` is null for User Dict), attaches the
+titles with a `TabLayoutMediator`, and uses `TabLayout.MODE_SCROLLABLE` when there are more than
+4 tabs (`MODE_FIXED` otherwise).
 
 ## Swipe priority and the legacy custom-word frequency (2026-10)
 
 - **`swipe_priority_<lang>`** (JSON, `LanguagePreferenceKeys.swipePriorityKey`): per-word
   `SwipePriority { NORMAL(0), HIGH(1), HIGHEST(2) }` (`SwipePriority.kt`), read/written through
   `DictionaryManager.getSwipePriority(word)` / `setSwipePriority(word, priority)`
-  (`DictionaryManager.kt:198-214`). The "Prefer … when swiping?" offer raises a word to HIGH first.
+  (`DictionaryManager.kt:249-272`). The "Prefer … when swiping?" offer raises a word to HIGH first.
   Evidence and the bonus/collateral numbers: `docs/eval/2026-10-08-user-swipe-priority.md`.
 - **`swipe/UserLexiconInputs`** (`read(prefs, lang)`) bundles the three per-language inputs the
   CTC lexicon merge consumes — `customJson` (`custom_words_<lang>`), `disabled`
@@ -172,12 +162,13 @@ fun setupViewPager() {
 
 ## Backup/Restore
 
-All language-specific keys exported:
+The dictionaries export (`BackupRestoreManager`) groups the per-language keys by language:
 ```json
 {
-  "custom_words_en": {...},
-  "custom_words_es": {...},
-  "disabled_words_en": [...],
-  "disabled_words_es": [...]
+  "custom_words_by_language": {"en": {...}, "es": {...}},
+  "swipe_priority_by_language": {"en": {...}},
+  "disabled_words_by_language": {"en": [...], "es": [...]}
 }
 ```
+A 1.x settings export that carries `custom_words_<lang>` / `disabled_words_<lang>` keys is still
+read on import (`backup/SettingsImportPlanBuilder.kt`).

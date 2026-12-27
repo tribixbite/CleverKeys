@@ -10,7 +10,7 @@ version: v1.4.0
 
 ## Overview
 
-CleverKeys provides two distinct cursor navigation mechanisms: slider-based cursor (spacebar) for continuous movement scaled by distance and speed, and arrow key navigation (dedicated nav key) for discrete single-character movement. Both are accessed via swipe gestures on bottom row keys, with optional repeat acceleration when an arrow key is held.
+CleverKeys provides two distinct cursor navigation mechanisms: slider-based cursor (spacebar) for continuous movement scaled by distance and speed, and arrow key navigation (dedicated nav key) for discrete single-character movement. Both are accessed via swipe gestures on bottom row keys, with fixed-interval key repeat when an arrow key is held.
 
 ## Key Components
 
@@ -19,7 +19,7 @@ CleverKeys provides two distinct cursor navigation mechanisms: slider-based curs
 | Pointers | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `Sliding` inner class — touch tracking and movement calculation |
 | KeyValue | `src/main/kotlin/tribixbite/cleverkeys/KeyValue.kt` | `Slider` enum — cursor key definitions |
 | KeyEventHandler | `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `handleSlider()`, `moveCursor()` — cursor movement execution |
-| InputCoordinator | `src/main/kotlin/tribixbite/cleverkeys/InputCoordinator.kt` | Cursor position tracking |
+| InputCoordinator | `src/main/kotlin/tribixbite/cleverkeys/InputCoordinator.kt` | Cursor-sync bookkeeping for predictions (`onCursorMoved`, debounced) |
 | Config | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `swipe_scaling`, `slide_step_px`, slider sensitivity / smoothing / max |
 | Layout | `res/xml/bottom_row.xml` | Swipe direction mappings |
 
@@ -30,14 +30,12 @@ CleverKeys provides two distinct cursor navigation mechanisms: slider-based curs
 From `res/xml/bottom_row.xml`:
 
 ```xml
-<!-- Spacebar: Slider-based cursor (continuous) -->
-<key width="4.4" key0="space" key5="cursor_left" key6="cursor_right"
-     key7="switch_forward" key8="switch_backward"/>
-
-<!-- Navigation key: Arrow keys (discrete) -->
-<key key0="loc compose" key5="left" key6="right" key7="up" key8="down"
-     key1="loc home" key2="loc page_up" key3="loc end" key4="loc page_down"/>
+<key width="4.4" key0="space" key7="loc switch_forward" key8="loc switch_backward" key5="cursor_left" key6="cursor_right"/>
+<key width="1.1" key0="loc compose" key7="up" key6="right" key5="left" key8="down" key1="doc_home" key2="loc page_up" key3="doc_end" key4="loc page_down"/>
 ```
+
+The first key is the spacebar (slider-based cursor, continuous); the second is the navigation
+key (arrow keys, discrete).
 
 **Swipe direction mapping:**
 - `key5` = West (left swipe)
@@ -49,13 +47,13 @@ From `res/xml/bottom_row.xml`:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `slider_sensitivity` | Int (% string) | 30 | Pixels per cursor movement (lower = more sensitive) |
-| `slider_speed_smoothing` | Float | 0.6 | Exponential smoothing factor (0.0-1.0) |
-| `slider_speed_max` | Float | 6.0 | Maximum speed multiplier |
+| `slider_sensitivity` | Int (% string) | 30 | Finger travel per cursor step, as a percent of `swipe_scaling`; clamped to 1–100 (lower = more sensitive) |
+| `slider_speed_smoothing` | Float | 0.6 | Exponential smoothing factor (0.1–0.95) |
+| `slider_speed_max` | Float | 6.0 | Maximum speed multiplier (1–10) |
 | `SLIDING_SPEED_VERTICAL_MULT` | Float (const) | 0.5 | Vertical movement reduction factor |
 
 > Defaults are `Defaults.SLIDER_SPEED_SMOOTHING = 0.6f` and `Defaults.SLIDER_SPEED_MAX = 6.0f`
-> (`Config.kt:126-127`); the vertical multiplier is `Pointers.kt:2447`. Both slider values
+> (`Config.kt:167-168`); the ranges are `SettingsRanges` in the same file; the vertical multiplier is `Pointers.kt:3423`. Both slider values
 > travel with the sliding pointer's captured `ConfigSnapshot` (ARC-072), so a settings change
 > cannot alter a slide's acceleration curve halfway through it.
 
@@ -80,11 +78,11 @@ enum class Slider(val symbol: String) {
 Device-adaptive scaling ensures consistent behavior across different screen sizes:
 
 ```kotlin
-// Config.kt
+// Config.kt:1744 (the parse-and-clamp of the stored string is abridged)
 val dpi_ratio = maxOf(dm.xdpi, dm.ydpi) / minOf(dm.xdpi, dm.ydpi)
 val swipe_scaling = minOf(dm.widthPixels, dm.heightPixels) / 10f * dpi_ratio
 
-val slider_sensitivity = prefs.getString("slider_sensitivity", "30").toFloat() / 100f
+// slider_sensitivity = stored percent (default "30"), clamped to 1..100, / 100f
 slide_step_px = slider_sensitivity * swipe_scaling
 ```
 
@@ -98,59 +96,57 @@ slide_step_px = slider_sensitivity * swipe_scaling
 
 ### Sliding Algorithm
 
-Located in `Pointers.kt:1443`:
+Located in `Pointers.kt:2941` (comments abridged). `snap` is the pointer's captured
+`ConfigSnapshot`; `sliderNowMs()` is the clock:
 
 ```kotlin
 inner class Sliding(
-    x: Float, y: Float,
-    val direction_x: Int,  // ±1 based on initial swipe direction
+    x: Float,
+    y: Float,
+    val direction_x: Int,
     val direction_y: Int,
-    val slider: KeyValue.Slider
+    val slider: KeyValue.Slider,
+    val snap: ConfigSnapshot
 ) {
-    var d = 0f              // Accumulated fractional cursor movements
-    var speed = 1.0f        // Current speed multiplier (1.0 - max)
-    var last_move_ms: Long = -1  // Timestamp for speed calculation
-}
+    var d = 0f
+    var speed = 1.0f  // Start at full speed for responsive cursor movement
+    var last_x = x
+    var last_y = y
+    var last_move_ms: Long = -1
+    private var last_pos_ms: Long = sliderNowMs()
 
-fun onTouchMove(ptr: Pointer, x: Float, y: Float) {
-    val travelled = abs(x - last_x) + abs(y - last_y)
-    if (last_move_ms == -1L) {
-        if (travelled < _config.slide_step_px) {
+    internal fun onTouchMove(ptr: Pointer, x: Float, y: Float) {
+        val travelled = abs(x - last_x) + abs(y - last_y)
+        if (last_move_ms == -1L && travelled < snap.slide_step_px) {
             return
         }
-        last_move_ms = System.currentTimeMillis()
+        d += ((x - last_x) * speed * direction_x +
+            (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
+            snap.slide_step_px
+        update_speed(travelled, x, y)
+        // Send an event when [abs(d)] exceeds [1].
+        val d_ = d.toInt()
+        if (d_ != 0) {
+            d -= d_
+            _handler.onPointerHold(KeyValue.sliderKey(slider, d_), ptr.modifiers)
+        }
     }
-    // Accumulate distance with speed multiplier
-    d += ((x - last_x) * speed * direction_x +
-          (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
-         _config.slide_step_px
-    update_speed(travelled, x, y)
-    // Send cursor event for each whole unit accumulated
-    val d_ = d.toInt()
-    if (d_ != 0) {
-        d -= d_
-        _handler.onPointerHold(KeyValue.sliderKey(slider, d_), ptr.modifiers)
-    }
-}
 
-private fun update_speed(travelled: Float, x: Float, y: Float) {
-    val now = System.currentTimeMillis()
-    val instant_speed = min(getSlidingSpeedMax(), travelled / (now - last_move_ms) + 1f)
-    speed = speed + (instant_speed - speed) * getSlidingSpeedSmoothing()
-    last_move_ms = now
-    last_x = x
-    last_y = y
+    private fun update_speed(travelled: Float, x: Float, y: Float) {
+        val now = sliderNowMs()
+        val elapsedMs = (now - last_pos_ms).coerceAtLeast(1L)
+        val instant_speed = min(snap.slider_speed_max, travelled / elapsedMs + 1f)
+        speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
+        last_move_ms = now
+        last_pos_ms = now
+        last_x = x
+        last_y = y
+    }
 }
 ```
 
-### Swipe Behavior Examples
-
-| Swipe Type | Distance | Time | Speed | Cursor Moves |
-|------------|----------|------|-------|--------------|
-| Short, slow | 50px | 200ms | ~1.0 | 1-2 positions |
-| Long, slow | 200px | 800ms | ~1.2 | 7-8 positions |
-| Fast | 150px | 75ms | ~2.5 | 11-12 positions |
-| Very fast | 200px | 40ms | ~4.0 (capped at `slider_speed_max`) | ~20 positions |
+A slide is one slider key for its whole length; when the finger turns back past the start,
+`d_` is negative and the handler moves the other way.
 
 ### Arrow Key Navigation
 
@@ -164,24 +160,28 @@ Discrete movement via DPAD key events:
 "left" -> keyeventKey(0xE008, KeyEvent.KEYCODE_DPAD_LEFT, FLAG_SMALLER_FONT)
 ```
 
-Each swipe triggers exactly ONE key event — no distance or speed scaling.
+Each swipe triggers exactly ONE key event — no distance or speed scaling. `home` and `end` are
+`KEYCODE_MOVE_HOME` / `KEYCODE_MOVE_END`; the navigation key's `doc_home` / `doc_end` send the same
+key codes with Ctrl (`Editing.CURSOR_DOC_START` / `CURSOR_DOC_END`).
 
 ### Comparison Table
 
 | Feature | Spacebar Slider | Nav Key Arrows |
 |---------|-----------------|----------------|
 | **Key values** | `cursor_left`, `cursor_right` | `left`, `right`, `up`, `down` |
-| **Movement type** | Continuous (fractional accumulation) | Discrete (one per swipe) |
+| **Movement type** | Continuous (fractional accumulation) | Discrete (one per swipe; hold = TrackPoint) |
 | **Speed-sensitive** | Yes (1x to `slider_speed_max`) | No |
 | **Distance-sensitive** | Yes (proportional) | No |
-| **Output method** | `InputConnection.setSelection()` | `KeyEvent.KEYCODE_DPAD_*` |
+| **Output method** | `InputConnection.setSelection()`, falling back to `KEYCODE_DPAD_*` | `KeyEvent.KEYCODE_DPAD_*` |
 | **Use case** | Quick navigation through text | Precise single-char movement |
 
 ### Cursor Movement Execution
 
 ```kotlin
-// KeyEventHandler.kt:706
+// KeyEventHandler.kt:1791 (the clipboard-editor and inline-field branches before this are omitted)
 private fun handleSlider(s: KeyValue.Slider, r: Int, keyDown: Boolean) {
+    // ...
+    recv.handle_non_text_input()
     when (s) {
         KeyValue.Slider.Cursor_left -> moveCursor(-r)
         KeyValue.Slider.Cursor_right -> moveCursor(r)
@@ -192,45 +192,58 @@ private fun handleSlider(s: KeyValue.Slider, r: Int, keyDown: Boolean) {
     }
 }
 
+// KeyEventHandler.kt:1844
 private fun moveCursor(d: Int) {
     val conn = recv.getCurrentInputConnection() ?: return
     val et = getCursorPos(conn)
 
     if (et != null && canSetSelection(conn)) {
-        var selEnd = et.selectionEnd + d
-        var selStart = if ((metaState and KeyEvent.META_SHIFT_ON) == 0) selEnd else et.selectionStart
-        conn.setSelection(selStart, selEnd)
-    } else {
-        moveCursorFallback(d)  // Send arrow key events
+        var selStart = et.selectionStart
+        var selEnd = et.selectionEnd
+
+        // Continue expanding the selection even if shift is not pressed
+        if (selEnd != selStart) {
+            selEnd += d
+            if (selEnd == selStart) { // Avoid making the selection empty
+                selEnd += d
+            }
+        } else {
+            selEnd += d
+            // Leave 'selStart' where it is if shift is pressed
+            if ((metaState and KeyEvent.META_SHIFT_ON) == 0) {
+                selStart = selEnd
+            }
+        }
+
+        if (conn.setSelection(selStart, selEnd)) {
+            return // Fallback to sending key events if [setSelection] failed
+        }
     }
+    moveCursorFallback(d)
 }
 ```
 
-### Holding an Arrow Key — Repeat with Acceleration
+In the clipboard editor the slider sends one DPAD key per step to the editor's own field; in the
+panel's search and tag fields it does nothing.
 
-When `keyrepeat_enabled` is set and the user holds a discrete arrow key (rather than swiping on the spacebar slider), the long-press handler engages a repeating timer. Each repeat tick re-sends the same DPAD key event with a progressively shorter delay, producing acceleration similar to a physical keyboard:
+### Holding an Arrow Key — Repeat
+
+When `keyrepeat_enabled` is set and the user holds a key whose own value is an arrow, the
+long-press handler (`Pointers.handleLongPress`, `Pointers.kt:2292`) repeats it at a fixed interval:
 
 - Initial delay: `longpress_timeout` (default 600 ms) before the first repeat fires
-- Each subsequent tick: delay is interpolated downward toward `TRACKPOINT_MIN_DELAY` (30 ms) as the hold persists
+- Each subsequent tick: `longpress_interval` (default 25 ms, range 25–200); there is no acceleration
 - Releasing the key clears the timer immediately
 
-Holding a nav key on a layout where that key has nav **subkeys** instead engages [TrackPoint Mode](trackpoint-mode-spec.md) — the repeat-accelerate path applies to plain (non-subkey) arrow keys.
+Arrow keys repeat with **Backspace Only Repeat** on or off. Holding a key that has arrow
+**subkeys** (the default navigation key, the spacebar) instead engages
+[TrackPoint Mode](trackpoint-mode-spec.md).
 
 ### Word Navigation
 
-With the Ctrl modifier held, arrow keys jump by word boundary rather than character:
-
-```kotlin
-fun handleWordNavigation(direction: Direction, ic: InputConnection) {
-    val text = when (direction) {
-        Direction.LEFT -> ic.getTextBeforeCursor(100, 0)
-        Direction.RIGHT -> ic.getTextAfterCursor(100, 0)
-    } ?: return
-
-    val boundary = findWordBoundary(text, direction)
-    // Move cursor by boundary offset
-}
-```
+The `word_left` / `word_right` commands (`Editing.WORD_LEFT` / `WORD_RIGHT`, `KeyValue.kt:902`)
+move by word through `KeyEventHandler.navigateEditor`. An arrow key pressed with Ctrl is sent
+to the app as a DPAD key event with the Ctrl meta state; what it does is the app's choice.
 
 ### Key Events Sent
 

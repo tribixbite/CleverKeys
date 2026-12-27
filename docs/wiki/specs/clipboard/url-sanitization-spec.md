@@ -22,10 +22,10 @@ The feature operates exclusively on clipboard insert events, not on typed text (
 | `systemClipboardRewrite` | `UrlSanitizer.kt:34-35` | Pure gating function for the system-clipboard write-back |
 | `SanitizationConfig` | `src/main/kotlin/tribixbite/cleverkeys/clipboard/sanitize/SanitizationConfig.kt` | Toggle resolution, asset loading, rebuild on settings change |
 | `RulesetParser` | `src/main/kotlin/tribixbite/cleverkeys/clipboard/sanitize/RulesetParser.kt` | ClearURLs JSON parse + merge (LinkedHashMap preserves provider order) |
-| `ClipboardHistoryService` | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt:273` | Entry point — `addClip(text)` delegates to the shared `storeClip()`, which calls `_sanitizationConfig.sanitizer().process(clip)` (`:345`) |
+| `ClipboardHistoryService` | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt:448` | Entry point — `addClip(text)` delegates to the shared `storeClip()`, which calls `_sanitizationConfig.sanitizer().process(clip)` |
 | `clearurls.json` | `src/main/assets/url_rules/clearurls.json` | Bundled ruleset (207 providers including globalRules and a `reddit_embed_host_url` provider) |
 | `embed_enrich.json` | `src/main/assets/url_rules/embed_enrich.json` | Bundled embed-rewrite redirections (x.com → fxtwitter.com, reddit → rxddit, instagram → ddinstagram, tiktok → vxtiktok, bsky → fxbsky, pixiv → phixiv, furaffinity/deviantart → fx*) |
-| Custom rules | `<filesDir>/url_rules/custom.substitutions.json` | User-supplied ClearURLs-format JSON loaded via SAF (`SanitizationConfig.kt:98-99`) |
+| Custom rules | `<filesDir>/url_rules/custom.substitutions.json` | User-supplied ClearURLs-format JSON loaded via SAF (`SanitizationConfig.kt:113`) |
 
 ## Pipeline
 
@@ -70,7 +70,7 @@ Sanitized text → ClipboardEntry → DB write
 
 ## Configuration
 
-All in `Config.kt` (declarations at lines 505-513, refresh at 793-797):
+All in `Config.kt` (declarations at lines 1456-1464; `reloadSanitizationSettings()` at 2307):
 
 | Setting | Key | Default | Type | Purpose |
 |---------|-----|---------|------|---------|
@@ -80,13 +80,13 @@ All in `Config.kt` (declarations at lines 505-513, refresh at 793-797):
 | **Custom rules path** | `clipboard_custom_rules_uri` | `null` | String? | SAF URI or local file path |
 | **Clean system clipboard** | `clipboard_sanitize_system_clipboard` | `true` | Bool | Write the cleaned URL back to the system clipboard when a rule actually changed it |
 
-The three rule toggles default OFF. When all are off, `SanitizationConfig.build()` returns a `RulesetUrlSanitizer` over an empty ruleset (SanitizationConfig.kt:49-52) without opening any asset files. `clipboard_sanitize_system_clipboard` defaults ON but is inert until a rule toggle enables sanitization.
+The three rule toggles default OFF. When all are off, `SanitizationConfig.build()` returns a `RulesetUrlSanitizer` over an empty ruleset (SanitizationConfig.kt:65) without opening any asset files. `clipboard_sanitize_system_clipboard` defaults ON but is inert until a rule toggle enables sanitization.
 
 The rule toggles are independent — there are no per-provider sub-toggles in the UI. To strip only one provider's params, the user must write a custom rules file containing only that provider.
 
 ## Algorithm Details
 
-### URL detection (UrlSanitizer.kt:47-49)
+### URL detection (UrlSanitizer.kt:47)
 
 Hand-rolled regex (no `android.util.Patterns` dependency, keeps the module JVM-pure for tests):
 
@@ -98,7 +98,7 @@ private val URL_REGEX = Regex(
 
 A double-quote is allowed *inside* the URL — real-world links like AliExpress put literal `"` in params such as `pdp_ext_f={"order":...}`; excluding it truncated the URL and left the rest unsanitized. The trailing character class still excludes `"` and common URL-following punctuation/brackets as the FINAL char, so `(see https://x.com)` drops the closing paren and `"https://x.com"` drops the closing quote (comment at UrlSanitizer.kt:40-46).
 
-### Provider matching (UrlSanitizer.kt:72-106)
+### Provider matching (UrlSanitizer.kt:97-129)
 
 For each detected URL, `sanitizeOne()` iterates providers in declaration order (the `LinkedHashMap` from `RulesetParser` preserves the JSON insertion order). A provider applies when:
 
@@ -113,7 +113,7 @@ A redirection puts another URL in place of the one it matched, and most redirect
 ### Three rule layers per provider
 
 ```kotlin
-// UrlSanitizer.kt:83-102
+// UrlSanitizer.kt:104-129
 // Apply redirections first (host swap / chained redirect bypass)
 for (redir in provider.redirections) {
     if (redir in templatesUsed) continue
@@ -137,7 +137,7 @@ current = stripQueryParams(current, rulePatterns)
 2. **rawRules** (`provider.rawRules`) — full-URL regex substring strips. Removes path segments like `/ref=...`.
 3. **rules** (`provider.rules`) — query-parameter KEY patterns. ClearURLs `rules` entries are **regex source strings** (e.g. `(?:%3F)?spm`, `utm(?:_[a-z_]*)?`, `scm[_a-z-]*`), not literal param names. Each is compiled once at construction as an anchored case-insensitive regex matching the full param key (UrlSanitizer.kt:52-62); malformed patterns are dropped per-rule via `mapNotNull` so one bad entry doesn't kill the provider.
 
-### Query-param strip (UrlSanitizer.kt:108-130)
+### Query-param strip (UrlSanitizer.kt:184)
 
 ```kotlin
 private fun stripQueryParams(url: String, rulePatterns: List<Regex>): String {
@@ -170,33 +170,40 @@ Notes:
 - Drops the `?` entirely if no params survive.
 - Preserves URL fragment (`#section`) untouched.
 
-### Cache + rebuild (SanitizationConfig.kt:19-36)
+### Cache + rebuild (SanitizationConfig.kt:28-55)
 
 ```kotlin
-@Volatile private var cached: UrlSanitizer? = null
+/** A built sanitizer and the toggle set it was built from. */
+private class Built(val inputs: ClipboardSanitizeSettings, val sanitizer: UrlSanitizer)
 
-internal fun sanitizer(): UrlSanitizer {
-    cached?.let { return it }
+@Volatile private var cached: Built? = null
+
+internal fun sanitizer(): UrlSanitizer = sanitizer(storedSwitches())
+
+/** The sanitizer for [settings] (a caller that already read them, like `storeClip`). */
+internal fun sanitizer(settings: ClipboardSanitizeSettings): UrlSanitizer {
+    val inputs = settings.rulesetInputs
+    cached?.takeIf { it.inputs == inputs }?.let { return it.sanitizer }
     synchronized(this) {
-        cached?.let { return it }
-        val s = build()
-        cached = s
-        return s
+        cached?.takeIf { it.inputs == inputs }?.let { return it.sanitizer }
+        val built = Built(inputs, build(inputs))
+        cached = built
+        return built.sanitizer
     }
 }
 
-/** Force the next call to sanitizer() to rebuild from current Config + custom file. */
+/** Force the next call to sanitizer() to rebuild (the custom rules file changed). */
 fun rebuild() { cached = null }
 ```
 
-Mid-session settings changes apply without a keyboard restart: `ClipboardHistoryService` registers a receiver for `SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED` (ClipboardHistoryService.kt:51-66, registered at :74). On receipt it first calls `Config.globalConfig().reloadSanitizationSettings()` (Config.kt:965-971 — re-reads the five sanitization prefs from SharedPreferences) and then `_sanitizationConfig.rebuild()`. The broadcast fires whenever any toggle or the custom-rules URI changes in Settings.
+Mid-session settings changes apply without a keyboard restart: `ClipboardHistoryService` registers a receiver for `SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED` (ClipboardHistoryService.kt:116-155). On receipt it first calls `Config.globalConfig().reloadSanitizationSettings()` (Config.kt:2307 — re-reads the sanitization prefs from SharedPreferences) and then `_sanitizationConfig.rebuild()`. The broadcast fires whenever any toggle or the custom-rules URI changes in Settings.
 
 ## Entry Point — ClipboardHistoryService
 
 ```kotlin
-// ClipboardHistoryService.kt:297-311
+// ClipboardHistoryService.kt, storeClip (rewrite block at :557-563)
 // URL sanitization (text/plain only). No-op when all three toggles are off.
-val processed = _sanitizationConfig.sanitizer().process(clip)
+val processed = _sanitizationConfig.sanitizer(sanitize).process(clip)
 
 // If sanitization actually cleaned the URL and the user opted in, also overwrite the
 // Android system clipboard so pastes from ANY app deliver the sanitized URL (not just
@@ -205,11 +212,11 @@ val processed = _sanitizationConfig.sanitizer().process(clip)
 systemClipboardRewrite(
     original = clip,
     processed = processed,
-    enabled = Config.globalConfig().clipboard_sanitize_system_clipboard,
-)?.let { rewriteSystemClipboard(it) }
+    enabled = sanitize.rewriteSystemClipboard,
+)?.let { rewriteSystemClipboard(it) }   // only when rewriteOsClipboard (never for a private copy)
 
-// Add to database (handles duplicate detection automatically)
-val added = _database.addClipboardEntry(processed, expiryTime)
+// Add to database (handles duplicate detection + sticky-privacy merge automatically)
+val added = _database.addClipboardEntry(processed, expiryTime, isPrivate, sourcePackage)
 ```
 
 The sanitizer runs AFTER the size-limit gate but BEFORE the database write, so the stored text is always the cleaned version. There's no separate "raw clipboard" preserved alongside.
@@ -226,11 +233,11 @@ internal fun systemClipboardRewrite(original: String, processed: String, enabled
 
 Two guards: the `clipboard_sanitize_system_clipboard` toggle, and `processed != original` (nothing stripped → don't churn the clipboard). The second guard also terminates the re-entrant listener loop: `setPrimaryClip` re-fires the clipboard-changed listener, but re-sanitizing an already-clean value is idempotent, so the second pass returns `null` and stops.
 
-The actual write (`rewriteSystemClipboard`, ClipboardHistoryService.kt:349-362) posts to the main thread (`setPrimaryClip` requires a Looper thread; `addClip` may run on `Dispatchers.IO` for content-URI text) and is best-effort — Android 10+ throws `SecurityException` when the IME isn't focused, which is swallowed like the read path. The original clip's label/metadata is not preserved; the rewritten clip uses a neutral `"CleverKeys"` label.
+The actual write (`rewriteSystemClipboard`, ClipboardHistoryService.kt:755) posts to the main thread (`setPrimaryClip` requires a Looper thread; `addClip` may run on `Dispatchers.IO` for content-URI text) and is best-effort — Android 10+ throws `SecurityException` when the IME isn't focused, which is swallowed like the read path. The original clip's label/metadata is not preserved; the rewritten clip uses a neutral `"CleverKeys"` label.
 
 ## Custom Rules Loading
 
-UI: Settings → Clipboard → URL handling → Use custom rules → **Browse…** (only visible when toggle enabled). Triggers Android's SAF file picker. Selected file is copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json` and the path stored in `clipboard_custom_rules_uri`. A picked file over 1 MiB is refused ("too large") without being read whole; a file already stored keeps working whatever its size.
+UI: Settings → Clipboard → URL handling → Use custom rules → **Browse for custom.substitutions.json** (only visible when toggle enabled). Triggers Android's SAF file picker. Selected file is copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json` and the path stored in `clipboard_custom_rules_uri`. A picked file over 1 MiB is refused ("too large") without being read whole; a file already stored keeps working whatever its size.
 
 Format must match the ClearURLs spec: top-level `{ "providers": { name: { urlPattern, rules, rawRules, redirections, exceptions, completeProvider } } }`. Anything else is rejected by `RulesetParser`. A redirection whose `replacement` the regex engine cannot run (`$2` without a second group, a bare `$`, a trailing backslash) is dropped on its own, like a malformed pattern; the other rules stay.
 
@@ -240,8 +247,8 @@ Custom rules MERGE with bundled rules — they don't replace them. To use ONLY c
 
 | Suite | File | Cases |
 |-------|------|-------|
-| Pure JVM | `src/test/kotlin/.../sanitize/UrlSanitizerTest.kt` | 18 (empty rulesets, no URLs, global rules, AliExpress domain rules incl. embedded-quote URLs, reddit/rxddit `embed_host_url`, multi-URL, non-HTTP schemes, regex rules, malformed patterns, idempotency, system-clipboard rewrite gating) |
-| Pure JVM | `src/test/kotlin/.../sanitize/RulesetParserTest.kt` | 14 (parse + per-provider merge) |
+| Pure JVM | `src/test/kotlin/.../sanitize/UrlSanitizerTest.kt` | 28 (empty rulesets, no URLs, global rules, AliExpress domain rules incl. embedded-quote URLs, reddit/rxddit `embed_host_url`, multi-URL, non-HTTP schemes, regex rules, malformed patterns, idempotency, system-clipboard rewrite gating) |
+| Pure JVM | `src/test/kotlin/.../sanitize/RulesetParserTest.kt` | 17 (parse + per-provider merge) |
 | Pure JVM | `src/test/kotlin/.../sanitize/EmbedEnrichRulesTest.kt` | Bundled embed ruleset behavior |
 | Mock | `src/test/kotlin/.../sanitize/SanitizationConfigBuildTest.kt` | 2 (toggleAllOff + customRulesEnabled_fileMissing) |
 | Compose UI | `src/androidTest/kotlin/.../UrlSanitizationSettingsComposeTest.kt` | Subsection visible, switches render, Browse button gated on custom toggle |

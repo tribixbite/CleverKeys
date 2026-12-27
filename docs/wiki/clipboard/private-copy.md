@@ -61,13 +61,13 @@ Android's text-selection toolbar (the pop-up with Copy / Share / Select all) can
 This entry is **off by default** because it makes CleverKeys visible to other apps' selection menus. To turn it on:
 
 1. Go to **Settings > Clipboard** section.
-2. Enable **Private copy** (the "Show 'Private copy' in other apps' text-selection menus" toggle).
+2. Under the **Private copy** heading, enable **Private copy in other apps**.
 
 Once enabled:
 
 1. Select text in another app.
 2. Open the selection toolbar and tap **Private copy** (you may need the overflow menu).
-3. A "Copied privately to CleverKeys" confirmation appears. The text is now in CleverKeys' history, marked private.
+3. A "Copied privately to CleverKeys" confirmation appears (turn it off with **Confirm private copies**; warnings are always shown). The text is now in CleverKeys' history, marked private.
 
 The text is never returned to the source app, so your selection is left untouched.
 

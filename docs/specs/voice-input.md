@@ -3,9 +3,10 @@
 ## Feature Overview
 **Feature Name**: Voice input — offline dictation inside the keyboard
 **Priority**: P1
-**Status**: In Progress (engine, pack format, import, IME wiring and settings implemented
+**Status**: Implemented, ships in 2.0.0 (engine, pack format, import, IME wiring and settings
 2026-10-29; the pack is on the `langpacks` release since 2026-10-29; endpointing 2026-10-31;
-device checks outstanding)
+one field per period, threads and microphone ownership 2026-12-24). Device checks done are
+recorded below; Phase 3 lists what was not checked on a device)
 **Target Version**: 2.0.0 (maintainer decision 2026-10-29; first proposed for 2.1.0)
 
 ### Summary
@@ -172,7 +173,7 @@ see NFR-1 and research §6.7.1).
    app has no network permission.
 3. **NFR-3** Reliability: a pack can never be half-installed (manifest copied last, swap renames);
    an engine failure ends the session with a bar message, never a crash.
-4. **NFR-4** APK size: the model is never in the APK (pinned by `VoicePackAssetDriftTest`).
+4. **NFR-4** APK size: the model is never in the APK (pinned by `SttArchitectureDriftTest`).
 
 ## Technical Design
 
@@ -189,7 +190,7 @@ see NFR-1 and research §6.7.1).
    │                                       that knows Moonshine: five .ort graphs + tokenizer.bin)
    ├─ AudioCapture (AudioRecord, 16 kHz mono, VOICE_RECOGNITION) — only while listening
    ├─ VoiceSessionMachine (pure state machine)
-   └─ VoiceTextPolicy (pure) ──► VoiceTextSink: app InputConnection | inline field
+   └─ VoiceTextPolicy (pure) ──► VoiceHost.apply (VoiceInputBridge): app InputConnection | inline field
  SuggestionBar voice mode: "Listening…" + partial text + ✕ cancel
 ```
 
@@ -510,7 +511,7 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
 - `VoiceInputBridgeTest` (tokens, refusals), `ServiceFieldStartTest` (the service's hooks),
   `MicPermissionActivityRecreationTest` (the "blocked" dialog across a rotation; on a device
   `MicPermissionActivityRotationInstrumentedTest`).
-- `SttArchitectureDriftTest`, `VoicePackAssetDriftTest` (no model in APK assets).
+- `SttArchitectureDriftTest` (engine isolation; no model in APK assets).
 - `MoonshineV2StreamingEngineTest`: real model on a LibriSpeech WAV when
   `~/.cache/cleverkeys-test/voicepack/` (or `-PvoicePackDir`) holds the pack; skipped otherwise.
 
@@ -551,7 +552,7 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 - Device: see Phase 3.
 
 ## Dependencies
-- Internal: `LanguagePackSwap`, `PackArchiveExtractor`, `TerminalUtils.editorKind`,
+- Internal: `LanguagePackSwap`, `langpack/PackFiles`, `TerminalUtils.editorKind`,
   `InlineTextTarget`/`InlineWordPlanner`, `SuggestionBar`, `CommandRegistry`, `ExtraKeysPreference`.
 - External: `com.microsoft.onnxruntime:onnxruntime-android:1.21.1` (already shipped).
 - Breaking changes: none. New permission `RECORD_AUDIO` (declared; requested only on opt-in).
@@ -574,7 +575,7 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 - `AudioRecord` init failure (mic busy) → bar message, nothing recorded.
 
 ## Documentation Updates
-- [x] This spec; wiki page `docs/wiki/voice-input.md`
+- [x] This spec; wiki page `docs/wiki/typing/voice-input.md`
 - [x] CHANGELOG 2.0.0 (moved from Unreleased 2.1.0 on 2026-10-29), fastlane 2.0.0 note,
       `docs/RELEASE_RECORD.md` v2.0.0 rows
 - [x] NOTICE (Moonshine, MIT — only for the pack; nothing of Moonshine ships in the APK)
@@ -598,5 +599,5 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 ---
 
 **Created**: 2026-10-29
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-12-24
 **Owner**: CleverKeys maintainers

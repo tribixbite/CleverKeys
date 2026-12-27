@@ -5,8 +5,9 @@ subkey popover found in mainstream keyboards".
 
 ## Behaviour
 
-1. **Open.** Holding a character key past `longpress_timeout` without moving (the same 15 px
-   stillness rule that separates a hold from a swipe) opens a popover. It is a 3×3 grid centred
+1. **Open.** Holding a character key past `longpress_timeout` without moving (the same
+   stillness rule that separates a hold from a swipe: 8 dp, `Config.HOLD_STILLNESS_DP`, since
+   2026-12-10; a raw 15 px before) opens a popover. It is a 3×3 grid centred
    on the finger (clamped inside the keyboard, see Architecture): the 8 subkey slots around a
    neutral centre that shows the held key. Each cell is one key wide (at most a third of the view, for a space bar) and one row tall, so the
    finger reaches a slot by moving about one key.
@@ -50,7 +51,7 @@ subkey popover found in mainstream keyboards".
    show they keep their old hold: Esc repeats, ABC does nothing and still switches on release.
 
    Keys that already own the hold keep their behaviour:
-   - keys with navigation subkeys (space, the nav key between space and Enter) enter TrackPoint,
+   - keys with arrow subkeys (the nav key between space and Enter; not space) enter TrackPoint,
      a modifier given arrow subkeys included (maintainer 2026-11-23: "dont overwrite the
      trackpoint style nav for holding the nav key");
    - the dead keys latch;

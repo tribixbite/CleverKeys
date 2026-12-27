@@ -260,7 +260,7 @@ Each hard word counts once per phone and mode (tap, synth, synthflat): 9 tries p
   `vine`, `trend` → `tend`, `tbh` → `the`, `pwned` → `owned`, `repo` → `rep`, `too` → `to` (each
   on all four phones), `airpods` → `airport` (three), `fortnite` → `former` (one).
 - By tap CleverKeys gets 25 of 30 on every phone (83 %), Gboard 29.
-- **Open item (recommended, not done here)**: a slang and tech supplement for the English
+- **Done since** (`41591f364`: 269 newer slang, tech and product words). Recommended here at the time: a slang and tech supplement for the English
   dictionary (at least the 8 missing words), then this set rerun. The dictionary is unchanged in
   this benchmark.
 

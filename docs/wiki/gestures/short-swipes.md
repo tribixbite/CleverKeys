@@ -93,13 +93,13 @@ On QWERTY layout, numbers are on the NORTHEAST (up-right) direction:
 Adjust sensitivity in Settings:
 
 1. Go to Settings > Activities > **Short Swipe Calibration**
-2. Adjust **Minimum Distance** (shorter = more sensitive)
-3. Practice in the test area
+2. Adjust **Tap / Swipe Threshold** (lower = more sensitive)
+3. Practice in the **Practice Area**
 
 | Setting | Effect |
 |---------|--------|
-| **Min Distance** | How far to swipe before triggering |
-| **Max Distance** | Beyond this becomes a long swipe |
+| **Tap / Swipe Threshold** (Min Distance in Gesture Tuning) | Shorter moves are taps. 10–60% of the key diagonal, default 28% |
+| **Short / Long Swipe Boundary** (Max Distance in Gesture Tuning) | At or below this a swipe is a short swipe; beyond it, a swipe-typed word. 50–140% of the key diagonal, default 140% |
 
 ## Tips and Tricks
 
@@ -132,6 +132,7 @@ repeats it only when **Key Repeat Enabled** is on and **Backspace Only Repeat** 
 | **Min Distance** | Gesture Tuning | Minimum swipe length |
 | **Max Distance** | Gesture Tuning | Maximum swipe length |
 | **Enable Short Gestures** | Gesture Tuning | Toggle feature on/off |
+| **Short Swipes Only** | Gesture Tuning | Every swipe of at least the minimum distance types the subkey in its direction, however long it is. Swipe typing is off while this is on |
 | **Subkey popover on hold** | Gesture Tuning | Show the subkeys when you hold a key |
 
 ## Terminal App Support

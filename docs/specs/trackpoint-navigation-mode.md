@@ -17,15 +17,15 @@ larger offset. The same timer and constants drive Selection-Delete Mode
 
 | File | Symbol | Purpose |
 |------|--------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `FLAG_P_TRACKPOINT_MODE = 1 shl 10` (`Pointers.kt:2374`) | pointer flag for the mode |
-| same | `handleLongPress` (`:1539-1578`) | activation: `keyrepeat_enabled && hasNavigationSubkeys(ptr)` |
-| same | `startTrackPointRepeat` / `stopTrackPointRepeat` (`:1267-1276`), `handleTrackPointRepeat` (`:1463-1537`) | the joystick timer |
-| same | `hasNavigationSubkeys` (`:1938`), `isNavigationKey` (`:1907`) | nav-subkey detection: `key.keys[5..8]` holding a `Keyevent` with `KEYCODE_DPAD_*` |
-| same | `onTouchMove` branch (`:1005-1010`), `onTouchUp` branch (`:263-270`) | moves only update `lastX/lastY`; release stops the timer |
-| same | `TRACKPOINT_DEAD_ZONE = 15f`, `TRACKPOINT_INITIAL_DELAY = 50L`, `TRACKPOINT_MIN_DELAY = 30L`, `TRACKPOINT_MAX_DELAY = 200L`, `TRACKPOINT_MOVEMENT_THRESHOLD = 15f` (`:2385-2398`) | timing constants |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `FLAG_P_TRACKPOINT_MODE = 1 shl 10` (`Pointers.kt:3287`) | pointer flag for the mode |
+| same | `handleLongPress` (`:2292-2332`) | activation: `keyrepeat_enabled && hasNavigationSubkeys(ptr)` |
+| same | `startTrackPointRepeat` / `stopTrackPointRepeat` (`:2019-2028`), `handleTrackPointRepeat` (`:2215-2289`) | the joystick timer |
+| same | `hasNavigationSubkeys` (`:2776`), `isNavigationKey` (`:2745`) | nav-subkey detection: `key.keys[5..8]` holding a `Keyevent` with `KEYCODE_DPAD_*` |
+| same | `onTouchMove` branch (`:1622-1626`), `onTouchUp` branch (`:562-570`) | moves only update `lastX/lastY`; release stops the timer |
+| same | `TRACKPOINT_DEAD_ZONE = 15f`, `TRACKPOINT_INITIAL_DELAY = 50L`, `TRACKPOINT_MIN_DELAY = 30L`, `TRACKPOINT_MAX_DELAY = 200L`, `TRACKPOINT_MOVEMENT_THRESHOLD = 15f` (`:3359-3371`) | timing constants |
 | `src/main/kotlin/tribixbite/cleverkeys/VibratorCompat.kt` | `HapticEvent.TRACKPOINT_ACTIVATE` → `HapticFeedbackConstants.CLOCK_TICK` (custom-duration fallback 15 ms) | activation haptic |
-| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `haptic_trackpoint_activate` (`Defaults.HAPTIC_TRACKPOINT_ACTIVATE = true`, `:825`, read `:1162`) | the haptic toggle |
-| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/AccessibilitySection.kt` | "TrackPoint activation" haptic switch (`:145`) | settings UI |
+| `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `haptic_trackpoint_activate` (`Defaults.HAPTIC_TRACKPOINT_ACTIVATE = true`, `:121`, read `:1766`) | the haptic toggle |
+| `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/AccessibilitySection.kt` | "TrackPoint Mode" haptic switch (`accessibility_trackpoint_title`) (`:141`) | settings UI |
 
 ## Behaviour
 
@@ -35,7 +35,7 @@ Keys with arrow subkeys are deferred on touch-down (`FLAG_P_DEFERRED_DOWN`) so a
 swipe-and-release stays a short gesture. When the long-press timer fires for such a pointer:
 
 ```kotlin
-// Pointers.kt:1562-1577 (abridged)
+// Pointers.kt:2320-2332 (abridged)
 if (snap.keyrepeat_enabled && hasNavSubkeys) {
     ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_TRACKPOINT_MODE
     ptr.keyCenterX = ptr.lastX          // joystick centre = where the finger IS now,

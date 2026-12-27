@@ -2,7 +2,7 @@
 title: Special Characters - Technical Specification
 user_guide: /wiki/typing/special-characters/
 status: implemented
-version: v1.2.7
+version: v2.0.0
 ---
 
 # Special Characters Technical Specification
@@ -17,61 +17,45 @@ Special character access through long-press popups, short swipe subkeys, and sym
 |-----------|------|---------|
 | KeyValue | `KeyValue.kt` | Character and action definitions |
 | KeyModifier | `KeyModifier.kt` | Modifier state handling |
-| Pointers | `Pointers.kt:400-600` | Long-press and swipe detection |
+| Pointers | `Pointers.kt` (`handleLongPress`, `:2292`) | Long-press and swipe detection |
 | KeyboardData | `KeyboardData.kt` | Layout and subkey definitions |
-| KeyPopup | `KeyPopup.kt` | Long-press popup rendering |
+| Subkey popover | `popover/` (`SubkeyPopoverState.kt`, `SubkeyPopoverRenderer.kt`, ...) | Hold-for-subkeys popover |
 
 ## Subkey System
 
 Each key can have up to 8 subkeys in cardinal and diagonal directions:
 
 ```kotlin
-// KeyboardData.kt - Key definition structure
+// KeyboardData.kt:313 - Key definition structure (abridged)
 data class Key(
-    val key0: KeyValue,      // Main key (tap)
-    val key1: KeyValue?,     // North (swipe up)
-    val key2: KeyValue?,     // North-East
-    val key3: KeyValue?,     // East (swipe right)
-    val key4: KeyValue?,     // South-East
-    val key5: KeyValue?,     // South (swipe down)
-    val key6: KeyValue?,     // South-West
-    val key7: KeyValue?,     // West (swipe left)
-    val key8: KeyValue?      // North-West
+    /**
+     *  1 7 2
+     *  5 0 6
+     *  3 8 4
+     */
+    val keys: List<KeyValue?>,   // index 0 = tap; 1 NW, 2 NE, 3 SW, 4 SE, 5 W, 6 E, 7 N, 8 S
+    val anticircle: KeyValue?,   // anti-clockwise circle gesture
+    ...
 )
 ```
 
 ## Layout XML Format
 
-Subkeys defined in layout XML files (`res/xml/`):
+Subkeys defined in layout XML files (`src/main/layouts/`; the bottom row, numpad and Greek & Math pane are in `res/xml/`). A key uses either `key0`…`key8` or the named form `c`, `nw`, `ne`, `sw`, `se`, `w`, `e`, `n`, `s`:
 
 ```xml
-<!-- Example: latn_qwerty_us.xml -->
-<key
-    key0="e"
-    key1="3"
-    key2="ê"
-    key3="ë"
-    key4="ē"
-    key5="é"
-    key6="è"
-    key7="€"
-    key8="ę" />
+<!-- latn_qwerty_us.xml -->
+<key c="e" ne="3" nw="\#" se="loc €"/>
+<!-- latn_azerty_fr.xml -->
+<key key0="d" key1="loc accent_grave" key2="é" key3="loc accent_aigu"/>
 ```
 
 ## Long-Press Detection
 
-```kotlin
-// Pointers.kt:~450
-private fun handleLongPress(ptr: Pointer) {
-    if (ptr.flags and FLAG_P_LONG_PRESS == 0) {
-        ptr.flags = ptr.flags or FLAG_P_LONG_PRESS
-        val key = ptr.key
-        if (key.hasSubkeys()) {
-            showKeyPopup(key, ptr)
-        }
-    }
-}
-```
+`Pointers.handleLongPress(ptr)` (`Pointers.kt:2292`) runs when the long-press timer fires. It
+returns at once for a pointer already in TrackPoint or swipe-typing mode; otherwise it decides,
+from the configuration captured when the press began, between TrackPoint mode (keys with
+navigation subkeys), selection-delete (backspace), the subkey popover and key repeat.
 
 ## Character Categories
 
@@ -87,23 +71,16 @@ private fun handleLongPress(ptr: Pointer) {
 
 | Setting | Key | Default |
 |---------|-----|---------|
-| **Long-Press Timeout** | `longpress_timeout` | 400ms |
-| **Short Gesture Min** | `short_gesture_min_distance` | 28% |
-| **Short Gesture Max** | `short_gesture_max_distance` | 65% |
+| **Long-Press Timeout** | `longpress_timeout` | 600ms |
+| **Short Gesture Min** | `short_gesture_min_distance` | 28 |
+| **Short Gesture Max** | `short_gesture_max_distance` | 140 (% of key diagonal) |
 
 ## Modifier Interaction
 
 Special characters interact with shift/caps lock:
 
-```kotlin
-// KeyValue.kt
-fun withModifiers(mods: Int): KeyValue {
-    return when {
-        mods and MOD_SHIFT != 0 -> this.uppercase()
-        else -> this
-    }
-}
-```
+`KeyModifier.modify(k, mods)` (`KeyModifier.kt:82`) applies the active modifiers to a key value;
+Shift, Fn (`srcs/compose/fn.json`) and the accent dead keys are compose tables under `srcs/compose/`.
 
 ## Related Specifications
 

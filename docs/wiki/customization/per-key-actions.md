@@ -39,7 +39,7 @@ slots around your finger.
 ### From Settings
 
 1. Open CleverKeys Settings (gear icon)
-2. In the **Activities** section, tap **Customize Per-Key Actions**
+2. In the **Activities** section, tap **Short Swipe Calibration**, then **Customize Per-Key Actions** (settings search also finds it)
 3. The screen shows your actual keyboard. **Tap the key** you want to customize; a
    magnified key opens with its 8 directions, and below it a **Subkeys** list of all eight
    directions clockwise from north: what each one does and where it comes from (see
@@ -145,7 +145,7 @@ The **Timestamp** action type inserts the current date and/or time, formatted vi
 
 Any valid DateTimeFormatter pattern works, and the dialog shows what it types. Put text that is not part of the date in single quotes, square brackets included: `'['HH:mm']'` types `[14:30]`. On Android 7 patterns are read by the older SimpleDateFormat. The Command Palette dialog also offers a few preset chips covering the common date/time formats.
 
-## Dynamic Templates (development build)
+## Dynamic Templates
 
 Choose **Dynamic template** in the command palette, or enable that option in the
 custom-text editor. The per-key screen and popover assignment use the same editor.
@@ -221,7 +221,7 @@ Insert pinned clipboard entries directly via swipe gestures, without opening the
 | `paste_pinned_4` | Insert 4th pinned clipboard entry |
 | `paste_pinned_5` | Insert 5th pinned clipboard entry |
 
-Pinned entries are ordered **most-recently-pinned first**. If you request an index that exceeds the number of pinned items (e.g., `paste_pinned_3` with only 2 pins), a toast notification tells you how many are available instead of inserting anything.
+Pinned entries are counted in their stored order: a new pin is added after the existing ones, so `paste_pinned_1` is the oldest pin unless you reordered them. On a locked device the commands do nothing. If you request an index that exceeds the number of pinned items (e.g., `paste_pinned_3` with only 2 pins), a toast notification tells you how many are available instead of inserting anything.
 
 To set up:
 
@@ -249,7 +249,7 @@ Custom terminal packages** (see [Advanced Settings](../settings/advanced.md)).
 
 ### Custom Text Input
 
-When using the **Text Input** action type, you can enter up to **4096 characters** per action. This is useful for long templates, code snippets, or multi-line text blocks.
+When using the **Custom Text** quick action, you can enter up to **4096 characters** per action. This is useful for long templates, code snippets, or multi-line text blocks.
 
 The text input field includes a **paste button** (icon in the trailing position) for pasting from the system clipboard. This is provided because Compose dialogs do not always receive paste commands from the IME reliably.
 
@@ -265,10 +265,9 @@ The text input field includes a **paste button** (icon in the trailing position)
 
 ## Resetting Customizations
 
-To restore defaults:
-
-1. Expand the **Settings > Backup & Restore** section
-2. Use the restore function to reset to default configuration
+To remove your custom short swipes, use **Reset All** in the top bar of the Customize Per-Key
+Actions screen (it asks first and offers **Undo**). Subkeys stored in a layout and modified
+layout copies stay; revert a modified copy from **Layout Manager** (**Revert to original**).
 
 ## Settings
 
@@ -282,13 +281,13 @@ To restore defaults:
 
 - [Short Swipes](../gestures/short-swipes.md) - How to trigger subkeys
 - [Backup & Restore](../troubleshooting/backup-restore.md) - Save customizations
-- [Extra Keys](extra-keys.md) - Add custom keys to bottom row
+- [Extra Keys](extra-keys.md) - Enable predefined keys on your layout
 
 ## Technical Details
 
 See [Per-Key Actions Technical Specification](../specs/customization/per-key-actions-spec.md).
 
-## Explicit Apostrophe Suffix Commands (development build)
+## Explicit Apostrophe Suffix Commands
 
 Assign **Append 's** or **Append apostrophe** to a short swipe, popover slot, ordinary
 layout key or Extra Keys. After `James`, Append 's produces `James's`; after `parents`,

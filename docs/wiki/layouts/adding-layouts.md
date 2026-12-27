@@ -14,12 +14,12 @@ Install new keyboard layouts to support different languages and keyboard styles.
 | What | Description |
 |------|-------------|
 | **Purpose** | Add new keyboard layouts |
-| **Access** | Layouts are bundled or added via language packs |
+| **Access** | Settings > Activities > Layout Manager > Add Layout |
 | **Options** | QWERTY variants, language-specific layouts |
 
 ## Built-in Layouts
 
-CleverKeys includes several pre-installed layouts:
+CleverKeys includes 88 built-in layouts (Layout Manager > **Add Layout** > **Predefined**), among them:
 
 | Layout | Description |
 |--------|-------------|
@@ -43,7 +43,7 @@ Add one from **Settings > Layout Manager > Add Layout**.
 | **QWERTY (iOS-style)** | none | none | 123 (1.25) · emoji (1.25) · space (5) · return (2.5) |
 | **QWERTY (Gboard-style)** | none | digits 1–0 on the top row | ?123 (1.5) · comma (1) · emoji (1) · space (4) · period (1) · enter (1.5) |
 | **QWERTY (SwiftKey-style)** | none | digits 1–0 up on the top row (symbols `% ^ ~ \| [ ] < > { }` up-right), `@ # & * - + = ( )` and `_ $ " ' : ; /` up below — not drawn | 123 (1) · emoji (1) · comma, mic above (1) · space (4.5) · period, `? !` (1) · enter (1.5) |
-| **QWERTY (Samsung-style)** | none | none | !#1 (1.5) · comma, emoji above (1) · space (5) · period (1) · enter (1.5) |
+| **QWERTY (Samsung-style)** | none | Samsung's alternative characters up-right on every letter except `n` (`+ × ÷ = / _ < > [ ]` on the top row) — not drawn | !#1 (1.5) · comma, emoji above (1) · space (5) · period (1) · enter (1.5) |
 
 All four keep the half-key indent of the second row and have all 26 letters as keys, so
 both swipe engines serve them as they serve standard QWERTY. Their own bottom row replaces
@@ -54,14 +54,15 @@ on the comma); and the space bar still moves the cursor when you slide along it.
 
 What they cannot copy:
 
-- **Symbol pages.** 123 / ?123 / !#1 opens CleverKeys' own number pane, not the other
-  keyboard's symbol pages.
+- **Symbol pages.** 123 / ?123 opens CleverKeys' own number pane, not the other
+  keyboard's symbol pages. Samsung-style is the exception: !#1 opens its own two symbol
+  pages, and the number pane is a right swipe on !#1.
 - **Press-and-hold menus.** Hints are swipe corners here: swipe toward the hint or, with
   the subkey popover on, hold the key. iOS-style accents come from your language's extra
   keys.
 - **Keys drawn outside the keyboard**, such as the iPhone's globe and microphone buttons
   below the keys: these are the keyboard-picker and dictation corners instead.
-- **Extra Keys.** Keys enabled under **Settings > Extra Keys** (for example cut/copy/paste
+- **Extra Keys.** Keys enabled under **Settings > Activities > Configure Extra Keys** (for example cut/copy/paste
   on Z/X/C/V) are still added as on every layout; turn them off there for a cleaner board.
 - **Fonts, icons and see-through effects.** The looks use the phone's standard font and
   CleverKeys' own icons; iOS 26's translucent "glass" background is drawn as a flat colour,
@@ -84,9 +85,9 @@ trademarks.
 To add layouts for other languages:
 
 1. Build or obtain a language pack (see [Language Packs](language-packs.md))
-2. Go to **Settings > 🌐 Multi-Language**
+2. Go to **Settings > 🌐 Multi-Language** and turn on **Enable Multi-Language**
 3. Tap **Import Pack** and select the language pack `.zip`
-4. The dictionary is installed and the language becomes selectable (its layout ships with the app)
+4. The dictionary is installed and the language becomes selectable; add its layout in Layout Manager
 
 See [Language Packs](language-packs.md) for details.
 
@@ -96,29 +97,30 @@ Some languages come pre-bundled:
 
 | Language | Layout | Dictionary |
 |----------|--------|------------|
-| English | QWERTY | Included |
-| Spanish | QWERTY (ES) | Included |
-| French | AZERTY, QWERTY (FR) | Included |
-| German | QWERTZ | Included |
-| Portuguese | QWERTY (PT) | Included |
-| Italian | QWERTY (IT) | Included |
+| English | QWERTY (US) | Included |
+| Spanish | QWERTY (Español) | Included |
+| French | AZERTY (Français) | Included |
+| German | QWERTZ (Deutsch) | Included |
+| Portuguese | QWERTY (Brasileiro) | Included |
+| Italian | QWERTY (US) | Included |
+| Swedish | QWERTY (Swedish) | Included |
 
 ## Managing Layouts
 
 ### View Available Layouts
 
-The keyboard uses the layout associated with your configured language:
+Your enabled layouts are listed in Layout Manager:
 
-1. Go to **Settings** and scroll to **Multi-Language** section
-2. Your primary language determines the default layout
-3. Secondary language can use the same or different layout
+1. Go to **Settings > Activities > Layout Manager**
+2. The list shows the enabled layouts in switching order; drag a layout to reorder it
+3. Tap **Add Layout** and pick from the **System**, **Predefined** or **Custom** tab
 
 ### Enabling Multiple Layouts
 
 To switch between layouts:
 
-1. Configure languages in **Multi-Language** section
-2. Use `switch_forward` / `switch_backward` commands to cycle
+1. Add each layout in **Layout Manager**
+2. Swipe up or down on the space bar (`switch_forward` / `switch_backward`) to cycle
 3. See [Switching Layouts](switching-layouts.md) for details
 
 ## Layout Types
@@ -168,11 +170,11 @@ A: Build a language pack using the provided Python scripts, then import via Sett
 
 ### Q: Can I create custom layouts?
 
-A: Custom layout creation is not currently available in the app. Layouts are provided via language packs.
+A: Yes. In Layout Manager tap **Add Layout**, open the **Custom** tab and paste or import layout XML. See [Custom Layouts](custom-layouts.md).
 
 ### Q: Why can't I find my language's layout?
 
-A: Check if a language pack is available. If not, request it via GitHub issues or create one using the build scripts (see [Language Packs](language-packs.md)).
+A: Look in Layout Manager > **Add Layout** > **Predefined**. If it is not there, add it as a [custom layout](custom-layouts.md) or request it via GitHub issues. Language packs add dictionaries, not layouts.
 
 ### Q: Do I need different layouts for different languages?
 
@@ -181,6 +183,6 @@ A: Not always. Many Latin-alphabet languages work on QWERTY with subkeys for acc
 ## Related Features
 
 - [Switching Layouts](switching-layouts.md) - Change between layouts
-- [Language Packs](language-packs.md) - Download language support
+- [Language Packs](language-packs.md) - Import language dictionaries
 - [Multi-Language](multi-language.md) - Type in multiple languages
 - [Backup & Restore](../troubleshooting/backup-restore.md) - Save your configuration

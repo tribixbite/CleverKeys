@@ -61,9 +61,10 @@ differs from the plan in three ways:
   the whole pane is about 120dp. The tabs' names are string resources
   (`GifCategory.labelRes`); the database keeps the English `displayName`.
 
-As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
+As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 12 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,
-`GifCategoryTapDetector`, `GifInsertPolicy`; layout `res/layout/gif_pane.xml`; the pane is a
+`GifCategoryTapDetector`, `GifInsertPolicy`, `GifMediaCommit`, `GifThumbnailLoader`,
+`ImportFileJournal`; layout `res/layout/gif_pane.xml`; the pane is a
 `KeyboardReceiver` `PaneType.GIF` content pane opened by `KeyValue.Event.SWITCH_GIF`
 (`suggestion-bar-content-pane.md`); settings in `ui/settings/sections/GifPanelSection.kt`.
 Original plan status follows.
@@ -101,7 +102,7 @@ Original plan status follows.
 - [x] Insert GIF as image to input field (`commitContent`)
 
 ### Nice to Have
-- [ ] Recently used GIFs section
+- [x] Recently used GIFs section (the "Recent" tab, `GifCategory.RECENTLY_USED`, first in `GifGroupButtonsBar`)
 - [ ] Favorites/pinned GIFs
 - [ ] Skin tone variants (where applicable)
 - [ ] GIF quality settings (bandwidth-like for storage)

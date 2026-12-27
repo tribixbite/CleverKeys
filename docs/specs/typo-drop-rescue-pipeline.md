@@ -329,7 +329,7 @@ curated, is concatenated into the KEEP stream on the next build.
 ## As-Built (2026-07-20): multi-language generalization
 
 `build_en_wordlist.py` was renamed (`git mv`) to **`scripts/build_wordlist.py`**
-and parametrized over a `LANG_CONFIG` table (14 languages; `--lang en` is
+and parametrized over a `LANG_CONFIG` table (14 languages then, 20 at HEAD; `--lang en` is
 bit-identical to the old script — verified keep-count 98,140 + identical
 reason-Counter before/after the refactor). The EN artifacts were NOT
 regenerated.

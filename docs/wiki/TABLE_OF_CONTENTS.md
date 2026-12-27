@@ -1,7 +1,7 @@
 # CleverKeys User Guide
 
-**Last Updated**: 2026-10-23
-**Version**: v2.0.0 development
+**Last Updated**: 2026-12-27
+**Version**: v2.0.0
 
 Welcome to the CleverKeys documentation. This guide covers everything you need to know to get the most out of your keyboard.
 
@@ -54,7 +54,7 @@ Welcome to the CleverKeys documentation. This guide covers everything you need t
 | [Per-Key Actions](./customization/per-key-actions.md) | Customize actions, dynamic templates and explicit apostrophe suffixes |
 | [Extra Keys](./customization/extra-keys.md) | Add function keys, arrows, Tab, Ctrl |
 | [Themes](./customization/themes.md) | Color schemes and appearance |
-| [Command Palette](./customization/command-palette.md) | Searchable list of 244 assignable commands, plus minimize and hide |
+| [Command Palette](./customization/command-palette.md) | Searchable list of 246 assignable commands, plus minimize and hide |
 | [Timestamp Keys](./customization/timestamp-keys.md) | Insert formatted date/time |
 
 ### 5. Layouts and Languages (P1)
@@ -99,10 +99,13 @@ Welcome to the CleverKeys documentation. This guide covers everything you need t
 
 ## Technical Specifications
 
-Each user guide has a paired technical specification for developers:
+Most user guides have a paired technical specification for developers. Two more specs are design proposals with no guide: [Full Trackpad Mode](./specs/gestures/full-trackpad-mode-spec.md) (planned, not built) and [Greek Language Support](./specs/layouts/greek-language-support-spec.md).
+
 
 | User Guide | Tech Spec |
 |------------|-----------|
+| [Installation](./getting-started/installation.md) | [Installation Spec](./specs/getting-started/installation-spec.md) |
+| [First-Time Setup](./getting-started/first-time-setup.md) | [Setup Spec](./specs/getting-started/setup-spec.md) |
 | [Quick Settings Tile](./getting-started/quick-settings.md) | [Quick Settings Tile Spec](./specs/customization/quick-settings-tile-spec.md) |
 | [Swipe Typing](./typing/swipe-typing.md) | [Swipe Typing Spec](./specs/typing/swipe-typing-spec.md) |
 | [Autocorrect](./typing/autocorrect.md) | [Autocorrect Spec](./specs/typing/autocorrect-spec.md) |

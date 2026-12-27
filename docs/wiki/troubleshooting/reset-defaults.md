@@ -14,8 +14,8 @@ Restore CleverKeys settings to their original state when troubleshooting issues 
 | Reset Type | What's Affected |
 |------------|-----------------|
 | **Clear Cache** | Temporary data only |
-| **Settings Reset** | All preferences |
-| **Clear Dictionary** | Personal words |
+| **Settings Reset** | Settings only (in the app: **Reset All**) |
+| **Clear Dictionary** | Learned data and personal words |
 | **Full Reset** | Everything (via app data clear) |
 
 ## Reset Options
@@ -30,12 +30,16 @@ Clears temporary data without affecting settings:
 
 ### Option 2: Clear Personal Dictionary
 
-Removes learned words:
+Removes what the keyboard learned from your typing:
 
 1. Open CleverKeys **Settings**
-2. Scroll to **Privacy** section
-3. Look for dictionary clear option
+2. Expand the **Privacy & Data** section
+3. Tap **Forget Learned**
 4. Confirm
+
+This deletes learned phrases, word usage, suggestion selections and swipe corrections; dictionaries
+and settings are not affected. Words you added yourself are deleted one at a time in
+**Dictionary Manager** (the **Custom** tab).
 
 ### Option 3: Reset Per-Key Customizations
 
@@ -43,8 +47,8 @@ Restore default short swipe actions:
 
 1. Open **Settings**
 2. Tap **Short Swipe Calibration** in the Activities section, then **Customize Per-Key Actions**
-3. Use **Reset All** option if available
-4. Or manually reset each key
+3. Tap **Reset All** and confirm
+4. Or reset each key by hand
 
 ### Option 4: Full Reset (Clear App Data)
 
@@ -67,6 +71,17 @@ Restores everything to factory state:
 
 > [!WARNING]
 > Clear Data cannot be undone. Use Backup & Restore first if you want to restore later.
+
+### Option 5: Reset All Settings (in the app)
+
+Puts every setting back to its default without touching your data:
+
+1. Open CleverKeys **Settings**
+2. Expand the **Information & Actions** section
+3. Tap **Reset All**, then **Reset**
+
+Your custom dictionary, enabled layouts, extra keys, custom themes, backup password, clipboard
+history and learned data are kept. The swipe engine choice and its tuning values are kept too.
 
 ## Before Resetting
 
@@ -124,7 +139,7 @@ If you exported a backup:
 
 ## Common Questions
 
-### Q: Will reset delete my downloaded language packs?
+### Q: Will reset delete my imported language packs?
 
 A: Clear Cache doesn't. Clear Data will reset to bundled languages only.
 

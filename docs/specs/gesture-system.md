@@ -6,15 +6,15 @@
 
 ## Overview
 
-CleverKeys implements a multi-layered gesture recognition system that handles four gesture types: short swipes (directional swipes within a key for sublabels), long swipes (gestures across keys for word prediction), circle/rotation gestures (for double letters), and slider gestures (continuous value adjustment). The `hasLeftStartingKey` flag is the central decision point that routes touches to the appropriate handler.
+CleverKeys implements a multi-layered gesture recognition system that handles three gesture types: short swipes (directional swipes within a key for sublabels), long swipes (gestures across keys for word prediction), and slider gestures (continuous value adjustment). Circle/rotation gestures were removed on 2026-12-10 (see Circle Gesture Detection below). The `hasLeftStartingKey` flag is the central decision point that routes touches to the appropriate handler.
 
 ## Key Files
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `Pointers` | Touch event handling, gesture pipeline routing (~1100 lines) |
-| `src/main/kotlin/tribixbite/cleverkeys/GestureClassifier.kt` | `GestureClassifier` | TAP vs SWIPE classification (65 lines) |
-| `src/main/kotlin/tribixbite/cleverkeys/Gesture.kt` | `Gesture` | Circle/rotation state machine (141 lines) |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `Pointers` | Touch event handling, gesture pipeline routing |
+| `src/main/kotlin/tribixbite/cleverkeys/gesture/GestureClassifier.kt` | `GestureClassifier` | TAP vs SWIPE classification |
+| `src/main/kotlin/tribixbite/cleverkeys/gesture/Gesture.kt` | `Gesture` | Marks a pointer whose direction was decided mid-move (the rotation states are no longer entered) |
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | Gesture settings | Configuration thresholds |
 | `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `getKeyHypotenuse()` | Key dimension calculation |
 
@@ -58,16 +58,16 @@ Touch Events (Keyboard2View.onTouchEvent)
 This boolean flag is the single decision point determining gesture type:
 
 ```kotlin
-// Pointers.kt, onTouchMove handler
-if (ptr.key != null && !ptr.hasLeftStartingKey) {
-    val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
-    val maxAllowedDistance = keyHypotenuse * (config.short_gesture_max_distance / 100.0f)
-    val distanceFromStart = sqrt((x - ptr.downX).pow(2) + (y - ptr.downY).pow(2))
-
-    if (distanceFromStart > maxAllowedDistance) {
-        ptr.hasLeftStartingKey = true  // Permanently set for this touch
-    }
+// Pointers.kt, noteDistanceFromStart (called from onTouchMove and for the lift position)
+if (ptr.hasLeftStartingKey) return
+val maxAllowedDistance = if (snap.short_gestures_enabled) {
+    snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+} else {
+    shortGestureMinDistancePx(ptr.key, snap)
 }
+val dx = x - ptr.downX
+val dy = y - ptr.downY
+if (sqrt(dx * dx + dy * dy) > maxAllowedDistance) ptr.hasLeftStartingKey = true  // stays set for this touch
 ```
 
 The boundary is a circle around the TOUCH-DOWN point, not the key's edges: at the default 140 %
@@ -175,7 +175,7 @@ letter tap stays a chord).
 ### GestureClassifier
 
 ```kotlin
-class GestureClassifier(private val context: Context) {
+class GestureClassifier {
 
     enum class GestureType { TAP, SWIPE }
 
@@ -186,12 +186,12 @@ class GestureClassifier(private val context: Context) {
         val keyWidth: Float
     )
 
-    fun classify(gesture: GestureData): GestureType {
+    fun classify(gesture: GestureData, config: ConfigSnapshot): GestureType {
         val minSwipeDistance = gesture.keyWidth / 2.0f
 
         return if (gesture.hasLeftStartingKey &&
                    (gesture.totalDistance >= minSwipeDistance ||
-                    gesture.timeElapsed > maxTapDurationMs)) {
+                    gesture.timeElapsed > config.tap_duration_threshold)) {
             GestureType.SWIPE
         } else {
             GestureType.TAP
@@ -204,22 +204,22 @@ class GestureClassifier(private val context: Context) {
 
 ```kotlin
 class Pointers(
-    private val handler: Handler,
-    private val config: Config
-) {
-    // Called from Keyboard2View.onTouchEvent
-    fun onTouchEvent(event: MotionEvent): Boolean
-
-    // Internal handlers
-    private fun onTouchDown(ptr: Pointer, x: Float, y: Float)
-    private fun onTouchMove(ptr: Pointer, x: Float, y: Float)
-    private fun onTouchUp(ptr: Pointer)
-
-    // Gesture routing
-    private fun handleShortGesture(ptr: Pointer, direction: SwipeDirection)
-    private fun handleSwipeTyping(ptr: Pointer)
+    private val _handler: IPointerEventHandler,
+    private val _config: Config,
+    context: Context
+) : Handler.Callback {
+    // Called from Keyboard2View.onTouch, one call per pointer
+    fun onTouchDown(x: Float, y: Float, pointerId: Int, key: KeyboardData.Key)
+    fun onTouchMove(x: Float, y: Float, pointerId: Int)
+    fun onTouchMoveHistorical(x: Float, y: Float, pointerId: Int)
+    fun onTouchUp(pointerId: Int, liftX: Float = Float.NaN, liftY: Float = Float.NaN)
+    fun onTouchCancel()
 }
 ```
+
+Short-swipe and word routing are branches inside `onTouchUp`; there is no separate
+`handleShortGesture` / `handleSwipeTyping` method. A word swipe ends in
+`IPointerEventHandler.onSwipeEnd(recognizer)`.
 
 ## Implementation Details
 
@@ -239,7 +239,8 @@ All thresholds use actual device pixels computed at runtime:
 ```kotlin
 // Keyboard2View.kt
 override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
-    val tc = themeComputed ?: return 0f
+    val keyboard = _keyboard ?: return 0f
+    val tc = _tc ?: return 0f
 
     // Find row height from layout
     var normalizedRowHeight = 0f
@@ -254,7 +255,7 @@ override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
 
     // Convert to actual pixels
     val keyHeightPx = normalizedRowHeight * tc.row_height
-    val keyWidthPx = key.width * keyWidth
+    val keyWidthPx = key.width * _keyWidth
 
     return sqrt(keyWidthPx.pow(2) + keyHeightPx.pow(2))  // Diagonal in pixels
 }
@@ -262,26 +263,9 @@ override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
 
 ### Short Swipe Direction Detection
 
-Direction calculated from delta between start and end positions:
-
-```kotlin
-private fun calculateSwipeDirection(dx: Float, dy: Float): SwipeDirection {
-    val angle = atan2(-dy.toDouble(), dx.toDouble())  // Negative Y because screen coords
-    val degrees = Math.toDegrees(angle)
-
-    return when {
-        degrees in -22.5..22.5 -> SwipeDirection.E
-        degrees in 22.5..67.5 -> SwipeDirection.NE
-        degrees in 67.5..112.5 -> SwipeDirection.N
-        degrees in 112.5..157.5 -> SwipeDirection.NW
-        degrees > 157.5 || degrees < -157.5 -> SwipeDirection.W
-        degrees in -157.5..-112.5 -> SwipeDirection.SW
-        degrees in -112.5..-67.5 -> SwipeDirection.S
-        degrees in -67.5..-22.5 -> SwipeDirection.SE
-        else -> SwipeDirection.E
-    }
-}
-```
+`Pointers` works in 16 direction bins (0..15, 22.5° each) and maps them to the eight
+`SwipeDirection`s through the table behind `Pointers.directionToSwipeDirection(direction)`.
+Touch-up looks in the release bin first and then in a neighbouring bin (rule 5 above).
 
 ### Circle Gesture Detection
 
@@ -292,47 +276,31 @@ subkey).
 
 ### Swipe Typing Activation
 
-Long swipes trigger word prediction when finger leaves starting key:
-
-```kotlin
-private fun onTouchUp(ptr: Pointer) {
-    val gestureType = gestureClassifier.classify(GestureData(
-        hasLeftStartingKey = ptr.hasLeftStartingKey,
-        totalDistance = ptr.totalDistance,
-        timeElapsed = ptr.timeElapsed,
-        keyWidth = getKeyWidth(ptr.key)
-    ))
-
-    when (gestureType) {
-        GestureType.SWIPE -> {
-            if (ptr.hasLeftStartingKey) {
-                // Long swipe - word prediction
-                onSwipeEnd(ptr.swipePath)
-            } else {
-                // Short swipe - sublabel action
-                val direction = calculateSwipeDirection(ptr.dx, ptr.dy)
-                handleShortGesture(ptr, direction)
-            }
-        }
-        GestureType.TAP -> {
-            handleTap(ptr.key)
-        }
-    }
-}
-```
+`onTouchUp` builds `GestureClassifier.GestureData(ptr.hasLeftStartingKey, totalDistance,
+timeElapsed, keyWidth)` and calls `_gestureClassifier.classify(gestureData, snap)` with the
+snapshot captured at touch-down. A SWIPE verdict reaches the swipe decoder only when swipe typing
+is on, the gesture started on a letter key and it is a word candidate; otherwise it degrades to
+the key's tap or short swipe. The routing inside the boundary is the "Short-swipe word routing at
+touch-up" list above.
 
 ### Pointer State
 
+`Pointers.Pointer` (inner class). The fields the rules above read:
+
 ```kotlin
-data class Pointer(
-    var key: KeyboardData.Key?,       // Starting key
+class Pointer(
+    var pointerId: Int,
+    val key: KeyboardData.Key,         // Starting key
+    var value: KeyValue?,
     var downX: Float,                  // Initial touch X
     var downY: Float,                  // Initial touch Y
-    var currentX: Float,               // Current X
-    var currentY: Float,               // Current Y
-    var downTime: Long,                // Touch start time
-    var hasLeftStartingKey: Boolean,   // The gatekeeper flag
-    var swipePath: MutableList<Point>, // Path for word prediction
-    var flags: Int                     // State flags (trackpoint, selection-delete, etc.)
-)
+    val modifiers: Modifiers,
+    var flags: Int,                    // State flags (trackpoint, selection-delete, popover, ...)
+    val snap: ConfigSnapshot           // Configuration captured at touch-down
+) {
+    var lastX: Float; var lastY: Float // Last known position
+    var farthestFromDown: Float        // For the hold stillness rule
+    var repeating: Boolean             // Key repeat has run
+    var hasLeftStartingKey: Boolean    // The gatekeeper flag
+}
 ```

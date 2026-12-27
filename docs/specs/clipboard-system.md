@@ -3,7 +3,7 @@
 ## Feature Overview
 **Feature Name**: Clipboard System (History + Pinned + Todos + Media)
 **Priority**: P0
-**Status**: Complete (v5 — `DATABASE_VERSION = 5`, verified `ClipboardDatabase.kt:1828` on 2026-08-21)
+**Status**: Complete (v5 — `DATABASE_VERSION = 5`, `ClipboardDatabase.kt:2473`)
 **Target Version**: v1.3.0
 
 ### Summary
@@ -93,7 +93,7 @@ Additionally, support non-text clipboard content (images, videos, GIFs, PDFs) an
 1. **`ClipboardManager.kt`**: Pane-level state (search mode, tag mode, current tab), tab switching, tab icon pulse animation, filter dialog orchestration.
 2. **`ClipboardHistoryView.kt`**: Entry list (`BaseAdapter`), inline edit mode, expand/collapse state (keyed by row id), pagination, per-entry actions.
 3. **`ClipboardHistoryService.kt`**: Singleton data layer. Handles `OnPrimaryClipChangedListener`, dispatches URI reads to IO, exposes CRUD with Boolean dedup return values.
-4. **`ClipboardDatabase.kt`**: SQLite with FTS4 for history (FTS4, NOT FTS5 — FTS5 is unavailable on Android). V4 added `mime_type`, `thumbnail_blob`, `media_path` to all three tables; tags are a JSON array in the `tags` TEXT column. **V5 (#156, private copy)** adds `is_private` (INTEGER NOT NULL DEFAULT 0) and `source_package` (TEXT) to all three tables via `ALTER TABLE ADD COLUMN` — non-destructive and O(1), existing rows default to not-private with no provenance. `is_private` is STICKY: once any copy marks a row private it stays private, and the dedupe merge ORs it while taking the most-recent non-null `source_package` (`migrateV4toV5`, `ClipboardDatabase.kt:244-258,287`).
+4. **`ClipboardDatabase.kt`**: SQLite with FTS4 for history (FTS4, NOT FTS5 — FTS5 is unavailable on Android). V4 added `mime_type`, `thumbnail_blob`, `media_path` to all three tables; tags are a JSON array in the `tags` TEXT column. **V5 (#156, private copy)** adds `is_private` (INTEGER NOT NULL DEFAULT 0) and `source_package` (TEXT) to all three tables via `ALTER TABLE ADD COLUMN` — non-destructive and O(1), existing rows default to not-private with no provenance. `is_private` is STICKY: once any copy marks a row private it stays private, and the dedupe merge ORs it while taking the most-recent non-null `source_package` (`migrateV4toV5`, `ClipboardDatabase.kt:332`).
 5. **`ClipboardMediaManager.kt`**: File I/O for media. MIME-aware thumbnail generation. Partitioned storage (`{id/1000}`). Orphan cleanup.
 6. **`ClipboardTagDialog.kt`** (`ClipboardTagPanel` object): Inline programmatic tag panel — chips, suggestions, new-tag EditText. FlowLayout inner class for chip wrapping.
 7. **`ClipboardEntry.kt`** / **`TodoEntry.kt`**: Data classes with mime/thumbnail/media fields plus derived `isMedia`/`isImage`/`isVideo`/`isPdf` helpers.
@@ -109,7 +109,11 @@ data class ClipboardEntry(
     val thumbnailBlob: ByteArray? = null,    // ≤10KB for media
     val mediaPath: String? = null,           // filesDir-relative
     val tags: List<String> = emptyList(),    // parsed from JSON column
-    val todoStatus: String? = null           // only set for TODOS tab entries
+    val todoStatus: String? = null,          // only set for TODOS tab entries
+    val isPrivate: Boolean = false,          // #156 private copy (V5)
+    val sourcePackage: String? = null,       // provenance (V5)
+    val rowId: Long = 0,                     // SQLite row id of the tab's table
+    val sizeBytes: Long = …                  // UTF-8 content + thumbnail bytes
 ) {
     val isMedia: Boolean get() = mimeType != "text/plain"
     val isImage: Boolean get() = mimeType.startsWith("image/")
@@ -130,14 +134,14 @@ object TodoEntry {
 
 ```kotlin
 // ClipboardHistoryService — key methods
-fun pinEntry(clip: String, timestamp: Long, mimeType: String = "text/plain",
-             thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean
+fun pinEntry(clip: String, createdTimestamp: Long = now, mimeType: String = "text/plain",
+             thumbnailBlob: ByteArray? = null, mediaPath: String? = null, …): Boolean
 fun unpinEntry(clip: String)
-fun addToTodo(clip: String, timestamp: Long, ...): Boolean
+fun addToTodo(clip: String, createdTimestamp: Long = now, ...): Boolean
 fun removeTodoEntry(clip: String)
-fun setTodoStatus(clip: String, status: String)
-fun setPinnedTags(clip: String, tags: List<String>): Boolean
-fun setTodoTags(clip: String, tags: List<String>): Boolean
+fun setTodoStatus(clip: String, status: String, rowId: Long = 0)
+fun setPinnedTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean
+fun setTodoTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean
 fun getAllPinnedTags(): Set<String>
 fun getAllTodoTags(): Set<String>
 
@@ -189,8 +193,8 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 
 ## Testing Strategy
 
-### Pure JVM Tests (`./gradlew runPureTests`)
-- `ClipboardFixesJvmTest` (22) — slider mapping, expand state String keys, size limit guards
+### Pure JVM Tests (`scripts/gradle-guard.sh runPureTests`)
+- `ClipboardFixesJvmTest` (27) — slider mapping, expand state String keys, size limit guards
 - `ClipboardPaginationTest` (20) — 100-item page boundary, page navigation
 - `ClipboardDatabaseTest` additions — tags JSON round-trip, status transitions, media fields
 
@@ -268,7 +272,7 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 
 1. Should history entries support tags? Currently only pinned/todos do. Adding tags to history would blur the ephemeral/curated boundary.
 2. Should "add to todo" from a pinned entry default to the pinned entry's current tags? Currently todos start with empty tags.
-3. Drag-and-drop ordering within Pinned — `position REAL` column is in place but the UI isn't wired yet.
+3. ~~Drag-and-drop ordering within Pinned.~~ Built 2026-10-27 for Pinned and To-dos ("Reordering Pinned and To-dos rows" below).
 4. ~~Clipboard follow after a cut or copy inside the editor.~~ Decided 2026-11-26 by the
    maintainer: such a fragment stays on the clipboard and is the row above the entry; Save never
    replaces it ("Editing a clipping in the pane", end of this spec).
@@ -673,12 +677,12 @@ entries, todos or their media, and never edits the target field or inline clipbo
 editor. No confirmation is shown for this explicitly assigned single-item action;
 Batch deletion (Delete selected) continues to require confirmation.
 
-The shared platform operation uses `clearPrimaryClip()` on API 28+; API 21–27
+The shared platform operation uses `clearPrimaryClip()` on API 28+; API 24–27 (minSdk is 24)
 replace the current clip with one empty plain-text item. Existing empty-text
 ingestion rejects that fallback. The command does not read the clip, initialize
 the history singleton, or require an InputConnection. Missing services, profile
 restrictions and Binder/OEM failures produce failure feedback. Older apps checking
-only `hasPrimaryClip()` may still see an empty item on API 21–27. See the
+only `hasPrimaryClip()` may still see an empty item on API 24–27. See the
 [Android ClipboardManager reference](https://developer.android.com/reference/android/content/ClipboardManager#clearPrimaryClip()).
 
 # TODO: native-speaker review of the new 22-locale command/feedback wording.

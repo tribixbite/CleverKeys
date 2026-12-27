@@ -11,7 +11,7 @@ The layout system manages dynamic key injection through ExtraKeys, position hint
 | `src/main/kotlin/tribixbite/cleverkeys/ExtraKeys.kt` | `ExtraKeys`, `ExtraKey` | Extra key definitions and computation |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyboardData.kt` | `PreferredPos`, `addExtraKeys()` | Layout data, position hints |
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `extra_keys_param` | User preferences for extra keys |
-| `src/main/layouts/*.xml` | Layout definitions | The 89 built-in layouts (+ `LICENSE`). The build copies them into `build/generated/layouts/res` (`build.gradle:385`), so code loads them as `R.raw.<name>`; `res/xml/` holds only `bottom_row.xml` and the manifest rule files |
+| `src/main/layouts/*.xml` | Layout definitions | 92 layout files (+ `LICENSE`): the 88 selectable layouts of `res/values/layouts.xml`, plus `numeric`, `pin` and the two `symbols_samsung_*` panes. The build copies them into `build/generated/layouts/res/raw` (`copyLayoutDefinitions`, `build.gradle:2701`), so code loads them as `R.raw.<name>`; `res/xml/` holds only `bottom_row.xml` and the manifest rule files |
 | `src/main/kotlin/tribixbite/cleverkeys/LayoutModifier.kt` | `LayoutModifier`, `LayoutCacheKey` | Applies extra keys / Enter / switch keys to a layout and caches the result |
 
 ## Architecture
@@ -34,8 +34,8 @@ Final Layout with injected keys
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `extra_key_<name>` | Boolean each | — | one pref per catalogued extra key (`ExtraKeysPreference`); `Config.extra_keys_param = ExtraKeysPreference.get_extra_keys(prefs) ?: emptyMap()` (`Config.kt:1216`) is the resulting `Map<KeyValue, PreferredPos>` |
-| custom extra keys (`CustomExtraKeysPreference`) | list | empty | user-typed keys; `Config.extra_keys_custom = CustomExtraKeysPreference.get(prefs) ?: emptyMap()` (`Config.kt:1217`), also a `Map<KeyValue, PreferredPos>` — not a pipe-separated string |
+| `extra_key_<name>` | Boolean each | — | one pref per catalogued extra key (`ExtraKeysPreference`); `Config.extra_keys_param = ExtraKeysPreference.get_extra_keys(prefs) ?: emptyMap()` (`Config.kt:1845`) is the resulting `Map<KeyValue, PreferredPos>` |
+| custom extra keys (`CustomExtraKeysPreference`) | list | empty | user-typed keys; `Config.extra_keys_custom = CustomExtraKeysPreference.get(prefs) ?: emptyMap()` (`Config.kt:1846`), also a `Map<KeyValue, PreferredPos>` — not a pipe-separated string |
 
 ## Implementation Details
 
@@ -46,7 +46,7 @@ Final Layout with injected keys
 internal class ExtraKey(
     val kv: KeyValue,              // Key to add
     val script: String?,           // Script constraint (null = any)
-    val alts: List<KeyValue>,      // Alternatives: don't add if these are present
+    val alternatives: List<KeyValue>, // Not added to a layout that already contains all of these
     val nextTo: KeyValue?          // Position hint
 )
 ```
@@ -75,7 +75,7 @@ ExtraKeys.merge(kss: List<ExtraKeys>): ExtraKeys           // ExtraKeys.kt:119; 
 There is no `getSystemExtraKeys()` and no `prefs.getString("extra_keys_custom")`: the two
 sources are the per-key booleans read by `ExtraKeysPreference.get_extra_keys(prefs)` and the
 custom list read by `CustomExtraKeysPreference.get(prefs)`, both already turned into
-`Map<KeyValue, PreferredPos>` by the time `Config.refresh` stores them (`Config.kt:1216-1217`).
+`Map<KeyValue, PreferredPos>` by the time `Config.refresh` stores them (`Config.kt:1845-1846`).
 `LayoutModifier` adds those maps (plus the subtype's extra keys) to the layout.
 
 ### Compute Algorithm
@@ -83,28 +83,27 @@ custom list read by `CustomExtraKeysPreference.get(prefs)`, both already turned 
 The compute algorithm determines which keys to add based on query context:
 
 ```kotlin
-data class Query(
+// ExtraKeys.kt:93
+class Query(
     val script: String?,           // Current layout script
     val present: Set<KeyValue>     // Keys already on layout
 )
 
-fun ExtraKey.compute(dst: MutableMap<KeyValue, PreferredPos>, query: Query) {
-    // Step 1: Alternative substitution
-    // If only 1 alternative and main key not present → use alternative
+// ExtraKeys.kt:30
+fun compute(dst: MutableMap<KeyValue, KeyboardData.PreferredPos>, q: Query) {
+    // Use the alternative when it is the only one and the main key is not already in dst
     val useAlternative = (alternatives.size == 1 && !dst.containsKey(kv))
-
-    // Step 2: Script compatibility
-    // null script matches any; otherwise exact match required
-    val scriptMatches = (query.script == null || script == null || query.script == script)
-
-    // Step 3: Presence check
-    // Add if no alternatives OR some alternative missing from layout
-    val shouldAdd = (alternatives.isEmpty() || !query.present.containsAll(alternatives))
-
-    if (scriptMatches && shouldAdd) {
-        val keyToAdd = if (useAlternative) alternatives[0] else kv
-        val pos = nextTo?.let { PreferredPos(it) } ?: PreferredPos.DEFAULT
-        dst[keyToAdd] = pos
+    // Script: a null script on either side matches any; otherwise exact match.
+    // Presence: add if there are no alternatives or some alternative is missing from the layout.
+    if ((q.script == null || script == null || q.script == script) &&
+        (alternatives.isEmpty() || !q.present.containsAll(alternatives))) {
+        val kvToAdd = if (useAlternative) alternatives[0] else kv
+        var pos = KeyboardData.PreferredPos.DEFAULT
+        if (nextTo != null) {
+            pos = KeyboardData.PreferredPos(pos)
+            pos.next_to = nextTo
+        }
+        dst[kvToAdd] = pos
     }
 }
 ```
@@ -112,7 +111,7 @@ fun ExtraKey.compute(dst: MutableMap<KeyValue, PreferredPos>, query: Query) {
 ### Compute Example
 
 ```
-Given: ExtraKey(kv=accent_aigu, alts=[´], script=latin, nextTo=e)
+Given: ExtraKey(kv=accent_aigu, alternatives=[´], script=latin, nextTo=e)
 Query: script=latin, present={a,b,c,e,f}  (note: ´ NOT present)
 
 Step 1: Alternative substitution?
@@ -130,90 +129,44 @@ Result: Adds ´ key with hint to place near 'e'
 
 ### Merge Algorithm
 
-Combines multiple ExtraKeys sources (user prefs + layout defaults + system):
-
-```kotlin
-fun ExtraKey.mergeWith(other: ExtraKey): ExtraKey {
-    require(kv == other.kv)
-    return ExtraKey(
-        kv = kv,
-        script = if (script == other.script) script else null,  // Generalize
-        alternatives = (alternatives + other.alternatives).distinct(),
-        nextTo = nextTo ?: other.nextTo  // Prefer non-null
-    )
-}
-
-fun ExtraKeys.Companion.merge(keysList: List<ExtraKeys>): ExtraKeys {
-    val mergedMap = mutableMapOf<KeyValue, ExtraKey>()
-    for (ks in keysList) {
-        for (key in ks.keys) {
-            val existing = mergedMap[key.kv]
-            mergedMap[key.kv] = existing?.let { key.mergeWith(it) } ?: key
-        }
-    }
-    return ExtraKeys(mergedMap.values.toList())
-}
-```
+`ExtraKeys.merge` (`ExtraKeys.kt:119`) combines several `ExtraKeys`; entries for the same key
+are joined by `ExtraKey.mergeWith` (`ExtraKeys.kt:54`): the alternatives are concatenated, and
+`script` and `nextTo` go through `oneOrNone` (if one side is null the other is kept, equal values
+are kept, two different values become null).
 
 ### Position Hint System
 
-```kotlin
-data class PreferredPos(
-    var nextTo: KeyValue? = null
-) {
-    companion object {
-        val DEFAULT = PreferredPos(null)
-    }
-}
-
-// In KeyboardData.kt
-fun addKeyAtPreferredPosition(kv: KeyValue, pos: PreferredPos) {
-    if (pos.nextTo != null) {
-        // Find target key and insert nearby
-        val targetRow = findRowContaining(pos.nextTo)
-        val targetIndex = findKeyIndex(pos.nextTo)
-        insertKeyAt(targetRow, targetIndex + 1, kv)
-    } else {
-        // Add to default extra keys row
-        extraKeysRow.add(kv)
-    }
-}
-```
+`KeyboardData.PreferredPos` (`KeyboardData.kt:489`) holds `next_to: KeyValue?` (prefer a free
+position on the same key as that key; tried first) and `positions: Array<KeyPos>` (row / column /
+direction candidates tried in order, `-1` = unspecified; default `ANYWHERE_POSITIONS`).
+`KeyboardData.addExtraKeys` (`KeyboardData.kt:99`) places each key with the private
+`add_key_to_preferred_pos`.
 
 ### Integration with Config
 
-```kotlin
-// Config.kt
-fun loadExtraKeys(prefs: SharedPreferences): ExtraKeys {
-    val customStr = prefs.getString("extra_keys_custom", "") ?: ""
-    val custom = ExtraKeys.parse(null, customStr)
-
-    return ExtraKeys.merge(listOf(
-        getSystemExtraKeys(),  // F-keys, common symbols
-        custom
-    ))
-}
-```
+`Config.refresh` stores both maps (`Config.kt:1845-1846`, see "Parsing" above); there is no
+`loadExtraKeys` function.
 
 ## Layout XML Format
 
 ```xml
 <!-- src/main/layouts/latn_qwerty_us.xml (served as R.raw.latn_qwerty_us) -->
-<keyboard name="qwerty" script="latin">
-    <row>
-        <key key0="q" key1="1" key2="!" />
-        <key key0="w" key1="2" key2="@" />
-        <!-- ... -->
-    </row>
+<keyboard name="QWERTY (US)" script="latin">
+  <row>
+    <key c="q" ne="1" nw="~" sw="`" se="loc esc"/>
+    <key c="w" ne="2" nw="\@"/>
+    <!-- ... -->
+  </row>
     <!-- ... -->
 </keyboard>
 ```
 
 Key attributes:
-- `key0`: Primary key (tap)
-- `key1`-`key8`: Swipe directions (N, NE, E, SE, S, SW, W, NW)
+- `key0` or `c`: Primary key (tap)
+- `key1`-`key8`: Swipe directions, in this order: `nw`, `ne`, `sw`, `se`, `w`, `e`, `n`, `s`
+  (the compass names are the synonyms; `KeyboardData.kt:435-444`)
 - `width`: Key width multiplier (default 1.0)
-- `shift`: Behavior on shift (0=normal, 1=uppercase)
+- `shift`: Blank space left of the key, in key units (default 0)
 
 ### Row height and numeric scaling (GH #90)
 
@@ -380,14 +333,9 @@ what the popular keyboards share (research `2026-10-27-familiar-keyboard-looks.m
 follow the system; flat keys framed by a 1 dp hairline one step off the key fill (light #D3CADB,
 dark #332B3D; maintainer 2026-11-06: "make keys not borderless"), 8 dp corners, SwiftKey's 0.11
 horizontal gap with the row gap equal to it in pixels (`LookGeometry.equalGaps`, XML
-`equal_gaps`; maintainer 2026-11-07), a light-mode-only shadow; in dark mode darker keys (#1D1924)
-on a near-black base (#0A080E) painted with an aurora (`LookPalette.backdrop` →
-`KeyboardLooks.CLEVERKEYS_AURORA`: since 2026-11-09 two rayed curtains (`AuroraRibbon`: a wavy
-lilac rim with seeded vertical rays fading upward into violet, rendered once per size at half
-resolution by the pure `AuroraRaster` and cached across drawables) under one faint violet haze glow
-— the earlier three soft glows read as clouds — and a static star field with an occasional glint, faded into the base over the top 18 %
-so the bar joins without a seam; `AuroraBackdropDrawable`, stars placed by `LookStars`,
-`LookBackdropTest`); light mode stays flat;
+`equal_gaps`; maintainer 2026-11-07), a light-mode-only shadow; dark mode is plain (keys #2A2430 on #16121A): the aurora it carried
+2026-11-07..10 became its own look, `look_aurora` (`KeyboardLooks.CLEVERKEYS_AURORA`, drawn by
+`BackdropDrawable`; see [scene-backdrops-and-power.md](scene-backdrops-and-power.md));
 a tonal function-key fill; the Go / Search / Send / Done action in the accent with an icon; a
 BUBBLE press preview; a filled Shift while shifted. It is the only look with
 `yieldsToUserSettings` (`LookUserYield`, pure, `KeyboardLookUserYieldTest`): because users get it
@@ -408,7 +356,6 @@ Theme Manager's top-bar "Restart keyboard" button rebuilds the keyboard view in 
 instead of killing the process, which left the next text field without a keyboard.
 Theme Manager and Layout Manager's picker list Familiar looks FIRST, then Built-in Themes led by
 this look (`ThemeSettingsActivity.DEFAULT_LOOK_THEME`), then custom and decorative themes.
-`ThemeProvider.FALLBACK_THEME_ID` (unknown or broken theme ids) stays the XML `cleverkeysdark`.
 
 **Data** (`theme/KeyboardLook.kt`, pure): `KeyboardLook(id, light, dark, geometry,
 functionChars)`. `LookPalette` holds opaque ARGB roles: keyboard background; letter, pressed,
@@ -789,7 +736,7 @@ See [testing strategy](testing-strategy.md) for the full cloud verdict.
 
 - **Cache key (`ea88d975`, 2026-10-20).** `LayoutModifier` caches each modified board under
   `LayoutCacheKey(layoutIdentity, layoutName, configVersion, layoutCount, actionLabel,
-  swapEnterActionKey, offerVoiceTyping, subtypeExtraKeysIdentity)` (`LayoutModifier.kt:30`).
+  swapEnterActionKey, offerVoiceTyping, gifEnabled, subtypeExtraKeysIdentity)` (`LayoutModifier.kt:30`).
   `refresh_action_label` sets `Config.actionLabel`/`swapEnterActionKey` at every field start
   without bumping `Config.version`, so the old identity+name+version+count key served the first
   field's Enter key to every later field (Saga: "Go" on a Send textarea; the #139 newline

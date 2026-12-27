@@ -1,11 +1,19 @@
 ---
 title: Greek Language Support — Design Specification
 description: Plan for Greek (el) word suggestions + dictionary via wordfreq, an "Import dictionary from file" feature, and (phase 2) swipe via transliteration. Issue #68.
-status: planning
+status: implemented
 version: v1.4.0+
 ---
 
 # Greek Language Support — Design Specification
+
+> **Status at v2.0.0:** Greek ships as the importable pack `langpack-el.zip` (39,860 words),
+> published with the other packs in the `langpacks` release. The pack carries its own CTC swipe
+> encoder (`model.onnx`), so Greek swipes are decoded by the CTC engine on the Greek layout
+> (`src/main/layouts/grek_qwerty.xml`, `script="greek"`); the transliteration plan of Phase 2
+> was not built. Greek is not bundled in the APK and has no profile in `LanguageDetector`.
+> Current behaviour: [Language Packs](./language-packs-spec.md). Everything below is the
+> June 2026 design record, kept as history.
 
 > **Status (2026-06-03 update):** Phase 1 is effectively **already shipped** —
 > the Greek pack `scripts/dictionaries/langpack-el.zip` was committed in

@@ -134,18 +134,18 @@ fun loadSecondaryDictionary(language: String): Boolean {
 ### Prediction Flow with Secondary Dictionary (as built)
 
 There is no `getSuggestions`/`currentLanguageMultiplier`. `WordPredictor.predictInternal`
-(`WordPredictor.kt:~2630-2660`) appends secondary candidates after the primary ones:
+(`WordPredictor.kt:~3620-3655`) appends secondary candidates after the primary ones:
 
 ```kotlin
-// per hit of secIndex.getWordsWithPrefix(lowerSequence)   (WordPredictor.kt:2635)
-if (already present from primary || isWordDisabled(canonical)) continue
+// per hit of secIndex.getWordsWithPrefix(lowerSequence)   (WordPredictor.kt:3622)
+if (already present from primary || isSecondaryWordDisabled(canonical)) continue
 val frequency = secondaryRankToFrequency(bestFrequencyRank)          // ((255 - rank) * 4000) + 1000
-val baseScore = calculateUnifiedScore(canonical, lowerSequence, frequency, context)
+val baseScore = calculateUnifiedScore(canonical, lowerSequence, frequency, context, scoring, prefixScore)
 val score = (baseScore * secondary_prediction_weight).toInt()         // default 0.9
-if (score > 0) candidates.add(WordCandidate(canonical, score))
+if (score > 0) candidates.add(WordCandidate(canonical, score, prefixScoreOverride = prefixScore))
 ```
 
-The typo-tolerant pass (`~2990-3010`) does the same over `FuzzyPrefixMatcher` matches with
+The typo-tolerant pass (`addFuzzyCandidates`, `~4070-4095`) does the same over `FuzzyPrefixMatcher` matches with
 `fromSecondary = true`. Candidates are then ranked by the shared unified score like any other.
 
 ### Language Detection Algorithm (as built)
@@ -153,8 +153,10 @@ The typo-tolerant pass (`~2990-3010`) does the same over `FuzzyPrefixMatcher` ma
 - `LanguageDetector` scores per-language character-frequency tables and common-word arrays
   (en, es, fr, pt, de, sv); no bundled unigram lists and no 5000-word profiles.
 - `WordPredictor` keeps the last `MAX_RECENT_WORDS = 20` committed words and runs
-  `tryAutoLanguageDetection` once at least 5 are present, when `auto_detect_language` is on and
-  the layout has no language binding; the switch threshold is `language_detection_sensitivity`
+  `tryAutoLanguageDetection` once at least 5 are present (`DETECTION_MIN_WORDS`), when
+  `auto_detect_language` is on, the layout has no language binding and the detector has a profile
+  for both chosen languages (`LanguageDetector.canChooseBetween`; a pair with Italian, Dutch or an
+  imported pack is not detected); the switch threshold is `language_detection_sensitivity`
   (default 0.6).
 - Detection never changes the secondary dictionary's weight: `secondary_prediction_weight`
   is a fixed user preference (default 0.9), not a dynamic 0.85/1.0/1.1 multiplier.
@@ -167,6 +169,9 @@ langpack-fr.zip
 ├── dictionary.bin     # V2 binary dictionary
 └── unigrams.txt       # Word frequency list (optional)
 ```
+
+Further optional entries (swipe model, contractions, prefix boost, notices) are listed in
+[Dictionary and Language System](dictionary-and-language-system.md).
 
 **manifest.json**:
 ```json

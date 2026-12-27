@@ -3,7 +3,7 @@ title: Autocorrect - Technical Specification
 description: Adjacency-weighted dictionary scorer with structural guards (non-prose context, possessives, inflections), Damerau transpositions, and a rule-based tiebreak.
 user_guide: /wiki/typing/autocorrect/
 status: implemented
-version: v1.5.0
+version: v2.0.0
 ---
 
 # Autocorrect Technical Specification
@@ -22,12 +22,12 @@ This spec covers the v1.5.0 pipeline: the Tier A (#101) + Tier B (layout-aware) 
 | `AutocorrectContextGuard` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectContextGuard.kt` | Detects URL/email/path tokens at the cursor; suppresses autocorrect |
 | `Morphology` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/Morphology.kt` | `inflectionStems()` for the valid-inflection guard |
 | `FrequencyFloor` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/FrequencyFloor.kt` | Maps the 100–2000 slider onto the loaded dictionary's frequency scale |
-| `WordPredictor.autoCorrect` | `WordPredictor.kt:1855` | The pipeline entry point + selection logic |
-| `WordPredictor.isAdjacentTransposition` | `WordPredictor.kt:1831` | Damerau swap detector |
+| `WordPredictor.autoCorrect` | `WordPredictor.kt:4267` | The pipeline entry point + selection logic |
+| `WordPredictor.isAdjacentTransposition` | `WordPredictor.kt:4160` | Damerau swap detector |
 | `LayoutLetterGrid` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/LayoutLetterGrid.kt` | Letter-key centres of a layout in key-grid units |
 | `Keyboard2View.setKeyboard` | `Keyboard2View.kt` | Installs the live layout's non-Latin letter grid into `KeyAdjacency` |
-| `SuggestionHandler` | `SuggestionHandler.kt:999-1004` | Wires autocorrect into the IME's word-completion flow (context guard + undo) |
-| `PredictionContextTracker` | `PredictionContextTracker.kt` | Tracks `lastAutocorrectOriginalWord` for undo; `shouldSyncForInputType` (`:612`) detects URI/email/password fields |
+| `SuggestionHandler` | `SuggestionHandler.kt:5020` | Wires autocorrect into the IME's word-completion flow (context guard + undo) |
+| `PredictionContextTracker` | `PredictionContextTracker.kt` | Tracks `lastAutocorrectOriginalWord` for undo; `shouldSyncForInputType` (`:1077`) detects URI/email/password fields |
 
 ## Pipeline
 
@@ -37,14 +37,14 @@ User types word + space
 SuggestionHandler word-completion path
         ↓
 ┌──────────────────────────────────────────────┐
-│ Context gate (SuggestionHandler.kt:999-1004) │
+│ Context gate (SuggestionHandler.kt:5020) │
 │   AutocorrectContextGuard.isNonProseContext( │
 │     ic.getTextBeforeCursor(72, 0))           │
 │   token contains ./:@#?&=%~\ or digits       │
 │   → SKIP autocorrect for this token          │
 └──────────────────────────────────────────────┘
         ↓ (prose)
-WordPredictor.autoCorrect(typedWord)   (WordPredictor.kt:1855)
+WordPredictor.autoCorrect(typedWord)   (WordPredictor.kt:4267)
         ↓
 ┌──────────────────────────────────────────────┐
 │ Step 0: contractionAliases[typedWord]        │  ← exact alias hit
@@ -118,13 +118,13 @@ Pure-JVM, no Android deps. Three public functions:
 
 ```kotlin
 object KeyAdjacency {
-    fun keyDistance(a: Char, b: Char): Float       // [0, 1] normalized euclidean (:170)
-    fun substitutionScore(a: Char, b: Char): Float  // 1 - keyDistance (:220)
-    fun weightedEditDistance(a: String, b: String): Float  // weighted Levenshtein (:231)
-    fun weightedEditDistance(a: String, b: String, maxDistance: Float): Float  // early-abandon overload (:248)
+    fun keyDistance(a: Char, b: Char): Float       // [0, 1] normalized euclidean (:225)
+    fun substitutionScore(a: Char, b: Char): Float  // 1 - keyDistance (:351)
+    fun weightedEditDistance(a: String, b: String): Float  // weighted Levenshtein (:362)
+    fun weightedEditDistance(a: String, b: String, maxDistance: Float): Float  // early-abandon overload (:379)
     fun setLayout(positions: Map<Char, Pair<Float, Float>>)  // replace the Latin table (tests only today)
     fun setLayoutLetters(gridPositions: Map<Char, Pair<Float, Float>>)  // non-Latin letters of the live layout
-    fun resetLayout()                                // revert to default QWERTY (:131)
+    fun resetLayout()                                // revert to default QWERTY (:185)
 }
 ```
 
@@ -212,10 +212,10 @@ Three scoring paths: an adjacent-transposition fast path, same-length dual-gate 
 
 ### Damerau Transposition Fast Path
 
-A swap of two neighboring letters has only `wordLength - 2` exact positions, so short swaps like `teh` (1/3 exact) can never pass the 50% exact-ratio gate — even though transpositions are among the most common typo classes. `isAdjacentTransposition` (`WordPredictor.kt:1831`) detects an exact single-swap and scores it just below a perfect match:
+A swap of two neighboring letters has only `wordLength - 2` exact positions, so short swaps like `teh` (1/3 exact) can never pass the 50% exact-ratio gate — even though transpositions are among the most common typo classes. `isAdjacentTransposition` (`WordPredictor.kt:4160`) detects an exact single-swap and scores it just below a perfect match:
 
 ```kotlin
-// WordPredictor.kt:2087-2100
+// WordPredictor.kt:4895
 if (isAdjacentTransposition(lowerTypedWord, dictWord)) {
     // Damerau transposition fast path ("teh" → "the", "becuase"
     // → "because", "recieve" → "receive").
@@ -224,12 +224,12 @@ if (isAdjacentTransposition(lowerTypedWord, dictWord)) {
 }
 ```
 
-With `TRANSPOSITION_PENALTY = 0.15f` (`WordPredictor.kt:153`), `teh → the` scores `1 - 0.15/3 = 0.950` — just below a single adjacent-key substitution (`ten` at 0.959), so the within-gap frequency tiebreak resolves the rest (`the` wins on frequency).
+With `TRANSPOSITION_PENALTY = 0.15f` (`WordPredictor.kt:306`), `teh → the` scores `1 - 0.15/3 = 0.950` — just below a single adjacent-key substitution (`ten` at 0.959), so the within-gap frequency tiebreak resolves the rest (`the` wins on frequency).
 
 ### Same-Length (Dual-Gate + Substitution Cap)
 
 ```kotlin
-// WordPredictor.kt:2107-2122
+// WordPredictor.kt:4915
 var exactCount = 0
 for (i in 0 until wordLength) {
     if (lowerTypedWord[i] == dictWord[i]) exactCount++
@@ -251,12 +251,12 @@ if (exactCount.toFloat() / wordLength >= MIN_SAME_LENGTH_EXACT_RATIO &&
 - **Gate 1a (`exactRatio >= 0.50`)** rejects unrelated same-length words. Without it, "every char-pair has SOME adjacency similarity" would let `questin` match `without` (0 exact, all-adjacent-fuzzy).
 - **Gate 1b (`substitutions <= MAX_SAME_LENGTH_SUBSTITUTIONS = 2`)** caps how different a same-length candidate may be, so a single-typo match beats a higher-frequency lookalike that needs 3+ substitutions.
 - **Gate 2 (`weightedScore >= char_match_threshold`)** rewards adjacency-rich matches. `tge → the` passes (2/3 exact AND weighted ≈ 0.95).
-- The exact-count pass runs first with no `keyDistance` calls, so the large majority of the 98k dictionary that fails the gates skips the adjacency math entirely (`WordPredictor.kt:2102-2106`).
+- The exact-count pass runs first with no `keyDistance` calls, so the large majority of the 98k dictionary that fails the gates skips the adjacency math entirely (`WordPredictor.kt:4915`).
 
 ### Different-Length (Weighted Edit Distance, Early-Abandon)
 
 ```kotlin
-// WordPredictor.kt:2124-2137
+// WordPredictor.kt:4933
 val maxEd = lengthDiff + LENGTH_DIFF_ED_BUDGET
 val ed = KeyAdjacency.weightedEditDistance(lowerTypedWord, dictWord, maxEd)
 if (ed <= maxEd) {
@@ -267,7 +267,7 @@ if (ed <= maxEd) {
 }
 ```
 
-Weighted Levenshtein DP: substitution cost = `keyDistance` (0.0 to 1.0), insertion/deletion cost = 1.0. The `maxDistance` overload (`KeyAdjacency.kt:248`) abandons the DP early once every cell in a row exceeds the budget — most dictionary words in the ±length band are unrelated and blow past `maxEd` after 2-3 rows. The absolute budget `lengthDiff + 0.5` was calibrated against the bundled English dictionary:
+Weighted Levenshtein DP: substitution cost = `keyDistance` (0.0 to 1.0), insertion/deletion cost = 1.0. The `maxDistance` overload (`KeyAdjacency.kt:379`) abandons the DP early once every cell in a row exceeds the budget — most dictionary words in the ±length band are unrelated and blow past `maxEd` after 2-3 rows. The absolute budget `lengthDiff + 0.5` was calibrated against the bundled English dictionary:
 
 - `questin → question` (lenDiff=1, ed=1.0) → 1.0 ≤ 1.5 ✓
 - `quuestion → question` (lenDiff=1, ed=1.0) → 1.0 ≤ 1.5 ✓
@@ -330,7 +330,7 @@ setting (`AutocorrectTuning.Keys`). Each candidate passing the score threshold c
 a rule-based comparator. Raw score dominates beyond a ±0.10 band; inside the band, structural rules apply before frequency:
 
 ```kotlin
-// WordPredictor.kt:2163-2185
+// WordPredictor.kt:4989
 val isAlias = dictWord in contractionAliases
 val bestIsAlias = bestCandidate?.isAlias == true
 val better = when {
@@ -370,12 +370,12 @@ val better = when {
 ### Calibrated Constants
 
 ```kotlin
-// WordPredictor.kt:47-153
-private const val MIN_SAME_LENGTH_EXACT_RATIO = 0.50f   // :47
-private const val MAX_SAME_LENGTH_SUBSTITUTIONS = 2     // :73
-private const val LENGTH_DIFF_ED_BUDGET = 0.5f          // :100
-private const val SCORE_TIEBREAK_GAP = 0.10f            // :135
-private const val TRANSPOSITION_PENALTY = 0.15f         // :153
+// WordPredictor.kt:195-306
+internal const val MIN_SAME_LENGTH_EXACT_RATIO = 0.50f   // :195
+internal const val MAX_SAME_LENGTH_SUBSTITUTIONS = 2     // :221
+internal const val LENGTH_DIFF_ED_BUDGET = 0.5f          // :248
+internal const val SCORE_TIEBREAK_GAP = 0.10f            // :283
+internal const val TRANSPOSITION_PENALTY = 0.15f         // :306
 ```
 
 The `ALIAS_SCORE_BONUS` additive bonus from v1.4.0 was removed: alias preference is now a *tiebreak rule* (equal-or-better raw score inside the gap band) instead of a score inflation, so it can no longer overtake stronger matches.
@@ -394,7 +394,7 @@ private const val NON_PROSE_CHARS = "./:@#?&=%~\\"
 `isNonProseContext(textBeforeCursor)` (`AutocorrectContextGuard.kt:32`) extracts the whitespace-delimited token ending at the cursor (ignoring one trailing space) and returns `true` if any character is a digit or in `NON_PROSE_CHARS`. The call site passes the last 72 chars before the cursor:
 
 ```kotlin
-// SuggestionHandler.kt:999-1004
+// SuggestionHandler.kt:5020
 val inNonProseToken = AutocorrectContextGuard.isNonProseContext(
     ic?.getTextBeforeCursor(72, 0)
 )
@@ -406,7 +406,7 @@ This is distinct from (and unrelated to) the clipboard [URL sanitization](../cli
 
 ### Elongation Collapse
 
-Before the dictionary scan, a doubled letter whose removal yields a dictionary word is corrected directly (`WordPredictor.kt:1889-1934`): each `cc` pair is tried with one half removed; the highest-frequency surviving dictionary word wins (disabled words excluded), and contraction aliases reroute as usual. Structural certainty exempts this path from the frequency floor. Handles `gamees → games` and the base step of `embeer's → ember's`.
+Before the dictionary scan, a doubled letter whose removal yields a dictionary word is corrected directly (`WordPredictor.kt:4538-4580`): each `cc` pair is tried with one half removed; the highest-frequency surviving dictionary word wins (disabled words excluded), and contraction aliases reroute as usual. Structural certainty exempts this path from the frequency floor. Handles `gamees → games` and the base step of `embeer's → ember's`.
 
 ### Dropped Doubled Letter (DD-M, step 1.45)
 
@@ -459,7 +459,7 @@ words broken, and 0.036 % of valid out-of-dictionary words newly changed. Detail
 ### Morphological Guard (valid inflections)
 
 ```kotlin
-// WordPredictor.kt:1946
+// WordPredictor.kt:4647
 if (Morphology.inflectionStems(lowerTypedWord).any { it.length >= 4 && dict.containsKey(it) }) {
     Log.d(TAG, "AUTO-CORRECT skip (valid inflection): '$typedWord'")
     return typedWord
@@ -470,12 +470,12 @@ if (Morphology.inflectionStems(lowerTypedWord).any { it.length >= 4 && dict.cont
 
 ### Possessive Guard + Possessive-Typo Correction (AC-4)
 
-A possessive of a known noun (`ember's`, `dogs'`) is valid English but never stored in the dictionary, so without this guard it would be treated as a typo. `WordPredictor.kt:1951-1993`: if the token ends in `'s` or a bare trailing apostrophe and the base is a dictionary/custom word, return unchanged. If the base is itself a typo, recurse on the base alone and reattach the suffix — preserving the original apostrophe character (typewriter `'` or curly `’`): `embeer's → ember's`.
+A possessive of a known noun (`ember's`, `dogs'`) is valid English but never stored in the dictionary, so without this guard it would be treated as a typo. `WordPredictor.kt:4659-4706`: if the token ends in `'s` or a bare trailing apostrophe and the base is a dictionary/custom word, return unchanged. If the base is itself a typo, recurse on the base alone and reattach the suffix — preserving the original apostrophe character (typewriter `'` or curly `’`): `embeer's → ember's`.
 
 ### Disabled Words and Custom Words
 
-- A user-disabled word is never offered as a correction target (`WordPredictor.kt:2062`); `isWordDisabled` (`:378-382`) lets custom/user-added words override disabled status.
-- Custom/user words are exempt from the frequency floor (`WordPredictor.kt:2202-2204`): they are injected at a low placeholder frequency far below the binary dictionary's runtime scale, so any non-zero floor would silently exclude every custom word (AC-2).
+- A user-disabled word is never offered as a correction target (`WordPredictor.kt:4870`); `isWordDisabled` (`:1112`) lets custom/user-added words override disabled status.
+- Custom/user words are exempt from the frequency floor (`WordPredictor.kt:4739`): they are injected at a low placeholder frequency far below the binary dictionary's runtime scale, so any non-zero floor would silently exclude every custom word (AC-2).
 
 ## Frequency Floor (dictionary-scaled)
 
@@ -495,7 +495,7 @@ fun effective(sliderValue: Int, maxFreq: Int): Int {
 }
 ```
 
-Slider 100 → floor 0 (any dictionary word can win); slider 2000 → floor = 60% of the dictionary's max frequency. `MAX_STRICTNESS < 1` guarantees the most common words always clear the floor. Applied at `WordPredictor.kt:2023` via `FrequencyFloor.effective(configFloor, dictMaxFrequency(dict))`.
+Slider 100 → floor 0 (any dictionary word can win); slider 2000 → floor = 60% of the dictionary's max frequency. `MAX_STRICTNESS < 1` guarantees the most common words always clear the floor. Applied at `WordPredictor.kt:4366` via `FrequencyFloor.effective(configFloor, dictMaxFrequency(dict))`.
 
 ## Bar Highlight = Space Commit (2026-10-11)
 
@@ -527,9 +527,9 @@ bar follows the autocorrect ranking and does not rank on its own; the dropped-do
 
 ## Suggestion Taps in URI/Email Fields (#151)
 
-Browser URL bars, email fields, and password fields never get cursor-sync (`PredictionContextTracker.shouldSyncForInputType`, `PredictionContextTracker.kt:612`, skips `TYPE_TEXT_VARIATION_URI`/`EMAIL_ADDRESS`/password variants), so the tracker's deletion counts stay `(0,0)` there. `SuggestionHandler.onSuggestionSelected` detects these fields up front (`SuggestionHandler.kt:491`: `syncSuppressedField = !contextTracker.shouldSyncForInputType(editorInfo)`) and:
+Browser URL bars, email fields, and password fields never get cursor-sync (`PredictionContextTracker.shouldSyncForInputType`, `PredictionContextTracker.kt:1077`, skips `TYPE_TEXT_VARIATION_URI`/`EMAIL_ADDRESS`/password variants), so the tracker's deletion counts stay `(0,0)` there. `SuggestionHandler.onSuggestionSelected` detects these fields up front (`SuggestionHandler.kt:2109`: `syncSuppressedField = !contextTracker.shouldSyncForInputType(editorInfo)`) and:
 
-- forces the editor-scan fallback that measures the typed partial token via `getTextBeforeCursor` and deletes it before committing the suggestion (`SuggestionHandler.kt:585-596`), so tapping `example` after typing `exa` produces `example`, not `exa example`;
+- forces the editor-scan fallback that measures the typed partial token via `getTextBeforeCursor` and deletes it before committing the suggestion (`SuggestionHandler.kt:2308-2368`), so tapping `example` after typing `exa` produces `example`, not `exa example`;
 - never injects a leading/trailing space, which would corrupt a URL or address value.
 
 ## Contraction Handling
@@ -553,7 +553,8 @@ Real-word bases that ALSO appear in the contractions file are filtered out via `
 ```kotlin
 private val REAL_WORD_CONTRACTION_BASES = setOf(
     "well", "were", "hell", "shed", "shell", "wed",
-    "editors", "girls", "readers", "states", "whore"
+    "editors", "girls", "readers", "states", "whore",
+    "dart", "sharia", "shias", "shiism", "secy"
 )
 ```
 
@@ -562,7 +563,7 @@ This stops `well → we'll`, `were → we're`, `shed → she'd`, etc.
 ### Dictionary Injection (freq-preservation fix)
 
 ```kotlin
-// WordPredictor.kt:1120-1122
+// WordPredictor.kt:3058
 // PRESERVES existing freq (was destructive `?: 5000` before v1.4.0)
 currentDict[withoutApostrophe] = currentDict[withApostrophe]
     ?: currentDict[withoutApostrophe]
@@ -598,9 +599,9 @@ All `Config` fields below are read in `autoCorrect`. Defaults from `Config.kt` `
 | Setting | Key | Default | Range | Description |
 |---------|-----|---------|-------|-------------|
 | **Enabled** | `autocorrect_enabled` | `true` | bool | Master toggle |
-| **Min word length** | `autocorrect_min_word_length` | `2` | 1–5 | Skip very short words |
-| **Starting Letter Accuracy** | `autocorrect_prefix_length` | `0` | 0–4 (`AutoCorrectionSection.kt:173`, step 1) | Letters at the start of the word that a correction must keep (`0` also fixes a wrong first letter; 1 or more never does) |
-| **Score threshold** | `autocorrect_char_match_threshold` | `0.65` | 0.5–0.95 | Min match score |
+| **Min word length** | `autocorrect_min_word_length` | `2` | 2–5 | Skip very short words |
+| **Starting Letter Accuracy** | `autocorrect_prefix_length` | `0` | 0–4 (`AutoCorrectionSection.kt:170-181`, step 1) | Letters at the start of the word that a correction must keep (`0` also fixes a wrong first letter; 1 or more never does) |
+| **Score threshold** | `autocorrect_char_match_threshold` | `0.65` | 0.5–0.9 (slider; stored values are accepted up to 1.0) | Min match score |
 | **Max length diff** | `autocorrect_max_length_diff` | `2` | 0–5 | Allow ±N length candidates |
 | **Min freq floor** | `autocorrect_confidence_min_frequency` | `100` | 100–2000 | Slider mapped onto the dictionary's frequency scale via `FrequencyFloor.effective()`; 100 = no floor. Custom/user words exempt |
 | **Diagnostic logging** | `swipe_debug_detailed_logging` | `false` | bool | Gates rejection-reason logs |
@@ -620,27 +621,28 @@ that engine on 2026-08-18 (ADR-011); `swipe_beam_autocorrect_enabled` no longer 
 State tracked in `PredictionContextTracker`:
 
 ```kotlin
-var lastAutocorrectOriginalWord: String? = null
-var lastAutocorrectReplacementWord: String? = null
-var lastAutocorrectPosition: Int = -1
+private var lastAutocorrectOriginalWord: String? = null   // PredictionContextTracker.kt:400
 
-fun trackAutocorrect(original: String, replacement: String, position: Int)
-fun clearAutocorrectTracking()
+fun getLastAutocorrectOriginalWord(): String?
+fun clearAutocorrectTracking()                             // :634
 ```
 
 When the user taps the original word in the suggestion bar:
 
 ```kotlin
-// SuggestionHandler.kt
-fun handleAutocorrectUndo(ic: InputConnection, originalWord: String) {
-    val replacement = contextTracker.lastAutocorrectReplacementWord ?: return
-    ic.deleteSurroundingText(replacement.length + 1, 0)
-    ic.commitText("$originalWord ", 1)
-    dictionaryManager.addCustomWord(originalWord, config.primary_language)
-    contextTracker.clearAutocorrectTracking()
-    confirmDictionaryAdd(originalWord, inserted, R.string.suggestion_added_to_dictionary)
-}
+// SuggestionHandler.kt:3945 (signature; the corrected word is read from
+// contextTracker.getLastAutoInsertedWord())
+private fun handleAutocorrectUndo(
+    tappedWord: String,
+    originalWord: String,
+    ic: InputConnection?,
+    editorInfo: EditorInfo?
+)
 ```
+
+It replaces the corrected word with the original, adds the original to the personal dictionary
+and shows the confirmation below. Backspace right after an autocorrection restores the original
+word as well (`backspace_undo_autocorrect`, default on, #110).
 
 Adding to the user dictionary on undo ensures the same correction won't fire again. The
 confirmation (`confirmDictionaryAdd` → `SuggestionBar.showUndoableMessage`, commit 4ca6c499)

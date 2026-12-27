@@ -102,9 +102,10 @@ stay on screen after the input window is gone would need an overlay (roadmap ite
 <service
     android:name="tribixbite.cleverkeys.KeyboardTileService"
     android:label="@string/app_name"
-    android:icon="@mipmap/ic_launcher"
+    android:icon="@drawable/ic_qs_tile"
     android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
     android:exported="true"
+    android:directBootAware="true"
     tools:targetApi="24">
   <intent-filter>
     <action android:name="android.service.quicksettings.action.QS_TILE"/>

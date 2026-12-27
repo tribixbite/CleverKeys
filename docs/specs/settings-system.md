@@ -13,40 +13,44 @@ The settings system manages user preferences through SharedPreferences, provides
 | File | Class/Function | Purpose |
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Config`, `Defaults` | Global configuration singleton, centralized defaults |
-| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | `SettingsActivity` | Activity shell: state + SAF launchers + `setContent { SettingsScreen() }` (942 lines as of 2026-10-23 — the old "~3000-line" monolith was decomposed into `ui/settings/`) |
+| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | `SettingsActivity` | Activity shell: state + SAF launchers + `setContent { SettingsScreen() }` (1,244 lines at 2.0.0 — the old "~3000-line" monolith was decomposed into `ui/settings/`) |
 | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/` | `SettingsScreen` + sections/io | The actual Material 3 Compose settings UI (see Architecture tree below) |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigurationManager.kt` | `ConfigurationManager` | Runtime configuration application |
 | `src/main/kotlin/tribixbite/cleverkeys/Theme.kt` + `theme/ThemeProvider.kt` | `Theme`, `ThemeProvider` | Keyboard-view theme data and loading (`theme/KeyboardTheme.kt` is only a retained composable alias for `CleverKeysTheme`, the Compose settings-UI wrapper — not a theme store) |
 
 ## Architecture
 
-Real file layout (re-derived 2026-10-23 from `git ls-tree HEAD src/main/kotlin/tribixbite/cleverkeys/ui/settings/`
+Real file layout (re-derived 2026-12-27 from `git ls-tree HEAD src/main/kotlin/tribixbite/cleverkeys/ui/settings/`
 — an earlier revision showed a fictional `PreferenceScreen` tree; counts below are exact, not approximate):
 
 ```
-SettingsActivity.kt (activities/ — 942-line shell: state, SAF launchers, listeners)
+SettingsActivity.kt (activities/ — 1,244-line shell: state, SAF launchers, listeners)
     └── setContent { SettingsScreen() }
 
-ui/settings/                       # 13 files — screen scaffolding
+ui/settings/                       # 15 files — screen scaffolding
     SettingsScreen.kt              #   top-level composable, section list
     SettingsControls.kt            #   shared switch/slider/dropdown composables
     SettingsDialogs.kt, SettingsInfoCards.kt, SettingsSearch.kt, SettingsSearchMatch.kt,
     SettingsNavigation.kt, SettingsLifecycle.kt, SettingsPersistence.kt,
     SettingsResetPresets.kt, SettingsResetPolicy.kt, SettingsPrefsExt.kt,
-    AutocorrectTuningSliders.kt    #   autocorrect weight sliders (autocorrect-ranking.md)
+    AutocorrectTuningSliders.kt,   #   autocorrect weight sliders (autocorrect-ranking.md)
+    ExternalPackImportDialog.kt, ExtraKeySearch.kt
 
-ui/settings/sections/              # 20 files — one composable per section
+ui/settings/sections/              # 23 files — one composable per section
     AppearanceSection, InputBehaviorSection, SwipeTypingSection,
     SwipeTrailSection, GestureTuningSection, AutoCorrectionSection,
     MultiLanguageSection, ClipboardSection, GifPanelSection, PrivacySection,
     LearningDataSection, BackupRestoreSection (+ BackupPasswordBlock,
     BackupPassphrasePromptDialog), AccessibilitySection, AdvancedSection,
-    ActivitiesSection, TestKeyboardSection, VersionActionsSection, HelpSection
+    ActivitiesSection, TestKeyboardSection, VersionActionsSection, HelpSection,
+    VoiceInputSection, SupportSection, LearnedBrowsePolicy (pure helper)
 
-ui/settings/io/                    # 9 files — import/export handlers
+ui/settings/io/                    # 16 files — import/export handlers
     SettingsBackupHandlers, SettingsClipboardHandlers, SettingsDictionaryHandlers,
     SettingsGifHandlers, SettingsLanguagePackHandlers, SettingsPrivacyDataHandlers,
-    SettingsSwipeDataHandlers, SettingsCollisionScanHandlers, CreateBackupDocument
+    SettingsSwipeDataHandlers, SettingsCollisionScanHandlers, CreateBackupDocument,
+    SettingsVoiceHandlers, SettingsImports, ImportTracker, VoicePackImportTracker,
+    ExternalPackStaging, PackArchiveKind, DocumentDisplayName
 
 Supporting singletons:
     Config (reads SharedPreferences; `object Defaults` + `object SettingsRanges` live in Config.kt)
@@ -71,10 +75,10 @@ Storage Strategy:
 The `Defaults` object centralizes all app default values:
 
 ```kotlin
-// Config.kt — values copied from HEAD on 2026-10-23; the object is the source of truth
+// Config.kt — values copied from HEAD on 2026-12-27; the object is the source of truth
 object Defaults {
     // Appearance
-    const val THEME = "cleverkeysdark"
+    const val THEME = KeyboardLooks.CLEVERKEYS   // "look_cleverkeys", the 2.0 default look
     const val KEYBOARD_HEIGHT_PORTRAIT = 27      // % of screen height (lowered from 30, 2026-05-15)
     const val KEYBOARD_HEIGHT_LANDSCAPE = 40
     const val KEYBOARD_OPACITY = 100             // #51: fully opaque by default
@@ -100,7 +104,7 @@ object Defaults {
 
     // Gestures
     const val SHORT_GESTURE_MIN_DISTANCE = 28
-    const val SHORT_GESTURE_MAX_DISTANCE = 141
+    const val SHORT_GESTURE_MAX_DISTANCE = 140
     const val SHORT_SWIPES_ONLY = false          // GH #147/#87
     const val SLIDER_SENSITIVITY = "30"          // stored as a string; SLIDER_SENSITIVITY_FALLBACK = 30f
     const val TAP_DURATION_THRESHOLD = 150
@@ -124,16 +128,18 @@ object Defaults {
 
 ### Settings Categories
 
-| Category | Settings Count | Key Settings |
-|----------|----------------|--------------|
-| Appearance | ~15 | theme, keyboard_height, opacity, borders |
-| Input Behavior | ~10 | longpress_timeout, vibration, key_repeat |
-| Swipe Typing | ~4 | swipe_engine_mode, ctc_beam_width, swipe_typing_enabled |
-| Gestures | ~12 | short_swipe distances, slider sensitivity |
-| Layout | ~8 | margins, number_row, extra_keys |
-| Clipboard | ~5 | history_enabled, history_size, exclusions |
-| Accessibility | ~6 | sticky_keys, voice_guidance |
-| Debug | ~4 | debug_mode, logging |
+| Section file (`ui/settings/sections/`) | Example keys it writes |
+|----------|--------------|
+| `AppearanceSection` | `keyboard_height`, `keyboard_opacity`, `key_opacity`, `border_config`, `look_backdrop_motion`, `look_scene_true_black` |
+| `InputBehaviorSection` | `longpress_timeout`, `keyrepeat_enabled`, `keyrepeat_backspace_only`, `number_row`, `slider_sensitivity`, `word_prediction_enabled`, `next_word_prediction_enabled`, `enter_always_newline` |
+| `SwipeTypingSection` | `swipe_typing_enabled`, `continuous_swipe_enabled`, `swipe_on_password_fields`, `swipe_context_rescoring` |
+| `GestureTuningSection` | `short_gestures_enabled`, `short_gesture_min_distance`, `short_gesture_max_distance`, `short_swipes_only`, `subkey_popover_enabled`, `selection_delete_mode` |
+| `ClipboardSection` | `clipboard_history_enabled`, `clipboard_history_limit`, `clipboard_exclude_password_managers`, `clipboard_respect_sensitive_flag`, `clipboard_media_enabled` |
+| `AccessibilitySection` | `vibration_enabled`, `haptic_key_press`, `haptic_trackpoint_activate`, `vibrate_custom`, `vibrate_duration` |
+| `AdvancedSection` | `debug_enabled`, `swipe_show_debug_scores`, `custom_terminal_packages` |
+
+(Keys read from the `saveSetting("…")` calls of each file at 2.0.0; the other sections are in the
+tree above. Earlier revisions listed `sticky_keys` and `voice_guidance`, which never existed.)
 
 ## Public API
 
@@ -167,7 +173,7 @@ keyboard's own starts ignore that (`startActivityFromKeyboard`, `DirectBootManif
 Saving is **not** a `Config` method. The settings UI uses an extension:
 
 ```kotlin
-// ui/settings/SettingsPersistence.kt:423
+// ui/settings/SettingsPersistence.kt:584
 internal fun SettingsActivity.saveSetting(key: String, value: Any)
 ```
 
@@ -239,7 +245,9 @@ internal fun SettingsActivity.SettingsSlider(
 
 ### Storage: no storage permission
 
-`AndroidManifest.xml` declares only `VIBRATE`, `READ_USER_DICTIONARY` and the app's own
+`AndroidManifest.xml` declares only `VIBRATE`, `RECORD_AUDIO` (voice input, 2.0; a runtime
+permission requested only when the user turns voice input on or imports a voice pack),
+`READ_USER_DICTIONARY` and the app's own
 `${applicationId}.permission.SET_DEBUG_MODE` — `tribixbite.cleverkeys.permission.SET_DEBUG_MODE`
 in release, `tribixbite.cleverkeys.debug.…` in debug, so the two differently signed packages can
 be installed side by side (there is no `INTERNET` permission either).
@@ -260,8 +268,8 @@ val themeChanged = prevTheme != config.theme || prevThemeName != config.themeNam
 if (themeChanged) listener.onThemeChanged(prevTheme, config.theme)
 
 // Keyboard2View — loads the theme on (re)creation:
-_theme = if (_config.isRuntimeTheme()) {
-    ThemeProvider.getInstance(context).getTheme(_config.themeName)  // custom/decorative
+_theme = if (snap.isRuntimeTheme) {
+    ThemeProvider.getInstance(context).getTheme(snap.themeName)  // custom/decorative
 } else {
     Theme(getContext(), attrs)  // XML style-based themes
 }
@@ -299,7 +307,7 @@ change, and consumers react in `onConfigChanged` (keyboard height, opacity, …)
 
 Settings UI uses collapsible sections (not hierarchical navigation):
 
-The real composable is `SettingsActivity.CollapsibleSettingsSection` (`SettingsControls.kt:37`);
+The real composable is `SettingsActivity.CollapsibleSettingsSection` (`SettingsControls.kt:39`);
 the shape below is illustrative:
 
 ```kotlin

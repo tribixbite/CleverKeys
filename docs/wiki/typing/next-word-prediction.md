@@ -19,7 +19,7 @@ default** (since v2.0); the built-in part works even with learning off.
 | What | Description |
 |------|-------------|
 | **Purpose** | Suggest the next word before you type a letter |
-| **Access** | Settings > Input Behavior > Word Prediction > Next-Word Prediction |
+| **Access** | Settings > Input Behavior > Advanced Prediction Settings > Next-Word Prediction (shown while Enable Word Predictions is on) |
 | **Default** | On (since v2.0; an install where you had switched it off keeps it off) |
 | **Data source** | Built-in phrase models for English, German, French, Italian, Portuguese and Swedish (each built from public text corpora); Spanish has only a smaller built-in list of common word pairs. With Learn From My Typing on, your own learned phrases come first. Nothing downloaded, nothing leaves the device, and next-word itself records nothing |
 
@@ -121,7 +121,7 @@ suggestion is read as the word followed by its origin, e.g. "to, Next-word predi
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| **Next-Word Prediction** | On | The feature toggle (Input Behavior > Word Prediction) |
+| **Next-Word Prediction** | On | The feature toggle (Input Behavior > Advanced Prediction Settings) |
 | **Learn From My Typing** | Off on new installs (upgrades keep it on) | Master privacy switch (Privacy & Data) — needed only for the learned tier |
 | **Context-Aware Predictions** | On | Learns phrase patterns — needed only for the learned tier |
 | **Context Source** | Both | Which phrase model boosts predictions: built-in, your learned patterns, or both |
@@ -137,7 +137,7 @@ suggestion is read as the word followed by its origin, e.g. "to, Next-word predi
 
 > [!TIP]
 > You can inspect and delete anything the keyboard has learned under
-> Settings > Input Behavior > Learning & Data — browse learned phrases and words,
+> Settings > Input Behavior > Advanced Prediction Settings > Learning & Data — browse learned phrases and words,
 > delete individual entries, or forget everything.
 
 ## Related Features
@@ -150,7 +150,7 @@ suggestion is read as the word followed by its origin, e.g. "to, Next-word predi
 
 See the [Next-Word Prediction Technical Specification](../specs/typing/next-word-prediction-spec.md).
 
-## Explicit apostrophe suffixes (development build)
+## Explicit apostrophe suffixes
 
 The assignable **Append 's** and **Append apostrophe** commands attach exact text to
 the last verified word. With learning enabled, a successful suffix replaces that

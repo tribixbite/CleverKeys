@@ -16,7 +16,7 @@ A: Use **short swipes** (subkeys) on letter keys. Each key has up to 8 subkeys m
 
 **Q: How do I customize what short swipes do?**
 
-A: Go to **Settings → Activities → Per-Key Customization** to assign custom actions (characters, symbols, or commands) to each of the 8 directions on any key.
+A: Go to **Settings → Activities → Short Swipe Calibration → Customize Per-Key Actions** to assign custom actions (characters, symbols, or commands) to each of the 8 directions on any key.
 
 ---
 
@@ -154,15 +154,15 @@ A: Swiping adds a trailing space automatically, and smart punctuation removes th
 **Q: Swipe typing isn't working.**
 
 A: Check these settings:
-1. Ensure swipe typing is enabled in input settings
+1. Ensure **Enable Swipe Typing** is on in **Settings → Swipe Typing** (it is off while **Short Swipes Only** is on in Gesture Tuning)
 2. ONNX model should load automatically on first use
-3. Try adjusting gesture distance thresholds in Short Swipe Calibration
+3. Try adjusting the Min Distance and Max Distance sliders in **Settings → Gesture Tuning**
 
 **Q: The keyboard is too tall/small.**
 
 A: Adjust in **Settings → Appearance**:
-- **Keyboard Height** percentage slider
-- Separate slider for landscape mode
+- **Keyboard Height (Portrait)** percentage slider
+- Separate sliders for landscape mode and, on foldables, the inner screen
 
 **Q: Autocorrect stopped working while I was typing a web address.**
 

@@ -5,7 +5,7 @@
 
 ## Behaviour
 
-Two catalogue commands (Events category), assignable to any short swipe, popover slot or layout key:
+Three catalogue commands (Events category), assignable to any short swipe, popover slot or layout key:
 
 | command | key value | effect |
 |---|---|---|
@@ -56,9 +56,9 @@ hid it.
 | CleverKeys selected? | window | tap | subtitle (API 29+) |
 |---|---|---|---|
 | no, or service not running | any | input-method picker | Switch keyboard |
-| yes | visible, full or minimized | hide (`hideKeyboardByUser`) | Hide |
-| yes | hidden ≤ 10 s ago (`RECENT_HIDE_MS`), not by the user, over an editor, input still in that app, unbound, or SystemUI | stays hidden; the hide now counts as the user's (`markHiddenByUser`), so the next tap shows | Hide |
-| yes | otherwise | deferred show, full size | Show |
+| yes | visible, full or minimized | hide (`hideKeyboardByUser`) | Toggle |
+| yes | hidden ≤ 10 s ago (`RECENT_HIDE_MS`), not by the user, over an editor, input still in that app, unbound, or SystemUI | stays hidden; the hide now counts as the user's (`markHiddenByUser`), so the next tap shows | Toggle |
+| yes | otherwise | deferred show, full size | Toggle |
 
 **Deferred show** (`TileShowSession`, pure; driven by the service on its main `Handler`):
 - the tap arms a request bound to the editor's package, and the service calls
@@ -207,7 +207,7 @@ closed). Diagnosis recipe and log lines: `.claude/skills/keyboard-tile-and-minim
   - `MinimizedInsets`: only an attached FAB changes the insets;
   - `MinimizedFabLayout`: side insets in LTR and RTL, a window too narrow for the margins, the chevron;
   - `release()` forgets the views and shows nothing.
-- `CommandRoutingTest` covers that both commands have an execution path.
+- `CommandRoutingTest` covers that the commands have an execution path.
 - Device check owed:
   - assign `minimize_fab` to a slot in Chrome;
   - the app scrolls and taps around the button;
