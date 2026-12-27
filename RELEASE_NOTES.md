@@ -1,11 +1,12 @@
-v2.0.0 - New Swipe Engine
+v2.0.0 - Better Typing, Clipboard, Looks and Swipe
 
-- 89.3% first-guess accuracy in English (was 74.6%)
-- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
-- Animated themes (Aurora, Snow…), True Black, familiar looks
-- Opt-in offline voice, next-word, better autocorrect
-- Subkey popover, macros, minimize, TalkBack actions
+- Better autocorrect, next-word prediction
 - Clipboard Clean/Merge, private copy, encrypted backup
+- Subkey popover, macros, minimize, TalkBack actions
+- Animated themes, True Black, familiar looks
+- New swipe engine: 89.3% first-guess in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Opt-in offline voice
 
 Fixes #90 #181 #184 #188; rotation
 Requires Android 7+

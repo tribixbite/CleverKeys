@@ -27,7 +27,7 @@ Getting CleverKeys on your Android device is quick and easy.
 
 [Obtainium](https://github.com/ImranR98/Obtainium) lets you install CleverKeys directly from GitHub with automatic update notifications:
 
-The quickest way is the **Obtainium** badge in the [README](https://github.com/tribixbite/CleverKeys#-install-options): it opens Obtainium with every setting below already filled in. To add it by hand:
+The quickest way is the **Obtainium** badge in the [README](https://github.com/tribixbite/CleverKeys#install): it opens Obtainium with every setting below already filled in. To add it by hand:
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases) on your device
 2. Open Obtainium and tap **Add App**

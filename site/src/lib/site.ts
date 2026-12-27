@@ -1,8 +1,8 @@
 export const site = {
   name: 'CleverKeys',
-  tagline: 'On-device gesture typing. Open source. Private.',
+  tagline: 'Tap, swipe or dictate. Open source. Offline.',
   description:
-    'A fully open-source gesture keyboard for Android. On-device CTC swipe decoding, unlimited clipboard, 208 swipe gestures, 21 languages, offline voice input.',
+    'An open-source Android keyboard with no internet permission. Autocorrect and next-word suggestions, clipboard manager, terminal keys, 246 assignable commands, 88 layouts, 49 themes, optional swipe typing and offline voice input.',
   url: 'https://cleverkeys.app',
   repo: 'https://github.com/tribixbite/CleverKeys',
   mlRepo: 'https://github.com/tribixbite/CleverKeys-ML',
@@ -43,27 +43,45 @@ export type Feature = {
 
 export const features: Feature[] = [
   {
-    title: 'On-device swipe engine',
+    title: 'Autocorrect and suggestions',
     blurb:
-      'CTC encoder + trie-beam decoding on ONNX Runtime with XNNPACK, plus a layout-agnostic geometric decoder. Median 25–59 ms from lift to word on three test phones.',
+      'Typos fixed as you tap, suggestions while you type and next-word prediction, all on by default. Backspace undoes a correction.',
     glyph: 'brain',
   },
   {
-    title: '100% on-device',
+    title: 'Clipboard manager',
     blurb:
-      'Zero network permissions. No analytics, telemetry, or cloud sync. It literally cannot phone home.',
-    glyph: 'lock',
-  },
-  {
-    title: 'Unlimited clipboard',
-    blurb:
-      'Persistent history with pin, todo, tag filters, drag-to-reorder, media support — survives reboots without root.',
+      'Unlimited, persistent history with search, pins, a to-do list, tags, drag-to-reorder and media. It survives reboots without root.',
     glyph: 'clipboard',
   },
   {
-    title: '208 swipe gestures',
+    title: 'Every key does more',
     blurb:
-      '8 directions per key, per-layer. 246 built-in commands plus custom macros, function keys, nav.',
+      '8 short swipes per key: 208 on the letter keys alone. Assign any of 246 built-in commands, a text macro or an app shortcut.',
+    glyph: 'gesture',
+  },
+  {
+    title: 'Terminal keys',
+    blurb:
+      'Ctrl, Fn and arrows on the standard layout; Alt, Meta, Esc and Tab as extra keys. Termux and other terminals are detected and never autocorrected.',
+    glyph: 'terminal',
+  },
+  {
+    title: 'Private by design',
+    blurb:
+      'No internet permission. No analytics, telemetry or cloud sync. One switch controls everything the keyboard learns.',
+    glyph: 'lock',
+  },
+  {
+    title: 'Layouts, languages, themes',
+    blurb:
+      '88 layouts, dictionaries for 21 languages and 49 themes, with an in-app key editor and a theme creator for your own.',
+    glyph: 'globe',
+  },
+  {
+    title: 'Swipe typing, optional',
+    blurb:
+      'An on-device swipe engine that works on any layout: 33–56 ms from finger up to word typed on three test phones. One switch turns it off.',
     glyph: 'gesture',
   },
   {
@@ -73,15 +91,9 @@ export const features: Feature[] = [
     glyph: 'waveform',
   },
   {
-    title: 'Works in Termux',
-    blurb:
-      'Only open-source keyboard with reliable swipe typing in terminal emulators. Others crash or corrupt input.',
-    glyph: 'terminal',
-  },
-  {
     title: 'Fully open source',
     blurb:
-      'App, model, training pipeline, datasets, and test harness all public. Reproduce every weight end-to-end.',
+      'GPL-3.0. The app, the swipe model, its training code, datasets and test harness are all public.',
     glyph: 'source',
   },
 ]
@@ -114,8 +126,8 @@ export const downloadableLanguages = [
 ]
 
 export const stats = [
-  { label: 'Swipe gestures', value: '208' },
+  { label: 'Key commands', value: '246' },
+  { label: 'Layouts', value: '88' },
   { label: 'Languages', value: '21' },
-  { label: 'Swipe decode', value: '<200ms' },
   { label: 'Network perms', value: '0' },
 ]

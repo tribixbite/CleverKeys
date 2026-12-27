@@ -1,1 +1,1 @@
-Open-source gesture keyboard with Termux support
+Private open-source keyboard: autocorrect, clipboard, Termux keys, swipe
