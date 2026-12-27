@@ -116,7 +116,8 @@
 
     <activity android:name="tribixbite.cleverkeys.ThemeSettingsActivity" android:label="@string/theme_settings_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="false" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.ExtraKeysConfigActivity" android:label="@string/extra_keys_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="false" tools:targetApi="24"/>
+    <!-- adjustResize: the search results were under the keyboard in landscape (tablets, 2026-12-26). -->
+    <activity android:name="tribixbite.cleverkeys.ExtraKeysConfigActivity" android:label="@string/extra_keys_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="false" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
     <!-- Subkey popover assign/edit screen (docs/specs/subkey-popover.md): started by the IME over
          the app being typed in, in its own task so finishing returns there. -->
