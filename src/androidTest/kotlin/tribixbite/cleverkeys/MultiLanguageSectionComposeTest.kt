@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.os.Build
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -230,7 +231,8 @@ class MultiLanguageSectionComposeTest {
         // The viewer stacks over the management dialog (both have a Close): Back closes the top one.
         // Espresso picks a window once and waits only for that one: before the viewer has focus it
         // can pick the activity behind the dialogs, which never gets it (API 37.2, run 52031423519).
-        composeRule.waitUntil(10_000) {
+        // WindowInspector is API 29; older releases take the race.
+        if (Build.VERSION.SDK_INT >= 29) composeRule.waitUntil(10_000) {
             composeRule.runOnUiThread { WindowInspector.getGlobalWindowViews().last().hasWindowFocus() }
         }
         Espresso.pressBack()
