@@ -320,6 +320,8 @@ class ClipboardFilterDialogTest {
                     awaitCondition { history.isResultsReady() && history.resultSummary().first == 2 }
                 }
                 fun selectAll() {
+                    // The end of a selection reloads the list, and selecting does nothing meanwhile.
+                    awaitCondition { history.isResultsReady() }
                     onMain { pane.findViewById<View>(R.id.clipboard_select).performClick() }
                     onMain { pane.findViewById<View>(R.id.clipboard_select_matching).performClick() }
                     assertEquals(2, onMain { history.selectedCount() })

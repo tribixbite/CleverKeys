@@ -144,6 +144,28 @@ class ExtraKeysConfigActivityComposeTest {
         }
     }
 
+    /**
+     * Scroll the row into view and see it there. The window shrinks while the keyboard opens
+     * (`adjustResize`), and the lazy list drops a row that this leaves outside the viewport, so
+     * the scroll and the look are repeated together until the list has settled.
+     */
+    private fun bringAutofillRowIntoView() {
+        var last: Throwable? = null
+        try {
+            composeTestRule.waitUntil(10_000) {
+                last = runCatching {
+                    composeTestRule.onNode(hasScrollToIndexAction())
+                        .performScrollToNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction())
+                    composeTestRule.onNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction(), useUnmergedTree = true)
+                        .performScrollTo().assertIsDisplayed()
+                }.exceptionOrNull()
+                last == null
+            }
+        } catch (timeout: Throwable) {
+            throw AssertionError("The Autofill row cannot be brought into view", last ?: timeout)
+        }
+    }
+
     private fun landscapeSearchSurvivesRecreation(
         prefs: android.content.SharedPreferences,
         key: String,
@@ -157,18 +179,12 @@ class ExtraKeysConfigActivityComposeTest {
         }
         val search = composeTestRule.onNode(hasSetTextAction())
         search.performTextInput("autofill")
-        composeTestRule.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction())
-        composeTestRule.onNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction(), useUnmergedTree = true)
-            .performScrollTo().assertIsDisplayed()
+        bringAutofillRowIntoView()
 
         composeTestRule.activityRule.scenario.recreate()
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         composeTestRule.onNode(hasSetTextAction()).assertTextEquals("autofill")
-        composeTestRule.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction())
-        composeTestRule.onNode(hasText(AUTOFILL_TITLE) and !hasSetTextAction(), useUnmergedTree = true)
-            .performScrollTo().assertIsDisplayed()
+        bringAutofillRowIntoView()
         // Inspect preferences rather than all lazy semantics: rows outside the viewport
         // are deliberately detached, and this test must not toggle a user's extra key.
         org.junit.Assert.assertEquals(initiallyEnabled,
