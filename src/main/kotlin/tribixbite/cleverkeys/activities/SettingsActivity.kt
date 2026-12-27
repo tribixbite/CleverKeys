@@ -428,6 +428,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var suggestionBarEmojiButton by mutableStateOf(true)
     internal var suggestionBarVoiceButton by mutableStateOf(true)
     internal var suggestionBarEmojiSuggestions by mutableStateOf(tribixbite.cleverkeys.EmojiSuggestionProvider.DEFAULT_ENABLED)
+    internal var suggestionBarClipboardChip by mutableStateOf(tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.DEFAULT_ENABLED)
     internal var autoCorrectEnabled by mutableStateOf(Defaults.AUTOCORRECT_ENABLED)
     internal var customTerminalPackages by mutableStateOf(Defaults.CUSTOM_TERMINAL_PACKAGES)
     internal var imeDefaultPromptEnabled by mutableStateOf(Defaults.IME_DEFAULT_PROMPT_ENABLED)  // I-7: default-IME reminder
@@ -876,6 +877,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.input_suggestion_bar_emoji_title, listOf("emoji", "button", "suggestion", "bar", "left", "hide", "show"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_emoji_button", gateIds = listOf("input_enable_predictions_title")),
             searchEntry(R.string.input_suggestion_bar_voice_title, listOf("voice", "mic", "button", "suggestion", "bar", "right", "hide", "show"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_voice_button", gateIds = listOf("input_enable_predictions_title")),
             searchEntry(R.string.input_suggestion_bar_emoji_suggestions_title, listOf("emoji", "suggestion", "bar", "predict", "malay", "english", "chips"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_emoji_suggestions", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.input_suggestion_bar_clipboard_chip_title, listOf("clipboard", "paste", "copy", "suggestion", "bar", "swiftkey", "pill"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_clipboard_chip", gateIds = listOf("input_enable_predictions_title")),
             // The Language Packs block is buttons, which the generator does not index (2026-11-24).
             searchEntry(R.string.multilang_packs_header, listOf("language", "pack", "packs", "import", "manage", "dictionary", "zip", "download"), "multiLang", expandSection = { multiLangSectionExpanded = true }, gatedBy = "multilang", settingId = "language_packs"),
             searchEntry(R.string.voice_get_packs, listOf("voice", "speech", "pack", "packs", "download", "browser", "model"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_get_packs"),

@@ -575,6 +575,7 @@ class SettingsImportPlanBuilderTest {
             "suggestion_bar_emoji_button",
             "suggestion_bar_voice_button",
             "suggestion_bar_emoji_suggestions",
+            "suggestion_bar_clipboard_chip",
         )
         assertThat(SettingsValidation.INTERNAL_KEYS).isEqualTo(expected)
     }

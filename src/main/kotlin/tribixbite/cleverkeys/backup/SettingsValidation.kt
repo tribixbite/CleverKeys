@@ -105,6 +105,7 @@ object SettingsValidation {
         "suggestion_bar_emoji_button",
         "suggestion_bar_voice_button",
         "suggestion_bar_emoji_suggestions",
+        "suggestion_bar_clipboard_chip",
     )
 
     fun isInternalPreference(key: String): Boolean = key in INTERNAL_KEYS

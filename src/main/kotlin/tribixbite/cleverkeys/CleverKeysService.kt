@@ -158,6 +158,9 @@ class CleverKeysService : InputMethodService(),
     // Emoji search management (#41 v5: persistent to survive onStartInputView recreations)
     private var _emojiSearchManager: EmojiSearchManager? = null
 
+    /** Dedupe key of the last pasted or dismissed clipboard suggestion pill. */
+    private var _lastDismissedClipKey: String? = null
+
     // KeyEventHandler bridge (v1.32.390: extracted to KeyEventReceiverBridge)
     private lateinit var _receiverBridge: KeyEventReceiverBridge
 
@@ -1188,6 +1191,82 @@ class CleverKeysService : InputMethodService(),
         // A rotation's new window finishes the old input view (closing the pane) even when the
         // system restores the keyboard itself, with no hide in between.
         reopenRotationPane()
+        maybeShowClipboardChip(info)
+    }
+
+    /**
+     * Show a SwiftKey-style clipboard paste pill on the suggestion bar when the keyboard opens
+     * with recently copied non-sensitive text. Automatically yields as soon as the user types.
+     */
+    private fun maybeShowClipboardChip(info: EditorInfo) {
+        val bar = _suggestionBar ?: return
+        if (bar.getCurrentSuggestions().isNotEmpty() || bar.isShowingOverlayContent() || bar.isInInlineAutofillMode()) {
+            return
+        }
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
+        val enabled = prefs.getBoolean(
+            tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.PREF_CLIPBOARD_CHIP,
+            tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.DEFAULT_ENABLED,
+        )
+        if (!enabled) return
+        val isPassword = SuggestionBar.isPasswordField(info)
+        if (isPassword) return
+        val cm = try {
+            getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val desc = try {
+            cm.primaryClipDescription
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val isSensitive = desc.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        if (isSensitive) return
+        val timestampMs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            desc.timestamp
+        } else {
+            0L
+        }
+        val clip = try {
+            cm.primaryClip
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (clip.itemCount <= 0) return
+        val rawText = try {
+            clip.getItemAt(0)?.text?.toString()
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val nowMs = System.currentTimeMillis()
+        if (!tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.shouldShow(
+                rawText = rawText,
+                isSensitive = false,
+                isPasswordField = false,
+                chipEnabled = true,
+                timestampMs = timestampMs,
+                nowMs = nowMs,
+                dismissedKey = _lastDismissedClipKey,
+            )
+        ) {
+            return
+        }
+        val preview = tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.formatPreview(rawText) ?: return
+        val clipKey = tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.clipKey(rawText, timestampMs)
+        bar.showClipboardSuggestion(
+            preview = preview,
+            onPaste = {
+                _lastDismissedClipKey = clipKey
+                bar.clearClipboardSuggestion()
+                currentInputConnection?.commitText(rawText, 1)
+                if (::_contextTracker.isInitialized) _contextTracker.clearCurrentWord()
+            },
+            onDismiss = {
+                _lastDismissedClipKey = clipKey
+                bar.clearClipboardSuggestion()
+            },
+        )
     }
 
     /**

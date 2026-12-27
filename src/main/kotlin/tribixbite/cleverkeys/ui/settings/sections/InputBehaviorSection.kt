@@ -116,6 +116,17 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         }
                     )
 
+                    SettingsSwitch(
+                        title = stringResource(R.string.input_suggestion_bar_clipboard_chip_title),
+                        description = stringResource(R.string.input_suggestion_bar_clipboard_chip_desc),
+                        checked = suggestionBarClipboardChip,
+                        highlightId = "suggestion_bar_clipboard_chip",
+                        onCheckedChange = {
+                            suggestionBarClipboardChip = it
+                            saveSetting(tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.PREF_CLIPBOARD_CHIP, it)
+                        }
+                    )
+
                     // #82: Auto-space after selecting suggestion
                     SettingsSwitch(
                         title = stringResource(R.string.input_auto_space_after_title),

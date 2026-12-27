@@ -1261,6 +1261,10 @@
     <string name="input_suggestion_bar_voice_desc">Show a quick mic button on the far right of the suggestion bar.</string>
     <string name="input_suggestion_bar_emoji_suggestions_title">Emoji suggestions</string>
     <string name="input_suggestion_bar_emoji_suggestions_desc">Show matching emoji chips in the suggestion bar for Malay and English words.</string>
+    <string name="input_suggestion_bar_clipboard_chip_title">Clipboard paste suggestion</string>
+    <string name="input_suggestion_bar_clipboard_chip_desc">Show a SwiftKey-style paste pill in the suggestion bar when the keyboard opens with recently copied text.</string>
+    <string name="clipboard_chip_paste_desc">Paste copied text</string>
+    <string name="clipboard_chip_dismiss_desc">Dismiss clipboard suggestion</string>
 
     <!-- PrivacySection.kt — privacy/telemetry-free data controls -->
     <string name="privacy_section_intro">CleverKeys is fully offline — no data ever leaves your device. These optional settings keep data locally so you can review, export or delete it; exported swipe data can be used to train models elsewhere.</string>

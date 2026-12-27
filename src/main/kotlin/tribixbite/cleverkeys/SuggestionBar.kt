@@ -447,7 +447,7 @@ class SuggestionBar : LinearLayout {
      * exactly as before.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val fitsViewport = slotMode || isInVoiceMode || isShowingTemporaryMessage
+        val fitsViewport = slotMode || isInVoiceMode || isShowingTemporaryMessage || isShowingClipboardSuggestion
         if (fitsViewport && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
             val parentView = parent as? View
             val viewport = parentView?.let { it.width - it.paddingLeft - it.paddingRight } ?: 0
@@ -888,6 +888,13 @@ class SuggestionBar : LinearLayout {
             return
         }
 
+        // Keep the SwiftKey-style clipboard paste pill visible until real predictions arrive
+        // (cursor sync on keyboard open often posts an empty list right after onStartInputView).
+        if (isShowingClipboardSuggestion) {
+            if (suggestions.isNullOrEmpty()) return
+            isShowingClipboardSuggestion = false
+        }
+
         val inserted = if (
             suggestions != null &&
             emojiSuggestionsEnabled &&
@@ -1162,6 +1169,7 @@ class SuggestionBar : LinearLayout {
             clearSavedSuggestions()
         }
         isShowingTemporaryMessage = true
+        isShowingClipboardSuggestion = false
         notifyOverlay()
         // It replaces autofill chips for good: say so, or the strip opened for them stays open.
         clearInlineAutofillView()
@@ -1391,6 +1399,7 @@ class SuggestionBar : LinearLayout {
 
         val enteredVoiceMode = !isInVoiceMode
         isInVoiceMode = true
+        isShowingClipboardSuggestion = false
         if (enteredVoiceMode) onVoiceModeChanged?.invoke(true)
         notifyOverlay()
         clearInlineAutofillView() // as in showMessage
@@ -1619,6 +1628,7 @@ class SuggestionBar : LinearLayout {
 
         // Enter emoji search display mode
         isInEmojiSearchMode = true
+        isShowingClipboardSuggestion = false
         barShowsNonSuggestionContent = true
 
         // Clear and show single status message
@@ -1678,6 +1688,159 @@ class SuggestionBar : LinearLayout {
      * #41: Check if currently in emoji search mode.
      */
     fun isInEmojiSearchMode(): Boolean = isInEmojiSearchMode
+
+    // ==================== SwiftKey-style Clipboard Paste Pill ====================
+    private var isShowingClipboardSuggestion = false
+
+    /** True while the clipboard paste pill is displayed on the suggestion bar. */
+    fun isShowingClipboardSuggestion(): Boolean = isShowingClipboardSuggestion
+
+    /**
+     * Display a compact, SwiftKey-style rounded paste pill in the suggestion bar for recently
+     * copied text. Clears automatically when real predictions start, voice/emoji/autofill mode
+     * opens, or the user pastes or dismisses it.
+     */
+    fun showClipboardSuggestion(
+        preview: String,
+        onPaste: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        if (isPasswordMode || isInVoiceMode || isShowingTemporaryMessage || isInEmojiSearchMode || isInInlineAutofillMode()) {
+            return
+        }
+        dismissProvenancePopup()
+        contentGeneration++
+        isShowingClipboardSuggestion = true
+        barShowsNonSuggestionContent = true
+
+        removeAllViews()
+        currentSuggestions.clear()
+        currentScores.clear()
+        currentMetas.clear()
+        emojiInsertStart = -1
+        emojiInsertCount = 0
+
+        val textColor = theme?.suggestionTextColor?.takeIf { it != 0 } ?: Color.WHITE
+        val secondaryColor = theme?.suggestionSecondaryTextColor?.takeIf { it != 0 } ?: Color.LTGRAY
+        val accentColor = theme?.suggestionHighConfidenceColor?.takeIf { it != 0 } ?: Color.CYAN
+        val pillBgColor = Color.argb(30, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
+        val pillStrokeColor = Color.argb(70, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
+
+        val pillShape = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(context, 18).toFloat()
+            setColor(pillBgColor)
+            setStroke(max(1, dpToPx(context, 1)), pillStrokeColor)
+        }
+        val rippleColor = theme?.rippleColor?.takeIf { it != 0 }
+            ?: Color.argb(60, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        val pillBackground = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(rippleColor),
+            pillShape,
+            pillShape,
+        )
+
+        val pill = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = pillBackground
+            setPadding(dpToPx(context, 12), 0, dpToPx(context, 4), 0)
+            isClickable = true
+            isFocusable = true
+            contentDescription = context.getString(R.string.clipboard_chip_paste_desc) + ": " + preview
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ).apply {
+                setMargins(dpToPx(context, 6), dpToPx(context, 2), dpToPx(context, 6), dpToPx(context, 2))
+            }
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                onPaste()
+            }
+        }
+
+        val iconView = ImageView(context).apply {
+            setImageResource(R.drawable.ic_clipboard_paste)
+            setColorFilter(accentColor)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+            layoutParams = LayoutParams(dpToPx(context, 16), dpToPx(context, 16)).apply {
+                marginEnd = dpToPx(context, 7)
+            }
+        }
+        pill.addView(iconView)
+
+        val labelView = TextView(context).apply {
+            text = preview
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxWidth = dpToPx(context, 220)
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        pill.addView(labelView)
+
+        val dismissView = ImageView(context).apply {
+            setImageResource(R.drawable.ic_clipboard_cancel)
+            setColorFilter(secondaryColor)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dpToPx(context, 7), dpToPx(context, 7), dpToPx(context, 7), dpToPx(context, 7))
+            contentDescription = context.getString(R.string.clipboard_chip_dismiss_desc)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LayoutParams(dpToPx(context, 30), dpToPx(context, 30)).apply {
+                marginStart = dpToPx(context, 2)
+            }
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                onDismiss()
+            }
+        }
+        pill.addView(dismissView)
+
+        val holder = FrameLayout(context).apply {
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            addView(
+                pill,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
+                ),
+            )
+        }
+        addView(holder)
+        scrollParentToStart()
+        visibility = VISIBLE
+    }
+
+    /** Dismiss the clipboard paste pill and restore the empty suggestion bar cleanly. */
+    fun clearClipboardSuggestion() {
+        if (!isShowingClipboardSuggestion) return
+        isShowingClipboardSuggestion = false
+        removeAllViews()
+        barShowsNonSuggestionContent = false
+        suggestionViews.clear()
+        dividerViews.clear()
+        spacerViews.clear()
+        slotMode = false
+        currentSuggestions.clear()
+        currentScores.clear()
+        currentMetas.clear()
+        emojiInsertStart = -1
+        emojiInsertCount = 0
+        visibility = if (alwaysVisible) VISIBLE else GONE
+    }
 
     // ==================== Inline Autofill Support ====================
     // Track the inline autofill view to properly manage its lifecycle
@@ -1755,6 +1918,7 @@ class SuggestionBar : LinearLayout {
         // Add the inline autofill view
         inlineAutofillView = view
         isInlineAutofillMode = true
+        isShowingClipboardSuggestion = false
         // Chips first, so a strip open for the message does not close and open again under them.
         onInlineAutofillVisibilityChanged?.invoke(true)
         notifyOverlay()

@@ -412,6 +412,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
             tribixbite.cleverkeys.EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS,
             tribixbite.cleverkeys.EmojiSuggestionProvider.DEFAULT_ENABLED,
         )
+        suggestionBarClipboardChip = prefs.getSafeBoolean(
+            tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.PREF_CLIPBOARD_CHIP,
+            tribixbite.cleverkeys.clipboard.ClipboardSuggestionPolicy.DEFAULT_ENABLED,
+        )
 
         autoCapitalizationEnabled = prefs.getSafeBoolean("autocapitalisation", Defaults.AUTOCAPITALISATION)
         capitalizeIWords = prefs.getSafeBoolean("autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)
