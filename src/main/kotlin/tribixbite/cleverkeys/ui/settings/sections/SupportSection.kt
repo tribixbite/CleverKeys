@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,63 +61,78 @@ internal object SupportLinks {
  */
 @Composable
 internal fun SettingsActivity.SupportSection() {
+    var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
             .then(searchTarget("support_cleverkeys")),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        ),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+            ) {
                 Icon(
                     imageVector = Icons.Filled.FavoriteBorder,
-                    // Decorative: the title next to it says what the card is.
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = stringResource(R.string.settings_support_title),
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 18.sp
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.settings_support_body),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-                lineHeight = 20.sp
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider()
-            SupportLinkRow(
-                icon = SupportIcon.Drawable(R.drawable.ic_support_tip),
-                titleRes = R.string.settings_support_tip_title,
-                descRes = R.string.settings_support_tip_desc,
-                url = SupportLinks.KO_FI,
-            )
-            HorizontalDivider()
-            SupportLinkRow(
-                icon = SupportIcon.Vector(Icons.Filled.Favorite),
-                titleRes = R.string.settings_support_recurring_title,
-                descRes = R.string.settings_support_recurring_desc,
-                url = SupportLinks.LIBERAPAY,
-            )
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.settings_support_footer),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.settings_support_body),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SupportLinkRow(
+                        icon = SupportIcon.Drawable(R.drawable.ic_support_tip),
+                        titleRes = R.string.settings_support_tip_title,
+                        descRes = R.string.settings_support_tip_desc,
+                        url = SupportLinks.KO_FI,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    SupportLinkRow(
+                        icon = SupportIcon.Vector(Icons.Filled.Favorite),
+                        titleRes = R.string.settings_support_recurring_title,
+                        descRes = R.string.settings_support_recurring_desc,
+                        url = SupportLinks.LIBERAPAY,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.settings_support_footer),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         }
     }
 }

@@ -916,6 +916,9 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     override fun onPointerHold(k: KeyValue, mods: Pointers.Modifiers) {
+        if (k.getKind() == KeyValue.Kind.Editing && k.getEditing() == KeyValue.Editing.DELETE_WORD) {
+            vibrate(HapticEvent.KEY_PRESS)
+        }
         _config.handler?.key_up(k, mods, isKeyRepeat = true)
         updateFlags()
     }

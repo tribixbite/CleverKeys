@@ -193,7 +193,8 @@ class KeyEventHandler(
                 // word-deleting key events, which the IME's own fields never receive — delete the
                 // word in the field instead of one character (maintainer report 2026-10-28).
                 if ((key.getKeyevent() == KeyEvent.KEYCODE_DEL || key.getKeyevent() == KeyEvent.KEYCODE_FORWARD_DEL) &&
-                    isInlineFieldActive() && (metaState and KeyEvent.META_CTRL_ON) != 0) {
+                    isInlineFieldActive() && (metaState and KeyEvent.META_CTRL_ON) != 0 &&
+                    !(key.getKeyevent() == KeyEvent.KEYCODE_DEL && isEmptyEmojiOrGifSearch())) {
                     deleteInlineWord(forward = key.getKeyevent() == KeyEvent.KEYCODE_FORWARD_DEL)
                 // Backspace right after a swipe into an inline field removes that word there
                 // (the inline twin of #110's swipe undo; never touches the app behind the panel).
@@ -209,11 +210,11 @@ class KeyEventHandler(
                 // Handle backspace in clipboard search mode
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && recv.isClipboardSearchMode()) {
                     recv.backspaceClipboardSearch()
-                // #41 v5: Handle backspace in emoji search
-                } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && recv.isEmojiPaneOpen()) {
+                // #41 v5: Handle backspace in emoji search (fall through to editor when empty)
+                } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && recv.isEmojiPaneOpen() && !isEmptyEmojiOrGifSearch()) {
                     recv.backspaceEmojiSearch()
-                // Handle backspace in GIF search
-                } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && recv.isGifPaneOpen()) {
+                // Handle backspace in GIF search (fall through to editor when empty)
+                } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && recv.isGifPaneOpen() && !isEmptyEmojiOrGifSearch()) {
                     recv.backspaceGifSearch()
                 // Arrow keys and Enter in clipboard edit mode — dispatch to inline EditText
                 } else if (recv.isClipboardEditMode() && key.getKeyevent() in EDIT_MODE_DISPATCH_KEYS) {
@@ -235,13 +236,16 @@ class KeyEventHandler(
                 // A Ctrl/Alt/Meta-modified letter arrives as a key event (KeyModifier.applyCtrl),
                 // so the text routing chain never sees it: keep shortcuts inside an active inline
                 // field instead of sending them to the app behind the panel (Saga 2026-10-13).
-                } else if (isInlineFieldActive() && (metaState and SYSTEM_META) != 0) {
+                } else if (isInlineFieldActive() && (metaState and SYSTEM_META) != 0 &&
+                    !(key.getKeyevent() == KeyEvent.KEYCODE_DEL && isEmptyEmojiOrGifSearch())) {
                     handleInlineShortcut(key.getKeyevent())
                 // Every other key event behind an inline field acts on that field or is swallowed;
                 // only system and media keys still go out (InlineFieldKeyPolicy, pre-tag audit
                 // 2026-12-02: Forward Delete, Tab, Esc, the page keys and, in the search fields,
                 // Enter and the arrows reached the app behind the panel).
-                } else if (isInlineFieldActive() && handleInlineFieldAction(
+                } else if (isInlineFieldActive() &&
+                    !(key.getKeyevent() == KeyEvent.KEYCODE_DEL && isEmptyEmojiOrGifSearch()) &&
+                    handleInlineFieldAction(
                         InlineFieldKeyPolicy.forKey(activeInlineField() ?: InlineField.CLIPBOARD_SEARCH, key.getKeyevent()))) {
                     // Consumed by the inline field, or swallowed.
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && learningHooks?.undoSuffix() == true) {
@@ -1148,6 +1152,18 @@ class KeyEventHandler(
     private fun isInlineFieldActive(): Boolean = !canUseEditorActions()
 
     /**
+     * True when the Emoji or GIF panel is open and its search field exists and is empty.
+     * Lets Backspace / word-delete act on the focused app editor instead of being swallowed
+     * as a no-op when the user hasn't typed a search query.
+     */
+    private fun isEmptyEmojiOrGifSearch(): Boolean {
+        val field = activeInlineField()
+        if (field != InlineField.EMOJI_SEARCH && field != InlineField.GIF_SEARCH) return false
+        val state = recv.inlineFieldState(field) ?: return false
+        return state.text.isEmpty()
+    }
+
+    /**
      * The inline field that owns typing now, in [sendText]'s priority order (tag > edit >
      * search > emoji > GIF), or null when typing goes to the app. The swipe pipeline
      * (SuggestionHandler) commits swiped words and bar taps through it instead of the app's
@@ -1316,14 +1332,18 @@ class KeyEventHandler(
         // too: paste lands in the active field via the sendText routing chain, and no other
         // editing command may act on the app hidden behind the panel.
         if (isInlineFieldActive()) {
-            if (ev == KeyValue.Editing.PASTE || ev == KeyValue.Editing.PASTE_PLAIN) {
-                readSystemClipText()?.let { sendText(it) }
-            } else if (ev == KeyValue.Editing.DELETE_WORD || ev == KeyValue.Editing.DELETE_LAST_WORD) {
-                deleteInlineWord(forward = false)
-            } else if (ev == KeyValue.Editing.CASE_CYCLE) {
-                showFeedback(R.string.dynamic_action_unavailable)
+            val emptySearchWordDelete = isEmptyEmojiOrGifSearch() &&
+                (ev == KeyValue.Editing.DELETE_WORD || ev == KeyValue.Editing.DELETE_LAST_WORD)
+            if (!emptySearchWordDelete) {
+                if (ev == KeyValue.Editing.PASTE || ev == KeyValue.Editing.PASTE_PLAIN) {
+                    readSystemClipText()?.let { sendText(it) }
+                } else if (ev == KeyValue.Editing.DELETE_WORD || ev == KeyValue.Editing.DELETE_LAST_WORD) {
+                    deleteInlineWord(forward = false)
+                } else if (ev == KeyValue.Editing.CASE_CYCLE) {
+                    showFeedback(R.string.dynamic_action_unavailable)
+                }
+                return
             }
-            return
         }
         // Every command below acts on the target editor (paste, undo, cursor jumps, word
         // deletion …); in a terminal the typed word it may have changed is no longer known.

@@ -30,9 +30,23 @@ import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import tribixbite.cleverkeys.ui.settings.io.GifImportStatus
+import tribixbite.cleverkeys.ui.settings.io.clearGiphyApiKey
+import tribixbite.cleverkeys.ui.settings.io.onGiphyEnabledChanged
 import tribixbite.cleverkeys.ui.settings.io.performGifRemoveAll
 import tribixbite.cleverkeys.ui.settings.io.performGifRemovePack
+import tribixbite.cleverkeys.ui.settings.io.saveGiphyApiKey
 import tribixbite.cleverkeys.ui.settings.saveSetting
 import kotlin.math.roundToInt
 
@@ -197,6 +211,12 @@ internal fun SettingsActivity.GifPanelSection() {
                         )
                     )
 
+                    Spacer(modifier = Modifier.height(10.dp))
+                    androidx.compose.material3.HorizontalDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    GiphyOnlineSettingsBlock()
+
                     // Remove all GIF data (destructive, with confirmation)
                     if (installedGifPacks.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -249,3 +269,124 @@ internal fun SettingsActivity.GifPanelSection() {
                 )
             }
 }
+
+/** Online GIPHY GIF search settings block (API key wrapped with Android Keystore AES-256-GCM). */
+@Composable
+private fun SettingsActivity.GiphyOnlineSettingsBlock() {
+    var apiKeyInput by remember { mutableStateOf("") }
+    var savingKey by remember { mutableStateOf(false) }
+    var keyStatus by remember { mutableStateOf<String?>(null) }
+
+    Text(
+        text = stringResource(R.string.gif_giphy_title),
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+    )
+    Text(
+        text = stringResource(R.string.gif_giphy_desc),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+    )
+
+    SettingsSwitch(
+        title = stringResource(R.string.gif_giphy_enable_title),
+        description = stringResource(R.string.gif_giphy_enable_desc),
+        checked = gifGiphyEnabled,
+        highlightId = "gif_giphy_enable_title",
+        onCheckedChange = { enabled -> onGiphyEnabledChanged(enabled) },
+    )
+
+    Spacer(modifier = Modifier.height(6.dp))
+    val keyBadge = if (gifGiphyHasKey) {
+        stringResource(R.string.gif_giphy_key_saved)
+    } else {
+        stringResource(R.string.gif_giphy_key_missing)
+    }
+    Text(
+        text = keyBadge,
+        fontSize = 12.sp,
+        color = if (gifGiphyHasKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    )
+
+    Text(
+        text = stringResource(R.string.gif_giphy_get_key),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .then(searchTarget("gif_giphy_get_key"))
+            .clickable {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developers.giphy.com/dashboard/")))
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(
+                        this@GiphyOnlineSettingsBlock,
+                        getString(R.string.gif_toast_no_browser),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            .padding(vertical = 4.dp),
+    )
+
+    OutlinedTextField(
+        value = apiKeyInput,
+        onValueChange = {
+            apiKeyInput = it
+            keyStatus = null
+        },
+        label = { Text(stringResource(R.string.gif_giphy_key_label)) },
+        placeholder = { Text("GIPHY API key…") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = {
+                val trimmed = apiKeyInput.trim()
+                if (trimmed.isEmpty()) return@Button
+                savingKey = true
+                saveGiphyApiKey(trimmed) { ok ->
+                    savingKey = false
+                    if (ok) {
+                        apiKeyInput = ""
+                        keyStatus = getString(R.string.gif_giphy_key_saved)
+                    } else {
+                        keyStatus = getString(R.string.gif_giphy_key_error)
+                    }
+                }
+            },
+            enabled = !savingKey && apiKeyInput.isNotBlank(),
+            modifier = Modifier.weight(1f).then(searchTarget("gif_giphy_save_key")),
+        ) {
+            Text(stringResource(R.string.gif_giphy_save_key))
+        }
+        if (gifGiphyHasKey) {
+            OutlinedButton(
+                onClick = {
+                    clearGiphyApiKey()
+                    keyStatus = getString(R.string.gif_giphy_key_cleared)
+                },
+                enabled = !savingKey,
+                modifier = Modifier.then(searchTarget("gif_giphy_remove_key")),
+            ) {
+                Text(stringResource(R.string.gif_giphy_remove_key), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+
+    keyStatus?.let { msg ->
+        Text(
+            text = msg,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+

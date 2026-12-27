@@ -53,6 +53,7 @@ import tribixbite.cleverkeys.ui.settings.sections.SupportSection
 import tribixbite.cleverkeys.ui.settings.sections.ActivitiesSection
 import tribixbite.cleverkeys.ui.settings.sections.AdvancedSection
 import tribixbite.cleverkeys.ui.settings.sections.VoiceInputSection
+import tribixbite.cleverkeys.ui.settings.sections.TranslationSection
 import tribixbite.cleverkeys.ui.settings.sections.AppearanceSection
 import tribixbite.cleverkeys.ui.settings.sections.AutoCorrectionSection
 import tribixbite.cleverkeys.ui.settings.sections.BackupRestoreSection
@@ -120,21 +121,23 @@ internal fun SettingsActivity.SettingsScreen() {
                 // made relative to it (contentYOf), or every scroll overshoots by this offset.
                 .onGloballyPositioned { scrollViewportTop = it.positionInRoot().y }
                 .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Header
+            // Minimalist Header
             Text(
                 text = stringResource(R.string.settings_title),
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             Text(
                 text = stringResource(R.string.settings_description),
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 20.sp
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
 
             // Settings Search Bar
@@ -169,9 +172,9 @@ internal fun SettingsActivity.SettingsScreen() {
                 },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                 ),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             )
 
             // Search Results - always below search field, scrollable
@@ -241,61 +244,68 @@ internal fun SettingsActivity.SettingsScreen() {
                 }
             }
 
-            // Test Keyboard Section (#1134: test input without leaving settings)
+            SettingsGroupHeader("QUICK ACCESS")
             TestKeyboardSection()
-
-            // Activities Section (Special Feature Managers) - at top for quick access
             ActivitiesSection()
 
-            // Swipe Typing Section (Collapsible, default expanded)
-            SwipeTypingSection()
-
-            // Appearance Section (Collapsible) - height/visual settings
-            AppearanceSection()
-
-            // Swipe Trail Section (Collapsible)
-            SwipeTrailSection()
-
-            // Input Behavior Section (Collapsible)
+            SettingsGroupHeader("TYPING & INPUT")
             InputBehaviorSection()
-
-            // Auto-Correction Section (consolidated from Input + Swipe Corrections)
-            AutoCorrectionSection()
-
-            // Gesture Tuning Section (Collapsible)
-            GestureTuningSection()
-
-            // Accessibility Section (Collapsible)
-            AccessibilitySection()
-
-            // Clipboard Section (Collapsible)
-            ClipboardSection()
-
-            // GIF Panel Section (Collapsible) — opt-in, off by default
-            GifPanelSection()
-
-            // Voice Input Section (Collapsible) — opt-in, off by default (docs/specs/voice-input.md)
             VoiceInputSection()
-
-            // Backup & Restore Section (Collapsible)
-            BackupRestoreSection()
-
-            // Multi-Language Section (Collapsible)
+            TranslationSection()
+            AutoCorrectionSection()
+            SwipeTypingSection()
+            GestureTuningSection()
             MultiLanguageSection()
 
-            // Privacy Section (Collapsible)
+            SettingsGroupHeader("APPEARANCE & MEDIA")
+            AppearanceSection()
+            SwipeTrailSection()
+            ClipboardSection()
+            GifPanelSection()
+
+            SettingsGroupHeader("ACCESSIBILITY & PRIVACY")
+            AccessibilitySection()
             PrivacySection()
+            BackupRestoreSection()
 
-            // Advanced Section (Collapsible)
+            SettingsGroupHeader("SYSTEM")
             AdvancedSection()
-
-            // Version and Actions Section (Collapsible)
             VersionActionsSection()
-
-            // Help Section (Collapsible) - FAQ and Wiki
             HelpSection()
-
-            // Support CleverKeys: tip / recurring donation links (always shown, below Help)
             SupportSection()
+
+            // Footer version & credit label at the bottom of the main Settings page.
+            // Read from PackageManager at runtime so Kotlin incremental builds never keep an
+            // inlined stale BuildConfig.VERSION_NAME constant.
+            val installedVersion = androidx.compose.runtime.remember {
+                try {
+                    packageManager.getPackageInfo(packageName, 0).versionName
+                        ?.takeIf { it.isNotBlank() }
+                        ?: tribixbite.cleverkeys.BuildConfig.VERSION_NAME
+                } catch (_: Exception) {
+                    tribixbite.cleverkeys.BuildConfig.VERSION_NAME
+                }
+            }
+            Text(
+                text = "CleverKeys v$installedVersion · Version by Din",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 20.dp),
+            )
         }
     }
+
+@Composable
+private fun SettingsGroupHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
+    )
+}

@@ -19,9 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,21 +40,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.PendingVoicePackRemoval
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.stt.VoicePackManager
+import tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
 import tribixbite.cleverkeys.ui.settings.io.VoiceImportStatus
+import tribixbite.cleverkeys.ui.settings.io.clearGeminiApiKey
+import tribixbite.cleverkeys.ui.settings.io.onGeminiEnabledChanged
+import tribixbite.cleverkeys.ui.settings.io.onGeminiLanguageChanged
+import tribixbite.cleverkeys.ui.settings.io.onGeminiModeChanged
 import tribixbite.cleverkeys.ui.settings.io.onVoiceSwitchChanged
 import tribixbite.cleverkeys.ui.settings.io.openMicAppSettings
 import tribixbite.cleverkeys.ui.settings.io.performVoicePackImport
 import tribixbite.cleverkeys.ui.settings.io.readVoicePackNotice
 import tribixbite.cleverkeys.ui.settings.io.refreshVoiceInputState
 import tribixbite.cleverkeys.ui.settings.io.removeVoicePack
+import tribixbite.cleverkeys.ui.settings.io.saveGeminiApiKey
 
 /**
  * Settings → Voice input (docs/specs/voice-input.md FR-6/FR-7). Off by default. The switch and a
@@ -97,10 +109,17 @@ internal fun SettingsActivity.VoiceInputSection() {
             ) { Text(stringResource(R.string.voice_open_app_settings)) }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Voice packs live on the same GitHub `langpacks` release as the language packs; the
-        // app has no INTERNET permission, so this opens the browser.
+        GeminiLiveSettingsBlock()
+
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Voice packs live on the same GitHub `langpacks` release as the language packs.
         Text(
             text = stringResource(R.string.voice_get_packs),
             fontSize = 12.sp,
@@ -245,6 +264,185 @@ private fun SettingsActivity.VoicePackRow(pack: VoicePackManager.InstalledPack, 
             TextButton(onClick = { showVoiceRemovePackDialog = PendingVoicePackRemoval(m.id, m.name) }, enabled = !voiceImportInProgress) {
                 Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+}
+
+/** Gemini Live Transcribe settings block (cloud real-time dictation via user's own API key). */
+@Composable
+private fun SettingsActivity.GeminiLiveSettingsBlock() {
+    var apiKeyInput by remember { mutableStateOf("") }
+    var savingKey by remember { mutableStateOf(false) }
+    var keyStatus by remember { mutableStateOf<String?>(null) }
+    var langMenuExpanded by remember { mutableStateOf(false) }
+
+    Text(
+        text = stringResource(R.string.voice_gemini_title),
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+    Text(
+        text = stringResource(R.string.voice_gemini_desc),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+    )
+
+    SettingsSwitch(
+        title = stringResource(R.string.voice_gemini_enable_title),
+        description = stringResource(R.string.voice_gemini_enable_desc),
+        checked = voiceGeminiEnabled,
+        highlightId = "voice_gemini_enable_title",
+        onCheckedChange = { enabled ->
+            onGeminiEnabledChanged(this@GeminiLiveSettingsBlock, enabled)
+            if (enabled && !voiceInputEnabled) {
+                onVoiceSwitchChanged(this@GeminiLiveSettingsBlock, true)
+            }
+        },
+    )
+
+    Spacer(modifier = Modifier.height(6.dp))
+    val keyBadge = if (voiceGeminiHasKey) {
+        stringResource(R.string.voice_gemini_key_saved)
+    } else {
+        stringResource(R.string.voice_gemini_key_missing)
+    }
+    Text(
+        text = keyBadge,
+        fontSize = 12.sp,
+        color = if (voiceGeminiHasKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    )
+
+    Text(
+        text = stringResource(R.string.voice_gemini_get_key),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .then(searchTarget("voice_gemini_get_key"))
+            .clickable {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        this@GeminiLiveSettingsBlock,
+                        getString(R.string.gif_toast_no_browser),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            .padding(vertical = 4.dp),
+    )
+
+    OutlinedTextField(
+        value = apiKeyInput,
+        onValueChange = {
+            apiKeyInput = it
+            keyStatus = null
+        },
+        label = { Text(stringResource(R.string.voice_gemini_key_label)) },
+        placeholder = { Text("AIza…") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = {
+                val trimmed = apiKeyInput.trim()
+                if (trimmed.isEmpty()) return@Button
+                savingKey = true
+                saveGeminiApiKey(this@GeminiLiveSettingsBlock, trimmed) { ok ->
+                    savingKey = false
+                    if (ok) {
+                        apiKeyInput = ""
+                        keyStatus = getString(R.string.voice_gemini_key_saved)
+                    } else {
+                        keyStatus = getString(R.string.voice_gemini_key_error)
+                    }
+                }
+            },
+            enabled = !savingKey && apiKeyInput.isNotBlank(),
+            modifier = Modifier.weight(1f).then(searchTarget("voice_gemini_save_key")),
+        ) {
+            Text(stringResource(R.string.voice_gemini_save_key))
+        }
+        if (voiceGeminiHasKey) {
+            OutlinedButton(
+                onClick = {
+                    clearGeminiApiKey(this@GeminiLiveSettingsBlock)
+                    keyStatus = getString(R.string.voice_gemini_key_cleared)
+                },
+                enabled = !savingKey,
+                modifier = Modifier.then(searchTarget("voice_gemini_remove_key")),
+            ) {
+                Text(stringResource(R.string.voice_gemini_remove_key), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+
+    keyStatus?.let { msg ->
+        Text(
+            text = msg,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+    Text(
+        text = stringResource(R.string.voice_gemini_mode_title),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.then(searchTarget("voice_gemini_mode_title")),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val isSmart = voiceGeminiMode != GeminiVoiceConfig.MODE_VERBATIM
+        val selectedColors = ButtonDefaults.buttonColors()
+        val unselectedColors = ButtonDefaults.outlinedButtonColors()
+        Button(
+            onClick = { onGeminiModeChanged(this@GeminiLiveSettingsBlock, GeminiVoiceConfig.MODE_SMART) },
+            colors = if (isSmart) selectedColors else unselectedColors,
+            modifier = Modifier.weight(1f),
+        ) { Text(stringResource(R.string.voice_gemini_mode_smart)) }
+        Button(
+            onClick = { onGeminiModeChanged(this@GeminiLiveSettingsBlock, GeminiVoiceConfig.MODE_VERBATIM) },
+            colors = if (!isSmart) selectedColors else unselectedColors,
+            modifier = Modifier.weight(1f),
+        ) { Text(stringResource(R.string.voice_gemini_mode_verbatim)) }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+    val currentLangLabel = GeminiVoiceConfig.LANGUAGE_OPTIONS
+        .firstOrNull { it.first == voiceGeminiLanguage }?.second
+        ?: voiceGeminiLanguage.ifEmpty { "Auto-detect" }
+    OutlinedButton(
+        onClick = { langMenuExpanded = true },
+        modifier = Modifier.fillMaxWidth().then(searchTarget("voice_gemini_lang_button")),
+    ) {
+        Text(stringResource(R.string.voice_gemini_lang_button, currentLangLabel))
+    }
+        DropdownMenu(
+        expanded = langMenuExpanded,
+        onDismissRequest = { langMenuExpanded = false },
+    ) {
+        GeminiVoiceConfig.LANGUAGE_OPTIONS.forEach { (code, label) ->
+            DropdownMenuItem(
+                text = { Text(label) },
+                onClick = {
+                    langMenuExpanded = false
+                    onGeminiLanguageChanged(this@GeminiLiveSettingsBlock, code)
+                },
+            )
         }
     }
 }

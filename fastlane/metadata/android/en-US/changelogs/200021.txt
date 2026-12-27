@@ -1,0 +1,9 @@
+v2.0.2 - Word-by-Word Backspace Hold
+
+- Hold Backspace deletes word by word (tap deletes 1 char)
+- Gemini Live Transcribe (ms-MY/auto), Keystore key, bar mic
+- Live 7-bar dBFS visualizer, timer, Stop & Save (✓), 4s auto-stop
+- Single-tap period (.) right of spacebar (keeps arrow swipes)
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

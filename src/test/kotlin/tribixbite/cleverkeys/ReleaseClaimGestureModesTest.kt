@@ -344,10 +344,10 @@ class ReleaseClaimGestureModesTest {
 
         invokeLongPress(ptr)
 
-        assertWithMessage("plain hold must stay ordinary key repeat, not selection mode")
+        assertWithMessage("plain hold must delete word by word, not enter selection mode")
             .that(ptr.hasFlagsAny(Pointers.FLAG_P_SELECTION_DELETE_MODE)).isFalse()
-        assertThat(handler.holds.map { it.getKeyevent() }).containsExactly(KeyEvent.KEYCODE_DEL)
-        assertThat(scheduled.single().second).isEqualTo(ptr.snap.longPressInterval)
+        assertThat(handler.holds.map { it.getEditing() }).containsExactly(KeyValue.Editing.DELETE_WORD)
+        assertThat(scheduled.single().second).isEqualTo(maxOf(ptr.snap.longPressInterval.toLong(), 180L))
     }
 
     @Test

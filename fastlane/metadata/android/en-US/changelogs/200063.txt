@@ -1,0 +1,9 @@
+v2.0.6 - Vibrate on Emoji & Voice Buttons
+
+- Haptic vibration on suggestion bar emoji & voice buttons
+- Fix Fn symbols compiled from srcs/compose/fn.json
+- 1-0 ½²³¼¾±≈≠≤≥ + RM ° • → × ÷ ✓ ✗ ★ ♥ π © ™ + edit keys
+- Fixed 48dp emoji button, GIPHY search & Version by Din
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

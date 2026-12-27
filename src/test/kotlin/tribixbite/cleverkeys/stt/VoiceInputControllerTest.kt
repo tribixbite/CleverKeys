@@ -98,7 +98,14 @@ class VoiceInputControllerTest {
             field.apply(ops)
             return true
         }
-        override fun showListening(loading: Boolean, pendingText: String, onStop: () -> Unit, onCancel: () -> Unit) {
+        override fun showListening(
+            loading: Boolean,
+            pendingText: String,
+            onStop: () -> Unit,
+            onCancel: () -> Unit,
+            translateTargetCode: String?,
+            onSwitchTranslateTarget: ((String) -> Unit)?,
+        ) {
             listening = true
             if (loading) loadingShown = true
             pendingShown = pendingText

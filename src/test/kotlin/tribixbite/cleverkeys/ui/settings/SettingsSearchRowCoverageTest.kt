@@ -169,6 +169,8 @@ class SettingsSearchRowCoverageTest {
         "PrivacySection.kt/common_export" to "privacy_performance_metrics",
         "GifPanelSection.kt/gif_importing" to "gif_import",
         "VoiceInputSection.kt/voice_importing" to "voice_import_pack",
+        "VoiceInputSection.kt/voice_gemini_mode_smart" to "voice_gemini_mode_title",
+        "VoiceInputSection.kt/voice_gemini_mode_verbatim" to "voice_gemini_mode_title",
         "ClipboardSection.kt/clipboard_custom_rules_browse" to "clipboard_custom_rules_file",
         "SettingsInfoCards.kt/fn:VersionInfoCard" to "settings_version",
         "SettingsInfoCards.kt/settings_github_repo_title" to "github_repository",

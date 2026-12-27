@@ -330,7 +330,12 @@ object KeyModifier {
             if (mapped != null) return mapped
         }
         val name: String? = when (k.getKind()) {
-            KeyValue.Kind.Char,
+            KeyValue.Kind.Char -> {
+                val editing = applyFnEditingShortcut(k.getChar())
+                if (editing != null) return KeyValue.getKeyByName(editing)
+                val r = ComposeKey.apply(ComposeKeyData.fn, k)
+                return r ?: k
+            }
             KeyValue.Kind.String -> {
                 val r = ComposeKey.apply(ComposeKeyData.fn, k)
                 return r ?: k
@@ -342,6 +347,16 @@ object KeyModifier {
             else -> null
         }
         return if (name == null) k else KeyValue.getKeyByName(name)
+    }
+
+    private fun applyFnEditingShortcut(c: Char): String? = when (c) {
+        'a' -> "selectAll"
+        'c' -> "copy"
+        'v' -> "paste"
+        'x' -> "cut"
+        'z' -> "undo"
+        'y' -> "redo"
+        else -> null
     }
 
     private fun applyFnKeyevent(code: Int): String? {

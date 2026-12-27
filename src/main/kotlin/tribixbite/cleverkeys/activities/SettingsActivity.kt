@@ -296,6 +296,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var voiceSectionExpanded: Boolean
         get() = settingsViewModel.voiceSectionExpanded
         set(value) { settingsViewModel.voiceSectionExpanded = value }
+    internal var translateSectionExpanded: Boolean
+        get() = settingsViewModel.translateSectionExpanded
+        set(value) { settingsViewModel.translateSectionExpanded = value }
     internal var voiceInputEnabled by mutableStateOf(tribixbite.cleverkeys.stt.VoicePacks.DEFAULT_ENABLED)
     internal var voicePermissionBlocked by mutableStateOf(false)
     /** The "Android will not ask again" explanation after a request was refused without a prompt. */
@@ -309,6 +312,14 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var voiceImportStatus by mutableStateOf<tribixbite.cleverkeys.ui.settings.io.VoiceImportStatus?>(null)
     internal var installedVoicePacks by mutableStateOf(listOf<tribixbite.cleverkeys.stt.VoicePackManager.InstalledPack>())
     internal var unsupportedVoicePacks by mutableStateOf(listOf<tribixbite.cleverkeys.stt.VoicePackManager.InstalledPack>())
+    internal var voiceGeminiEnabled by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_ENABLED)
+    internal var voiceGeminiHasKey by mutableStateOf(false)
+    internal var voiceGeminiMode by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_MODE)
+    internal var voiceGeminiLanguage by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_LANGUAGE)
+    internal var voiceGeminiTranslateEnabled by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_TRANSLATE_ENABLED)
+    internal var voiceGeminiTranslateTarget by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_TRANSLATE_TARGET)
+    internal var voiceGeminiTranslateEngine by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_TRANSLATE_ENGINE)
+    internal var voiceGeminiTranslateStyle by mutableStateOf(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.DEFAULT_TRANSLATE_STYLE)
 
     // Custom URL-sanitization rules (Chunk 4). SAF-only, mime-restricted to JSON.
     internal val customRulesPickerLauncher = registerForActivityResult(
@@ -370,6 +381,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     // GIF Panel (opt-in, off by default)
     internal var gifEnabled by mutableStateOf(Defaults.GIF_ENABLED)
+    internal var gifGiphyEnabled by mutableStateOf(tribixbite.cleverkeys.gif.giphy.GiphyConfig.DEFAULT_ENABLED)
+    internal var gifGiphyHasKey by mutableStateOf(false)
     internal var gifThumbnailColumns by mutableIntStateOf(Defaults.GIF_THUMBNAIL_COLUMNS)
     internal var installedGifPacks by mutableStateOf(listOf<tribixbite.cleverkeys.gif.InstalledPackInfo>())
     // gifImportInProgress/gifImportStatus delegated to settingsViewModel (survive rotation)
@@ -412,6 +425,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var backspaceUndoAutocorrect by mutableStateOf(Defaults.BACKSPACE_UNDO_AUTOCORRECT)  // #110: Backspace after autocorrect reverts to original word
     internal var deleteWordUrlPairs by mutableStateOf(Defaults.DELETE_WORD_URL_PAIRS)  // 2026-11-22: Delete word removes one key=value pair
     internal var suggestionBarOpacity by mutableIntStateOf(Defaults.SUGGESTION_BAR_OPACITY)
+    internal var suggestionBarEmojiButton by mutableStateOf(true)
+    internal var suggestionBarVoiceButton by mutableStateOf(true)
+    internal var suggestionBarEmojiSuggestions by mutableStateOf(tribixbite.cleverkeys.EmojiSuggestionProvider.DEFAULT_ENABLED)
     internal var autoCorrectEnabled by mutableStateOf(Defaults.AUTOCORRECT_ENABLED)
     internal var customTerminalPackages by mutableStateOf(Defaults.CUSTOM_TERMINAL_PACKAGES)
     internal var imeDefaultPromptEnabled by mutableStateOf(Defaults.IME_DEFAULT_PROMPT_ENABLED)  // I-7: default-IME reminder
@@ -850,12 +866,29 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.ctc_settings_threads_title, listOf("threads", "cpu", "xnnpack", "performance", "onnx"), "swipeTyping", CtcSettingsActivity::class.java, gatedBy = "swipe_typing", settingId = "onnx_threads"),
             searchEntry(R.string.gif_import_pack, listOf("gif", "import", "pack", "zip", "download"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_import"),
             searchEntry(R.string.gif_get_packs, listOf("gif", "pack", "packs", "download", "browser", "get"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_get_packs"),
+            searchEntry(R.string.gif_giphy_enable_title, listOf("gif", "giphy", "online", "search", "trending", "internet"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_giphy_enable_title"),
+            searchEntry(R.string.gif_giphy_get_key, listOf("gif", "giphy", "api", "key", "developer"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_giphy_get_key"),
+            searchEntry(R.string.gif_giphy_save_key, listOf("gif", "giphy", "api", "key", "save"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_giphy_save_key"),
+            searchEntry(R.string.gif_giphy_remove_key, listOf("gif", "giphy", "api", "key", "remove", "delete", "clear"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_giphy_remove_key", gateIds = listOf("gif_giphy_save_key")),
             // Shown only with a pack installed; without one the result lands on Import Pack.
             searchEntry(R.string.gif_remove_all, listOf("gif", "remove", "delete", "clear", "storage"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_remove_all", gateIds = listOf("gif_import")),
+            // Suggestion bar edge button toggles
+            searchEntry(R.string.input_suggestion_bar_emoji_title, listOf("emoji", "button", "suggestion", "bar", "left", "hide", "show"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_emoji_button", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.input_suggestion_bar_voice_title, listOf("voice", "mic", "button", "suggestion", "bar", "right", "hide", "show"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_voice_button", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.input_suggestion_bar_emoji_suggestions_title, listOf("emoji", "suggestion", "bar", "predict", "malay", "english", "chips"), "input", expandSection = { inputSectionExpanded = true }, settingId = "suggestion_bar_emoji_suggestions", gateIds = listOf("input_enable_predictions_title")),
             // The Language Packs block is buttons, which the generator does not index (2026-11-24).
             searchEntry(R.string.multilang_packs_header, listOf("language", "pack", "packs", "import", "manage", "dictionary", "zip", "download"), "multiLang", expandSection = { multiLangSectionExpanded = true }, gatedBy = "multilang", settingId = "language_packs"),
             searchEntry(R.string.voice_get_packs, listOf("voice", "speech", "pack", "packs", "download", "browser", "model"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_get_packs"),
             searchEntry(R.string.voice_import_pack, listOf("voice", "speech", "dictation", "pack", "import", "zip", "model", "moonshine"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_import_pack"),
+            searchEntry(R.string.voice_gemini_get_key, listOf("gemini", "api", "key", "google", "ai", "studio", "voice"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_gemini_get_key"),
+            searchEntry(R.string.voice_gemini_save_key, listOf("gemini", "api", "key", "save", "voice", "mic"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_gemini_save_key"),
+            searchEntry(R.string.voice_gemini_remove_key, listOf("gemini", "api", "key", "remove", "delete", "clear", "voice"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_gemini_remove_key", gateIds = listOf("voice_gemini_save_key")),
+            searchEntry(R.string.voice_gemini_mode_title, listOf("gemini", "mode", "smart", "verbatim", "transcription", "voice"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_gemini_mode_title"),
+            searchEntry(R.string.voice_gemini_lang_button, listOf("gemini", "language", "malay", "melayu", "voice", "hint"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_gemini_lang_button"),
+            searchEntry(R.string.voice_gemini_translate_title, listOf("gemini", "translate", "terjemah", "hold", "voice", "malay", "english"), "translation", expandSection = { translateSectionExpanded = true }, settingId = "voice_gemini_translate_title"),
+            searchEntry(R.string.voice_gemini_translate_target_button, listOf("gemini", "translate", "target", "language", "english", "malay", "voice"), "translation", expandSection = { translateSectionExpanded = true }, settingId = "voice_gemini_translate_target_button"),
+            searchEntry(R.string.voice_gemini_translate_engine_title, listOf("gemini", "translate", "engine", "live", "two-step", "accurate", "indonesian"), "translation", expandSection = { translateSectionExpanded = true }, settingId = "voice_gemini_translate_engine_title"),
+            searchEntry(R.string.voice_gemini_translate_style_title, listOf("gemini", "translate", "style", "santai", "casual", "formal", "indonesian"), "translation", expandSection = { translateSectionExpanded = true }, settingId = "voice_gemini_translate_style_title"),
             // Input: the Advanced Prediction panel and the learned-data buttons inside it, all
             // inside `if (wordPredictionEnabled)` (the gate is that switch).
             searchEntry(R.string.input_advanced_prediction, listOf("advanced", "prediction", "context", "learning", "personalization"), "input", expandSection = openAdvancedPrediction, settingId = "advanced_prediction", gateIds = listOf("input_enable_predictions_title")),
@@ -915,6 +948,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.settings_section_clipboard, listOf("clipboard", "copy", "paste", "history"), "clipboard", expandSection = { clipboardSectionExpanded = true }, settingId = "section_clipboard"),
             searchEntry(R.string.settings_section_gif_panel, listOf("gif", "sticker", "meme"), "gif", expandSection = { gifSectionExpanded = true }, settingId = "section_gif"),
             searchEntry(R.string.settings_section_voice_input, listOf("voice", "speech", "dictation", "microphone", "mic"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_input"),
+            searchEntry(R.string.settings_section_translation, listOf("translation", "translate", "terjemah", "indonesian", "malay", "english", "santai", "formal"), "translation", expandSection = { translateSectionExpanded = true }, settingId = "translation"),
             searchEntry(R.string.settings_section_multilang, listOf("language", "languages", "multilingual", "bilingual"), "multiLang", expandSection = { multiLangSectionExpanded = true }, settingId = "section_multilang"),
             searchEntry(R.string.settings_section_advanced, listOf("advanced", "debug", "developer"), "advanced", expandSection = { advancedSectionExpanded = true }, settingId = "section_advanced"),
             searchEntry(R.string.settings_section_info, listOf("about", "version", "info"), "info", expandSection = { infoSectionExpanded = true }, settingId = "section_info"),

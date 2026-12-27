@@ -36,19 +36,26 @@ internal object GifMediaCommit {
     fun authority(context: Context): String = "${context.packageName}.fileprovider"
 
     /**
-     * Offer [file] to the editor as `image/webp` content labelled [label], with a read grant on
+     * Offer [file] to the editor as [mimeType] content labelled [label], with a read grant on
      * its FileProvider URI. True when the editor took it; false when it refused, or when the URI
      * could not be made or the call threw (the caller then falls back to the URL or the clipboard).
      */
-    fun commit(context: Context, file: File, label: String, ic: InputConnection, editorInfo: EditorInfo): Boolean =
+    fun commit(
+        context: Context,
+        file: File,
+        label: String,
+        ic: InputConnection,
+        editorInfo: EditorInfo,
+        mimeType: String = GifInsertPolicy.MIME_WEBP,
+    ): Boolean =
         try {
             val contentUri = FileProvider.getUriForFile(context, authority(context), file)
-            val description = ClipDescription(label, arrayOf(GifInsertPolicy.MIME_WEBP))
+            val description = ClipDescription(label, arrayOf(mimeType))
             val inputContentInfo = InputContentInfoCompat(contentUri, description, null)
             val committed = InputConnectionCompat.commitContent(
                 ic, editorInfo, inputContentInfo, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null
             )
-            Log.d(TAG, "commitContent result=$committed")
+            Log.d(TAG, "commitContent ($mimeType) result=$committed")
             committed
         } catch (e: Exception) {
             Log.w(TAG, "GIF commitContent failed: ${e.message}")

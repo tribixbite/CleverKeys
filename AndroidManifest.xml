@@ -4,14 +4,12 @@
   <!-- Core keyboard permissions -->
   <uses-permission android:name="android.permission.VIBRATE"/>
 
-  <!-- PRIVACY: No INTERNET permission - CleverKeys is fully offline, no data leaves your device -->
-
-  <!-- On-device voice input (docs/specs/voice-input.md, maintainer decision 2026-10-29).
-       Declared here because <uses-permission> is static, but RECORD_AUDIO is a runtime
-       permission: it is GRANTED only through a request, and CleverKeys requests it only when
-       the user turns Settings → Voice input on or imports a voice pack (MicPermissionGate).
-       Audio is recognised on the device and never stored or sent: there is still no INTERNET. -->
+  <!-- On-device voice input + optional Gemini Live Transcribe (gemini-transcribe-live-1).
+       RECORD_AUDIO is a runtime permission requested only when the user enables voice input or
+       imports a voice pack (MicPermissionGate). INTERNET is used solely by the opt-in Gemini Live
+       Transcribe engine (stt/gemini/) when enabled with the user's own API key. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
 
   <!-- User dictionary access for word suggestions (system dictionary only) -->
   <uses-permission android:name="android.permission.READ_USER_DICTIONARY"/>

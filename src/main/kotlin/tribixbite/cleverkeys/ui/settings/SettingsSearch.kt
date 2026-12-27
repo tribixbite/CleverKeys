@@ -112,6 +112,7 @@ internal fun SettingsActivity.collapseAllSections() {
     clipboardSectionExpanded = false
     gifSectionExpanded = false
     voiceSectionExpanded = false
+    translateSectionExpanded = false
     backupRestoreSectionExpanded = false
     advancedSectionExpanded = false
     infoSectionExpanded = false
@@ -177,6 +178,7 @@ internal fun sectionTitleRes(sectionKey: String): Int = when (sectionKey) {
     "clipboard" -> R.string.settings_section_clipboard
     "gif" -> R.string.settings_section_gif_panel
     "voice" -> R.string.settings_section_voice_input
+    "translation" -> R.string.settings_section_translation
     "multiLang" -> R.string.settings_section_multilang
     "privacy" -> R.string.settings_section_privacy
     "advanced" -> R.string.settings_section_advanced
@@ -208,6 +210,7 @@ internal fun SettingsActivity.expanderFor(sectionKey: String): () -> Unit = {
         "clipboard" -> clipboardSectionExpanded = true
         "gif" -> gifSectionExpanded = true
         "voice" -> voiceSectionExpanded = true
+        "translation" -> translateSectionExpanded = true
         "multiLang" -> multiLangSectionExpanded = true
         "privacy" -> privacySectionExpanded = true
         "advanced" -> advancedSectionExpanded = true

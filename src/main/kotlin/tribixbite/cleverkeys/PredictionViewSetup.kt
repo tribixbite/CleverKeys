@@ -127,6 +127,26 @@ class PredictionViewSetup(
                 // Register suggestion selection listener
                 suggestionBar?.setOnSuggestionSelectedListener(keyboard2)
 
+                // Pin optional 1-tap buttons on the suggestion bar: Emoji (left) and Voice (right).
+                val barPrefs = try {
+                    DirectBootAwarePreferences.get_shared_preferences(keyboard2)
+                } catch (_: Exception) {
+                    null
+                }
+                SuggestionBarPane.attachSideButtons(
+                    context = keyboard2,
+                    topPane = result.topPane,
+                    scrollView = result.scrollView,
+                    suggestionBar = result.suggestionBar,
+                    theme = theme,
+                    opacity = config.suggestion_bar_opacity,
+                    showEmoji = barPrefs?.getBoolean(SuggestionBarPane.PREF_EMOJI_BUTTON, true) ?: true,
+                    showVoice = barPrefs?.getBoolean(SuggestionBarPane.PREF_VOICE_BUTTON, true) ?: true,
+                    onEmojiClick = { keyboard2.onEmojiButtonClicked() },
+                    onVoiceClick = { keyboard2.onVoiceInputKey() },
+                    onVoiceLongClick = { keyboard2.onVoiceTranslateKey() },
+                )
+
                 // Calculate heights for topPane resizing
                 val suggestionBarHeight = SuggestionBarPane.stripHeightPx(keyboard2)
                 val contentPaneHeight = SuggestionBarPane.calculateContentPaneHeight(

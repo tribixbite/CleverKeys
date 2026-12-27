@@ -83,6 +83,39 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         displayValue = "$suggestionBarOpacity%"
                     )
 
+                    SettingsSwitch(
+                        title = stringResource(R.string.input_suggestion_bar_emoji_title),
+                        description = stringResource(R.string.input_suggestion_bar_emoji_desc),
+                        checked = suggestionBarEmojiButton,
+                        highlightId = "suggestion_bar_emoji_button",
+                        onCheckedChange = {
+                            suggestionBarEmojiButton = it
+                            saveSetting(tribixbite.cleverkeys.SuggestionBarPane.PREF_EMOJI_BUTTON, it)
+                        }
+                    )
+
+                    SettingsSwitch(
+                        title = stringResource(R.string.input_suggestion_bar_voice_title),
+                        description = stringResource(R.string.input_suggestion_bar_voice_desc),
+                        checked = suggestionBarVoiceButton,
+                        highlightId = "suggestion_bar_voice_button",
+                        onCheckedChange = {
+                            suggestionBarVoiceButton = it
+                            saveSetting(tribixbite.cleverkeys.SuggestionBarPane.PREF_VOICE_BUTTON, it)
+                        }
+                    )
+
+                    SettingsSwitch(
+                        title = stringResource(R.string.input_suggestion_bar_emoji_suggestions_title),
+                        description = stringResource(R.string.input_suggestion_bar_emoji_suggestions_desc),
+                        checked = suggestionBarEmojiSuggestions,
+                        highlightId = "suggestion_bar_emoji_suggestions",
+                        onCheckedChange = {
+                            suggestionBarEmojiSuggestions = it
+                            saveSetting(tribixbite.cleverkeys.EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS, it)
+                        }
+                    )
+
                     // #82: Auto-space after selecting suggestion
                     SettingsSwitch(
                         title = stringResource(R.string.input_auto_space_after_title),

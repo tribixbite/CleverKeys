@@ -64,6 +64,10 @@ class SuggestionBar : LinearLayout {
     // currentSuggestions. Empty when the caller provided no metas.
     private val currentMetas: MutableList<SuggestionMeta> = mutableListOf()
 
+    /** Range where emoji chips were spliced into [currentSuggestions] (keeps scores/metas aligned). */
+    private var emojiInsertStart = -1
+    private var emojiInsertCount = 0
+
     /**
      * Index of the entry drawn in the high-confidence colour, or null for none (2026-10-11).
      * Defaults to 0 (the historical "first entry" highlight) for every caller; the tap-typing
@@ -168,6 +172,19 @@ class SuggestionBar : LinearLayout {
 
     // #41: Emoji search mode properties
     private var isInEmojiSearchMode = false
+    private var emojiSuggestionsEnabled = EmojiSuggestionProvider.DEFAULT_ENABLED
+
+    /** Enable or disable emoji chips inside the suggestion bar immediately. */
+    fun setEmojiSuggestionsEnabled(enabled: Boolean) {
+        if (emojiSuggestionsEnabled == enabled) return
+        emojiSuggestionsEnabled = enabled
+        if (!isInVoiceMode && !isShowingTemporaryMessage && !isPasswordMode) {
+            val base = currentSuggestions.filter { Suggestion.parse(it) !is Suggestion.Emoji }
+            if (base.isNotEmpty() || currentSuggestions.isNotEmpty()) {
+                setSuggestionsWithScores(base, null, null, currentHighlightIndex, currentTypedWord)
+            }
+        }
+    }
 
     /**
      * Check if currently showing a temporary message.
@@ -212,6 +229,12 @@ class SuggestionBar : LinearLayout {
         gravity = Gravity.CENTER_VERTICAL
 
         updateBackgroundOpacity()
+        emojiSuggestionsEnabled = try {
+            DirectBootAwarePreferences.get_shared_preferences(context)
+                .getBoolean(EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS, EmojiSuggestionProvider.DEFAULT_ENABLED)
+        } catch (_: Exception) {
+            EmojiSuggestionProvider.DEFAULT_ENABLED
+        }
 
         val padding = dpToPx(context, 8)
         setPadding(padding, padding, padding, padding)
@@ -476,12 +499,15 @@ class SuggestionBar : LinearLayout {
                 context.getString(R.string.suggestion_prefer_when_swiping, suggestion.word)
             is Suggestion.DeclineSwipePreference ->
                 context.getString(R.string.suggestion_prefer_when_swiping_decline)
-            is Suggestion.Word ->
-                if (showDebugScores && index < currentScores.size && currentScores.isNotEmpty()) {
-                    "${suggestion.text}\n${currentScores[index]}"
+            is Suggestion.Emoji -> suggestion.emoji
+            is Suggestion.Word -> {
+                val mapped = mappedIndex(index)
+                if (showDebugScores && mapped != null && mapped < currentScores.size && currentScores.isNotEmpty()) {
+                    "${suggestion.text}\n${currentScores[mapped]}"
                 } else {
                     suggestion.text
                 }
+            }
         }
 
         // Task B Tier 2 (opt-in `suggestion_provenance_markers`): small colored
@@ -521,7 +547,17 @@ class SuggestionBar : LinearLayout {
         // that tells candidates apart, as the real products do (Pixel 2026-10-27: Gboard
         // "unchar…stically", SwiftKey shrinks the side slots); END-ellipsis drew three identical
         // "uncharacteri…" slots for "uncharacteristical".
-        if (slot != null) {
+        if (suggestion is Suggestion.Emoji && slot == null) {
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(
+                view, androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE
+            )
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            val pad = dpToPx(context, 8)
+            view.setPadding(pad, 0, pad, 0)
+            view.maxLines = 1
+            view.ellipsize = null
+            view.minWidth = dpToPx(context, 48)
+        } else if (slot != null) {
             view.maxLines = 1
             view.ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             view.minWidth = 0
@@ -566,6 +602,12 @@ class SuggestionBar : LinearLayout {
                 view.gravity = Gravity.CENTER
                 view.setTypeface(Typeface.DEFAULT, Typeface.NORMAL)
                 view.setTextColor(theme?.suggestionSecondaryTextColor?.takeIf { it != 0 } ?: Color.LTGRAY)
+            }
+            suggestion is Suggestion.Emoji -> {
+                view.layoutParams = if (slot != null) slotLayoutParams() else defaultSuggestionLayoutParams()
+                view.gravity = Gravity.CENTER
+                view.setTypeface(Typeface.DEFAULT, Typeface.NORMAL)
+                view.setTextColor(theme?.suggestionTextColor?.takeIf { it != 0 } ?: Color.WHITE)
             }
             // A look's slot: the product's inking (LookBarArrangement.paint) — the typed word,
             // the tap-to-add chip included, reads as an ordinary candidate.
@@ -658,8 +700,21 @@ class SuggestionBar : LinearLayout {
         showOriginMarkers = show
     }
 
+    /** Map a visible bar slot index to the underlying word list index, or null for spliced emoji chips. */
+    private fun mappedIndex(index: Int): Int? {
+        if (emojiInsertCount <= 0 || emojiInsertStart < 0) return index
+        return when {
+            index < emojiInsertStart -> index
+            index < emojiInsertStart + emojiInsertCount -> null
+            else -> index - emojiInsertCount
+        }
+    }
+
     /** Provenance meta for suggestion slot [index], or null when none was supplied. */
-    fun metaAt(index: Int): SuggestionMeta? = currentMetas.getOrNull(index)
+    fun metaAt(index: Int): SuggestionMeta? {
+        val mapped = mappedIndex(index) ?: return null
+        return currentMetas.getOrNull(mapped)
+    }
 
     /**
      * Provenance meta for a displayed suggestion word (first match). Used by the
@@ -833,14 +888,30 @@ class SuggestionBar : LinearLayout {
             return
         }
 
+        val inserted = if (
+            suggestions != null &&
+            emojiSuggestionsEnabled &&
+            suggestions.isNotEmpty() &&
+            suggestions.none { Suggestion.parse(it) is Suggestion.Emoji }
+        ) {
+            val emojis = EmojiSuggestionProvider.suggestForSlate(typedWord, suggestions)
+            EmojiSuggestionProvider.insertAtColumn(suggestions, emojis, highlightIndex)
+        } else if (suggestions != null) {
+            EmojiSuggestionProvider.InsertedSlate(suggestions, insertIndex = -1, insertedCount = 0, highlightIndex = highlightIndex)
+        } else {
+            null
+        }
+        val effectiveSuggestions: List<String>? = inserted?.suggestions
+        val effectiveHighlightIndex: Int? = inserted?.highlightIndex ?: highlightIndex
+
         // Skip re-render if content is identical — prevents visual flicker when
         // SuggestionHandler and InputCoordinator both post the same predictions.
         // Metas participate so a provenance change (e.g. swipe alternates gaining
         // appended next-word candidates) still re-renders.
         if (!barShowsNonSuggestionContent &&
-            suggestions != null && suggestions == currentSuggestions.toList() &&
+            effectiveSuggestions != null && effectiveSuggestions == currentSuggestions.toList() &&
             (metas ?: emptyList()) == currentMetas.toList() &&
-            highlightIndex == currentHighlightIndex &&
+            effectiveHighlightIndex == currentHighlightIndex &&
             typedWord == currentTypedWord
         ) {
             return
@@ -857,15 +928,17 @@ class SuggestionBar : LinearLayout {
         currentSuggestions.clear()
         currentScores.clear()
         currentMetas.clear()
-        currentHighlightIndex = highlightIndex
+        emojiInsertStart = inserted?.insertIndex ?: -1
+        emojiInsertCount = inserted?.insertedCount ?: 0
+        currentHighlightIndex = effectiveHighlightIndex
         currentTypedWord = typedWord
 
-        if (suggestions != null) {
-            currentSuggestions.addAll(suggestions)
-            if (scores != null && scores.size == suggestions.size) {
+        if (effectiveSuggestions != null) {
+            currentSuggestions.addAll(effectiveSuggestions)
+            if (scores != null && scores.size == suggestions?.size) {
                 currentScores.addAll(scores)
             }
-            if (metas != null && metas.size == suggestions.size) {
+            if (metas != null && metas.size == suggestions?.size) {
                 currentMetas.addAll(metas)
             }
         }
@@ -1057,7 +1130,11 @@ class SuggestionBar : LinearLayout {
     ) {
         if (isPasswordMode) return  // Don't interrupt password mode
         // A message replaces the voice indicator (the controller shows one only once it stopped).
-        isInVoiceMode = false
+        if (isInVoiceMode) {
+            isInVoiceMode = false
+            clearVoiceRowState()
+            onVoiceModeChanged?.invoke(false)
+        }
         chipsWaitingForVoice = null
 
         // A newer message replaces a live undoable confirmation — its undo is no longer offered.
@@ -1160,13 +1237,136 @@ class SuggestionBar : LinearLayout {
 
     /** True while [showVoiceStatus] owns the bar; suggestion updates are ignored meanwhile. */
     private var isInVoiceMode = false
+    private var onVoiceModeChanged: ((Boolean) -> Unit)? = null
+
+    // Reusable voice status row views (kept alive across partial updates so ✓ and ✕ taps are never lost mid-press).
+    private var voiceRowTranslateIcon: ImageView? = null
+    private var voiceRowLangButton: TextView? = null
+    private var voiceRowVisualizer: tribixbite.cleverkeys.stt.AudioLevelVisualizerView? = null
+    private var voiceRowTimer: TextView? = null
+    private var voiceRowText: TextView? = null
+    private var voiceRowStop: TextView? = null
+    private var voiceRowCancel: TextView? = null
+    private var voiceStopCallback: (() -> Unit)? = null
+    private var voiceCancelCallback: (() -> Unit)? = null
+    private var voiceSwitchTargetCallback: ((String) -> Unit)? = null
+    private var voiceLangPopup: android.widget.PopupWindow? = null
+    private var voiceTranslateTargetCode: String? = null
+    private var voiceTimerStartMs = 0L
+    private var voiceTimerRunning = false
+    private val voiceTimerTick = object : Runnable {
+        override fun run() {
+            if (!isInVoiceMode || !voiceTimerRunning) return
+            val elapsedSec = ((android.os.SystemClock.uptimeMillis() - voiceTimerStartMs) / 1000L).coerceAtLeast(0L)
+            voiceRowTimer?.text = formatVoiceElapsed(elapsedSec)
+            mainHandler.postDelayed(this, 250L)
+        }
+    }
+
+    private fun formatVoiceElapsed(totalSeconds: Long): String {
+        val mins = totalSeconds / 60L
+        val secs = totalSeconds % 60L
+        return String.format(java.util.Locale.US, "%d:%02d", mins, secs)
+    }
+
+    private fun startVoiceTimerIfNeeded() {
+        if (voiceTimerRunning) return
+        voiceTimerRunning = true
+        voiceTimerStartMs = android.os.SystemClock.uptimeMillis()
+        voiceRowTimer?.text = "0:00"
+        mainHandler.removeCallbacks(voiceTimerTick)
+        mainHandler.postDelayed(voiceTimerTick, 250L)
+    }
+
+    private fun stopVoiceTimer() {
+        voiceTimerRunning = false
+        mainHandler.removeCallbacks(voiceTimerTick)
+    }
+
+    private fun dismissVoiceLangPopup() {
+        try {
+            voiceLangPopup?.dismiss()
+        } catch (_: Exception) {
+        }
+        voiceLangPopup = null
+    }
+
+    private fun clearVoiceRowState() {
+        stopVoiceTimer()
+        dismissVoiceLangPopup()
+        voiceRowTranslateIcon = null
+        voiceRowLangButton = null
+        voiceRowVisualizer = null
+        voiceRowTimer = null
+        voiceRowText = null
+        voiceRowStop = null
+        voiceRowCancel = null
+        voiceStopCallback = null
+        voiceCancelCallback = null
+        voiceSwitchTargetCallback = null
+        voiceTranslateTargetCode = null
+    }
+
+    private fun showVoiceTranslateLanguagePopup(anchor: View) {
+        dismissVoiceLangPopup()
+        val accent = theme?.suggestionHighConfidenceColor?.takeIf { it != 0 } ?: Color.CYAN
+        val bg = theme?.suggestionBackgroundColor?.takeIf { it != 0 } ?: 0xFF222222.toInt()
+        val textPrimary = theme?.suggestionTextColor?.takeIf { it != 0 } ?: Color.WHITE
+
+        val list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val padV = dpToPx(context, 4)
+            setPadding(0, padV, 0, padV)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dpToPx(context, 10).toFloat()
+                setStroke(dpToPx(context, 1), Color.argb(60, 255, 255, 255))
+            }
+        }
+        val current = voiceTranslateTargetCode
+        val popup = android.widget.PopupWindow(
+            android.widget.ScrollView(context).apply {
+                addView(list)
+                isVerticalScrollBarEnabled = true
+            },
+            dpToPx(context, 190),
+            dpToPx(context, 240),
+            true,
+        ).apply {
+            isOutsideTouchable = true
+            elevation = dpToPx(context, 8).toFloat()
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        }
+
+        for ((code, label) in tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.TRANSLATE_TARGET_OPTIONS) {
+            val isSelected = code.equals(current, ignoreCase = true)
+            val row = TextView(context).apply {
+                text = if (isSelected) "✓  $label" else label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(if (isSelected) accent else textPrimary)
+                setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                setPadding(dpToPx(context, 14), dpToPx(context, 10), dpToPx(context, 14), dpToPx(context, 10))
+                setOnClickListener {
+                    dismissVoiceLangPopup()
+                    voiceSwitchTargetCallback?.invoke(code)
+                }
+            }
+            list.addView(row)
+        }
+        voiceLangPopup = popup
+        popup.showAsDropDown(anchor, 0, dpToPx(context, 4))
+    }
+
+    /** Notified when the voice status bar starts (true) or clears (false). */
+    fun setOnVoiceModeChangedListener(listener: ((Boolean) -> Unit)?) {
+        onVoiceModeChanged = listener
+    }
 
     /**
-     * The voice-input indicator: "🎤 Listening… <pending words>" (tap = stop and keep the text)
-     * and a ✕ (cancel, the pending words are dropped). Called on every partial result, so the
-     * views are rebuilt each time — cheap at one or two updates a second.
+     * The voice-input indicator: `[ (translate) (LANG ▾) ▂▅▇▅▂  0:04  <live words>  ✓  ✕ ]`.
      *
-     * Shown in password mode too? Never: voice input refuses password fields before this.
+     * Views are built once per voice session and updated in place so incoming partial transcripts
+     * never destroy the ✓ (stop & save), ✕ (cancel), or language picker buttons mid-tap.
      */
     fun showVoiceStatus(
         status: String,
@@ -1175,6 +1375,8 @@ class SuggestionBar : LinearLayout {
         cancelDescription: String,
         onStop: () -> Unit,
         onCancel: () -> Unit,
+        translateTargetCode: String? = null,
+        onSwitchTranslateTarget: ((String) -> Unit)? = null,
     ) {
         mainHandler.removeCallbacks(restoreRunnable)
         isShowingTemporaryMessage = false
@@ -1182,61 +1384,198 @@ class SuggestionBar : LinearLayout {
         activeUndoable = null
         dismissProvenancePopup()
         contentGeneration++
+        voiceStopCallback = onStop
+        voiceCancelCallback = onCancel
+        voiceTranslateTargetCode = translateTargetCode
+        voiceSwitchTargetCallback = onSwitchTranslateTarget
+
+        val enteredVoiceMode = !isInVoiceMode
         isInVoiceMode = true
+        if (enteredVoiceMode) onVoiceModeChanged?.invoke(true)
         notifyOverlay()
         clearInlineAutofillView() // as in showMessage
         barShowsNonSuggestionContent = true
-
-        removeAllViews()
-        suggestionViews.clear()
-        dividerViews.clear()
-        spacerViews.clear()
-        slotMode = false
-        currentSuggestions.clear()
-        currentScores.clear()
-        currentMetas.clear()
         visibility = VISIBLE
 
         val accent = theme?.suggestionHighConfidenceColor?.takeIf { it != 0 } ?: Color.CYAN
         val secondary = theme?.suggestionSecondaryTextColor?.takeIf { it != 0 } ?: Color.LTGRAY
-        val label = TextView(context).apply {
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setPadding(dpToPx(context, 12), 0, dpToPx(context, 8), 0)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.START // keep the newest words visible
-            val spannable = android.text.SpannableStringBuilder("\uD83C\uDF99 ").append(status)
-            spannable.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, spannable.length, 0)
-            spannable.setSpan(android.text.style.ForegroundColorSpan(accent), 0, spannable.length, 0)
-            if (pending.isNotEmpty()) {
-                val start = spannable.length
-                spannable.append("  ").append(pending)
-                spannable.setSpan(android.text.style.ForegroundColorSpan(secondary), start, spannable.length, 0)
+
+        if (voiceRowVisualizer == null || voiceRowStop == null || childCount == 0) {
+            removeAllViews()
+            suggestionViews.clear()
+            dividerViews.clear()
+            spacerViews.clear()
+            slotMode = false
+            currentSuggestions.clear()
+            currentScores.clear()
+            currentMetas.clear()
+
+            val translateIcon = ImageView(context).apply {
+                layoutParams = LayoutParams(dpToPx(context, 24), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = dpToPx(context, 8)
+                }
+                setImageResource(R.drawable.ic_voice_translate)
+                setColorFilter(accent)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                visibility = GONE
             }
-            text = spannable
-            contentDescription = stopDescription
-            isClickable = true
-            setOnClickListener { onStop() }
+            val langBtn = TextView(context).apply {
+                layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(context, 28)).apply {
+                    marginStart = dpToPx(context, 4)
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                gravity = Gravity.CENTER
+                setPadding(dpToPx(context, 8), 0, dpToPx(context, 6), 0)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(accent)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.argb(40, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    cornerRadius = dpToPx(context, 14).toFloat()
+                    setStroke(dpToPx(context, 1), Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                }
+                isClickable = true
+                isFocusable = true
+                visibility = GONE
+                setOnClickListener { showVoiceTranslateLanguagePopup(it) }
+            }
+            val viz = tribixbite.cleverkeys.stt.AudioLevelVisualizerView(context).apply {
+                layoutParams = LayoutParams(dpToPx(context, 52), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = dpToPx(context, 6)
+                }
+                setBarColor(accent)
+                contentDescription = stopDescription
+                isClickable = true
+                setOnClickListener { voiceStopCallback?.invoke() }
+            }
+            val timer = TextView(context).apply {
+                layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dpToPx(context, 4), 0, dpToPx(context, 4), 0)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.MONOSPACE
+                setTextColor(accent)
+                minWidth = dpToPx(context, 36)
+                text = "0:00"
+                contentDescription = stopDescription
+                isClickable = true
+                setOnClickListener { voiceStopCallback?.invoke() }
+            }
+            val textLabel = TextView(context).apply {
+                layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dpToPx(context, 4), 0, dpToPx(context, 4), 0)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.START // keep the newest words visible
+                setTextColor(secondary)
+                contentDescription = stopDescription
+                isClickable = true
+                setOnClickListener { voiceStopCallback?.invoke() }
+            }
+            val stop = TextView(context).apply {
+                layoutParams = LayoutParams(dpToPx(context, 44), ViewGroup.LayoutParams.MATCH_PARENT)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(accent)
+                text = "\u2713"
+                contentDescription = stopDescription
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { voiceStopCallback?.invoke() }
+            }
+            val cancel = TextView(context).apply {
+                layoutParams = LayoutParams(dpToPx(context, 44), ViewGroup.LayoutParams.MATCH_PARENT)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextColor(secondary)
+                text = "\u2715"
+                contentDescription = cancelDescription
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { voiceCancelCallback?.invoke() }
+            }
+            addView(translateIcon)
+            addView(langBtn)
+            addView(viz)
+            addView(timer)
+            addView(textLabel)
+            addView(stop)
+            addView(cancel)
+
+            voiceRowTranslateIcon = translateIcon
+            voiceRowLangButton = langBtn
+            voiceRowVisualizer = viz
+            voiceRowTimer = timer
+            voiceRowText = textLabel
+            voiceRowStop = stop
+            voiceRowCancel = cancel
         }
-        val cancel = TextView(context).apply {
-            layoutParams = LayoutParams(dpToPx(context, 48), ViewGroup.LayoutParams.MATCH_PARENT)
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            setTextColor(secondary)
-            text = "\u2715"
-            contentDescription = cancelDescription
-            isClickable = true
-            setOnClickListener { onCancel() }
+
+        val isTranslate = !translateTargetCode.isNullOrBlank()
+        voiceRowTranslateIcon?.visibility = if (isTranslate) VISIBLE else GONE
+        voiceRowLangButton?.apply {
+            visibility = if (isTranslate && onSwitchTranslateTarget != null) VISIBLE else GONE
+            if (isTranslate) {
+                text = "${translateTargetCode!!.uppercase(java.util.Locale.US)} ▾"
+            }
         }
-        addView(label)
-        addView(cancel)
+
+        val isLoading = status.isNotEmpty()
+        if (isLoading) {
+            voiceRowVisualizer?.setIdle()
+            stopVoiceTimer()
+            voiceRowTimer?.text = "0:00"
+            voiceRowText?.apply {
+                setTextColor(accent)
+                text = status
+            }
+            voiceRowStop?.apply {
+                isEnabled = false
+                alpha = 0.35f
+            }
+        } else {
+            startVoiceTimerIfNeeded()
+            voiceRowStop?.apply {
+                isEnabled = true
+                alpha = 1f
+            }
+            voiceRowText?.apply {
+                setTextColor(secondary)
+                text = pending
+            }
+        }
+    }
+
+    /** Push a normalized mic amplitude `[0f, 1f]` to the active voice visualizer. */
+    fun updateVoiceAudioLevel(level: Float) {
+        if (!isInVoiceMode) return
+        voiceRowVisualizer?.setLevel(level)
+    }
+
+    /** Immediate visual feedback when Stop & Save (✓) is tapped while flushing final text. */
+    fun showVoiceSaving(savingLabel: String) {
+        if (!isInVoiceMode) return
+        stopVoiceTimer()
+        dismissVoiceLangPopup()
+        voiceRowVisualizer?.setIdle()
+        voiceRowStop?.apply {
+            isEnabled = false
+            alpha = 0.35f
+        }
+        voiceRowText?.apply {
+            setTextColor(theme?.suggestionHighConfidenceColor?.takeIf { it != 0 } ?: Color.CYAN)
+            text = savingLabel
+        }
     }
 
     /** Leave voice mode and return the bar to normal (empty until the next prediction). */
     fun clearVoiceStatus() {
         if (!isInVoiceMode) return
         isInVoiceMode = false
+        clearVoiceRowState()
+        onVoiceModeChanged?.invoke(false)
         chipsWaitingForVoice?.let { chips ->
             chipsWaitingForVoice = null
             setInlineAutofillView(chips)

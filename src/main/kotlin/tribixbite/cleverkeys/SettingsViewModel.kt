@@ -63,6 +63,7 @@ class SettingsViewModel : ViewModel() {
     var infoSectionExpanded by mutableStateOf(false)
     var helpSectionExpanded by mutableStateOf(false)
     var voiceSectionExpanded by mutableStateOf(false)
+    var translateSectionExpanded by mutableStateOf(false)
 
     // ── Test keyboard panel (#1134) ───────────────────────────────────────────
 

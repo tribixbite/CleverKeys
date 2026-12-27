@@ -2437,22 +2437,32 @@ class Pointers(
         // only a key with arrow subkeys; before 2026-11-25 such an arrow acted once on a hold.
         val isBackspaceOrNav = isBackspaceKey(kv) || isNavigationKey(kv) || hasNavigationSubkeys(ptr)
         if (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav)) {
+            val backspaceHold = isBackspaceKey(kv)
             // If this was a deferred down (potential swipe), output the initial character first
-            // This handles holding space/letters without moving - outputs initial char then repeats
+            // (for backspace hold, jump straight to word-by-word deletion instead).
             if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()  // Clear deferred flag
-                _handler.onPointerDown(kv, false)  // Output initial character
+                if (!backspaceHold) _handler.onPointerDown(kv, false)  // Output initial character
             }
             if (!ptr.repeating) {
                 ptr.repeating = true
                 // From here this press is a hold: what it drew so far is no swipe (M-1).
                 resetSwipePathFor(ptr)
             }
-            _handler.onPointerHold(kv, ptr.modifiers)
-            _longpress_handler.sendEmptyMessageDelayed(
-                ptr.timeoutWhat,
-                snap.longPressInterval.toLong()
-            )
+            if (backspaceHold) {
+                val deleteWord = KeyValue.getKeyByName("delete_word") ?: kv
+                _handler.onPointerHold(deleteWord, ptr.modifiers)
+                _longpress_handler.sendEmptyMessageDelayed(
+                    ptr.timeoutWhat,
+                    maxOf(snap.longPressInterval.toLong(), BACKSPACE_WORD_REPEAT_INTERVAL_MS)
+                )
+            } else {
+                _handler.onPointerHold(kv, ptr.modifiers)
+                _longpress_handler.sendEmptyMessageDelayed(
+                    ptr.timeoutWhat,
+                    snap.longPressInterval.toLong()
+                )
+            }
         }
     }
 
@@ -3363,6 +3373,8 @@ class Pointers(
 
         /** Initial delay (ms) before first TrackPoint repeat. */
         const val TRACKPOINT_INITIAL_DELAY = 50L
+        /** Controlled repeat cadence when holding Backspace to delete word by word. */
+        private const val BACKSPACE_WORD_REPEAT_INTERVAL_MS = 180L
 
         /** Minimum repeat delay (ms) when finger at edge of key (fastest movement). */
         const val TRACKPOINT_MIN_DELAY = 30L

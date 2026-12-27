@@ -7,6 +7,9 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.stt.gemini.GeminiHttpException
+import tribixbite.cleverkeys.stt.gemini.GeminiLiveSession
+import tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -44,7 +47,20 @@ interface VoiceHost {
     fun apply(kind: VoiceFieldKind, ops: List<VoiceTextOp>): Boolean
 
     /** Show the listening indicator ([loading] while the model loads) with the current tail. */
-    fun showListening(loading: Boolean, pendingText: String, onStop: () -> Unit, onCancel: () -> Unit)
+    fun showListening(
+        loading: Boolean,
+        pendingText: String,
+        onStop: () -> Unit,
+        onCancel: () -> Unit,
+        translateTargetCode: String? = null,
+        onSwitchTranslateTarget: ((String) -> Unit)? = null,
+    )
+
+    /** Push live microphone amplitude in `[0f, 1f]` for the visualizer (optional). */
+    fun updateAudioLevel(level: Float) {}
+
+    /** Indicate that Stop & Save was triggered and final text is being flushed (optional). */
+    fun showSaving() {}
 
     fun hideListening()
 
@@ -129,13 +145,58 @@ class VoiceInputController(
      * period can never stop (or fail to stop) another's. Handed to its capture thread; the main
      * thread keeps it in [activePeriod] only until the period ends.
      */
-    private class CapturePeriod(val generation: Int, val recognizer: SegmentedRecognizer, val source: PcmSource) {
+    private class CapturePeriod(
+        val generation: Int,
+        val recognizer: SegmentedRecognizer?,
+        val gemini: GeminiLiveSession?,
+        val source: PcmSource,
+        val twoStepTranslateTarget: String? = null,
+        val twoStepTranslateStyle: String = GeminiVoiceConfig.DEFAULT_TRANSLATE_STYLE,
+        val twoStepApiKey: String? = null,
+    ) {
         /** No more audio wanted: decode what was heard, or nothing after a cancel. */
         @Volatile
         var stopRequested = false
+
+        val isCancelled: Boolean
+            get() = (recognizer?.isCancelled == true) || (gemini?.isCancelled == true)
     }
 
     private var activePeriod: CapturePeriod? = null
+
+    /** Worker-created Gemini session handed off to [startStreaming] on Ready. */
+    @Volatile
+    private var pendingGeminiSession: GeminiLiveSession? = null
+
+    /** Cached API key for step-2 text translation when running in TWO_STEP mode. */
+    @Volatile
+    private var pendingTwoStepApiKey: String? = null
+
+    /** True while the active listening period is streaming to Gemini Live Transcribe. */
+    private var isGeminiPeriod = false
+
+    /** Last non-empty Gemini transcript seen in the active period (for 4s silence auto-stop). */
+    private var lastGeminiTranscript = ""
+
+    /** When non-null, the next Gemini session translates speech into this target language code. */
+    private var nextSessionTranslateTarget: String? = null
+
+    /** Engine chosen for the active translate session (`LIVE` or `TWO_STEP`). */
+    private var nextSessionTranslateEngine: String? = null
+
+    /** Accumulated transcript preview while running 2-Step Accurate translation (never written raw to editor). */
+    @Volatile
+    private var twoStepTranscript = ""
+
+    private val isTwoStepTranslate: Boolean
+        get() = nextSessionTranslateTarget != null && nextSessionTranslateEngine == GeminiVoiceConfig.ENGINE_TWO_STEP
+
+    private val geminiAutoStop = Runnable {
+        if (isGeminiPeriod && machine.state == VoiceState.LISTENING) {
+            Log.i(TAG, "Gemini voice period stops automatically after silence")
+            dispatch(VoiceEvent.Toggle)
+        }
+    }
 
     /** The field this period writes to ([VoiceHost.fieldToken]); null = none, nothing is written. */
     private var fieldToken: Any? = null
@@ -144,12 +205,39 @@ class VoiceInputController(
 
     val state: VoiceState get() = machine.state
 
-    /** The voice_input key / command. */
+    /** The voice_input key / command (normal transcription). */
     fun onKeyPressed() {
+        startVoiceKey(translateTarget = null)
+    }
+
+    /** 1-second hold on the mic button: start Gemini translation using the configured engine & target language. */
+    fun onTranslateKeyPressed() {
         if (machine.isActive) {
             dispatch(VoiceEvent.Toggle)
             return
         }
+        val geminiReady = GeminiVoiceConfig.isEnabled(host.prefs)
+        val translateOn = GeminiVoiceConfig.isTranslateEnabled(host.prefs)
+        if (!geminiReady || !translateOn) {
+            startVoiceKey(translateTarget = null)
+            return
+        }
+        val target = GeminiVoiceConfig.translateTargetCode(host.prefs)
+        startVoiceKey(translateTarget = target)
+    }
+
+    private fun startVoiceKey(translateTarget: String?) {
+        if (machine.isActive) {
+            dispatch(VoiceEvent.Toggle)
+            return
+        }
+        nextSessionTranslateTarget = translateTarget
+        nextSessionTranslateEngine = if (translateTarget != null) {
+            GeminiVoiceConfig.translateEngine(host.prefs)
+        } else {
+            null
+        }
+        twoStepTranscript = ""
         val fieldKind = host.fieldKind()
         val facts = VoicePacks.facts(host.context, host.prefs, fieldRefused = fieldKind == VoiceFieldKind.PASSWORD)
         when (MicPermissionGate.decide(MicPermissionGate.Trigger.KEY_PRESS, facts)) {
@@ -162,8 +250,14 @@ class VoiceInputController(
                 explainThenOpen(MicPermissionGate.Decision.EXPLAIN_BLOCKED, R.string.voice_msg_blocked, host::openAppSystemSettings)
             MicPermissionGate.Decision.EXPLAIN_DISABLED ->
                 explainThenOpen(MicPermissionGate.Decision.EXPLAIN_DISABLED, R.string.voice_msg_disabled, host::openVoiceSettings)
-            MicPermissionGate.Decision.NEED_PACK ->
-                explainThenOpen(MicPermissionGate.Decision.NEED_PACK, R.string.voice_msg_need_pack, host::openVoiceSettings)
+            MicPermissionGate.Decision.NEED_PACK -> {
+                val msgRes = if (GeminiVoiceConfig.isEnabled(host.prefs)) {
+                    R.string.voice_msg_gemini_no_key
+                } else {
+                    R.string.voice_msg_need_pack
+                }
+                explainThenOpen(MicPermissionGate.Decision.NEED_PACK, msgRes, host::openVoiceSettings)
+            }
             MicPermissionGate.Decision.FIELD_REFUSED -> host.message(text(R.string.voice_msg_password))
         }
     }
@@ -188,6 +282,11 @@ class VoiceInputController(
         val msg = text(message) + " " + text(R.string.voice_msg_tap_again)
         host.message(msg)
         host.announce(msg)
+    }
+
+    /** The bar's ✓: stop listening and keep/commit the text (never cancels while still preparing). */
+    fun finishAndSave() {
+        if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle)
     }
 
     /** The bar's ✕, keyboard hidden: abandon any listening period and drop the composing tail. */
@@ -298,9 +397,12 @@ class VoiceInputController(
         when (action) {
             VoiceAction.Prepare -> prepare()
             VoiceAction.StartStreaming -> startStreaming()
-            // The recorder closes now and the capture thread decodes the rest; the bar keeps
-            // showing the last partial until the final result replaces it.
-            VoiceAction.Finish -> activePeriod?.let(::closeMicrophone)
+            // The recorder closes now and the capture thread decodes the rest; show Saving… immediately.
+            VoiceAction.Finish -> {
+                main.removeCallbacks(geminiAutoStop)
+                host.showSaving()
+                activePeriod?.let(::closeMicrophone)
+            }
             is VoiceAction.Apply -> applyHypothesis(action.hypothesis)
             is VoiceAction.ApplySegment -> applySegment(action.hypothesis)
             VoiceAction.Abort -> {
@@ -333,8 +435,21 @@ class VoiceInputController(
         val gen = ++generation
         fieldToken = host.fieldToken(kind)
         planner = VoiceTextPlanner(kind, host.textBefore(kind), matchSentenceCase = true, trailingSpace = host.trailingSpace())
-        host.showListening(loading = true, pendingText = "", onStop = ::onKeyPressed, onCancel = ::cancel)
+        val activeTranslate = nextSessionTranslateTarget
+        host.showListening(
+            loading = true,
+            pendingText = "",
+            onStop = ::finishAndSave,
+            onCancel = ::cancel,
+            translateTargetCode = activeTranslate,
+            onSwitchTranslateTarget = if (activeTranslate != null) ::switchTranslateTarget else null,
+        )
         main.removeCallbacks(releaseIdleEngine)
+        val useGemini = GeminiVoiceConfig.isEnabled(host.prefs)
+        if (useGemini) {
+            prepareGemini(gen)
+            return
+        }
         val language = host.language()
         worker.post {
             val failure = try {
@@ -353,6 +468,96 @@ class VoiceInputController(
             main.post {
                 if (gen != generation) return@post
                 dispatch(if (failure == null) VoiceEvent.Ready else VoiceEvent.Failed(failure))
+            }
+        }
+    }
+
+    /**
+     * Switch the target language while Translate mode is active: save the choice in prefs,
+     * abandon the current stream cleanly, and restart immediately into the new target language.
+     */
+    fun switchTranslateTarget(newTargetCode: String) {
+        val target = newTargetCode.trim().ifEmpty { return }
+        host.prefs.edit().putString(GeminiVoiceConfig.PREF_TRANSLATE_TARGET, target).apply()
+        if (machine.isActive) {
+            dispatch(VoiceEvent.Cancel)
+        }
+        startVoiceKey(translateTarget = target)
+    }
+
+    /** Worker thread: read wrapped Gemini API key, custom dictionary words, connect WebSocket, and wait for setupComplete. */
+    private fun prepareGemini(gen: Int) {
+        val mode = GeminiVoiceConfig.transcriptionMode(host.prefs)
+        val langHint = GeminiVoiceConfig.languageCode(host.prefs).ifEmpty { null }
+        val translateTarget = nextSessionTranslateTarget
+        val useTwoStep = translateTarget != null && nextSessionTranslateEngine == GeminiVoiceConfig.ENGINE_TWO_STEP
+        val sessionTranslateTarget = if (useTwoStep) null else translateTarget
+        val customVocab = if (sessionTranslateTarget == null) loadCustomVocabulary(host.prefs) else emptyList()
+        if (translateTarget != null) {
+            val targetLabel = GeminiVoiceConfig.TRANSLATE_TARGET_OPTIONS
+                .firstOrNull { it.first == translateTarget }?.second ?: translateTarget
+            host.announce(host.context.getString(R.string.voice_gemini_translating_to, targetLabel))
+        }
+        worker.post {
+            val apiKey = GeminiVoiceConfig.getApiKey(host.context)
+            if (apiKey.isNullOrBlank()) {
+                main.post {
+                    if (gen != generation) return@post
+                    dispatch(VoiceEvent.Failed(VoiceFailure.GEMINI_NO_KEY))
+                }
+                return@post
+            }
+            val session = GeminiLiveSession(
+                apiKey = apiKey,
+                mode = mode,
+                languageCode = langHint,
+                translateTargetCode = sessionTranslateTarget,
+                customVocabulary = customVocab,
+                sampleRate = GeminiVoiceConfig.SAMPLE_RATE,
+                listener = object : GeminiLiveSession.Listener {
+                    override fun onPartial(hypothesis: SpeechHypothesis) {
+                        post(gen) { dispatch(VoiceEvent.Partial(hypothesis)) }
+                    }
+
+                    override fun onSegmentFinal(hypothesis: SpeechHypothesis) {
+                        post(gen) { dispatch(VoiceEvent.SegmentFinal(hypothesis)) }
+                    }
+
+                    override fun onError(message: String, cause: Throwable?) {
+                        Log.w(TAG, "Gemini Live session error: $message", cause)
+                        val reason = if (cause is GeminiHttpException && (cause.statusCode == 401 || cause.statusCode == 403)) {
+                            VoiceFailure.GEMINI_NO_KEY
+                        } else {
+                            VoiceFailure.GEMINI_NETWORK_ERROR
+                        }
+                        post(gen) { dispatch(VoiceEvent.Failed(reason)) }
+                    }
+                },
+            )
+            val failure = try {
+                session.connect()
+                null
+            } catch (e: GeminiHttpException) {
+                Log.w(TAG, "Gemini HTTP error: ${e.statusCode} ${e.message}")
+                session.cancel()
+                if (e.statusCode == 401 || e.statusCode == 403) VoiceFailure.GEMINI_NO_KEY else VoiceFailure.GEMINI_NETWORK_ERROR
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini Live connect failed", e)
+                session.cancel()
+                VoiceFailure.GEMINI_NETWORK_ERROR
+            }
+            main.post {
+                if (gen != generation) {
+                    session.cancel()
+                    return@post
+                }
+                if (failure == null) {
+                    pendingGeminiSession = session
+                    pendingTwoStepApiKey = if (useTwoStep) apiKey else null
+                    dispatch(VoiceEvent.Ready)
+                } else {
+                    dispatch(VoiceEvent.Failed(failure))
+                }
             }
         }
     }
@@ -389,6 +594,33 @@ class VoiceInputController(
 
     private fun startStreaming() {
         val gen = generation
+        val gemini = pendingGeminiSession
+        val twoStepKey = pendingTwoStepApiKey
+        pendingGeminiSession = null
+        pendingTwoStepApiKey = null
+        if (gemini != null) {
+            if (!inOwnField()) {
+                gemini.cancel()
+                dispatch(VoiceEvent.FieldChanged)
+                return
+            }
+            isGeminiPeriod = true
+            lastGeminiTranscript = ""
+            val twoStepTarget = if (isTwoStepTranslate) nextSessionTranslateTarget else null
+            val twoStepStyle = GeminiVoiceConfig.translateStyle(host.prefs)
+            val period = CapturePeriod(
+                gen,
+                recognizer = null,
+                gemini = gemini,
+                source = capture(GeminiVoiceConfig.SAMPLE_RATE),
+                twoStepTranslateTarget = twoStepTarget,
+                twoStepTranslateStyle = twoStepStyle,
+                twoStepApiKey = twoStepKey,
+            )
+            activePeriod = period
+            Thread({ geminiCaptureLoop(period, GeminiVoiceConfig.SAMPLE_RATE) }, "voice-gemini-capture").start()
+            return
+        }
         val eng = engine ?: run {
             dispatch(VoiceEvent.Failed(VoiceFailure.PACK_UNREADABLE))
             return
@@ -398,7 +630,8 @@ class VoiceInputController(
             dispatch(VoiceEvent.FieldChanged)
             return
         }
-        val period = CapturePeriod(gen, SegmentedRecognizer(eng), capture(eng.sampleRate))
+        isGeminiPeriod = false
+        val period = CapturePeriod(gen, SegmentedRecognizer(eng), gemini = null, capture(eng.sampleRate))
         activePeriod = period
         Thread({ captureLoop(period, eng.sampleRate) }, "voice-capture").start()
     }
@@ -408,6 +641,25 @@ class VoiceInputController(
         if (machine.state != VoiceState.LISTENING) return
         showPending("")
         host.announce(text(R.string.voice_announce_listening))
+        if (isGeminiPeriod) {
+            scheduleGeminiAutoStop((VoicePeriodLimits.IDLE_STOP_SECONDS * 1_000.0).toLong())
+        }
+    }
+
+    private fun scheduleGeminiAutoStop(delayMs: Long) {
+        main.removeCallbacks(geminiAutoStop)
+        main.postDelayed(geminiAutoStop, delayMs)
+    }
+
+    private fun noteGeminiTranscript(h: SpeechHypothesis) {
+        if (!isGeminiPeriod || machine.state != VoiceState.LISTENING) return
+        val current = h.text.trim()
+        if (current.isNotEmpty() && current != lastGeminiTranscript) {
+            lastGeminiTranscript = current
+            val isLiveTranslate = nextSessionTranslateTarget != null && !isTwoStepTranslate
+            val delay = if (isLiveTranslate) GEMINI_TRANSLATE_AUTO_STOP_MILLIS else GEMINI_AUTO_STOP_AFTER_SPEECH_MILLIS
+            scheduleGeminiAutoStop(delay)
+        }
     }
 
     /**
@@ -416,7 +668,7 @@ class VoiceInputController(
      */
     private fun captureLoop(period: CapturePeriod, sampleRate: Int) {
         val gen = period.generation
-        val r = period.recognizer
+        val r = period.recognizer ?: return
         val source = period.source
         val started = System.nanoTime()
         var ownsSlot = false
@@ -462,6 +714,168 @@ class VoiceInputController(
     }
 
     /**
+     * Capture thread for Gemini Live Transcribe (`gemini-transcribe-live-1`): streams raw 16 kHz
+     * mono PCM straight to the WebSocket (no local pause-segmentation; Gemini handles Hybrid VAD).
+     */
+    private fun geminiCaptureLoop(period: CapturePeriod, sampleRate: Int) {
+        val gen = period.generation
+        val gemini = period.gemini ?: return
+        val source = period.source
+        val started = System.nanoTime()
+        var ownsSlot = false
+        try {
+            ownsSlot = awaitMicrophoneSlot(period)
+            if (gemini.isCancelled) return
+            if (!period.stopRequested) {
+                if (!ownsSlot) {
+                    Log.w(TAG, "Microphone unavailable: an earlier period still holds it")
+                    post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
+                    return
+                }
+                if (!listenGemini(period, gemini, sampleRate, started)) return
+            }
+            val rawFinal = if (ownsSlot) gemini.finish() else NOTHING_HEARD
+            if (gemini.isCancelled) return
+            val final = maybeRunTwoStepTranslation(period, gen, rawFinal) ?: return
+            Log.i(TAG, "Gemini voice period: ${(System.nanoTime() - started) / 1_000_000} ms")
+            post(gen) {
+                if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle)
+                dispatch(VoiceEvent.Final(final))
+            }
+        } catch (e: Exception) {
+            if (!gemini.isCancelled) {
+                Log.w(TAG, "Gemini streaming failed", e)
+                post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.GEMINI_NETWORK_ERROR)) }
+            }
+        } finally {
+            runCatching { source.close() }
+            runCatching { gemini.close() }
+            if (ownsSlot) MIC_SLOT.release()
+        }
+    }
+
+    /**
+     * When running 2-Step Accurate translation, send the transcribed text (with Custom Dictionary
+     * accuracy) to Gemini Interactions API for idiomatic translation. Returns null if an error was
+     * posted or the session was cancelled.
+     */
+    private fun maybeRunTwoStepTranslation(
+        period: CapturePeriod,
+        gen: Int,
+        rawFinal: SpeechHypothesis,
+    ): SpeechHypothesis? {
+        val target = period.twoStepTranslateTarget ?: return rawFinal
+        val apiKey = period.twoStepApiKey
+        val sourceText = rawFinal.text.trim().ifBlank { twoStepTranscript.trim() }
+        if (sourceText.isEmpty()) return NOTHING_HEARD
+        if (apiKey.isNullOrBlank()) {
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.GEMINI_NO_KEY)) }
+            return null
+        }
+        post(gen) {
+            if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle)
+            host.showSaving()
+        }
+        return try {
+            val translated = tribixbite.cleverkeys.stt.gemini.GeminiTextTranslator.translate(
+                apiKey = apiKey,
+                text = sourceText,
+                targetLanguageCode = target,
+                style = period.twoStepTranslateStyle,
+            )
+            val words = SpeechHypothesis.splitWords(translated)
+            SpeechHypothesis(translated, words.size, isFinal = true)
+        } catch (e: GeminiHttpException) {
+            Log.w(TAG, "Gemini 2-step translate HTTP error: ${e.statusCode} ${e.message}")
+            val reason = if (e.statusCode == 401 || e.statusCode == 403) {
+                VoiceFailure.GEMINI_NO_KEY
+            } else {
+                VoiceFailure.GEMINI_NETWORK_ERROR
+            }
+            post(gen) { dispatch(VoiceEvent.Failed(reason)) }
+            null
+        } catch (e: Exception) {
+            if (period.gemini?.isCancelled == true) return null
+            Log.w(TAG, "Gemini 2-step translate failed", e)
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.GEMINI_NETWORK_ERROR)) }
+            null
+        }
+    }
+
+    private fun listenGemini(period: CapturePeriod, gemini: GeminiLiveSession, sampleRate: Int, started: Long): Boolean {
+        val gen = period.generation
+        val source = period.source
+        // 100 ms chunks match Gemini Live API guidance for low-latency streaming.
+        val buffer = FloatArray(maxOf(sampleRate / 10, 1_600))
+        try {
+            source.start()
+        } catch (e: MicUnavailableException) {
+            Log.w(TAG, "Microphone unavailable: ${e.message}")
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
+            return false
+        } catch (e: SecurityException) {
+            post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.PERMISSION_MISSING)) }
+            return false
+        }
+        post(gen, ::onMicrophoneOpen)
+        var autoStopped = false
+        var lastLevelPostNs = 0L
+        while (!period.stopRequested && !gemini.isCancelled) {
+            val n = source.read(buffer)
+            if (n < 0) {
+                if (period.stopRequested) break
+                post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.MIC_UNAVAILABLE)) }
+                return false
+            }
+            if (n == 0) break
+            val nowNs = System.nanoTime()
+            if (nowNs - lastLevelPostNs >= AUDIO_LEVEL_INTERVAL_NS) {
+                lastLevelPostNs = nowNs
+                val level = computePerceptualLevel(buffer, n)
+                post(gen) { if (machine.state == VoiceState.LISTENING) host.updateAudioLevel(level) }
+            }
+            gemini.sendAudio(buffer, n)
+            if (!autoStopped && (nowNs - started) / 1e9 >= VoicePeriodLimits.MAX_SESSION_SECONDS) {
+                autoStopped = true
+                Log.i(TAG, "Gemini voice period hit session limit")
+                post(gen) { if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle) }
+            }
+        }
+        source.close()
+        while (!gemini.isCancelled) {
+            val n = source.read(buffer)
+            if (n <= 0) break
+            gemini.sendAudio(buffer, n)
+        }
+        return !gemini.isCancelled
+    }
+
+    /**
+     * Compute a normalized perceptual mic level in `[0f, 1f]` from mono float PCM samples.
+     *
+     * Uses a blended RMS+peak energy mapped linearly across `-52 dBFS .. -16 dBFS`, which matches
+     * Android's `VOICE_RECOGNITION` source (no AGC) so whispers stay low, normal speaking sits in
+     * the middle, and loud words clearly peak near 1.0.
+     */
+    private fun computePerceptualLevel(buffer: FloatArray, count: Int): Float {
+        if (count <= 0) return 0f
+        var sumSq = 0.0
+        var peak = 0.0
+        for (i in 0 until count) {
+            val s = kotlin.math.abs(buffer[i].toDouble())
+            sumSq += s * s
+            if (s > peak) peak = s
+        }
+        val rms = kotlin.math.sqrt(sumSq / count)
+        val energy = rms * 0.7 + peak * 0.3
+        if (energy <= 0.001) return 0f
+        val db = 20.0 * kotlin.math.log10(energy)
+        val minDb = -52.0
+        val maxDb = -16.0
+        return ((db - minDb) / (maxDb - minDb)).toFloat().coerceIn(0f, 1f)
+    }
+
+    /**
      * Take [MIC_SLOT], waiting for an abandoned period to finish the pass it is in. False when
      * [period] was stopped meanwhile, or when the slot stayed taken for [SLOT_WAIT_MILLIS].
      */
@@ -481,7 +895,7 @@ class VoiceInputController(
      */
     private fun listen(period: CapturePeriod, sampleRate: Int, started: Long): Boolean {
         val gen = period.generation
-        val r = period.recognizer
+        val r = period.recognizer ?: return false
         val source = period.source
         // Large enough to take a whole backlog in one read: one accept = one decode, so a
         // recogniser that fell behind catches up (BufferedPcmSource returns what is queued).
@@ -498,6 +912,7 @@ class VoiceInputController(
         }
         post(gen, ::onMicrophoneOpen)
         var autoStopped = false
+        var lastLevelPostNs = 0L
         while (!period.stopRequested && !r.isCancelled) {
             val n = source.read(buffer)
             if (n < 0) {
@@ -506,6 +921,12 @@ class VoiceInputController(
                 return false
             }
             if (n == 0) break
+            val nowNs = System.nanoTime()
+            if (nowNs - lastLevelPostNs >= AUDIO_LEVEL_INTERVAL_NS) {
+                lastLevelPostNs = nowNs
+                val level = computePerceptualLevel(buffer, n)
+                post(gen) { if (machine.state == VoiceState.LISTENING) host.updateAudioLevel(level) }
+            }
             postUpdates(gen, r.accept(buffer.copyOf(n)))
             val stop = if (autoStopped) null else VoicePeriodLimits.autoStop((System.nanoTime() - started) / 1e9, r.inSegment, r.secondsSinceSpeech)
             if (stop != null) {
@@ -566,8 +987,17 @@ class VoiceInputController(
         if (inOwnField()) host.apply(kind, ops)
     }
 
-    private fun showPending(pendingText: String) =
-        host.showListening(loading = false, pendingText = pendingText, onStop = ::onKeyPressed, onCancel = ::cancel)
+    private fun showPending(pendingText: String) {
+        val activeTranslate = nextSessionTranslateTarget
+        host.showListening(
+            loading = false,
+            pendingText = pendingText,
+            onStop = ::finishAndSave,
+            onCancel = ::cancel,
+            translateTargetCode = activeTranslate,
+            onSwitchTranslateTarget = if (activeTranslate != null) ::switchTranslateTarget else null,
+        )
+    }
 
     /** The user edited the field since the last words: continue from the text as it is now. */
     private fun currentPlanner(): VoiceTextPlanner? = planner?.also {
@@ -575,6 +1005,13 @@ class VoiceInputController(
     }
 
     private fun applyHypothesis(h: SpeechHypothesis) {
+        noteGeminiTranscript(h)
+        if (isTwoStepTranslate && !h.isFinal) {
+            val preview = h.text.trim()
+            if (preview.isNotEmpty()) twoStepTranscript = preview
+            if (machine.state == VoiceState.LISTENING) showPending(twoStepTranscript)
+            return
+        }
         val p = currentPlanner() ?: return
         val ops = p.onHypothesis(h)
         if (ops.isNotEmpty()) {
@@ -589,6 +1026,15 @@ class VoiceInputController(
      * empty until the next segment speaks.
      */
     private fun applySegment(h: SpeechHypothesis) {
+        noteGeminiTranscript(h)
+        if (isTwoStepTranslate) {
+            val seg = h.text.trim()
+            if (seg.isNotEmpty()) {
+                twoStepTranscript = if (twoStepTranscript.isBlank()) seg else "$twoStepTranscript $seg"
+            }
+            if (machine.state == VoiceState.LISTENING) showPending(twoStepTranscript)
+            return
+        }
         val p = currentPlanner() ?: return
         val ops = p.onSegmentEnd(h)
         if (ops.isNotEmpty()) {
@@ -599,8 +1045,12 @@ class VoiceInputController(
     }
 
     private fun abortCapture() {
+        pendingGeminiSession?.cancel()
+        pendingGeminiSession = null
+        pendingTwoStepApiKey = null
         val period = activePeriod ?: return
-        period.recognizer.cancel()
+        period.recognizer?.cancel()
+        period.gemini?.cancel()
         closeMicrophone(period)
     }
 
@@ -623,6 +1073,15 @@ class VoiceInputController(
 
     private fun endPeriod() {
         generation++
+        isGeminiPeriod = false
+        lastGeminiTranscript = ""
+        nextSessionTranslateTarget = null
+        nextSessionTranslateEngine = null
+        twoStepTranscript = ""
+        pendingTwoStepApiKey = null
+        main.removeCallbacks(geminiAutoStop)
+        pendingGeminiSession?.cancel()
+        pendingGeminiSession = null
         activePeriod = null
         fieldToken = null
         planner = null
@@ -638,6 +1097,8 @@ class VoiceInputController(
         VoiceFailure.MIC_UNAVAILABLE -> R.string.voice_msg_mic_unavailable
         VoiceFailure.PERMISSION_MISSING -> R.string.voice_msg_permission
         VoiceFailure.FIELD_REFUSED -> R.string.voice_msg_password
+        VoiceFailure.GEMINI_NO_KEY -> R.string.voice_msg_gemini_no_key
+        VoiceFailure.GEMINI_NETWORK_ERROR -> R.string.voice_msg_gemini_error
     }
 
     private fun text(id: Int): String = host.context.getString(id)
@@ -646,6 +1107,43 @@ class VoiceInputController(
 
     companion object {
         private const val TAG = "VoiceInput"
+
+        /** Auto-stop Gemini Live dictation after 4 seconds of no new transcript text. */
+        private const val GEMINI_AUTO_STOP_AFTER_SPEECH_MILLIS = 4_000L
+
+        /** Slightly longer auto-stop window in Live Translate mode so translations finish cleanly. */
+        private const val GEMINI_TRANSLATE_AUTO_STOP_MILLIS = 6_000L
+
+        /** Read up to 1,000 custom dictionary words saved in Settings (`custom_words_*` JSON prefs). */
+        internal fun loadCustomVocabulary(prefs: SharedPreferences): List<String> {
+            val words = LinkedHashSet<String>()
+            val all = try {
+                prefs.all
+            } catch (_: Exception) {
+                return emptyList()
+            }
+            for ((key, value) in all) {
+                if (!key.startsWith("custom_words_") || value !is String || value.isBlank()) continue
+                try {
+                    val obj = com.google.gson.JsonParser.parseString(value).asJsonObject
+                    for (word in obj.keySet()) {
+                        val trimmed = word.trim()
+                        if (trimmed.isNotEmpty()) {
+                            words.add(trimmed)
+                            if (words.size >= tribixbite.cleverkeys.stt.gemini.GeminiLiveProtocol.MAX_CUSTOM_VOCABULARY) {
+                                return words.toList()
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Skip malformed preference entries rather than failing voice startup.
+                }
+            }
+            return words.toList()
+        }
+
+        /** Throttle live audio visualizer updates (~20 fps). */
+        private const val AUDIO_LEVEL_INTERVAL_NS = 50_000_000L
 
         /**
          * The process's one microphone (and recognition) slot. Held by a capture thread from before

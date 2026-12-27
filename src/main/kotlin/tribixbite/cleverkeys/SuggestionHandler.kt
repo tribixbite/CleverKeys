@@ -1182,6 +1182,7 @@ class SuggestionHandler(
             is SelectionRoute.ExactAdd -> route.word
             is SelectionRoute.PreferSwipeWord -> route.word
             is SelectionRoute.DeclineSwipePreference -> route.word
+            is SelectionRoute.Emoji -> route.emoji
             is SelectionRoute.CommitWord -> route.wire.removePrefix("raw:")
         }
 
@@ -1980,6 +1981,11 @@ class SuggestionHandler(
             // Swipe-correction offer: "Don't ask" → never offer this word again.
             is SelectionRoute.DeclineSwipePreference -> {
                 handleDeclineSwipePreference(route.word)
+                return null
+            }
+            // Emoji suggestion chip: append emoji cleanly without modifying the dictionary.
+            is SelectionRoute.Emoji -> {
+                handleEmojiSuggestion(route.emoji, ic, editorInfo)
                 return null
             }
             // Ordinary word: fall through to autocorrect/commit handling below.
@@ -3388,6 +3394,25 @@ class SuggestionHandler(
 
         // Tappable confirmation (bar clears after it instead of restoring the prompt)
         confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
+    }
+
+    /** Commit a tapped emoji chip cleanly after the current word without polluting the dictionary. */
+    private fun handleEmojiSuggestion(emoji: String, ic: InputConnection?, editorInfo: EditorInfo?) {
+        if (emoji.isEmpty() || ic == null) return
+        ic.finishComposingText()
+        val before = try {
+            ic.getTextBeforeCursor(1, 0)
+        } catch (_: Exception) {
+            null
+        }
+        val needsLeadingSpace = !before.isNullOrEmpty() && !before[0].isWhitespace()
+        val trailingSpace = if (config.auto_space_after_suggestion) " " else ""
+        val toCommit = (if (needsLeadingSpace) " " else "") + emoji + trailingSpace
+        ic.commitText(toCommit, 1)
+        contextTracker.clearCurrentWord()
+        contextTracker.clearAutocorrectTracking()
+        specialPromptActive = false
+        suggestionBar?.clearSuggestions()
     }
 
     /** What a bar add stored, whether it was new, and the non-active list it went to (if any). */

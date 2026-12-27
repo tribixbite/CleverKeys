@@ -1,0 +1,9 @@
+v2.0.4 - Fix Emoji Bar Button Tap
+
+- Fix emoji button covered after closing panes (z-order & visibility)
+- Larger 48dp touch target, ripple feedback & edge-gesture exclusion
+- Stable emoji click handler; clean app name & Version by Din footer
+- Online GIPHY search, Fn shortcuts & empty-search Backspace
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

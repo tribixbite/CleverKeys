@@ -168,6 +168,14 @@ internal fun refreshVoiceInputState(activity: SettingsActivity) {
         // asks again on the next key press (MicPermissionGate KEY_PRESS), which is an opt-in moment.
         voiceInputEnabled = VoicePacks.isEnabled(prefs)
         voicePermissionBlocked = !granted && VoicePacks.isPermissionBlocked(prefs)
+        voiceGeminiEnabled = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.isEnabled(prefs)
+        voiceGeminiHasKey = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.hasApiKey(this)
+        voiceGeminiMode = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.transcriptionMode(prefs)
+        voiceGeminiLanguage = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.languageCode(prefs)
+        voiceGeminiTranslateEnabled = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.isTranslateEnabled(prefs)
+        voiceGeminiTranslateTarget = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.translateTargetCode(prefs)
+        voiceGeminiTranslateEngine = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.translateEngine(prefs)
+        voiceGeminiTranslateStyle = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.translateStyle(prefs)
         lifecycleScope.launch {
             val (ok, unsupported) = withContext(Dispatchers.IO) {
                 val m = VoicePacks.manager(this@with)
@@ -177,6 +185,87 @@ internal fun refreshVoiceInputState(activity: SettingsActivity) {
             unsupportedVoicePacks = unsupported
         }
     }
+}
+
+/** Toggle Gemini Live Transcribe mode (cloud streaming via user's API key). */
+internal fun onGeminiEnabledChanged(activity: SettingsActivity, on: Boolean) {
+    with(activity) {
+        voiceGeminiEnabled = on
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_ENABLED, on)
+    }
+}
+
+/** Change Gemini transcription mode (`SMART` or `VERBATIM`). */
+internal fun onGeminiModeChanged(activity: SettingsActivity, mode: String) {
+    with(activity) {
+        voiceGeminiMode = mode
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_MODE, mode)
+    }
+}
+
+/** Change optional Gemini BCP-47 language hint (empty = auto-detect). */
+internal fun onGeminiLanguageChanged(activity: SettingsActivity, langCode: String) {
+    with(activity) {
+        voiceGeminiLanguage = langCode
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_LANGUAGE, langCode)
+    }
+}
+
+/** Toggle 1-second hold-to-translate on the suggestion bar mic button. */
+internal fun onGeminiTranslateEnabledChanged(activity: SettingsActivity, on: Boolean) {
+    with(activity) {
+        voiceGeminiTranslateEnabled = on
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_TRANSLATE_ENABLED, on)
+    }
+}
+
+/** Change target language code for Gemini translation (e.g. "en", "ms", "id"). */
+internal fun onGeminiTranslateTargetChanged(activity: SettingsActivity, langCode: String) {
+    with(activity) {
+        voiceGeminiTranslateTarget = langCode
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_TRANSLATE_TARGET, langCode)
+    }
+}
+
+/** Change translation engine (`LIVE` or `TWO_STEP`). */
+internal fun onGeminiTranslateEngineChanged(activity: SettingsActivity, engine: String) {
+    with(activity) {
+        voiceGeminiTranslateEngine = engine
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_TRANSLATE_ENGINE, engine)
+    }
+}
+
+/** Change translation style for 2-Step Accurate mode (`CASUAL` / Santai or `FORMAL`). */
+internal fun onGeminiTranslateStyleChanged(activity: SettingsActivity, style: String) {
+    with(activity) {
+        voiceGeminiTranslateStyle = style
+        saveSetting(tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.PREF_TRANSLATE_STYLE, style)
+    }
+}
+
+/** Wrap and save the Gemini API key in the Android Keystore off the main thread. */
+internal fun saveGeminiApiKey(activity: SettingsActivity, rawKey: String, onDone: (Boolean) -> Unit) {
+    val appContext = activity.applicationContext
+    activity.lifecycleScope.launch {
+        val ok = withContext(Dispatchers.IO) {
+            try {
+                tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.setApiKey(appContext, rawKey)
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to save Gemini API key", e)
+                false
+            }
+        }
+        activity.voiceGeminiHasKey = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.hasApiKey(appContext)
+        onDone(ok)
+    }
+}
+
+/** Delete the stored Gemini API key from this device. */
+internal fun clearGeminiApiKey(activity: SettingsActivity) {
+    val appContext = activity.applicationContext
+    tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.clearApiKey(appContext)
+    activity.voiceGeminiHasKey = false
 }
 
 /** The switch was flipped. ON goes through the gate: it may ask for the microphone first. */

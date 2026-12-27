@@ -1,0 +1,9 @@
+v2.0.5 - Fix Fn Layer Symbols
+
+- Fix Fn symbols not compiled (updated srcs/compose/fn.json)
+- 1-0 ½²³¼¾±≈≠≤≥ + RM ° • → × ÷ ✓ ✗ ★ ♥ π © ™
+- Edit shortcuts (a/c/v/x/z/y) & fixed emoji bar button
+- GIPHY search, bar toggles & Version by Din footer
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

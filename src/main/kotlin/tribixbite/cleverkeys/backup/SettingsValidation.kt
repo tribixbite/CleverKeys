@@ -90,6 +90,21 @@ object SettingsValidation {
         // permission state. The voice pack itself is files, not prefs, and is not backed up.
         "voice_input_enabled",
         "voice_mic_permission_blocked",
+        // Gemini Live Transcribe (device-bound cloud voice opt-in and preferences; API key lives
+        // in its own Keystore-wrapped ck_gemini_api_key prefs file excluded by backup_rules.xml).
+        "voice_gemini_enabled",
+        "voice_gemini_mode",
+        "voice_gemini_language",
+        "voice_gemini_translate_enabled",
+        "voice_gemini_translate_target",
+        "voice_gemini_translate_engine",
+        "voice_gemini_translate_style",
+        // Online GIPHY search opt-in (API key lives in its own Keystore-wrapped ck_giphy_api_key file).
+        "gif_giphy_enabled",
+        // Suggestion bar edge button visibility and emoji suggestion toggles.
+        "suggestion_bar_emoji_button",
+        "suggestion_bar_voice_button",
+        "suggestion_bar_emoji_suggestions",
     )
 
     fun isInternalPreference(key: String): Boolean = key in INTERNAL_KEYS

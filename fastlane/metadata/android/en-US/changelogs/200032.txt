@@ -1,0 +1,9 @@
+v2.0.3 - GIPHY, Fn Shortcuts & Bar Buttons
+
+- Emoji (left) & voice (right) bar buttons, toggleable
+- Backspace deletes app text if emoji/GIF search empty
+- Fn: edit keys + ½²³¼¾±≈≠≤≥ + RM ° • → × ÷ ✓ ✗ ★ ♥
+- Online GIPHY search (Keystore key, offline fallback)
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

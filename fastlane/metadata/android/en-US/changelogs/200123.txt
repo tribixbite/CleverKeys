@@ -1,0 +1,9 @@
+v2.0.12 - Fix Translate Commit & Separate Settings
+
+- Fixed 2-Step Translate not committing final text to editor
+- Fixed dark-mode black-on-dark labels inside Settings sections
+- Moved Translation options to its own Settings section
+- Dual translate (Live & 2-Step) + emoji suggestion chips
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

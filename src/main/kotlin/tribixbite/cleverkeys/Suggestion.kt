@@ -84,6 +84,11 @@ sealed interface Suggestion {
         override val wire: String get() = SWIPE_PREFER_DECLINE_PREFIX + word
     }
 
+    /** An emoji suggestion chip matching the current/top word. Tapping inserts [emoji]. */
+    data class Emoji(val emoji: String) : Suggestion {
+        override val wire: String get() = EMOJI_PREFIX + emoji
+    }
+
     companion object {
         /** In-band prefix for [AddToDictionary] entries. */
         const val DICT_ADD_PREFIX = "dict_add:"
@@ -96,6 +101,9 @@ sealed interface Suggestion {
 
         /** In-band prefix for [DeclineSwipePreference] entries. */
         const val SWIPE_PREFER_DECLINE_PREFIX = "swipe_prefer_no:"
+
+        /** In-band prefix for [Emoji] suggestion chips. */
+        const val EMOJI_PREFIX = "emoji:"
 
         /**
          * Classify a wire-format suggestion string into a typed [Suggestion].
@@ -113,6 +121,8 @@ sealed interface Suggestion {
                 PreferSwipeWord(wire.removePrefix(SWIPE_PREFER_PREFIX))
             wire.startsWith(SWIPE_PREFER_DECLINE_PREFIX) ->
                 DeclineSwipePreference(wire.removePrefix(SWIPE_PREFER_DECLINE_PREFIX))
+            wire.startsWith(EMOJI_PREFIX) ->
+                Emoji(wire.removePrefix(EMOJI_PREFIX))
             else -> Word(wire)
         }
     }
@@ -134,6 +144,8 @@ sealed interface SelectionRoute {
     data class PreferSwipeWord(val word: String) : SelectionRoute
     /** Tap declines the swipe-correction offer for [word] for good. */
     data class DeclineSwipePreference(val word: String) : SelectionRoute
+    /** Tap inserts [emoji] directly without altering the dictionary or autocorrect state. */
+    data class Emoji(val emoji: String) : SelectionRoute
     /** Tap commits the ordinary word via the normal autocorrect/commit path. */
     data class CommitWord(val wire: String) : SelectionRoute
 }
@@ -153,5 +165,6 @@ fun routeSuggestionSelection(wire: String): SelectionRoute =
         is Suggestion.ExactAdd -> SelectionRoute.ExactAdd(parsed.word)
         is Suggestion.PreferSwipeWord -> SelectionRoute.PreferSwipeWord(parsed.word)
         is Suggestion.DeclineSwipePreference -> SelectionRoute.DeclineSwipePreference(parsed.word)
+        is Suggestion.Emoji -> SelectionRoute.Emoji(parsed.emoji)
         is Suggestion.Word -> SelectionRoute.CommitWord(parsed.text)
     }

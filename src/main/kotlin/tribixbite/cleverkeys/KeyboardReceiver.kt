@@ -675,6 +675,10 @@ class KeyboardReceiver(
                     // Close the GIF pane (the grid recorded the use before calling this)
                     handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
                 }
+                gifGrid?.onOnlineGifSelected = { giphy ->
+                    insertOnlineGif(giphy)
+                    handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
+                }
 
                 // Long press: IME-safe PopupWindow with title + copy actions
                 // (PopupMenu fails in IME context — no window token)
@@ -866,8 +870,7 @@ class KeyboardReceiver(
      */
     private fun builtInVoice(): VoiceImeSwitcher.BuiltInVoice {
         val prefs = Config.globalPrefs()
-        val ready = tribixbite.cleverkeys.stt.VoicePacks.isEnabled(prefs) &&
-            tribixbite.cleverkeys.stt.VoicePacks.manager(context).installedPacks().isNotEmpty()
+        val ready = tribixbite.cleverkeys.stt.VoicePacks.isReady(context, prefs)
         return VoiceImeSwitcher.BuiltInVoice(
             ready = ready,
             label = context.getString(R.string.voice_chooser_builtin),
@@ -964,6 +967,88 @@ class KeyboardReceiver(
             keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_gif_copied))
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Copy GIF failed: ${e.message}")
+        }
+    }
+
+    /**
+     * Download an online GIPHY GIF into `cacheDir/gifs/giphy/` off the main thread and insert it
+     * via `commitContent` using its real MIME type (`image/gif` or `image/webp`), falling back to
+     * URL text or clipboard copy when the editor declines content.
+     */
+    internal fun insertOnlineGif(giphy: tribixbite.cleverkeys.gif.giphy.GiphyGif) {
+        keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_giphy_downloading))
+        val appCacheDir = context.cacheDir
+        Thread({
+            val file = tribixbite.cleverkeys.gif.giphy.GiphyClient.downloadToCache(appCacheDir, giphy)
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            main.post {
+                val ic = keyboard2.currentInputConnection
+                val url = giphy.pageUrl ?: giphy.mediaUrl
+                if (file == null || !file.exists()) {
+                    if (ic != null) {
+                        ic.commitText(url, 1)
+                    } else {
+                        keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_giphy_download_failed))
+                    }
+                    return@post
+                }
+                val editorMimes: Array<String> = try {
+                    keyboard2.currentInputEditorInfo?.let {
+                        androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(it)
+                    } ?: emptyArray()
+                } catch (_: Exception) {
+                    emptyArray()
+                }
+                val acceptsMime = GifInsertPolicy.editorAcceptsMime(editorMimes, giphy.mimeType)
+                val action = GifInsertPolicy.decide(
+                    GifMediaCommit.platformSdk(),
+                    ic != null,
+                    hasLocalMedia = true,
+                    editorAcceptsWebp = acceptsMime,
+                    hasUrl = true,
+                )
+                if (action == GifInsertPolicy.Action.COMMIT_MEDIA || action == GifInsertPolicy.Action.COMMIT_URL_TEXT) {
+                    keyboard2.handleNonTextInput()
+                }
+                when (action) {
+                    GifInsertPolicy.Action.COMMIT_MEDIA -> {
+                        val editorInfo = keyboard2.currentInputEditorInfo
+                        val committed = editorInfo != null && GifMediaCommit.commit(
+                            context, file, giphy.title, ic!!, editorInfo, giphy.mimeType
+                        )
+                        if (!committed) {
+                            when (GifInsertPolicy.afterFailedMediaCommit(true, true)) {
+                                GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic!!.commitText(url, 1)
+                                else -> copyOnlineGifToClipboard(file, giphy.title)
+                            }
+                        }
+                    }
+                    GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic!!.commitText(url, 1)
+                    GifInsertPolicy.Action.COPY_MEDIA_TO_CLIPBOARD -> copyOnlineGifToClipboard(file, giphy.title)
+                    GifInsertPolicy.Action.COPY_URL_TO_CLIPBOARD -> {
+                        val clip = android.content.ClipData.newPlainText("GIF URL", url)
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(clip)
+                        keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_url_copied))
+                    }
+                    GifInsertPolicy.Action.NONE ->
+                        keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_media_unavailable))
+                }
+            }
+        }, "giphy-download").start()
+    }
+
+    private fun copyOnlineGifToClipboard(file: java.io.File, title: String) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val clip = android.content.ClipData.newUri(context.contentResolver, title, uri)
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(clip)
+            keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_gif_copied))
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Copy online GIF failed: ${e.message}")
         }
     }
 

@@ -521,6 +521,268 @@ object SuggestionBarPane {
         )
     }
 
+    const val EMOJI_BUTTON_TAG = "suggestion_bar_emoji_button"
+    const val MIC_BUTTON_TAG = "suggestion_bar_mic_button"
+    const val PREF_EMOJI_BUTTON = "suggestion_bar_emoji_button"
+    const val PREF_VOICE_BUTTON = "suggestion_bar_voice_button"
+    private const val SIDE_BUTTON_WIDTH_DP = 48
+    private const val VOICE_TRANSLATE_HOLD_MS = 1_000L
+    private const val TRANSLATE_HOLD_VIBRATE_MS = 60L
+
+    private fun sideButtonBackground(bgColor: Int, rippleColor: Int): android.graphics.drawable.Drawable {
+        val base = android.graphics.drawable.ColorDrawable(bgColor)
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(rippleColor),
+                base,
+                android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE),
+            )
+        } else {
+            base
+        }
+    }
+
+    /**
+     * Attach optional pinned buttons to the suggestion bar strip:
+     * - Emoji toggle button on the far LEFT (`Gravity.START`), when [showEmoji] is true.
+     * - Voice input mic button on the far RIGHT (`Gravity.END`), when [showVoice] is true.
+     * Reserves left/right padding on [scrollView] only for visible buttons, and hides both while
+     * [suggestionBar] is showing its active voice status bar so the visualizer gets full width.
+     */
+    @JvmStatic
+    fun attachSideButtons(
+        context: Context,
+        topPane: FrameLayout,
+        scrollView: HorizontalScrollView,
+        suggestionBar: SuggestionBar,
+        theme: Theme?,
+        opacity: Int,
+        showEmoji: Boolean,
+        showVoice: Boolean,
+        onEmojiClick: () -> Unit,
+        onVoiceClick: () -> Unit,
+        onVoiceLongClick: (() -> Unit)? = null,
+    ) {
+        topPane.findViewWithTag<android.view.View>(EMOJI_BUTTON_TAG)?.let { topPane.removeView(it) }
+        topPane.findViewWithTag<android.view.View>(MIC_BUTTON_TAG)?.let { topPane.removeView(it) }
+
+        val dm = context.resources.displayMetrics
+        val widthPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, SIDE_BUTTON_WIDTH_DP.toFloat(), dm).toInt()
+        val heightPx = stripHeightPx(context)
+
+        val bgBase = theme?.suggestionBackgroundColor?.takeIf { it != 0 } ?: 0xFF1A1A1A.toInt()
+        val bgAlpha = ((opacity.coerceIn(0, 100) * 255) / 100)
+        val bgColor = android.graphics.Color.argb(
+            bgAlpha,
+            android.graphics.Color.red(bgBase),
+            android.graphics.Color.green(bgBase),
+            android.graphics.Color.blue(bgBase),
+        )
+        val iconColor = theme?.suggestionTextColor?.takeIf { it != 0 } ?: android.graphics.Color.WHITE
+        val rippleColor = android.graphics.Color.argb(
+            64,
+            android.graphics.Color.red(iconColor),
+            android.graphics.Color.green(iconColor),
+            android.graphics.Color.blue(iconColor),
+        )
+        val pad = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 11f, dm).toInt()
+        val zPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, dm)
+
+        scrollView.clipToPadding = false
+
+        val emojiBtn = android.widget.ImageButton(context).apply {
+            tag = EMOJI_BUTTON_TAG
+            setImageResource(R.drawable.ic_suggestion_emoji)
+            setColorFilter(iconColor)
+            background = sideButtonBackground(bgColor, rippleColor)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setPadding(pad, pad, pad, pad)
+            contentDescription = context.getString(R.string.key_descr_switch_emoji)
+            isClickable = true
+            isFocusable = true
+            translationZ = zPx
+            setOnClickListener { v ->
+                Config.globalConfigOrNull()?.let { cfg ->
+                    VibratorCompat.vibrate(v, cfg, HapticEvent.KEY_PRESS)
+                }
+                onEmojiClick()
+            }
+            // Keep the far-left edge tap target from being swallowed by Android's Back gesture.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+                    if (right > left && bottom > top) {
+                        v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, right - left, bottom - top))
+                    }
+                }
+            }
+            layoutParams = FrameLayout.LayoutParams(widthPx, heightPx, Gravity.TOP or Gravity.START)
+        }
+        val micBtn = android.widget.ImageButton(context).apply {
+            tag = MIC_BUTTON_TAG
+            setImageResource(R.drawable.ic_voice_mic)
+            setColorFilter(iconColor)
+            background = sideButtonBackground(bgColor, rippleColor)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setPadding(pad, pad, pad, pad)
+            contentDescription = context.getString(R.string.key_descr_voice_input)
+            isClickable = true
+            isFocusable = true
+            translationZ = zPx
+            val holdHandler = Handler(android.os.Looper.getMainLooper())
+            var triggeredTranslate = false
+            val holdRunnable = Runnable {
+                val callback = onVoiceLongClick ?: return@Runnable
+                triggeredTranslate = true
+                setImageResource(R.drawable.ic_voice_translate)
+                // Distinct firm pulse so the user feels Translate mode kick in at 2 seconds.
+                val vib = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                if (vib != null && vib.hasVibrator()) {
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            vib.vibrate(
+                                android.os.VibrationEffect.createOneShot(
+                                    TRANSLATE_HOLD_VIBRATE_MS,
+                                    android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                                )
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            vib.vibrate(TRANSLATE_HOLD_VIBRATE_MS)
+                        }
+                    } catch (_: Exception) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    }
+                } else {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                }
+                callback()
+            }
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        triggeredTranslate = false
+                        v.isPressed = true
+                        holdHandler.removeCallbacks(holdRunnable)
+                        if (onVoiceLongClick != null) {
+                            holdHandler.postDelayed(holdRunnable, VOICE_TRANSLATE_HOLD_MS)
+                        }
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        holdHandler.removeCallbacks(holdRunnable)
+                        v.isPressed = false
+                        if (!triggeredTranslate) {
+                            Config.globalConfigOrNull()?.let { cfg ->
+                                VibratorCompat.vibrate(v, cfg, HapticEvent.KEY_PRESS)
+                            }
+                            onVoiceClick()
+                        }
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        holdHandler.removeCallbacks(holdRunnable)
+                        v.isPressed = false
+                        true
+                    }
+                    else -> false
+                }
+            }
+            layoutParams = FrameLayout.LayoutParams(widthPx, heightPx, Gravity.TOP or Gravity.END)
+        }
+
+        topPane.addView(emojiBtn)
+        topPane.addView(micBtn)
+
+        refreshSideButtons(topPane, scrollView, suggestionBar, showEmoji, showVoice)
+
+        suggestionBar.setOnVoiceModeChangedListener { inVoiceMode ->
+            if (!inVoiceMode) {
+                micBtn.setImageResource(R.drawable.ic_voice_mic)
+            }
+            val prefs = try {
+                tribixbite.cleverkeys.DirectBootAwarePreferences.get_shared_preferences(context)
+            } catch (_: Exception) {
+                null
+            }
+            val emojiOn = prefs?.getBoolean(PREF_EMOJI_BUTTON, true) ?: showEmoji
+            val voiceOn = prefs?.getBoolean(PREF_VOICE_BUTTON, true) ?: showVoice
+            refreshSideButtons(topPane, scrollView, suggestionBar, emojiOn, voiceOn)
+        }
+    }
+
+    /** Read the user's current side-button toggles safely (defaulting to visible). */
+    private fun sideButtonPrefs(context: Context): Pair<Boolean, Boolean> = try {
+        val prefs = tribixbite.cleverkeys.DirectBootAwarePreferences.get_shared_preferences(context)
+        prefs.getBoolean(PREF_EMOJI_BUTTON, true) to prefs.getBoolean(PREF_VOICE_BUTTON, true)
+    } catch (_: Exception) {
+        true to true
+    }
+
+    /** Update visibility, height, z-order, and scroll padding for the pinned emoji and voice buttons. */
+    @JvmStatic
+    fun refreshSideButtons(
+        topPane: FrameLayout?,
+        scrollView: HorizontalScrollView?,
+        suggestionBar: SuggestionBar?,
+        showEmoji: Boolean,
+        showVoice: Boolean,
+        barHeightPx: Int? = null,
+    ) {
+        if (topPane == null || scrollView == null) return
+        val inVoiceMode = suggestionBar?.isInVoiceMode() == true
+        val widthPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            SIDE_BUTTON_WIDTH_DP.toFloat(),
+            topPane.resources.displayMetrics
+        ).toInt()
+        val emojiVisible = showEmoji && !inVoiceMode
+        val voiceVisible = showVoice && !inVoiceMode
+        topPane.findViewWithTag<android.view.View>(EMOJI_BUTTON_TAG)?.let { btn ->
+            if (barHeightPx != null) {
+                btn.layoutParams = FrameLayout.LayoutParams(widthPx, barHeightPx, Gravity.TOP or Gravity.START)
+            }
+            btn.visibility = if (emojiVisible) android.view.View.VISIBLE else android.view.View.GONE
+            if (emojiVisible) btn.bringToFront()
+        }
+        topPane.findViewWithTag<android.view.View>(MIC_BUTTON_TAG)?.let { btn ->
+            if (barHeightPx != null) {
+                btn.layoutParams = FrameLayout.LayoutParams(widthPx, barHeightPx, Gravity.TOP or Gravity.END)
+            }
+            btn.visibility = if (voiceVisible) android.view.View.VISIBLE else android.view.View.GONE
+            if (voiceVisible) btn.bringToFront()
+        }
+        scrollView.setPadding(
+            if (emojiVisible) widthPx else 0,
+            scrollView.paddingTop,
+            if (voiceVisible) widthPx else 0,
+            scrollView.paddingBottom,
+        )
+    }
+
+    @JvmStatic
+    fun attachMicButton(
+        context: Context,
+        topPane: FrameLayout,
+        scrollView: HorizontalScrollView,
+        suggestionBar: SuggestionBar,
+        theme: Theme?,
+        opacity: Int,
+        onClick: () -> Unit,
+    ) {
+        attachSideButtons(
+            context = context,
+            topPane = topPane,
+            scrollView = scrollView,
+            suggestionBar = suggestionBar,
+            theme = theme,
+            opacity = opacity,
+            showEmoji = false,
+            showVoice = true,
+            onEmojiClick = {},
+            onVoiceClick = onClick,
+        )
+    }
+
     /**
      * Calculate content pane height in pixels: [heightPercent] of the window's full height in
      * the current rotation.
@@ -569,6 +831,8 @@ object SuggestionBarPane {
         if (scrollView.parent == topPane) {
             topPane.removeView(scrollView)
         }
+        topPane.findViewWithTag<android.view.View>(EMOJI_BUTTON_TAG)?.visibility = android.view.View.GONE
+        topPane.findViewWithTag<android.view.View>(MIC_BUTTON_TAG)?.visibility = android.view.View.GONE
 
         // Resize topPane
         val params = topPane.layoutParams
@@ -609,14 +873,21 @@ object SuggestionBarPane {
         val contentHeight = (paneHeight - barHeight).coerceAtLeast(1)
         contentPane.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, contentHeight)
             .apply { topMargin = barHeight }
+        val bar = scrollView.getChildAt(0) as? SuggestionBar
         if (barHeight > 0) {
             scrollView.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, barHeight, Gravity.TOP)
             if (scrollView.parent != topPane) {
                 (scrollView.parent as? android.view.ViewGroup)?.removeView(scrollView)
                 topPane.addView(scrollView)
             }
-        } else if (scrollView.parent == topPane) {
-            topPane.removeView(scrollView)
+            val (emojiOn, voiceOn) = sideButtonPrefs(topPane.context)
+            refreshSideButtons(topPane, scrollView, bar, emojiOn, voiceOn, barHeightPx = barHeight)
+        } else {
+            if (scrollView.parent == topPane) {
+                topPane.removeView(scrollView)
+            }
+            topPane.findViewWithTag<android.view.View>(EMOJI_BUTTON_TAG)?.visibility = android.view.View.GONE
+            topPane.findViewWithTag<android.view.View>(MIC_BUTTON_TAG)?.visibility = android.view.View.GONE
         }
         topPane.requestLayout()
         return contentHeight
@@ -652,6 +923,9 @@ object SuggestionBarPane {
             }
             topPane.addView(scrollView)
         }
+        val bar = scrollView.getChildAt(0) as? SuggestionBar
+        val (emojiOn, voiceOn) = sideButtonPrefs(topPane.context)
+        refreshSideButtons(topPane, scrollView, bar, emojiOn, voiceOn, barHeightPx = height)
 
         topPane.requestLayout()
         android.util.Log.i("SuggestionBarInit", "switchToSuggestionBarMode complete: topPane.childCount=${topPane.childCount}")

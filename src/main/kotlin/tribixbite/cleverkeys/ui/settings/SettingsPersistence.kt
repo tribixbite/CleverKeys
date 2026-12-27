@@ -397,9 +397,21 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // GIF Panel
         gifEnabled = prefs.getSafeBoolean("gif_enabled", Defaults.GIF_ENABLED)
+        gifGiphyEnabled = tribixbite.cleverkeys.gif.giphy.GiphyConfig.isEnabled(prefs)
+        gifGiphyHasKey = tribixbite.cleverkeys.gif.giphy.GiphyConfig.hasApiKey(this)
         gifThumbnailColumns = Config.safeGetInt(prefs, "gif_thumbnail_columns", Defaults.GIF_THUMBNAIL_COLUMNS)
             .coerceIn(SettingsRanges.GIF_THUMBNAIL_COLUMNS)
         refreshInstalledGifPacks()
+        suggestionBarEmojiButton = prefs.getSafeBoolean(
+            tribixbite.cleverkeys.SuggestionBarPane.PREF_EMOJI_BUTTON, true
+        )
+        suggestionBarVoiceButton = prefs.getSafeBoolean(
+            tribixbite.cleverkeys.SuggestionBarPane.PREF_VOICE_BUTTON, true
+        )
+        suggestionBarEmojiSuggestions = prefs.getSafeBoolean(
+            tribixbite.cleverkeys.EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS,
+            tribixbite.cleverkeys.EmojiSuggestionProvider.DEFAULT_ENABLED,
+        )
 
         autoCapitalizationEnabled = prefs.getSafeBoolean("autocapitalisation", Defaults.AUTOCAPITALISATION)
         capitalizeIWords = prefs.getSafeBoolean("autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)

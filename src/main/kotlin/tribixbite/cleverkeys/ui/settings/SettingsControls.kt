@@ -62,13 +62,13 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
                 } else m
             },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         ),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // A search result for the section itself lands on this header: mark it like a row
             // (searchHighlight), or the user sees the section open with nothing pointing at it.
@@ -85,8 +85,8 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
                 // 2026-09-29: hu "Biztonsági mentés & Visszaállítás" collided with the icon).
                 Text(
                     text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier
                         .weight(1f)
@@ -97,7 +97,8 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
                     contentDescription = stringResource(
                         if (expanded) R.string.common_collapse else R.string.common_expand
                     ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             AnimatedVisibility(
@@ -106,9 +107,14 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
                 exit = shrinkVertically()
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    content()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.onBackground
+                    ) {
+                        content()
+                    }
                 }
             }
         }

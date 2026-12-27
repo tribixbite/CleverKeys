@@ -423,3 +423,30 @@ internal fun SettingsActivity.refreshInstalledGifPacks() {
         gifStorageUsed = snapshot.storageBytes
     }
 }
+
+internal fun SettingsActivity.onGiphyEnabledChanged(on: Boolean) {
+    prefs.edit().putBoolean(tribixbite.cleverkeys.gif.giphy.GiphyConfig.PREF_ENABLED, on).apply()
+    gifGiphyEnabled = on
+}
+
+internal fun SettingsActivity.saveGiphyApiKey(rawKey: String, onDone: (Boolean) -> Unit) {
+    val appContext = applicationContext
+    lifecycleScope.launch {
+        val ok = withContext(Dispatchers.IO) {
+            try {
+                tribixbite.cleverkeys.gif.giphy.GiphyConfig.setApiKey(appContext, rawKey)
+                true
+            } catch (e: Exception) {
+                android.util.Log.e(SettingsActivity.TAG, "Failed to save GIPHY API key", e)
+                false
+            }
+        }
+        gifGiphyHasKey = tribixbite.cleverkeys.gif.giphy.GiphyConfig.hasApiKey(appContext)
+        onDone(ok)
+    }
+}
+
+internal fun SettingsActivity.clearGiphyApiKey() {
+    tribixbite.cleverkeys.gif.giphy.GiphyConfig.clearApiKey(applicationContext)
+    gifGiphyHasKey = false
+}

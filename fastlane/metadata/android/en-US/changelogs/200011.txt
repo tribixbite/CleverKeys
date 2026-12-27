@@ -1,0 +1,8 @@
+v2.0.1 - Gemini Live Voice Input
+
+- Gemini Live Transcribe (ms-MY/auto), Keystore API key, suggestion bar mic
+- Live 7-bar dBFS audio visualizer, timer, Stop & Save (✓), 4s auto-stop
+- Single-tap period (.) right of spacebar (keeps arrow cursor swipes)
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

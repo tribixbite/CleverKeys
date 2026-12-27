@@ -148,7 +148,7 @@ dependencies {
 // UPDATE ONLY THESE THREE VALUES FOR A NEW RELEASE:
 ext.VERSION_MAJOR = 2
 ext.VERSION_MINOR = 0
-ext.VERSION_PATCH = 0
+ext.VERSION_PATCH = 13
 // =============================================================================
 // DERIVED VALUES (auto-calculated, do not edit):
 // - versionCode = MAJOR*10000 + MINOR*100 + PATCH
@@ -534,7 +534,7 @@ android {
       // Translation QA (2026-09-29): generate en-XA (accented, ~30% longer) and ar-XB (RTL)
       // pseudolocales for visual long-text/RTL checks. DEBUG ONLY — release stays false.
       pseudoLocalesEnabled true
-      resValue "string", "app_name", "CleverKeys (Debug)"
+      resValue "string", "app_name", "CleverKeys"
       resValue "bool", "debug_logs", "true"
       buildConfigField "boolean", "ENABLE_VERBOSE_LOGGING", "true"
       signingConfig signingConfigs.debug
@@ -1755,6 +1755,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
     'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
+    'tribixbite.cleverkeys.stt.gemini.GeminiLiveTest',
     'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
     // Landscape, 2026-12-24: the emoji pane's one row was cut off under its search and tab rows.
     'tribixbite.cleverkeys.PaneRowFitTest',

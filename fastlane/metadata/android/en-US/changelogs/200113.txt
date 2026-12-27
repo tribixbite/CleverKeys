@@ -1,0 +1,9 @@
+v2.0.11 - Dual Translate & Emoji Suggestions
+
+- Dual translate: Live Translate & 2-Step Accurate (Santai/Formal)
+- 2-Step mode uses Custom Dictionary & clearer ID/MS phrasing
+- Emoji suggestion chips in bar for Malay & English words
+- Clean minimalist Settings UI (5 categories)
+- 89.3% first-guess accuracy in English (was 74.6%)
+- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+- Requires Android 7+

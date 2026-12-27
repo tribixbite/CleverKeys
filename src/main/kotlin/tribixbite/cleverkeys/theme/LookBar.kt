@@ -151,9 +151,10 @@ object LookBarArrangement {
         val word = when (entry) {
             is Suggestion.ExactAdd -> entry.word
             is Suggestion.Word -> entry.text
+            is Suggestion.Emoji -> entry.emoji
             else -> entry.wire
         }
-        return if (quoted) quote(word, open, close) else word
+        return if (quoted && entry !is Suggestion.Emoji) quote(word, open, close) else word
     }
 
     /**
@@ -224,6 +225,6 @@ object LookBarArrangement {
 
     private fun Suggestion.isPrompt(): Boolean = when (this) {
         is Suggestion.AddToDictionary, is Suggestion.PreferSwipeWord, is Suggestion.DeclineSwipePreference -> true
-        is Suggestion.Word, is Suggestion.ExactAdd -> false
+        is Suggestion.Word, is Suggestion.ExactAdd, is Suggestion.Emoji -> false
     }
 }

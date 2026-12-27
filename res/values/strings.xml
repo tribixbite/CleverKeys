@@ -117,11 +117,11 @@
     <!-- Swipe Engine Settings (Material 3) -->
 
     <!-- Settings Activity (Material 3) -->
-    <string name="settings_title">⚙️ CleverKeys Settings</string>
+    <string name="settings_title">CleverKeys Settings</string>
     <string name="settings_description">Configure your keyboard settings for optimal typing experience.</string>
 
     <!-- Swipe Typing Section -->
-    <string name="settings_section_swipe_typing">👆 Swipe Typing</string>
+    <string name="settings_section_swipe_typing">Swipe Typing</string>
     <string name="swipe_engine_mode_title">Prediction Engine</string>
     <string name="swipe_engine_mode_desc">CTC: uses on-device CTC when the selected language and layout are supported; check the status below for this configuration. Geometric: available for every layout.</string>
     <!-- Swipe copy added 2026-08-19. Every name in this group now has a real translation in
@@ -161,28 +161,28 @@
     <string name="swipe_engine_layout_incomplete_fallback">On %1$s, CTC needs primary keys for %2$s. Swipes on that layout use the geometric engine.</string>
 
     <!-- Appearance Section -->
-    <string name="settings_section_appearance">🎨 Appearance</string>
+    <string name="settings_section_appearance">Appearance</string>
 
     <!-- Input Behavior Section -->
-    <string name="settings_section_input">📝 Input Behavior</string>
+    <string name="settings_section_input">Input Behavior</string>
     <string name="settings_auto_capitalization_title">Auto-Capitalization</string>
     <string name="settings_auto_capitalization_desc">Automatically capitalize words at sentence start</string>
     <string name="settings_vibration_title">Vibration Feedback</string>
     <string name="settings_vibration_desc">Vibrate when keys are pressed</string>
 
     <!-- Accessibility Section -->
-    <string name="settings_section_accessibility">♿ Accessibility</string>
+    <string name="settings_section_accessibility">Accessibility</string>
     <!-- Sticky-keys and voice-guidance strings removed with their dead toggles
          when first-class TalkBack support landed. -->
     <string name="settings_screen_reader_note">✓ Screen Reader (TalkBack) support is always enabled</string>
 
     <!-- Advanced Section -->
-    <string name="settings_section_advanced">🔧 Advanced</string>
+    <string name="settings_section_advanced">Advanced</string>
     <string name="settings_debug_title">Debug Information</string>
     <string name="settings_debug_desc">Show detailed logging and performance metrics</string>
 
     <!-- Information & Actions Section -->
-    <string name="settings_section_info">📋 Information &amp; Actions</string>
+    <string name="settings_section_info">Information &amp; Actions</string>
     <string name="settings_version_title">📱 Version Information</string>
     <string name="settings_version_build">Build: %1$s</string>
     <string name="settings_version_copied">Version info copied</string>
@@ -539,7 +539,7 @@
     <string name="settings_version_long_click_label">copy version info</string>
 
     <!-- ActivitiesSection cards -->
-    <string name="activities_section_title">📱 Activities</string>
+    <string name="activities_section_title">Activities</string>
     <string name="activities_dictionary_title">Dictionary Manager</string>
     <string name="activities_dictionary_desc">Custom words, disabled words &amp; vocabulary</string>
     <string name="activities_theme_title">Theme Manager</string>
@@ -554,7 +554,7 @@
     <string name="activities_whats_new_desc">See latest features and changelog</string>
 
     <!-- TestKeyboardSection -->
-    <string name="test_keyboard_section_title">⌨️ Test Keyboard</string>
+    <string name="test_keyboard_section_title">Test Keyboard</string>
     <string name="test_keyboard_hint">Type here to test your keyboard…</string>
 
     <!-- ══════════════════════════════════════════════════════════════════
@@ -566,15 +566,15 @@
          ══════════════════════════════════════════════════════════════════ -->
 
     <!-- Collapsible section headers -->
-    <string name="settings_section_autocorrection">✏️ Auto-Correction</string>
-    <string name="settings_section_backup_restore">💾 Backup &amp; Restore</string>
-    <string name="settings_section_clipboard">📋 Clipboard</string>
-    <string name="settings_section_gesture_tuning">👆 Gesture Tuning</string>
-    <string name="settings_section_gif_panel">🎬 GIF Panel</string>
-    <string name="settings_section_help">❓ Help &amp; FAQ</string>
-    <string name="settings_section_multilang">🌐 Multi-Language</string>
-    <string name="settings_section_privacy">🔒 Privacy &amp; Data</string>
-    <string name="settings_section_swipe_trail">✨ Swipe Trail</string>
+    <string name="settings_section_autocorrection">Auto-Correction</string>
+    <string name="settings_section_backup_restore">Backup &amp; Restore</string>
+    <string name="settings_section_clipboard">Clipboard</string>
+    <string name="settings_section_gesture_tuning">Gesture Tuning</string>
+    <string name="settings_section_gif_panel">GIF Panel</string>
+    <string name="settings_section_help">Help &amp; FAQ</string>
+    <string name="settings_section_multilang">Multi-Language</string>
+    <string name="settings_section_privacy">Privacy &amp; Data</string>
+    <string name="settings_section_swipe_trail">Swipe Trail</string>
 
     <!-- AccessibilitySection -->
     <string name="accessibility_system_vibration_title">Use System Vibration</string>
@@ -1241,6 +1241,26 @@
     <string name="gif_remove_all_body">This will delete all imported GIF packs, thumbnails, and database. This cannot be undone.</string>
     <string name="gif_remove_all_confirm">Remove All</string>
     <string name="gif_remove_pack_body">This will delete all GIFs from this pack and reclaim storage space.</string>
+    <string name="gif_giphy_title">Online GIF search (GIPHY)</string>
+    <string name="gif_giphy_desc">Search trending and online GIFs directly inside the GIF panel using your own free GIPHY API key. Falls back to offline packs when disabled or offline.</string>
+    <string name="gif_giphy_enable_title">Enable online GIPHY search</string>
+    <string name="gif_giphy_enable_desc">Requires internet and a GIPHY API key. Your key is encrypted with Android Keystore.</string>
+    <string name="gif_giphy_get_key">Get a free GIPHY API key from developers.giphy.com</string>
+    <string name="gif_giphy_key_label">GIPHY API key</string>
+    <string name="gif_giphy_save_key">Save GIPHY key</string>
+    <string name="gif_giphy_remove_key">Remove GIPHY key</string>
+    <string name="gif_giphy_key_saved">GIPHY API key saved (encrypted with Android Keystore).</string>
+    <string name="gif_giphy_key_missing">No GIPHY API key saved yet.</string>
+    <string name="gif_giphy_key_error">Could not save GIPHY API key with Android Keystore.</string>
+    <string name="gif_giphy_key_cleared">GIPHY API key removed.</string>
+    <string name="gif_giphy_downloading">Downloading GIF…</string>
+    <string name="gif_giphy_download_failed">Could not download GIF. Check internet connection.</string>
+    <string name="input_suggestion_bar_emoji_title">Emoji button on suggestion bar</string>
+    <string name="input_suggestion_bar_emoji_desc">Show a quick emoji button on the far left of the suggestion bar.</string>
+    <string name="input_suggestion_bar_voice_title">Voice input button on suggestion bar</string>
+    <string name="input_suggestion_bar_voice_desc">Show a quick mic button on the far right of the suggestion bar.</string>
+    <string name="input_suggestion_bar_emoji_suggestions_title">Emoji suggestions</string>
+    <string name="input_suggestion_bar_emoji_suggestions_desc">Show matching emoji chips in the suggestion bar for Malay and English words.</string>
 
     <!-- PrivacySection.kt — privacy/telemetry-free data controls -->
     <string name="privacy_section_intro">CleverKeys is fully offline — no data ever leaves your device. These optional settings keep data locally so you can review, export or delete it; exported swipe data can be used to train models elsewhere.</string>
@@ -3238,7 +3258,9 @@
     <string name="cmd_voice_input_desc">Dictate with the voice pack you imported. Speech is recognized on the phone and never leaves it.</string>
     <string name="key_descr_voice_input">Voice input</string>
     <string name="voice_status_loading">Loading voice model…</string>
+    <string name="voice_status_connecting">Connecting…</string>
     <string name="voice_status_listening">Listening…</string>
+    <string name="voice_status_saving">Saving…</string>
     <!-- Voice keys (2026-10-30): the built-in engine in the voice_typing_chooser list. -->
     <string name="voice_chooser_builtin">CleverKeys voice (offline)</string>
     <!-- The typed word in quotation marks on a look bar that quotes it (iOS look): this
@@ -3260,7 +3282,40 @@
     <string name="voice_msg_engine_error">Voice input stopped: the speech model failed.</string>
     <string name="voice_msg_pack_unreadable">The voice pack could not be loaded. Import it again.</string>
     <string name="voice_permission_denied">Microphone access was denied, so voice input stays off.</string>
+    <string name="voice_msg_gemini_no_key">Gemini API key is missing or rejected. Set it in Settings → Voice input.</string>
+    <string name="voice_msg_gemini_error">Gemini Live connection failed. Check internet and try again.</string>
+    <string name="voice_gemini_title">Gemini Live Transcribe (cloud)</string>
+    <string name="voice_gemini_desc">Stream mic audio in real time to Gemini (gemini-transcribe-live-1) for 88 languages including Bahasa Melayu. Audio is sent directly to Google only while dictating and is never stored by CleverKeys.</string>
+    <string name="voice_gemini_enable_title">Use Gemini Live instead of offline pack</string>
+    <string name="voice_gemini_enable_desc">Requires internet and your own Gemini API key. No offline voice pack download needed.</string>
+    <string name="voice_gemini_key_label">Gemini API key</string>
+    <string name="voice_gemini_save_key">Save key</string>
+    <string name="voice_gemini_get_key">Get a Gemini API key from Google AI Studio</string>
+    <string name="voice_gemini_key_saved">API key saved (encrypted with Android Keystore).</string>
+    <string name="voice_gemini_key_missing">No Gemini API key saved yet.</string>
+    <string name="voice_gemini_key_error">Could not save API key with Android Keystore.</string>
+    <string name="voice_gemini_key_cleared">Gemini API key removed.</string>
+    <string name="voice_gemini_remove_key">Remove key</string>
+    <string name="voice_gemini_mode_title">Transcription mode</string>
+    <string name="voice_gemini_mode_smart">SMART (auto-format)</string>
+    <string name="voice_gemini_mode_verbatim">VERBATIM (exact)</string>
+    <string name="voice_gemini_lang_button">Language hint: %1$s</string>
+    <string name="voice_gemini_translate_title">Hold mic 1s to translate</string>
+    <string name="voice_gemini_translate_desc">Press and hold the mic button for 1 second (with vibration) to translate speech in real time using Gemini Live Translate.</string>
+    <string name="voice_gemini_translate_target_button">Translate to: %1$s</string>
+    <string name="voice_gemini_translate_engine_title">Translation mode</string>
+    <string name="voice_gemini_translate_engine_live">Live Translate</string>
+    <string name="voice_gemini_translate_engine_two_step">2-Step Accurate</string>
+    <string name="voice_gemini_translate_engine_live_desc">Fast direct audio streaming via Gemini Live Translate.</string>
+    <string name="voice_gemini_translate_engine_two_step_desc">Transcribe with Custom Dictionary, then translate for clearer Malay/Indonesian phrasing.</string>
+    <string name="voice_gemini_translate_style_title">Translation style</string>
+    <string name="voice_gemini_translate_style_casual">Santai</string>
+    <string name="voice_gemini_translate_style_formal">Formal</string>
+    <string name="voice_gemini_translating_to">Translate → %1$s</string>
     <string name="settings_section_voice_input">Voice input</string>
+    <string name="settings_section_translation">Translation</string>
+    <string name="translation_section_intro">Hold the mic button for 1 second (with vibration) to translate your speech directly into the text field.</string>
+    <string name="translation_needs_gemini_hint">Enable Gemini Live Transcribe and save an API key in Voice input first.</string>
     <string name="voice_section_intro">Dictate on the device with a speech model you import as a voice pack. The microphone is used only while you dictate; audio is never stored and never leaves your phone.</string>
     <string name="voice_enable_title">Enable voice input</string>
     <string name="voice_enable_desc">Turning this on asks for microphone access. Add the Voice input key under Extra Keys, or bind voice_input to a short swipe.</string>

@@ -263,8 +263,11 @@ class ReleasePackagingDriftTest {
                 "\${applicationId}.permission.SET_DEBUG_MODE",
                 // On-device voice input (maintainer decision 2026-10-29): runtime permission,
                 // requested ONLY when the user turns voice input on or imports a voice pack
-                // (stt.MicPermissionGate, MicPermissionGateTest). Audio never leaves the device.
+                // (stt.MicPermissionGate, MicPermissionGateTest).
                 "android.permission.RECORD_AUDIO",
+                // Opt-in Gemini Live Transcribe (stt/gemini/, gemini-transcribe-live-1): used
+                // only when the user enables Gemini Live with their own API key.
+                "android.permission.INTERNET",
             )
         // The debug overlay merges into the debug APK; assert it adds none either, so an
         // instrumented-test convenience cannot become a shipped permission.
@@ -363,7 +366,13 @@ class ReleasePackagingDriftTest {
         val offenders = mutableListOf<String>()
         val sourceRoot = File("src/main/kotlin")
         check(sourceRoot.isDirectory) { "src/main/kotlin not found (wrong CWD?)" }
-        sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+        val geminiDir = File("src/main/kotlin/tribixbite/cleverkeys/stt/gemini").canonicalPath + File.separator
+        val giphyDir = File("src/main/kotlin/tribixbite/cleverkeys/gif/giphy").canonicalPath + File.separator
+        sourceRoot.walkTopDown().filter {
+            it.isFile && it.extension == "kt" &&
+                !it.canonicalPath.startsWith(geminiDir) &&
+                !it.canonicalPath.startsWith(giphyDir)
+        }.forEach { file ->
             file.readLines().forEachIndexed { index, line ->
                 val code = line.substringBefore("//")
                 for (api in NETWORK_API_PATTERNS) {
@@ -372,8 +381,7 @@ class ReleasePackagingDriftTest {
             }
         }
         assertWithMessage(
-            "production Kotlin must not reference a network API — CleverKeys ships with no " +
-                "INTERNET permission and the release notes promise no network access"
+            "production Kotlin outside stt/gemini/ and gif/giphy/ must not reference a network API"
         ).that(offenders).isEmpty()
     }
 
@@ -651,8 +659,9 @@ class ReleasePackagingDriftTest {
         // one drifting without the other is a published lie.
         assertWithMessage("the store listing must keep claiming offline/local operation")
             .that(full.lowercase()).contains("offline")
-        assertWithMessage("the store listing must not promise a network feature")
-            .that(declaredPermissions(manifest)).doesNotContain("android.permission.INTERNET")
+        // This fork adds opt-in INTERNET strictly for Gemini Live Transcribe (stt/gemini/).
+        assertWithMessage("manifest declares INTERNET only for opt-in Gemini Live Transcribe")
+            .that(declaredPermissions(manifest)).contains("android.permission.INTERNET")
     }
 
     // =========================================================================
@@ -883,7 +892,6 @@ class ReleasePackagingDriftTest {
         val PREFIX_BOOST_ERA_VERSIONS = listOf("1.2.2", "1.2.5", "1.2.8", "1.3.0", "1.4.0", "1.5.0")
 
         val FORBIDDEN_PERMISSIONS = listOf(
-            "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.ACCESS_WIFI_STATE",
         )

@@ -51,7 +51,16 @@ sealed interface VoiceEvent {
 }
 
 /** Why a session ended without a final result. Rendered by the controller. */
-enum class VoiceFailure { NO_PACK, PACK_UNREADABLE, ENGINE_ERROR, MIC_UNAVAILABLE, PERMISSION_MISSING, FIELD_REFUSED }
+enum class VoiceFailure {
+    NO_PACK,
+    PACK_UNREADABLE,
+    ENGINE_ERROR,
+    MIC_UNAVAILABLE,
+    PERMISSION_MISSING,
+    FIELD_REFUSED,
+    GEMINI_NO_KEY,
+    GEMINI_NETWORK_ERROR,
+}
 
 /** What the controller must do after a transition (side effects stay out of the machine). */
 sealed interface VoiceAction {

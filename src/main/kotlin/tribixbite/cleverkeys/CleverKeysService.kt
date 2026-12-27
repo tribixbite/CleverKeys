@@ -2327,6 +2327,22 @@ class CleverKeysService : InputMethodService(),
         }
 
         _preferenceUIUpdateHandler?.handlePreferenceChange(key)
+        if (key == tribixbite.cleverkeys.SuggestionBarPane.PREF_EMOJI_BUTTON ||
+            key == tribixbite.cleverkeys.SuggestionBarPane.PREF_VOICE_BUTTON
+        ) {
+            tribixbite.cleverkeys.SuggestionBarPane.refreshSideButtons(
+                _topPane,
+                _scrollView,
+                _suggestionBar,
+                prefs.getBoolean(tribixbite.cleverkeys.SuggestionBarPane.PREF_EMOJI_BUTTON, true),
+                prefs.getBoolean(tribixbite.cleverkeys.SuggestionBarPane.PREF_VOICE_BUTTON, true),
+            )
+        }
+        if (key == EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS) {
+            _suggestionBar?.setEmojiSuggestionsEnabled(
+                prefs.getBoolean(EmojiSuggestionProvider.PREF_EMOJI_SUGGESTIONS, EmojiSuggestionProvider.DEFAULT_ENABLED)
+            )
+        }
         // The secondary language's custom / disabled words: its dictionary is rebuilt.
         if (key != null) _predictionCoordinator?.onUserWordsChanged(key)
         // A disabled-words change reaches the predictor's disabled sets (both languages) now,
@@ -2432,8 +2448,12 @@ class CleverKeysService : InputMethodService(),
     }
 
     /** The voice_input key / command (KeyboardReceiver → here). */
-    fun onVoiceInputKey() {
-        val controller = _voiceInput ?: tribixbite.cleverkeys.stt.VoiceInputController(
+    fun onEmojiButtonClicked() {
+        _receiver?.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+    }
+
+    private fun getOrCreateVoiceController(): tribixbite.cleverkeys.stt.VoiceInputController =
+        _voiceInput ?: tribixbite.cleverkeys.stt.VoiceInputController(
             VoiceInputBridge(
                 context = this,
                 prefsProvider = { DirectBootAwarePreferences.get_shared_preferences(this) },
@@ -2450,7 +2470,14 @@ class CleverKeysService : InputMethodService(),
                 },
             )
         ).also { _voiceInput = it }
-        controller.onKeyPressed()
+
+    fun onVoiceInputKey() {
+        getOrCreateVoiceController().onKeyPressed()
+    }
+
+    /** Triggered by holding the suggestion bar mic button for 2 seconds. */
+    fun onVoiceTranslateKey() {
+        getOrCreateVoiceController().onTranslateKeyPressed()
     }
 
     // Todo 13c (2026-10-28): the private calculateDynamicKeyboardHeight /

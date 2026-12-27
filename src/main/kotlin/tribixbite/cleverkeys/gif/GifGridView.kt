@@ -2,6 +2,9 @@ package tribixbite.cleverkeys.gif
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,7 +12,12 @@ import android.widget.ImageView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
+import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.gif.giphy.GiphyClient
+import tribixbite.cleverkeys.gif.giphy.GiphyConfig
+import tribixbite.cleverkeys.gif.giphy.GiphyGif
 import java.io.File
+import java.util.WeakHashMap
 
 /**
  * Manages a RecyclerView-based GIF grid with thumbnail loading and pagination.
@@ -30,6 +38,8 @@ class GifGridManager(
     private val columns: Int = 3
 ) {
     private var gifList: List<Gif> = emptyList()
+    private var onlineGifList: List<GiphyGif> = emptyList()
+    private var showingOnline: Boolean = false
     private var currentCategory: GifCategory = GifCategory.RECENTLY_USED
     private var currentSearchQuery: String = ""
     private var currentPage: Int = 0
@@ -51,8 +61,17 @@ class GifGridManager(
     /** Decodes and caches the thumbnails, at most 32 MB of them. */
     private val thumbnails = GifThumbnailLoader()
 
+    /** Bounded memory cache (12 MB) for online GIPHY thumbnail bitmaps. */
+    private val onlineThumbCache = object : LruCache<String, Bitmap>(ONLINE_THUMB_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+    private val onlineThumbJobs = WeakHashMap<ImageView, Job>()
+
     /** Callback for GIF selection (tap). */
     var onGifSelected: ((Gif) -> Unit)? = null
+
+    /** Callback for online GIPHY GIF selection (tap). */
+    var onOnlineGifSelected: ((GiphyGif) -> Unit)? = null
 
     /** Callback for long-press preview. */
     var onGifLongPress: ((Gif, View) -> Unit)? = null
@@ -86,10 +105,12 @@ class GifGridManager(
         recyclerView.setHasFixedSize(true)
         recyclerView.itemAnimator = null // No animations for perf
 
-        // Load recently used on init, fall back to "All" if empty
+        // Load GIPHY trending when enabled + key saved; otherwise offline default view.
         load {
-            loadDefaultView()
-            onResultsChanged?.invoke("", gifList.size)
+            if (!tryLoadOnline(query = "")) {
+                loadDefaultView()
+            }
+            onResultsChanged?.invoke("", getResultCount())
         }
     }
 
@@ -110,6 +131,7 @@ class GifGridManager(
      * recently-used (empty on a fresh install) and blanked the grid.
      */
     private suspend fun loadDefaultView() {
+        showingOnline = false
         currentCategory = GifCategory.RECENTLY_USED
         loadCategory(GifCategory.RECENTLY_USED)
         if (gifList.isEmpty()) {
@@ -117,6 +139,44 @@ class GifGridManager(
             currentCategory = GifCategory.ALL
             loadCategory(GifCategory.ALL)
         }
+    }
+
+    /**
+     * Try loading GIPHY trending (when [query] is blank) or search results on IO.
+     * Returns true when online results landed, false when GIPHY is off/unconfigured or failed
+     * so the caller falls back cleanly to offline packs.
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    private suspend fun tryLoadOnline(query: String): Boolean {
+        val prefs = try {
+            DirectBootAwarePreferences.get_shared_preferences(context)
+        } catch (_: Exception) {
+            return false
+        }
+        if (!GiphyConfig.isReady(context, prefs)) return false
+        val apiKey = withContext(Dispatchers.IO) { GiphyConfig.getApiKey(context) } ?: return false
+        val results = try {
+            withContext(Dispatchers.IO) {
+                if (query.isBlank()) {
+                    GiphyClient.trending(apiKey, ONLINE_ITEMS_PER_PAGE, 0)
+                } else {
+                    GiphyClient.search(apiKey, query, ONLINE_ITEMS_PER_PAGE, 0)
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("GifGridManager", "GIPHY load failed, falling back offline: ${e.message}")
+            return false
+        }
+        if (results.isEmpty() && query.isBlank()) return false
+        showingOnline = true
+        onlineGifList = results
+        totalItems = results.size
+        withContext(Dispatchers.Main) {
+            adapter.notifyDataSetChanged()
+            recyclerView.scrollToPosition(0)
+            notifyPagination()
+        }
+        return true
     }
 
     /**
@@ -129,6 +189,13 @@ class GifGridManager(
         totalItems = 0 // the new view has no pages until its count is known
         onLoadStarted?.invoke()
         load {
+            if ((category == GifCategory.ALL || category == GifCategory.RECENTLY_USED) &&
+                tryLoadOnline(query = "")
+            ) {
+                onResultsChanged?.invoke("", getResultCount())
+                return@load
+            }
+            showingOnline = false
             loadCategory(category)
             // Not a search, so an earlier search's "No GIFs found" goes.
             onResultsChanged?.invoke("", gifList.size)
@@ -152,14 +219,23 @@ class GifGridManager(
         // one SQLite connection (issue #152), and the delay coalesces keystrokes briefly.
         load {
             if (query.isBlank()) {
-                // Audit E-4: a cleared search restores the DEFAULT view (recent, falling
-                // back to All + category tracking) — the old bare recently-used load
-                // emptied the grid on any install without usage history. loadDefaultView
-                // notifies adapter/pagination itself.
                 currentPage = 0
-                loadDefaultView()
+                if (!tryLoadOnline(query = "")) {
+                    loadDefaultView()
+                }
             } else {
-                delay(SEARCH_DEBOUNCE_MS) // cancelled by the next keystroke
+                val onlineReady = try {
+                    val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+                    GiphyConfig.isReady(context, prefs)
+                } catch (_: Exception) {
+                    false
+                }
+                delay(if (onlineReady) ONLINE_SEARCH_DEBOUNCE_MS else SEARCH_DEBOUNCE_MS)
+                if (onlineReady && tryLoadOnline(query)) {
+                    onResultsChanged?.invoke(query, getResultCount())
+                    return@load
+                }
+                showingOnline = false
                 val page = database.searchGifs(query, ITEMS_PER_PAGE, 0)
                 // A partial first page IS the complete result set — skip the
                 // second FTS traversal that countSearchResults would run.
@@ -171,12 +247,12 @@ class GifGridManager(
                 notifyPagination()
             }
             // Audit E-5: report the landed result count for THIS query (main thread here).
-            onResultsChanged?.invoke(query, gifList.size)
+            onResultsChanged?.invoke(query, getResultCount())
         }
     }
 
     /** Current result count on this page. */
-    fun getResultCount(): Int = gifList.size
+    fun getResultCount(): Int = if (showingOnline) onlineGifList.size else gifList.size
 
     /** Navigate to next page. */
     fun nextPage() {
@@ -192,13 +268,14 @@ class GifGridManager(
         load { reloadCurrentView() }
     }
 
-    fun hasNextPage(): Boolean = (currentPage + 1) * ITEMS_PER_PAGE < totalItems
-    fun hasPreviousPage(): Boolean = currentPage > 0
+    fun hasNextPage(): Boolean = !showingOnline && (currentPage + 1) * ITEMS_PER_PAGE < totalItems
+    fun hasPreviousPage(): Boolean = !showingOnline && currentPage > 0
 
     // notifyDataSetChanged is correct here: the entire gifList is swapped for a new category
     // page (every item changes), so there is no meaningful granular delta.
     @SuppressLint("NotifyDataSetChanged")
     private suspend fun loadCategory(category: GifCategory) {
+        showingOnline = false
         totalItems = database.getCategoryCount(category)
         gifList = database.getGifsByCategory(category, ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
         withContext(Dispatchers.Main) {
@@ -213,6 +290,7 @@ class GifGridManager(
     // (every item changes), so there is no meaningful granular delta.
     @SuppressLint("NotifyDataSetChanged")
     private suspend fun reloadCurrentView() {
+        if (showingOnline) return
         if (currentSearchQuery.isNotBlank()) {
             gifList = database.searchGifs(currentSearchQuery, ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
         } else {
@@ -228,7 +306,7 @@ class GifGridManager(
     private fun notifyPagination() {
         val totalPages = getTotalPages()
         onPaginationChanged?.invoke(
-            totalItems > ITEMS_PER_PAGE,
+            !showingOnline && totalItems > ITEMS_PER_PAGE,
             currentPage + 1,  // 1-indexed for display
             totalPages
         )
@@ -246,14 +324,39 @@ class GifGridManager(
         onGifSelected?.invoke(gif)
     }
 
+    private fun loadOnlineThumbnail(url: String, view: ImageView) {
+        onlineThumbJobs.remove(view)?.cancel()
+        thumbnails.clear(view)
+        val cached = onlineThumbCache.get(url)
+        if (cached != null) {
+            view.setImageBitmap(cached)
+            return
+        }
+        view.setImageDrawable(null)
+        onlineThumbJobs[view] = scope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = GiphyClient.downloadBytes(url) ?: return@withContext null
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } catch (_: Throwable) {
+                    null
+                }
+            } ?: return@launch
+            onlineThumbCache.put(url, bitmap)
+            view.setImageBitmap(bitmap)
+        }
+    }
+
     /**
      * Free the grid when its pane closes (`KeyboardReceiver.releaseGifGrid`): cancel the loads
-     * and searches, empty the 32 MB thumbnail cache at once rather than when the collector finds
-     * it, and detach the adapter so the recycled ImageViews let go
+     * and searches, empty the thumbnail caches at once rather than when the collector finds
+     * them, and detach the adapter so the recycled ImageViews let go
      * of their bitmaps. Safe to call more than once.
      */
     fun destroy() {
         scope.cancel()
+        onlineThumbJobs.clear()
+        onlineThumbCache.evictAll()
         thumbnails.clearAndShutdown()
         recyclerView.adapter = null
     }
@@ -269,10 +372,16 @@ class GifGridManager(
             itemView.setOnClickListener {
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
-                val gif = gifList.getOrNull(pos) ?: return@setOnClickListener
-                select(gif)
+                if (showingOnline) {
+                    val gif = onlineGifList.getOrNull(pos) ?: return@setOnClickListener
+                    onOnlineGifSelected?.invoke(gif)
+                } else {
+                    val gif = gifList.getOrNull(pos) ?: return@setOnClickListener
+                    select(gif)
+                }
             }
             itemView.setOnLongClickListener { v ->
+                if (showingOnline) return@setOnLongClickListener false
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnLongClickListener false
                 val gif = gifList.getOrNull(pos) ?: return@setOnLongClickListener false
@@ -281,9 +390,15 @@ class GifGridManager(
             }
         }
 
-        fun bind(gif: Gif) {
+        fun bindOffline(gif: Gif) {
+            onlineThumbJobs.remove(imageView)?.cancel()
             imageView.contentDescription = gif.getDisplayName()
             thumbnails.load(File(context.filesDir, gif.getThumbnailPath()), imageView)
+        }
+
+        fun bindOnline(gif: GiphyGif) {
+            imageView.contentDescription = gif.title
+            loadOnlineThumbnail(gif.previewUrl, imageView)
         }
     }
 
@@ -305,12 +420,17 @@ class GifGridManager(
         }
 
         override fun onBindViewHolder(holder: GifViewHolder, position: Int) {
-            gifList.getOrNull(position)?.let { holder.bind(it) }
+            if (showingOnline) {
+                onlineGifList.getOrNull(position)?.let { holder.bindOnline(it) }
+            } else {
+                gifList.getOrNull(position)?.let { holder.bindOffline(it) }
+            }
         }
 
-        override fun getItemCount(): Int = gifList.size
+        override fun getItemCount(): Int = if (showingOnline) onlineGifList.size else gifList.size
 
         override fun onViewRecycled(holder: GifViewHolder) {
+            onlineThumbJobs.remove(holder.imageView)?.cancel()
             thumbnails.clear(holder.imageView)
         }
     }
@@ -319,8 +439,17 @@ class GifGridManager(
         /** Items per page — matches clipboard pagination (100 items). */
         const val ITEMS_PER_PAGE = 100
 
+        /** Items fetched per GIPHY trending/search request. */
+        private const val ONLINE_ITEMS_PER_PAGE = 30
+
+        /** Bounded in-memory cache for online GIPHY thumbnail bitmaps (12 MB). */
+        private const val ONLINE_THUMB_CACHE_BYTES = 12 * 1024 * 1024
+
         /** Keystroke coalescing window for search-as-you-type (issue #152). */
         private const val SEARCH_DEBOUNCE_MS = 150L
+
+        /** Slightly longer debounce for online GIPHY searches to save quota. */
+        private const val ONLINE_SEARCH_DEBOUNCE_MS = 350L
 
         private fun dpToPx(dp: Int): Int {
             return (dp * android.content.res.Resources.getSystem().displayMetrics.density).toInt()

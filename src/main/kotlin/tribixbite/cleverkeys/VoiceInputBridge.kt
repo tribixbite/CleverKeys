@@ -126,8 +126,26 @@ internal class VoiceInputBridge(
         return true
     }
 
-    override fun showListening(loading: Boolean, pendingText: String, onStop: () -> Unit, onCancel: () -> Unit) {
-        val label = context.getString(if (loading) R.string.voice_status_loading else R.string.voice_status_listening)
+    override fun showListening(
+        loading: Boolean,
+        pendingText: String,
+        onStop: () -> Unit,
+        onCancel: () -> Unit,
+        translateTargetCode: String?,
+        onSwitchTranslateTarget: ((String) -> Unit)?,
+    ) {
+        val label = when {
+            loading && translateTargetCode != null -> {
+                val targetName = tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.TRANSLATE_TARGET_OPTIONS
+                    .firstOrNull { it.first == translateTargetCode }
+                    ?.second?.substringBefore(" (") ?: translateTargetCode.uppercase()
+                context.getString(R.string.voice_gemini_translating_to, targetName)
+            }
+            loading && tribixbite.cleverkeys.stt.gemini.GeminiVoiceConfig.isEnabled(prefs) ->
+                context.getString(R.string.voice_status_connecting)
+            loading -> context.getString(R.string.voice_status_loading)
+            else -> ""
+        }
         suggestionBar()?.showVoiceStatus(
             status = label,
             pending = pendingText,
@@ -135,7 +153,17 @@ internal class VoiceInputBridge(
             cancelDescription = context.getString(R.string.voice_cancel_descr),
             onStop = onStop,
             onCancel = onCancel,
+            translateTargetCode = translateTargetCode,
+            onSwitchTranslateTarget = onSwitchTranslateTarget,
         )
+    }
+
+    override fun updateAudioLevel(level: Float) {
+        suggestionBar()?.updateVoiceAudioLevel(level)
+    }
+
+    override fun showSaving() {
+        suggestionBar()?.showVoiceSaving(context.getString(R.string.voice_status_saving))
     }
 
     override fun hideListening() {
