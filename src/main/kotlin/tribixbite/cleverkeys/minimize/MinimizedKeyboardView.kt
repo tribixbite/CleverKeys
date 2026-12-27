@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.minimize
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -210,7 +211,14 @@ class MinimizedKeyboardView(context: Context) : View(context) {
             MinimizedStyle.BAR -> barHeight
             MinimizedStyle.FAB -> fabDiameter + 2 * fabMargin
         }
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (content + navInset).toInt())
+        // One pixel taller in landscape. Android 14 on the Tab S6 Lite does not move the input window
+        // in split screen when a turn leaves its height unchanged: the bar stayed at the old
+        // orientation's height, mid-screen or off it (2026-12-27).
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        setMeasuredDimension(
+            MeasureSpec.getSize(widthMeasureSpec),
+            (content + navInset).toInt() + if (landscape) 1 else 0,
+        )
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
