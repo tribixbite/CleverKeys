@@ -119,7 +119,7 @@ They all have clipboard history, themes and more than one layout, so those rows 
 
 ### Measured on real phones
 
-The same typos, sentences and swipes, replayed on the same three phones. Best in bold.
+The same typos, sentences and swipes, replayed on the same three phones (SwiftKey on two of them). Best in bold.
 
 | | CleverKeys | Gboard | SwiftKey | FUTO | HeliBoard |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -140,7 +140,7 @@ The same typos, sentences and swipes, replayed on the same three phones. Best in
 | FUTO's engine | 84.9% | 91.5% |
 | CleverKeys 1.x | 74.6% | 84.3% |
 
-<sub>CleverKeys 2.0 and FUTO used the same word list. FUTO's engine reaches 87.1% with its settings tuned the way ours were, and is 0.4 points ahead on the half of the swipes FUTO collected itself; our lead comes from the other half. Gboard and SwiftKey are closed and can't be run this way. [Details](docs/specs/ctc-swipe-engine.md#evidence-tier-of-the-shipped-model--quote-it-with-its-limitations)</sub>
+<sub>CleverKeys 2.0 and FUTO used the same word list. With FUTO's settings also tuned the way ours were, on a larger word list, it is 88.9% to 87.1%; there FUTO is 0.4 points ahead on the half of the swipes it collected itself, and our lead comes from the other half. Gboard and SwiftKey are closed and can't be run this way. [Details](docs/specs/ctc-swipe-engine.md#evidence-tier-of-the-shipped-model--quote-it-with-its-limitations)</sub>
 
 **Dictation.** Words wrong, so lower is better:
 
