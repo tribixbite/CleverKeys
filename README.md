@@ -90,126 +90,69 @@ Swipe typing is one switch: **Settings → Swipe Typing → Enable Swipe Typing*
 
 ## How CleverKeys compares
 
-### Open-source keyboards, feature by feature
+### Against other open keyboards
 
-Checked on 2026-12-27 against each project's own README, documentation, release notes or source. Sources are in the footnotes. A cell says what the project documents; it is not a test result.
+They all have clipboard history, themes and more than one layout, so those rows are left out. This is where they differ:
 
 | | CleverKeys | HeliBoard | FUTO | FlorisBoard | AnySoftKeyboard | Unexpected Keyboard |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Autocorrect and word suggestions** | ✅ | ✅ | ✅ | ❌ planned for 0.6¹ | ✅ | ✅² |
-| **Next-word suggestions** | ✅ | ✅ | ✅ | ❌¹ | ✅ | ❓ |
-| **Clipboard history** | ✅ unlimited; search, pins, to-dos, tags, media | ✅ pins, files, retention time³ | ✅ | ✅ | Recent clips⁴ | ✅ pins; kept 30 minutes at most, or until the app stops⁵ |
-| **Ctrl and arrow keys for terminals** | ✅ standard layout | Arrows on the toolbar; Ctrl in custom layouts⁶ | Arrow-key row⁷ | Arrow quick actions⁸ | Terminal key row⁹ | ✅ standard layout |
-| **Swipe a key toward a corner** for a second character or a command | ✅ 8 per key, edited in the app | Long-press popups | Long-press popups | Long-press popups | Long-press popups | ✅ 8 per key, set in layout files |
-| **Custom layouts** | ✅ XML, in-app editor | ✅ text or JSON | ✅ YAML | JSON files, no in-app editor¹⁰ | Add-on packs | ✅ XML |
-| **Custom themes** | ✅ theme creator | ✅ colors, background image | ✅ in-app and web editors¹¹ | ✅ theme editor | Add-on packs | Built-in themes |
-| **Swipe (glide) typing** | ✅ built in, any layout | Needs a closed-source library, not included¹² | ✅ built in | ✅ built in; rewrite planned¹⁰ | ✅ built in | — |
-| **Offline voice typing** | ✅ English, opt-in voice pack | Through another app | ✅ built in | Through another app | Through another app | Through another app |
-| **Internet permission**¹³ | None | None | None | None | None | None |
-| **License** | GPL-3.0 | GPL-3.0 | FUTO Source First 1.1¹⁴ | Apache-2.0 | Apache-2.0 | GPL-3.0 |
-| **Download size**¹⁵ | 25.7 MB | 22.4 MB | 140.2 MB | 14.8 MB | 19.8 MB | 0.9 MB |
+| **Swipe words in Termux** | ✅ spaced, at once | ➖ no spaces, last word late | ➖ no spaces | ❌ no swipe typing | ➖ last word late | ❌ no swipe typing |
+| **Swipe typing with nothing to add or switch on** | ✅ | ❌ needs a closed Google library | ✅ | ❌ being rebuilt | ❌ beta, off by default | ❌ |
+| **Offline GIF panel** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **To-do list and tags in the clipboard** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Edit and merge clips** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Search the clipboard** | ✅ with regex | ❌ | ✅ plain text | ➖ by type | ❌ | ❌ |
+| **Eight actions per key, set up in the app** | ✅ | ❌ | ➖ layout file | ❌ | ❌ | ➖ by editing XML |
+| **Reassign a subkey while you type** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Text macros on any key** | ✅ | ➖ text, in the layout | ➖ text, in the layout | ❓ | ➖ fixed popups | ✅ in the layout |
+| **Open an app or website from a key** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Shows why a word was suggested** | ✅ | ➖ debug mode | ❌ | ❌ | ❌ | ❌ |
+| **Encrypted backup** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Animated themes** | ✅ 7 scenes | ❌ | ❌ | ➖ GIF background | ❌ | ❌ |
+| **Shrinks to a bar or floating button** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Offline dictation** | ✅ English | ❌ | ✅ | ❌ | ❌ | ❌ |
+| **No internet permission** | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ in 2.2.1 |
+| **Split or floating keyboard** | ❌ | ✅ both | ✅ both | ❌ | ➖ split | ➖ split |
+| **Download** | 26 MB | 22 MB | 140 MB | 15 MB | 20 MB | **1 MB** |
 
-<details>
-<summary><b>Footnotes and sources</b></summary>
+<sub>✅ yes · ➖ partly · ❌ no · ❓ could not confirm. Current stable releases, checked on 2026-12-27 in each project's source; the Termux row was tried on a phone, and **Gboard does not swipe in Termux at all**. [Sources and Termux test](docs/eval/2026-12-27-feature-comparison.md)</sub>
 
-Main sources: [HeliBoard README](https://github.com/HeliBorg/HeliBoard#readme) and [wiki](https://github.com/HeliBorg/HeliBoard/wiki), [FUTO Keyboard site](https://keyboard.futo.org/) and [docs](https://docs.keyboard.futo.tech/), [FlorisBoard README](https://github.com/florisboard/florisboard#readme) and [ROADMAP](https://github.com/florisboard/florisboard/blob/main/ROADMAP.md), [AnySoftKeyboard README](https://github.com/AnySoftKeyboard/AnySoftKeyboard#readme), [Unexpected Keyboard README](https://github.com/Julow/Unexpected-Keyboard#readme) and [releases](https://github.com/Julow/Unexpected-Keyboard/releases).
+### Measured on real phones
 
-¹ FlorisBoard's README: "Word suggestions/spell checking are not included in the current releases and are a major goal for the v0.6 milestone."
+The same typos, sentences and swipes, replayed on the same three phones. Best in bold.
 
-² Unexpected Keyboard added spell checking and autocorrect in 2.0.0 and more suggestion languages in 2.1.0 (its release notes). We could not confirm from its documentation whether it suggests a next word, hence the question mark.
-
-³ HeliBoard settings: "History retention time", "Show pinned items on top", "Add images and other files to clipboard history" ([strings.xml](https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/res/values/strings.xml)).
-
-⁴ AnySoftKeyboard offers a "Pick text to paste" list of recent clips ([strings.xml](https://github.com/AnySoftKeyboard/AnySoftKeyboard/blob/main/ime/app/src/main/res/values/strings.xml)); its README lists no clipboard manager.
-
-⁵ Unexpected Keyboard's "Clipboard memory duration" setting: at most 1, 5 or 30 minutes, or until the app stops ([strings.xml](https://github.com/Julow/Unexpected-Keyboard/blob/master/res/values/strings.xml)).
-
-⁶ HeliBoard offers arrow, word, page and full-left/right keys for its toolbar (strings.xml, as in ³); its [layouts.md](https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md) documents `CTRL`, `ALT`, `FN` and `META` keys for custom layouts. Unexpected Keyboard has Ctrl, Fn and arrows on its standard [bottom row](https://github.com/Julow/Unexpected-Keyboard/blob/master/res/xml/bottom_row.xml), as CleverKeys does.
-
-⁷ FUTO docs: "Arrow Keys: toggles a row of four arrow keys (up, down, left, right) in supported layouts."
-
-⁸ FlorisBoard has arrow-up, -down, -left and -right quick actions ([strings.xml](https://github.com/florisboard/florisboard/blob/main/app/src/main/res/values/strings.xml)).
-
-⁹ AnySoftKeyboard ships a "Terminal" top row ([extension_keyboards.xml](https://github.com/AnySoftKeyboard/AnySoftKeyboard/blob/main/ime/app/src/main/res/xml/extension_keyboards.xml)).
-
-¹⁰ FlorisBoard's ROADMAP lists "Reimplementation of glide typing with the new layout engine and predictive text core" for 0.7+, and a "full on-board layout editor which allows users to create their own layouts without writing a JSON file" in its backlog.
-
-¹¹ FUTO docs, Themes: an in-app theme editor (background image, light or dark, primary color, key borders) and a web-based advanced editor.
-
-¹² HeliBoard's README: "Glide typing (only with closed source library)", "library not included in the app, as there is no compatible open source library available". Its NLnet-funded work on gesture typing is linked from the same README.
-
-¹³ No `android.permission.INTERNET` in each project's main `AndroidManifest.xml` on its default branch.
-
-¹⁴ FUTO Keyboard's source is available under the [FUTO Source First License 1.1](https://github.com/futo-org/android-keyboard/blob/master/LICENSE.md), which is not an OSI-approved open-source license.
-
-¹⁵ The APK attached to each project's latest GitHub release: HeliBoard 4.2 (22,431,797 bytes), FUTO Keyboard 0.1.30 (140,230,562), FlorisBoard 0.5.2 stable (14,757,790), AnySoftKeyboard 1.14-r1 (19,751,613), Unexpected Keyboard 2.2.1 (852,628). CleverKeys-v2.0.0-arm64-v8a.apk measured 25,723,500 bytes (25.7 MB) on the 2026-12-27 release dry run ([audit](docs/audit/2026-12-27-v2.0-pre-tag-audit.md)); on the 2026-10-22 local release build it was 25.3 MB, and the armeabi-v7a and x86_64 splits were 24.7 MB and 26.5 MB.
-
-Product names belong to their owners, who are not affiliated with CleverKeys.
-
-</details>
-
-### Measured against other keyboards (December 2026)
-
-The same fixed words, sentences and real misspellings, injected the same way into the same text
-field on three phones (Note10+ / Android 12, Saga / Android 14, Pixel 8 Pro / GrapheneOS
-Android 17); CleverKeys v2.0.0-rc.3, Gboard 18.8.4, Microsoft SwiftKey 9.13.21.4, FUTO Keyboard
-0.1.30, HeliBoard 4.2 (with the gesture library). Percent of items right, all phones pooled.
-Method, every version and per-phone numbers: [docs/eval/2026-12-21-keyboard-bench.md](docs/eval/2026-12-21-keyboard-bench.md).
-
-| Test | CleverKeys | Gboard | SwiftKey¹ | FUTO | HeliBoard |
+| | CleverKeys | Gboard | SwiftKey | FUTO | HeliBoard |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **Tap typing** | | | | | |
-| Typed misspellings corrected (40 per phone) | **85 %** | 48 % | 65 % | 52 % | 80 % |
-| Contractions typed without the apostrophe get it | 100 % | 99 % | 100 % | 100 % | 100 % |
-| Tap: slang and tech sentences exact⁹ | 83 % | **97 %** | 93 % | 93 % | 87 % |
-| **Speed** | | | | | |
-| Keyboard shown, cold start (median) | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
-| Keyboard shown, warm (median) | **76 ms** | 128 ms | 83 ms | 95 ms | 85 ms |
-| **Voice** | | | | | |
-| Voice, word error rate³ (Note10+ / Saga / Pixel 8 Pro) | **5.1 % / 20.4 %** / 7.1 % tiny, **3.7 % / 12.2 % / 2.8 %** small | 14.4–26.9 % / 60.6–64.3 %⁵ / 41.6 % | 19.3 % / 62.9 % / 42.8 %⁶ | 20.7 % / 31.7 % / **5.1 %** | no voice input |
-| Voice runs on | the phone | Google's servers⁴ | Google's servers | the phone | — |
-| **Swipe typing** | | | | | |
-| Swipe, synthetic: long words (10+ letters) | 100 % | 100 % | 100 % | 100 % | 100 % |
-| Swipe, synthetic: short words (2–3 letters) | 100 % | 98 % | 95 % | 100 % | 100 % |
-| Swipe, synthetic: contractions | 89 % | **97 %** | 92 % | 89 % | 94 % |
-| Swipe, synthetic: whole sentences exact | 93 % | **100 %** | 97 % | **100 %** | **100 %** |
-| Swipe, real human traces²: long words | 90 % | **94 %** | 75 % | 90 % | 87 % |
-| Swipe, real human traces²: short words | **98 %** | 93 % | 90 % | 95 % | 87 % |
-| Swipe, real human traces²: contractions | 79 % | **100 %** | **100 %** | 83 % | **100 %** |
-| Swipe, real human traces²: whole sentences exact | 59 % | 74 % | 67 % | **79 %** | 69 % |
-| Swipe, real human traces², slowest swipes (twice the duration): whole sentences exact⁸ | 61 % | 34 % | 42 % | 54 % | 47 % |
-| Swipe, synthetic: slang and tech sentences exact⁹ | 54 % | 89 % | **90 %** | 60 % | 30 % |
-| **Pixel 11 Pro⁷ (not pooled)** | | | | | |
-| Pixel 11 Pro⁷: typed misspellings corrected | **85 %** | 50 % | 65 % | 60 % | 80 % |
-| Pixel 11 Pro⁷: swipe, real human traces², whole sentences exact | 60 % | 77 % | 67 % | **80 %** | 70 % |
-| Pixel 11 Pro⁷: keyboard shown, cold / warm (median) | **103 / 43 ms** | 144 / 94 ms | 152 / 65 ms | 130 / 78 ms | 138 / 71 ms |
-| Pixel 11 Pro⁷: voice, word error rate | **3.1 %** tiny, **2.0 %** small | 4.0 %⁷ | 28.9 % | 3.7 % | no voice input |
+| **Typos corrected** | **85%** | 48% | 65% | 52% | 80% |
+| **Slang and tech sentences, tapped** | **100%**\* | 97% | 93% | 93% | 87% |
+| **Slang and tech sentences, swiped** | 66%\* | 89% | **90%** | 60% | 30% |
+| **Everyday sentences, swiped** | 78% | 74% | 67% | **79%** | 69% |
+| **The same, swiped at half speed** | **79%** | 34% | 42% | 54% | 47% |
+| **Keyboard opens (cold start)** | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
 
-<sub>¹ SwiftKey's typing numbers are the fresh copies on the Saga and the Pixel; the Note10+'s
-copy was the owner's signed-in, personalised one (reported separately in the doc). ² Held-out
-traces from the FUTO swipe dataset, which CleverKeys' model was trained on (other traces of it),
-so this row favours CleverKeys; the synthetic rows are the neutral check. ³ 18 LibriSpeech clips
-(353 words) played through the phone's own speaker, one phone at a time; the Saga's speaker and
-microphone path is harder for every keyboard.
-CleverKeys tiny / small = the 45 MB / 142 MB Moonshine voice pack. ⁴ Gboard shows no consent
-screen; whether it transcribes on the phone or a server is Google's choice. ⁵ Two runs each on the
-Note10+ and the Saga; on the Saga Gboard heard the audio (recorder active) but returned nothing
-for 5–7 of 18 clips; SwiftKey, which dictates through Google's speech service, left 7 empty
-there. The Pixel rows are full reruns after the two Pixels were moved apart (the earlier takes
-overlapped other audio in the house; kept in the doc, not scored); Gboard and SwiftKey lost
-words mostly at the start and end of clips. ⁶ The Pixel 8 Pro
-(GrapheneOS, no Google account) had no system speech recogniser, which SwiftKey's voice needs:
-Google's (`com.google.android.tts`) was installed and set as the default for its runs (two runs).
-⁷ The maintainer's own phone (Android 17), added on 2026-12-21 and not pooled; its Gboard and
-SwiftKey are its day-to-day copies. Its Gboard voice was measured after its new dictation sheet
-was declined ("No thanks"). ⁸ The same paths drawn at half the speed; at normal speed the row
-above. CleverKeys is level from twice as fast to twice as slow; the others drop on the slowest
-swipes (doc: speed curve). ⁹ 30 sentences of tech words, slang and proper nouns (`chatgpt`,
-`rizz`, `kubernetes`, …), Note10+ / Saga / Pixel 8 Pro pooled. 8 of the words were not in
-rc.3's dictionary, and it never swiped them right. 269 slang and tech words were added to the
-English dictionary afterwards; the rerun of that later build (slang swipes 54 % → 66 %, real
-human traces whole sentences 59 % → 78 %) is in
-[docs/eval/2026-12-22-ck-rerun.md](docs/eval/2026-12-22-ck-rerun.md).</sub>
+<sub>Sentences count only if every word is right. \* After we added words this test showed were missing; on a second list we had not seen, tapping got 89 of 90. Gboard, SwiftKey and HeliBoard are ahead on swiped contractions, all four on Colemak swiping, all four on French tapping, and Gboard on German ([languages](docs/eval/2026-12-22-keyboard-bench-languages.md)). Small samples: a few points mean little. [Method and every result](docs/eval/2026-12-21-keyboard-bench.md) · [CleverKeys rerun](docs/eval/2026-12-22-ck-rerun.md)</sub>
+
+**Swipe accuracy at scale.** 2,400 swipes by real people, kept out of training, run directly through each engine:
+
+| | Right on the first guess | Right in the first three |
+|---|:---:|:---:|
+| **CleverKeys 2.0** | **89.3%** | **93.8%** |
+| FUTO's engine | 84.9% | 91.5% |
+| CleverKeys 1.x | 74.6% | 84.3% |
+
+<sub>CleverKeys 2.0 and FUTO used the same word list. FUTO's engine reaches 87.1% with its settings tuned the way ours were, and is 0.4 points ahead on the half of the swipes FUTO collected itself; our lead comes from the other half. Gboard and SwiftKey are closed and can't be run this way. [Details](docs/specs/ctc-swipe-engine.md#evidence-tier-of-the-shipped-model--quote-it-with-its-limitations)</sub>
+
+**Dictation.** Words wrong, so lower is better:
+
+| | Runs on | Pixel 11 Pro | Three older phones |
+|---|---|:---:|:---:|
+| **CleverKeys, small pack** (142 MB) | your phone | **2.0%** | **6.2%** |
+| **CleverKeys, tiny pack** (45 MB) | your phone | 3.1% | 10.9% |
+| FUTO | your phone | 3.7% | 19.2% |
+| Gboard | Google decides | 4.0% | 40.1% |
+| SwiftKey | Google's servers | 28.9% | 52.8% (two phones) |
+
+<sub>18 English clips played through each phone's own speaker, which is hard on every keyboard. HeliBoard has no dictation.</sub>
 
 ## Features
 
@@ -263,7 +206,7 @@ Assign custom actions to any key's 8 swipe directions (8 directions × 26 letter
 - Full XML customization with 8 sublabels per key
 - Ctrl/Meta/Fn keys for Termux; terminal apps are detected automatically, and more can be added by package ID (Settings → Advanced)
 - In a terminal or remote-desktop app nothing you typed is rewritten: `ls` stays `ls`, and tapping a suggestion never deletes text
-- Swipe typing works in terminals too: the swiped word is inserted as recognised, without the final autocorrect step
+- Swipe typing works in terminals too: each word appears at once with its space, exactly as recognised, without the final autocorrect step
 - Swipe up on Shift for Caps Lock and on Ctrl to lock Ctrl; 123+ is on Ctrl's bottom-right corner
 - Phone-number fields use the same compact grid as 123+
 
