@@ -46,6 +46,13 @@ are refused (10 of the 21 published, #152). Limit now 200,000; checked with the 
 oversized files are deleted and the page text updated. `thumbs-all-130k` stays, marked as not for 2.0.0. If a 2.0.1 comes, its page repeats the full v2 notes.
 2026-12-28: replies posted on #31 #70 #184 #209 (closed) and #194 (open: expand while selecting); 30 issues open.
 The maintainer sets the repo description themself. The three throwaway branches are deleted (2026-12-28).
+**GIF import and search, on `develop` 2026-12-28 (not pushed until the maintainer says so):** several packs at
+once, a question before a preview-only pack, sendable GIFs first in search, no more "0 GIFs". Checked on the Saga
+(four files at once, cancel, agree, already installed, panel search). The new string was not read by native speakers.
+**Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
+[`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
+importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original
+collection is not on the Legion laptop or its SSD (three sessions looked), so #149 cannot be rebuilt from it.
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).

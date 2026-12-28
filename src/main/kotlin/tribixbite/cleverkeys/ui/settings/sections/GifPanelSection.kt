@@ -119,13 +119,14 @@ internal fun SettingsActivity.GifPanelSection() {
                     // Import status message. ARC-075: the colour comes from the status VARIANT,
                     // never from the message text — a failure reported in the user's language
                     // (or reworded upstream) must still render as a failure.
-                    gifImportStatus?.let { status ->
+                    // Several files imported at once give a line each, in its own colour.
+                    gifImportStatus?.lines.orEmpty().forEach { status ->
                         Text(
                             text = status.message,
                             fontSize = 12.sp,
                             color = when (status) {
                                 is GifImportStatus.Failed -> MaterialTheme.colorScheme.error
-                                is GifImportStatus.Ok -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.primary
                             },
                             modifier = Modifier.padding(vertical = 4.dp)
                         )

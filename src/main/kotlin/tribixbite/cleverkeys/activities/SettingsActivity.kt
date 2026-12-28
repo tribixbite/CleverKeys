@@ -54,6 +54,7 @@ import tribixbite.cleverkeys.ui.settings.io.performFullBackupExport
 import tribixbite.cleverkeys.ui.settings.io.performFullBackupImport
 import tribixbite.cleverkeys.ui.settings.io.PackSource
 import tribixbite.cleverkeys.ui.settings.io.performGifPackImport
+import tribixbite.cleverkeys.ui.settings.io.performGifPackImports
 import tribixbite.cleverkeys.ui.settings.io.performLanguagePackImport
 import tribixbite.cleverkeys.ui.settings.io.performPerfStatsExport
 import tribixbite.cleverkeys.ui.settings.io.performSwipeDataJsonExport
@@ -273,9 +274,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     }
 
     internal val gifPackImportLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let { performGifPackImport(it) }
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        performGifPackImports(uris)
     }
 
     // Voice input (docs/specs/voice-input.md): SAF import of a voice pack, and the one place
@@ -390,6 +391,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var pendingGifReplace: PendingGifReplace?
         get() = settingsViewModel.pendingGifReplace
         set(value) { settingsViewModel.pendingGifReplace = value }
+    internal var pendingGifPreviewImport: PendingGifPreviewImport?
+        get() = settingsViewModel.pendingGifPreviewImport
+        set(value) { settingsViewModel.pendingGifPreviewImport = value }
     // The prompt for a pack ZIP from another app, delegated like pendingGifReplace.
     internal val pendingExternalPackImport: PendingExternalPackImport?
         get() = settingsViewModel.pendingExternalPackImport
@@ -1108,6 +1112,29 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                             },
                             dismissButton = {
                                 TextButton(onClick = { pendingGifReplace = null }) {
+                                    Text(stringResource(R.string.common_cancel))
+                                }
+                            },
+                        )
+                    }
+                    // Picked GIF packs without anything to send: import them for the previews?
+                    pendingGifPreviewImport?.let { pending ->
+                        AlertDialog(
+                            onDismissRequest = { pendingGifPreviewImport = null },
+                            title = { Text(stringResource(R.string.gif_import_pack)) },
+                            text = {
+                                Text(pending.names.joinToString("\n") + "\n\n" + stringResource(R.string.gif_preview_only_note))
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingGifPreviewImport = null
+                                    performGifPackImports(pending.uris, previewsAgreed = true, earlier = pending.earlier)
+                                }) {
+                                    Text(stringResource(R.string.pack_share_confirm_import))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingGifPreviewImport = null }) {
                                     Text(stringResource(R.string.common_cancel))
                                 }
                             },

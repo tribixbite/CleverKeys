@@ -1523,6 +1523,7 @@
     <string name="pack_share_confirm_body_gif">別のアプリから CleverKeys にGIF パックが送られました: %1$s。入手元を信頼できる場合にのみインポートしてください。</string>
     <string name="pack_share_confirm_replaces">インストール済みのパック「%1$s」を置き換えます。</string>
     <string name="pack_share_confirm_import">インポート</string>
+    <string name="gif_preview_only_note">静止画のみです。タップしてもGIFは送信されません。</string>
     <string name="gif_toast_pack_removed">GIF パックを削除しました</string>
     <string name="gif_toast_all_removed">すべての GIF データを削除しました</string>
     <string name="privacy_error_loading_data">データの読み込みエラー: %1$s</string>

@@ -1552,6 +1552,7 @@
     <string name="pack_share_confirm_body_gif">Một ứng dụng khác đã gửi một gói GIF đến CleverKeys: %1$s. Chỉ nhập nếu bạn tin tưởng nguồn của gói.</string>
     <string name="pack_share_confirm_replaces">Gói này thay thế gói đã cài %1$s.</string>
     <string name="pack_share_confirm_import">Nhập</string>
+    <string name="gif_preview_only_note">Chỉ có ảnh tĩnh: chạm vào sẽ không gửi ảnh GIF.</string>
     <string name="gif_toast_pack_removed">Đã xóa gói GIF</string>
     <string name="gif_toast_all_removed">Đã xóa mọi dữ liệu GIF</string>
     <string name="privacy_error_loading_data">Lỗi khi tải dữ liệu: %1$s</string>

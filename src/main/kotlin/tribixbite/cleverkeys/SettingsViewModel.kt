@@ -105,6 +105,9 @@ class SettingsViewModel : ViewModel() {
      */
     var pendingGifReplace by mutableStateOf<PendingGifReplace?>(null)
 
+    /** The "still pictures only, import anyway?" prompt; data here like [pendingGifReplace]. */
+    var pendingGifPreviewImport by mutableStateOf<PendingGifPreviewImport?>(null)
+
     /**
      * The "import this pack?" prompt for a ZIP from another app; data here like [pendingGifReplace].
      * It owns the private copy of that ZIP until the user agrees to the import.
@@ -170,9 +173,20 @@ data class PendingVoicePackRemoval(val id: String, val name: String)
 data class PendingGifReplace(val uri: Uri, val packId: String, val name: String)
 
 /**
+ * Picked GIF packs that hold only still previews ([names], from [uris]), waiting for the user's
+ * yes. [earlier] is what the same import reported for the other files picked with them.
+ */
+data class PendingGifPreviewImport(
+    val uris: List<Uri>,
+    val names: List<String>,
+    val earlier: List<tribixbite.cleverkeys.ui.settings.io.GifImportStatus> = emptyList(),
+)
+
+/**
  * A pack ZIP another app handed to Settings, waiting for the user's yes: [staged], the private copy
  * the import will read, the [kind], [id] and [name] its manifest claims, and [replacesName], the
- * installed pack it would replace (null when it is new).
+ * installed pack it would replace (null when it is new). [previewOnly]: the import found that none
+ * of its GIFs can be sent, and asks again saying so.
  */
 internal data class PendingExternalPackImport(
     val staged: tribixbite.cleverkeys.ui.settings.io.StagedPackFile,
@@ -180,4 +194,5 @@ internal data class PendingExternalPackImport(
     val id: String,
     val name: String,
     val replacesName: String?,
+    val previewOnly: Boolean = false,
 )

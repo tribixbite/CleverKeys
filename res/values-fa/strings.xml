@@ -1575,6 +1575,7 @@
     <string name="pack_share_confirm_body_gif">برنامهٔ دیگری یک بستهٔ گیف به CleverKeys فرستاده است: %1$s. فقط اگر به منبع آن اعتماد دارید واردش کنید.</string>
     <string name="pack_share_confirm_replaces">جایگزین بستهٔ نصب‌شدهٔ %1$s می‌شود.</string>
     <string name="pack_share_confirm_import">وارد کردن</string>
+    <string name="gif_preview_only_note">فقط تصویر ثابت: با ضربه زدن، GIF فرستاده نمی‌شود.</string>
     <string name="gif_toast_pack_removed">بستهٔ گیف برداشته شد</string>
     <string name="gif_toast_all_removed">همهٔ داده‌های گیف حذف شد</string>
     <string name="privacy_error_loading_data">خطا در بارگذاری داده‌ها: %1$s</string>

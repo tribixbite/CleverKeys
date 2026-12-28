@@ -1543,6 +1543,7 @@
     <string name="pack_share_confirm_body_gif">Egy másik alkalmazás GIF-csomagot küldött a CleverKeysnek: %1$s. Csak akkor importálja, ha megbízik a forrásában.</string>
     <string name="pack_share_confirm_replaces">Lecseréli ezt a telepített csomagot: %1$s.</string>
     <string name="pack_share_confirm_import">Importálás</string>
+    <string name="gif_preview_only_note">Csak állóképek: koppintásra nem küld GIF-et.</string>
     <string name="gif_toast_pack_removed">GIF-csomag eltávolítva</string>
     <string name="gif_toast_all_removed">Minden GIF-adat eltávolítva</string>
     <string name="privacy_error_loading_data">Hiba az adatok betöltésekor: %1$s</string>

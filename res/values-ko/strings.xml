@@ -1524,6 +1524,7 @@
     <string name="pack_share_confirm_body_gif">다른 앱이 CleverKeys에 GIF 팩을 보냈습니다: %1$s. 출처를 신뢰하는 경우에만 가져오세요.</string>
     <string name="pack_share_confirm_replaces">설치된 팩 %1$s을(를) 교체합니다.</string>
     <string name="pack_share_confirm_import">가져오기</string>
+    <string name="gif_preview_only_note">정지 이미지만 있습니다. 탭해도 GIF가 전송되지 않습니다.</string>
     <string name="gif_toast_pack_removed">GIF 팩을 제거했습니다</string>
     <string name="gif_toast_all_removed">모든 GIF 데이터를 제거했습니다</string>
     <string name="privacy_error_loading_data">데이터 로드 오류: %1$s</string>
