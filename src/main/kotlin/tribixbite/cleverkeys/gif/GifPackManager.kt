@@ -317,9 +317,14 @@ class GifPackManager private constructor(private val context: Context) {
     }
 
     companion object {
-        /** Extraction caps: ten times the ~50 MB / ~1,100-GIF packs the spec describes. */
+        /**
+         * Extraction caps for a user-supplied archive. They must clear every pack the project
+         * publishes: the largest, `thumbs-all-130k.zip`, holds 130,012 entries and expands to
+         * 171 MB. The entry cap was 20,000 until 2026-12-28, so 2.0.0 refused nine published
+         * packs (GH #152).
+         */
         internal const val MAX_PACK_BYTES = 512L * 1024 * 1024
-        internal const val MAX_PACK_ENTRIES = 20_000
+        internal const val MAX_PACK_ENTRIES = 200_000
 
         /** Largest manifest.json read into memory; a published pack's is a few hundred bytes. */
         internal const val MAX_MANIFEST_BYTES = 64L * 1024

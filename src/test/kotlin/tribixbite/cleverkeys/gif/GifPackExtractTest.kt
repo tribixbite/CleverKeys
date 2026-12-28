@@ -91,4 +91,18 @@ class GifPackExtractTest {
 
         assertThat((thrown as? ClassifiedIoException)?.reason).isEqualTo(IoFailureReason.TOO_LARGE)
     }
+
+    /**
+     * The entry cap once stood at 20,000, and 2.0.0 refused nine of the packs the project itself
+     * publishes (GH #152): `thumbs-all-130k.zip` has 130,012 entries. Checked with the default caps.
+     */
+    @Test
+    fun theDefaultCapsLetTheLargestPublishedPackThrough() {
+        assertThat(GifPackManager.MAX_PACK_ENTRIES).isGreaterThan(130_012)
+        val bytes = zip(*Array(20_001) { "thumbs/${it / 1000}/$it.webp" to ByteArray(1) })
+
+        GifPackManager.extractZip(ByteArrayInputStream(bytes), dest)
+
+        assertThat(File(dest, "thumbs/20/20000.webp").isFile).isTrue()
+    }
 }

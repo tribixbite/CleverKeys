@@ -38,10 +38,10 @@ Waiting for the maintainer: close or keep #31 #209 #152 #184 #194 #199 #70. Any 
 its exact words approved first (very short, in the maintainer's style). Agent, left over: rebuild the GIF packs
 (#149; uploading needs a yes), Urik in the README comparison (#111).
 
-Also waiting for the maintainer: yes or no to the GitHub repo description "Open-source Android keyboard
-with no internet permission: autocorrect, clipboard manager, terminal keys, per-key actions, themes,
-optional swipe typing and offline voice input."; deleting the throwaway branches `agent/dialog-old`,
-`agent/dialog-new`, `agent/flaky-proof`. README comparison rewrite: done (`1852b8268`, CI and site green).
+**2.0.0 regression, fixed on `develop`, waits for the maintainer's yes to a 2.0.1:** GIF packs over 20,000 files
+are refused (9 of the 21 published, #152). Limit now 200,000; checked with the real 130k pack on the Saga.
+The maintainer sets the repo description themself. The three throwaway branches are deleted (2026-12-28).
+F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).
 Checked: three APKs carry the release certificate and versionCodes 200001-200003, their contents equal the dry run's,

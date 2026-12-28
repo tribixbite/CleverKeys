@@ -24,9 +24,9 @@ test was run. The maintainer approved the exact comments, then the issues were c
 
 | # | Why it was not closed |
 |---|---|
-| 31 | Russian pack exists; no Russian-specific test or phone check found |
-| 209 | new swipe engine covers Russian, no phone check; the reporter also said swipe failed in other apps in English |
-| 152 | cause fixed, tested with 500 GIFs, never timed on the 130k pack |
+| 31 | **close-ready**, wording with the maintainer: checked on a Saga 2026-12-28 with the published 2.0.0 and `langpack-ru`: `прив` offers Привет, 6 of 6 word starts offered the expected word first or second |
+| 209 | **close-ready**, wording with the maintainer: same check, synthetic swipes: 60 of 60 common words and 18 of 20 longer ones in Chrome (one miss is only е for ё), 10 of 10 in Android Settings, 5 of 5 with English as primary and Russian bound to its layout |
+| 152 | **REGRESSION in 2.0.0, keep open:** packs over 20,000 files are refused (`a535fc4f8`), 9 of 21 published ones. Fixed on `develop`, needs a release. With the fix the 130k pack imports in 37 s and results settle 0.17-0.28 s after a letter (Saga) |
 | 184 | crash fixed; packs over 100,000 words are refused, so the 1M pack does not load |
 | 194 | multi-select shipped; an entry cannot be expanded while selecting |
 | 199 | sponsor button offers Ko-fi and Liberapay, not GitHub Sponsors |

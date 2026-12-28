@@ -53,11 +53,10 @@ enum class PackArchiveKind {
         internal const val MAX_MANIFEST_BYTES = 64 * 1024
 
         /**
-         * Entries read before giving up. The GIF importer's own cap
-         * (`GifPackManager.MAX_PACK_ENTRIES`); a pack's manifest is written first by every
-         * builder, so a real pack stops at entry one.
+         * Entries read before giving up: the GIF importer's own cap. A pack's manifest is written
+         * first by every builder, so a real pack stops at entry one.
          */
-        internal const val MAX_ENTRIES = 20_000
+        internal const val MAX_ENTRIES = GifPackManager.MAX_PACK_ENTRIES
 
         /** Longest pack name a prompt shows; the name comes from an untrusted file. */
         internal const val MAX_DISPLAY_NAME_CHARS = 80
