@@ -10,6 +10,8 @@ replace an installed pack and drop its GIFs.
 Usage:
   split_thumb_packs.py --packs DIR --out DIR
 DIR must hold thumbs-all-130k.zip, thumbs-positive.zip, thumbs-negative.zip, thumbs-popular-25k.zip.
+Only the first is still published; the others were replaced by this output (2026-12-28), copies are
+in ~/.cache/cleverkeys-test/gif-pack-sources on the dev phone.
 """
 
 import argparse

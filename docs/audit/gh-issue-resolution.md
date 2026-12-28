@@ -26,7 +26,7 @@ test was run. The maintainer approved the exact comments, then the issues were c
 |---|---|
 | 31 | **CLOSED 2026-12-28:** checked on a Saga 2026-12-28 with the published 2.0.0 and `langpack-ru`: `прив` offers Привет, 6 of 6 word starts offered the expected word first or second |
 | 209 | **CLOSED 2026-12-28:** same check, synthetic swipes: 60 of 60 common words and 18 of 20 longer ones in Chrome (one miss is only е for ё), 10 of 10 in Android Settings, 5 of 5 with English as primary and Russian bound to its layout |
-| 152 | **REGRESSION in 2.0.0, keep open:** packs over 20,000 files are refused (`a535fc4f8`), 10 of 21 published ones. Fixed on `develop`, needs a release. With the fix the 130k pack imports in 37 s and results settle 0.17-0.28 s after a letter (Saga) |
+| 152 | **REGRESSION in 2.0.0, keep open:** packs over 20,000 files are refused (`a535fc4f8`), 10 of 21 published ones. Fixed on `develop`, needs a release; since 2026-12-28 the pack page offers packs 2.0.0 accepts. With the fix the 130k pack imports in 37 s and results settle 0.17-0.28 s after a letter (Saga) |
 | 184 | **CLOSED 2026-12-28:** crash fixed; packs over 100,000 words are refused, so the 1M pack does not load |
 | 194 | **answered 2026-12-28, open:** multi-select shipped; an entry cannot be expanded while selecting |
 | 199 | sponsor button offers Ko-fi and Liberapay, not GitHub Sponsors |

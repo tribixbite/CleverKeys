@@ -42,8 +42,8 @@ its exact words approved first (very short, in the maintainer's style). Agent, l
 are refused (10 of the 21 published, #152). Limit now 200,000; checked with the real 130k pack on the Saga.
 **2.0.1 on hold (maintainer, 2026-12-28); ask before ANY push.** Instead: 14 packs of at most 20,000 files, cut by
 `tools/gif_pipeline/split_thumb_packs.py`, all imported into the published 2.0.0 on the Saga (4 s for the largest,
-130,010 GIFs in all, shared GIFs survive removing one pack). Uploading them, deleting the nine oversized files
-and the new pack-page text wait for the maintainer's yes. If a 2.0.1 comes, its page repeats the full v2 notes.
+130,010 GIFs in all, shared GIFs survive removing one pack). Uploaded with the maintainer's yes 2026-12-28; the nine
+oversized files are deleted and the page text updated. `thumbs-all-130k` stays, marked as not for 2.0.0. If a 2.0.1 comes, its page repeats the full v2 notes.
 2026-12-28: replies posted on #31 #70 #184 #209 (closed) and #194 (open: expand while selecting); 30 issues open.
 The maintainer sets the repo description themself. The three throwaway branches are deleted (2026-12-28).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
