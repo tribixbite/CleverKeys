@@ -320,7 +320,7 @@ class GifPackManager private constructor(private val context: Context) {
         /**
          * Extraction caps for a user-supplied archive. They must clear every pack the project
          * publishes: the largest, `thumbs-all-130k.zip`, holds 130,012 entries and expands to
-         * 171 MB. The entry cap was 20,000 until 2026-12-28, so 2.0.0 refused nine published
+         * 171 MB. The entry cap was 20,000 until 2026-12-28, so 2.0.0 refused ten published
          * packs (GH #152).
          */
         internal const val MAX_PACK_BYTES = 512L * 1024 * 1024

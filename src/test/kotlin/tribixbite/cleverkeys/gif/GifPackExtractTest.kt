@@ -93,7 +93,7 @@ class GifPackExtractTest {
     }
 
     /**
-     * The entry cap once stood at 20,000, and 2.0.0 refused nine of the packs the project itself
+     * The entry cap once stood at 20,000, and 2.0.0 refused ten of the packs the project itself
      * publishes (GH #152): `thumbs-all-130k.zip` has 130,012 entries. Checked with the default caps.
      */
     @Test

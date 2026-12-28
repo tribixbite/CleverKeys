@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Large GIF packs import again (#152). 2.0.0 refused every pack with more than 20,000 files, nine of
+- Large GIF packs import again (#152). 2.0.0 refused every pack with more than 20,000 files, ten of
   the published ones, `thumbs-all-130k` and `thumbs-popular-25k` among them; the limit is 200,000 now.
 
 ### Planned for v2.1

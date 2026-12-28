@@ -39,7 +39,9 @@ its exact words approved first (very short, in the maintainer's style). Agent, l
 (#149; uploading needs a yes), Urik in the README comparison (#111).
 
 **2.0.0 regression, fixed on `develop`, waits for the maintainer's yes to a 2.0.1:** GIF packs over 20,000 files
-are refused (9 of the 21 published, #152). Limit now 200,000; checked with the real 130k pack on the Saga.
+are refused (10 of the 21 published, #152). Limit now 200,000; checked with the real 130k pack on the Saga.
+How a 2.0.1 keeps the v2 release notes visible is the maintainer's choice (asked 2026-12-28).
+2026-12-28: replies posted on #31 #70 #184 #209 (closed) and #194 (open: expand while selecting); 30 issues open.
 The maintainer sets the repo description themself. The three throwaway branches are deleted (2026-12-28).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
