@@ -107,13 +107,13 @@ class ReleaseMetadataDriftTest {
             // Only the four validated languages may be called tested; everything else is beta.
             assertTrue(
                 "${file.path} must name the validated languages and call the rest beta",
-                text.contains("en/fr/de/es tested, rest beta")
+                text.contains("English, French, German, Spanish tested; rest beta")
             )
             assertFalse("${file.path} must not call a language validated beyond the four", text.contains("validated"))
-            // ARC-054: ru, el, uk, bg, mk and he are announced only as pack-gated.
+            // ARC-054: ru, el, uk, bg, mk and he (the six) are announced only as pack-gated.
             assertTrue(
-                "${file.path} must say ru/el/uk/bg/mk/he need their language pack imported",
-                text.contains("ru/el/uk/bg/mk/he via language packs")
+                "${file.path} must say the six script languages need their language pack imported",
+                text.contains("6 need a language pack")
             )
             assertFalse("${file.path} must not call the default engine opt-in", text.contains("engine (opt-in)"))
         }

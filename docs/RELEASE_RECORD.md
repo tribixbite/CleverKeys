@@ -512,11 +512,10 @@ Smarter autocorrect and the 98k dictionary.
 | swipe overshoot | fix | Swipe overshoot fixed | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt#Pointers` | `src/androidTest/kotlin/tribixbite/cleverkeys/PointersGestureRoutingTest.kt#overshoot_towardAssignedSubkey_emitsSubkey_notWord` |
 | settings search completeness | fix | Settings search finds everything | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/SettingsSearch.kt#getFilteredSettings` | `src/test/kotlin/tribixbite/cleverkeys/SettingsSearchCoverageTest.kt#everyLiteralControlHasAGeneratedEntry` |
 
-## v2.0.0 (versionCode 20000, unreleased)
+## v2.0.0 (versionCode 20000, 2026-12-27)
 
-Swipe and privacy. The fastlane changelogs are written but the tag does not exist yet, so this
-section is still editable — it is listed in `ReleaseRecordDriftTest.PENDING_RELEASES` and is not
-hash-pinned. Tagging v2.0.0 freezes it.
+Swipe and privacy. Rows and "additions" paragraphs below were written while the release was being
+prepared; where two differ, the later one holds.
 
 > Re-versioned 2026-09-09: this release was drafted as v1.6.0 and promoted to **2.0.0**
 > pre-tag (maintainer decision — the entire swipe stack was replaced since v1.5.0 and the
@@ -1662,3 +1661,13 @@ Gaps found by `docs/audit/2026-12-25-v2.0-remediation-verification.md` (its item
 | the emoji key never puts a password into its search box | fix | also in 1.5.0; pre-tag audit 1.1 | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/SuggestionBar.kt#isPasswordField` | `src/test/kotlin/tribixbite/cleverkeys/KeyboardReceiverPaneHostTest.kt#theEmojiSearchNeverStartsWithAPassword` |
 | an upgrade from 1.x keeps the Greek/Math key and the space-bar layout switches | fix | pre-tag audit 1.2, 1.3 | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/Config.kt#IgnoredExtraKeyTicksMigration` | `src/test/kotlin/tribixbite/cleverkeys/ConfigMigrationStepsTest.kt#anUpgradeFrom1xKeepsTheSpaceBarLayoutSwitches` |
 | the Greek/Math tick travels in a settings backup | fix | it was listed as never read | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/Config.kt#IgnoredExtraKeyTicksMigration` | `src/test/kotlin/tribixbite/cleverkeys/backup/SettingsImportPlanBuilderTest.kt#theGreekMathTickTravelsInABackup` |
+
+### Additions 2026-12-27, tag day: the final F-Droid note
+
+The fastlane note (and `RELEASE_NOTES.md`, byte-identical) was reworded for readers: language names
+instead of codes, no bare issue numbers, and the two changes an upgrade brings (Android 7+, caps lock
+on a double tap). The limit of 500 bytes still holds.
+
+| item | kind | note | status | code anchor | test anchor |
+|---|---|---|---|---|---|
+| swipe languages by name | feature | supersedes the wording of `swipe languages in users' words`: "Swipe in 13 languages on any layout: English, French, German, Spanish tested; rest beta, 6 need a language pack"; the six are ru, el, uk, bg, mk and he | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/swipe/ctc/CtcLanguageSupport.kt#CtcLanguageSupport` | `src/test/kotlin/tribixbite/cleverkeys/ReleaseMetadataDriftTest.kt#releaseChannelsAgreeWithRuntimeCtcPolicy` |

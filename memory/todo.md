@@ -32,6 +32,10 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 
 ## Open now
 
+**Status 2026-12-27: v2.0.0 go** (maintainer: "Tag the release"). Tag-day commit: F-Droid note reworded, release
+record dated and hash-pinned, `PENDING_RELEASES` empty. Next: dry run on that commit, annotated tag, the maintainer
+approves the `release` environment, then check F-Droid after 24-48 h and re-sync `metadata/fdroid/`.
+
 **Status 2026-12-25: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
 then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediation-plan.md) (ticked =
 done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items

@@ -1,13 +1,14 @@
-v2.0.0 - Better Typing, Clipboard, Swipe
+v2.0.0 - Smarter Typing, New Look
 
-- Better autocorrect, next-word prediction
-- Clipboard Clean/Merge, private copy, encrypted backup
-- Subkey popover, macros, minimize, TalkBack actions
+- Autocorrect rebuilt, next-word prediction
+- Half the download size
+- Clipboard: Clean, Merge, private copy
+- Hold keys for subkeys
 - Animated themes, True Black
+- TalkBack, opt-in offline English dictation
 - New swipe: 89.3% first-guess accuracy in English (was 74.6%)
-- Swipe in 13 languages on any layout: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
-- Opt-in offline voice
+- Swipe in 13 languages on any layout: English, French, German, Spanish tested; rest beta, 6 need a language pack
 
-Fixes #90 #181 #184 #188; rotation
-Requires Android 7+
-Translate: TRANSLATING.md
+Needs Android 7+
+Caps lock: double-tap Shift
+Help translate: TRANSLATING.md

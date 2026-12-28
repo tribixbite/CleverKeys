@@ -23,17 +23,9 @@ editor that used to be listed here already ship in 2.0.)
 
 ---
 
-## [2.0.0] - unreleased
+## [2.0.0] - 2026-12-27
 
-> Not tagged yet. The section was first drafted 2026-09-09; everything in the release
-> candidate v2.0.0-rc.1 (`00d738c41`, 2026-12-05) is folded in, including on-device voice input (moved here from the
-> proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
-> (2026-10-31). The work on `develop` after RC1, up to `bdddb65c9` (2026-12-14), is folded in as
-> well: 2.0.0 ships from that code (maintainer decision 2026-12-14), through a second release
-> candidate. So are the fixes made on `main` after it: up to v2.0.0-rc.3 (`0c542bcc7`, 2026-12-20)
-> and, since then, the fixes of the 2026-12-24 audit. The work on `develop` up to 2026-12-24 is folded
-> in too (maintainer decision that day): all of the audit's items, and the previous word in swipe
-> ranking and autocorrect.
+> Includes everything from the release candidates v2.0.0-rc.1 to rc.4 and the fixes made after them.
 
 > Note: this file has gaps — v1.2.1, v1.2.2, v1.2.5 and v1.2.6 were tagged and shipped
 > but never given entries here. They are not backfilled by this release.

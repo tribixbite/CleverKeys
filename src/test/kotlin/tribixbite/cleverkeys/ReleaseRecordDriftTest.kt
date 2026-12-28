@@ -558,11 +558,11 @@ class ReleaseRecordDriftTest {
          * Versions that have fastlane changelogs written but no published tag yet, so their
          * record section is still allowed to change.
          *
-         * # TODO(release): when v2.0.0 is tagged, replace its `unreleased` header date with the
-         * publish date, move it out of this set, and add its block hash to [versionBlockSha256].
-         * From that moment its section is history and stops being editable.
+         * When a listed version is tagged, replace its `unreleased` header date with the publish
+         * date, take it out of this set, and add its block hash to [versionBlockSha256]. From that
+         * moment its section is history and stops being editable. Empty between releases.
          */
-        val PENDING_RELEASES = setOf("v2.0.0")
+        val PENDING_RELEASES: Set<String> = emptySet()
 
         /**
          * SHA-256 of every released version's markdown block (see the class KDoc for the exact
@@ -601,6 +601,7 @@ class ReleaseRecordDriftTest {
             "v1.3.0" to "e549ed731f4e0eb8b0c92e0c6a10bf6491d6fb820d0cc20547bfaa0b391707e3",
             "v1.4.0" to "bd4bc68ab154351cbb94990649dc4c23694cab4fdc838414fc3f1483f3bbaa1b",
             "v1.5.0" to "fed6073520a52373612f02235069dd41a912ec5c93f1485f571c43432f31fa84",
+            "v2.0.0" to "bde1f48bc9234156d54177640941054be829ed70aa9fc112d6e53b0b9b1844f9",
         )
     }
 }
