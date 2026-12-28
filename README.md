@@ -52,6 +52,47 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
     <img src="./docs/banners/feature_banner.png" width="99%" />
 </p>
 
+## Custom Updates — Version by Din (`v2.0.1`–`v2.0.15`)
+
+> Fork ini mengekalkan semua fungsi asal **CleverKeys** dengan tambahan ciri harian berikut (terkini: **`v2.0.15`**):
+
+- **Gemini Voice Input & Audio Visualizer** — Input suara masa nyata melalui `gemini-transcribe-live-1` (menyokong **Custom Dictionary**), auto-stop senyap 4 saat, butang **Stop & Save (`✓`)**, pemasa tempoh, dan visual audio 7 bar.
+- **Dual Voice Translation** — Tekan-tahan butang **Mic 1 saat** (dengan getaran & ikon terjemahan) untuk menterjemah terus ke bahasa pilihan melalui penukar bahasa di bar suggestion (`EN ▾`, `ID ▾`, dsb.):
+  - **Live Translate** (`gemini-4-live-translate`) — penstriman pantas terus.
+  - **2-Step Accurate** (`gemini-transcribe-live-1` → `gemini-3.5-flash-lite`) — menyokong Custom Dictionary serta gaya **Santai / Formal** (lebih jelas untuk Melayu ↔ Indonesia).
+- **Suggestion Bar Lebih Pintar** — Butang **Emoji** (kiri) & **Mic** (kanan) dengan getaran, **cip cadangan emoji di lajur ke-3** (Bahasa Melayu & Inggeris), serta **Clipboard Paste Pill gaya SwiftKey** (tempoh 5 minit, privasi teks sensitif/kata laluan terjaga), masing-masing boleh ON/OFF di Settings.
+- **Backspace Hold Pintar** — Tekan-tahan memadam perkataan demi perkataan dengan getaran: padam perkataan pertama → jeda **450 ms** supaya tidak terlanjak → pecut berperingkat (`300 / 220 / 160 / 120 ms`).
+- **Layout & Pintasan Harian** — Butang **`.`** sekali tekan di kanan spacebar, lapisan **Fn** lengkap (simbol matematik/mata wang/tanda + pintasan *Select All / Copy / Paste / Cut / Undo / Redo*), dan baiki Backspace ketika carian Emoji/GIF kosong.
+- **Carian GIF Dalam Talian (GIPHY)** — Tambahan carian GIF online menggunakan kunci API GIPHY (disimpan selamat dengan Android Keystore AES-256-GCM).
+- **Settings Lebih Kemas & Minimalis** — Disusun kepada 5 kategori tanpa emoji tajuk, seksyen **Translation** diasingkan daripada **Voice input**, kad **Support** boleh dilipat, pembaikan teks mod gelap, dan nota kaki `CleverKeys v2.0.x · Version by Din`.
+
+<details>
+<summary><b>Ringkasan mengikut versi (v2.0.1 – v2.0.15)</b></summary>
+
+| Versi | Perubahan utama |
+|-------|-----------------|
+| `v2.0.15` | Tempoh clipboard paste pill dipendekkan kepada 5 minit; jeda 450 ms & pecutan berperingkat hold Backspace |
+| `v2.0.14` | Clipboard paste pill gaya SwiftKey pada bar suggestion ketika papan kekunci dibuka |
+| `v2.0.13` | Cip cadangan emoji dipindahkan ke lajur ke-3 (indeks 2) |
+| `v2.0.12` | Baiki hasil 2-Step Translate tidak ditulis ke kotak teks, teks hitam mod gelap, dan asingkan seksyen **Translation** |
+| `v2.0.11` | Dual translate (**Live** & **2-Step Santai/Formal**) dan cip cadangan emoji Melayu/Inggeris |
+| `v2.0.10` | Susun semula Settings kepada 5 kategori minimalis & kad Support boleh dilipat |
+| `v2.0.9` | Hold mic untuk terjemahan dipendekkan dari 2 saat ke 1 saat |
+| `v2.0.8` | Ikon terjemahan, penukar bahasa di bar, sokongan Custom Dictionary & getaran hold Backspace |
+| `v2.0.7` | Hold mic untuk Gemini Live Translate + pilihan bahasa di Settings |
+| `v2.0.6` | Getaran haptik pada butang Emoji & Voice di bar suggestion |
+| `v2.0.5` | Kompilasi penuh simbol lapisan Fn daripada `srcs/compose/fn.json` |
+| `v2.0.4` | Baiki kepekaan sentuhan butang Emoji (z-order, 48dp, ripple, gesture exclusion) |
+| `v2.0.3` | Carian GIPHY, pintasan Fn, butang/suis bar Emoji & Voice, buang teks *(Debug)* & footer *Version by Din* |
+| `v2.0.2` | Hold Backspace untuk padam satu perkataan demi satu perkataan |
+| `v2.0.1` | Sensitiviti visual audio dipertingkat & butang titik (`.`) di kanan spacebar |
+
+</details>
+
+> **Nota privasi:** Kunci API Gemini dan GIPHY adalah *opt-in*, disimpan secara tempatan dengan penyulitan Android Keystore AES-256-GCM, dan dikecualikan daripada Auto Backup serta eksport tetapan.
+
+---
+
 ## What Makes CleverKeys Unique
 
 ### Open-Source Gesture Keyboard Comparison
