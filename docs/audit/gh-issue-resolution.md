@@ -10,8 +10,31 @@ Commit hashes are the evidence, and test anchors live in the commits and the led
 (`2026-08-28-archive-verification.md`). Local implementation updates through 2026-10-06 add
 #90/#188 fixes, #145 coverage, #181 filtering, #184 bounds and #168’s clear-system-clipboard command below; 2026-10-07 adds the #186/#61 per-layout language binding; the GitHub counts remain the dated snapshot. **2026-10-08:** every fix below through `b9ce12e6` is pushed to origin/main (pushes
 authorized 2026-10-07), still untagged; device results of 2026-10-07/08 are folded into the
-#186/#61, #181 and #175 rows. **Nothing has been posted to GitHub.** Closing and
+#186/#61, #181 and #175 rows. Nothing had been posted to GitHub at that point. Closing and
 commenting are the maintainer's job. The "GH action" column is only a recommendation.
+
+## 2026-12-28: 45 issues closed with v2.0.0 (this section wins over older rows below)
+
+All 79 open threads were read and the cited fix commits checked to be in the `v2.0.0` tag; no new phone
+test was run. The maintainer approved the exact comments, then the issues were closed as completed and read back.
+**Closed (45):** #26 #35 #49 #58 #61 #67 #68 #71 #75 #77 #83 #87 #88 #90 #93 #94 #96 #99 #130 #134 #135 #141 #145
+#146 #147 #148 #151 #154 #160 #161 #168 #169 #171 #179 #181 #186 #187 #188 #190 #192 #195 #197 #201 #211 #212.
+
+**Open, maintainer's call (7):**
+
+| # | Why it was not closed |
+|---|---|
+| 31 | Russian pack exists; no Russian-specific test or phone check found |
+| 209 | new swipe engine covers Russian, no phone check; the reporter also said swipe failed in other apps in English |
+| 152 | cause fixed, tested with 500 GIFs, never timed on the 130k pack |
+| 184 | crash fixed; packs over 100,000 words are refused, so the 1M pack does not load |
+| 194 | multi-select shipped; an entry cannot be expanded while selecting |
+| 199 | sponsor button offers Ko-fi and Liberapay, not GitHub Sponsors |
+| 70 | intents work; imports by script must be encrypted, so export, edit, re-import fails |
+
+**Open, work left (27):** partly done #72 #80 #97 #101 #115 #139 #156 #167 #175 #198 #202 #208; not built #52 #69 #84
+#120 #121 #163 #165 #177 #196 #200 #210 #214; #79 likely cause fixed, never reproduced; #111 the Urik column was
+removed again by the README rewrite (`73124032d`); #149 app fixed, the published GIF packs still need a rebuild and upload.
 
 ## 2026-10-20 reconciliation (read-only audit of all 64 open issues + 6 PRs at `0cd1d1cd`)
 
