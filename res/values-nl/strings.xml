@@ -1537,6 +1537,7 @@
     <string name="pack_share_confirm_body_gif">Een andere app heeft een GIF-pakket naar CleverKeys gestuurd: %1$s. Importeer het alleen als je de herkomst vertrouwt.</string>
     <string name="pack_share_confirm_replaces">Het vervangt het geïnstalleerde pakket %1$s.</string>
     <string name="pack_share_confirm_import">Importeren</string>
+    <string name="gif_preview_only_note">Alleen stilstaande beelden: aantikken verstuurt geen GIF.</string>
     <string name="gif_toast_pack_removed">GIF-pakket verwijderd</string>
     <string name="gif_toast_all_removed">Alle GIF-gegevens verwijderd</string>
     <string name="privacy_error_loading_data">Fout bij laden van gegevens: %1$s</string>

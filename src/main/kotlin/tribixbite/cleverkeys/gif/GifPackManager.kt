@@ -45,21 +45,25 @@ class GifPackManager private constructor(private val context: Context) {
      *   installed, untouched, when the replacement fails
      * @param expectedPackId the pack the user agreed to, when they were asked about one: a file
      *   holding another is refused
+     * @param askPreviewOnly return [GifPackImportResult.PreviewOnly], with nothing imported, for a
+     *   new pack whose GIFs cannot be sent (still thumbnails and no links, #149)
      * @return Import result with details
      */
     suspend fun importPackFromUri(
         uri: Uri,
         replaceExisting: Boolean = false,
         expectedPackId: String? = null,
+        askPreviewOnly: Boolean = false,
     ): GifPackImportResult {
         Log.d(TAG, "Importing GIF pack from: $uri")
-        return importPack(replaceExisting, expectedPackId) { context.contentResolver.openInputStream(uri) }
+        return importPack(replaceExisting, expectedPackId, askPreviewOnly) { context.contentResolver.openInputStream(uri) }
     }
 
     /** [importPackFromUri] for the ZIP [open] returns (called once, off the main thread). */
     suspend fun importPack(
         replaceExisting: Boolean,
         expectedPackId: String?,
+        askPreviewOnly: Boolean = false,
         open: () -> InputStream?,
     ): GifPackImportResult = withContext(Dispatchers.IO) {
         removeInterruptedImports()
@@ -134,6 +138,10 @@ class GifPackManager private constructor(private val context: Context) {
                 it.isFile && it.extension == "webp"
             }
 
+            if (askPreviewOnly && !hasFullGifs && !replaceExisting && !database.packHasLinks(packDbFile)) {
+                return@withContext GifPackImportResult.PreviewOnly(manifest.packId, manifest.name)
+            }
+
             // Step 6: Copy the files to app storage BEFORE any database change (2026-12-09).
             // A replacement used to remove the installed pack first and import after, so any
             // later failure (unreadable pack.db, the Step 8 rollback) left neither pack. Every
@@ -188,7 +196,8 @@ class GifPackManager private constructor(private val context: Context) {
             GifPackImportResult.Success(
                 packId = manifest.packId,
                 name = manifest.name,
-                gifCount = imported
+                gifCount = imported,
+                packGifs = maxOf(imported, manifest.gifCount),
             )
         } catch (e: Exception) {
             Log.e(TAG, "Pack import failed", e)
@@ -493,8 +502,19 @@ data class GifPackManifest(
 
 /** Result of a pack import operation. */
 sealed class GifPackImportResult {
-    data class Success(val packId: String, val name: String, val gifCount: Int) : GifPackImportResult()
+    /**
+     * [gifCount] GIFs were new; [packGifs] is what the pack holds, more when installed packs
+     * already had some of them.
+     */
+    data class Success(
+        val packId: String,
+        val name: String,
+        val gifCount: Int,
+        val packGifs: Int = gifCount,
+    ) : GifPackImportResult()
     data class AlreadyInstalled(val packId: String, val name: String) : GifPackImportResult()
+    /** Nothing was imported: no GIF of this pack can be sent, so the user is asked first. */
+    data class PreviewOnly(val packId: String, val name: String) : GifPackImportResult()
     /** A refused import; [failure] renders the localized reason, [message] is the English log text. */
     data class Error(val failure: PackImportFailure) : GifPackImportResult() {
         val message: String get() = failure.logMessage

@@ -1536,6 +1536,7 @@
     <string name="pack_share_confirm_body_gif">Aplikasi lain mengirim paket GIF ke CleverKeys: %1$s. Impor hanya jika Anda memercayai sumbernya.</string>
     <string name="pack_share_confirm_replaces">Paket ini menggantikan paket terpasang %1$s.</string>
     <string name="pack_share_confirm_import">Impor</string>
+    <string name="gif_preview_only_note">Hanya gambar diam: mengetuknya tidak mengirim GIF.</string>
     <string name="gif_toast_pack_removed">Paket GIF dihapus</string>
     <string name="gif_toast_all_removed">Semua data GIF dihapus</string>
     <string name="privacy_error_loading_data">Gagal memuat data: %1$s</string>

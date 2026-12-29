@@ -39,6 +39,17 @@ differs from the plan in three ways:
   used" of the GIFs the new version still has. An archive with two entries for one file, or a
   manifest over 64 KiB, is refused; extracted leftovers of a killed import are deleted by the next
   one after an hour.
+- **Several packs at once** (2026-12-28): the picker takes any number of documents. One goes through
+  `performGifPackImport` (which can offer "replace?"); several run one after the other as a single
+  tracked operation (`performGifPackImports`), each with its own status line (`GifImportStatus.Batch`).
+  A failure names its file and does not stop the rest; an installed pack is only reported.
+- **Preview-only packs** (2026-12-28, #149): a new pack with no `full/` animations and no `gid:` link
+  in its pack.db (`GifDatabase.packHasLinks`) can send nothing. The import returns
+  `GifPackImportResult.PreviewOnly` before copying anything and the user is asked, once for all such
+  packs of a multi-file import; a pack shared from another app asks in its own prompt.
+- **Search order** (2026-12-28, `GifDatabase.executeFtsSearch`): sendable GIFs, then whole-word
+  matches, then use count, then id. It ranks every match, so it costs more than the old id order: on the
+  130,010-GIF set (SQLite on the dev phone, under load) "cat" 17 → 32 ms, a single letter 146 → 269 ms.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
   connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load from files through

@@ -1573,6 +1573,7 @@
     <string name="pack_share_confirm_body_gif">Inna aplikacja przesłała do CleverKeys pakiet GIF: %1$s. Zaimportuj go tylko, jeśli ufasz jego źródłu.</string>
     <string name="pack_share_confirm_replaces">Zastąpi zainstalowany pakiet %1$s.</string>
     <string name="pack_share_confirm_import">Importuj</string>
+    <string name="gif_preview_only_note">Tylko nieruchome obrazy: dotknięcie nie wysyła GIF-a.</string>
     <string name="gif_toast_pack_removed">Usunięto pakiet GIF</string>
     <string name="gif_toast_all_removed">Usunięto wszystkie dane GIF</string>
     <string name="privacy_error_loading_data">Błąd wczytywania danych: %1$s</string>

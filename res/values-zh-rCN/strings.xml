@@ -1522,6 +1522,7 @@
     <string name="pack_share_confirm_body_gif">另一个应用向 CleverKeys 发送了GIF 包：%1$s。仅在信任其来源时才导入。</string>
     <string name="pack_share_confirm_replaces">它将替换已安装的包“%1$s”。</string>
     <string name="pack_share_confirm_import">导入</string>
+    <string name="gif_preview_only_note">仅含静态图片：点按不会发送 GIF。</string>
     <string name="gif_toast_pack_removed">已移除 GIF 包</string>
     <string name="gif_toast_all_removed">已移除所有 GIF 数据</string>
     <string name="privacy_error_loading_data">加载数据出错：%1$s</string>

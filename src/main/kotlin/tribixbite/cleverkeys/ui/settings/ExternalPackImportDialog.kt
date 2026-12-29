@@ -50,6 +50,7 @@ internal fun SettingsActivity.ExternalPackImportDialog() {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(body, pending.name))
+                if (pending.previewOnly) Text(stringResource(R.string.gif_preview_only_note))
                 pending.replacesName?.let {
                     Text(
                         stringResource(R.string.pack_share_confirm_replaces, it),
