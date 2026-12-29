@@ -959,7 +959,8 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     the Rust runtime was 1.6–2.3× faster than Peel at a third of the memory. Third round (§10):
     on podcasts, YouTube, meetings and earnings calls Peel made 366–375 errors, TinyASR 502–557,
     shipped Moonshine 641 (3,869 words); through the Pixel's loudspeaker and microphone 385–399,
-    554–614 and 826. Still owed: a person speaking, the app's ONNX Runtime 1.21.1, live decoding.
+    554–614 and 826. Peel's and the TinyASR INT8 export's graphs load and run under the app's ONNX Runtime 1.21.1.
+    Still owed: a person speaking, and the cost of live text from an offline model.
 
 ### Test phones
 

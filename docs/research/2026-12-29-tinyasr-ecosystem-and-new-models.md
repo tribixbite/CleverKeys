@@ -650,8 +650,8 @@ Median ms per clip, direct audio (peak resident MB in brackets):
 
 - The case for Peel Listen 1 as an English voice pack is stronger: it is the most accurate
   engine on every kind of speech tried and the least affected by the microphone path. Its
-  remaining unknowns are unchanged (offline only, so live text needs re-decoding; untested under
-  the app's ONNX Runtime 1.21.1).
+  remaining unknown is that it is offline only, so live text needs re-decoding of the open
+  sentence; its graphs load and run under the app's ONNX Runtime 1.21.1 (section 10.7).
 - The case for TinyASR is also stronger than the LibriSpeech sets showed: it beats the shipped
   engine on ordinary and on recorded speech, in 75 languages, in under 95 MB.
 - Any future voice comparison in this repo should include `fetch_realworld.py`'s sets and the
@@ -661,8 +661,13 @@ Median ms per clip, direct audio (peak resident MB in brackets):
 
 - No human speaking to the phone, no far-field or noisy-room recording, one phone only.
 - English only.
-- Nothing ran inside the app or under its ONNX Runtime 1.21.1; live (streaming) decoding was not
-  measured on these sets, and the app's Moonshine path is live, not the batch pass used here.
+- Nothing ran inside the app; live (streaming) decoding was not measured on these sets, and the
+  app's Moonshine path is live, not the batch pass used here.
+- The app's ONNX Runtime 1.21.1 was checked afterwards for loading only: its Java API with the
+  APK's arm64 library (`build/ort-native`) loaded the encoder, decoder and joiner of Peel 46 MB,
+  Peel 71 MB and sherpa-onnx's TinyASR English INT8 export and ran each once on dummy input
+  (2 s of features in, 48 frames of 512 out; Peel's decoder takes a context of 3 tokens and has
+  500 output tokens, TinyASR's 2 and 4,128). No accuracy was measured under 1.21.1.
 - The sets are small (32–40 clips, 644–1,268 words each): differences of a few errors within a
   set mean nothing; the totals over four sets are the figures to read.
 - GigaSpeech and AMI references are verbatim, which penalises an engine that cleans up
