@@ -308,6 +308,27 @@ class KeyEventHandlerLearningHooksTest {
         verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any(), any()) }
     }
 
+    /**
+     * Pre-tag audit 2026-12-27, 3.1: `hello ` swiped before `world`, `world` selected, Backspace
+     * deleted `hello ` and left the selection. With text selected Backspace deletes the selection.
+     */
+    @Test
+    fun backspaceWithTextSelectedUndoesNeitherASwipeNorAnAutocorrect() {
+        every { recv.getLastAutoInsertedWord() } returns "hello"
+        every { conn.getTextBeforeCursor(any(), any()) } returns "hello "
+        every { conn.getSelectedText(any()) } returns "world"
+        // The ordinary Backspace builds an android.view.KeyEvent, a stub here (see the class note).
+        runCatching { release("backspace") }
+
+        every { recv.getLastAutocorrectOriginalWord() } returns "helo"
+        runCatching { release("backspace") }
+
+        verify(exactly = 0) { conn.deleteSurroundingText(any(), any()) }
+        verify(exactly = 0) { conn.commitText(any(), any()) }
+        verify(exactly = 0) { hooks.onSwipeWordUndone(any(), any()) }
+        verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any(), any()) }
+    }
+
     @Test
     fun backspaceAutocorrectUndoReportsCorrectionAndOriginal() {
         every { recv.getLastAutocorrectOriginalWord() } returns "teh"

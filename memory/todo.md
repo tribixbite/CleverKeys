@@ -92,6 +92,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
 - **Open for 2.0.1, from the pre-tag audit** ([report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md) §2, §3, §6; all shipped in v2.0.0, none fixed; owner agent, each needs a failing test first):
+  **FIXED on `develop` 2026-12-29 (local, push needs a yes): 2.1, 2.2, 2.3, 3.1, 3.2, 3.6;** the #152 fix `dc526771c` is pushed.
   re-read in the `v2.0.0` tag on 2026-12-29: 3.1 Backspace after a swipe deletes the swiped word instead of a selection (`handleBackspaceUndoSwipe`, also in 1.5.0);
   3.2 a failed JSON parse of a clipboard import logs the exception, whose message quotes the input (`BackupRestoreManager.kt:1822, 1884`);
   3.4 a new GIF pack overwrites another pack's image files (copy by numeric id, `GifAssetManager.kt:181`); 3.6 the password's length is logged (`SuggestionBar.kt:1933`).

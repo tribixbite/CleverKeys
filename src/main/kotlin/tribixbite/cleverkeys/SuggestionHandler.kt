@@ -3903,15 +3903,22 @@ class SuggestionHandler(
      * stands before the caret, with nothing selected? The undo used to delete that many characters
      * unseen: `One hello the `, `hello` selected, a tap on `teh` also took `One ` (both Pixels,
      * 2026-12-26). Terminals and blind fields, and a read that fails, prove nothing: true, as before.
+     * So does "" from an editor that has no extracted text either; one that has some is at its start.
      */
     private fun correctionStandsBeforeCaret(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
         val corrected = contextTracker.getLastAutoInsertedWord()
         if (ic == null || corrected.isNullOrEmpty() || isTerminalEditor(editorInfo)) return true
         if (!runCatching { ic.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return false
         val before = editorTextBeforeCursor(ic, corrected.length + 1) ?: return true
+        if (before.isEmpty()) return !editorShowsItsText(ic)
         return before.length == corrected.length + 1 && before.startsWith(corrected, ignoreCase = true) &&
             !before.last().isLetterOrDigit()
     }
+
+    /** Whether [ic] hands out its extracted text, so that an empty read from it means "no text there". */
+    private fun editorShowsItsText(ic: InputConnection): Boolean = runCatching {
+        ic.getExtractedText(EditorSelectionReader.newExtractedTextRequest().apply { hintMaxChars = 1 }, 0)?.text
+    }.getOrNull() != null
 
     /**
      * Forgets the autocorrect undo pair (`teh | the`) once the correction no longer stands before
@@ -4438,9 +4445,11 @@ class SuggestionHandler(
      * An editor that cannot be read (null, or "" as many app fields answer) gives no evidence
      * against it, so the tracking is trusted, as it was before this check existed — the rule
      * [editorEndsWithWholeToken] follows. The case is not compared: an editor may rewrite it (an
-     * all-caps field shows `GOT ` for the committed `got `).
+     * all-caps field shows `GOT ` for the committed `got `). Not with text selected: what a tap
+     * writes would replace the selection too (pre-tag audit 2026-12-27, 3.1).
      */
     private fun swipeEndsTextBeforeCursor(ic: InputConnection): Boolean {
+        if (!runCatching { ic.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return false
         val word = contextTracker.getLastAutoInsertedWord() ?: return false
         val expected = contextTracker.getLastAutoInsertedText()?.takeIf { it.trim(' ') == word } ?: "$word "
         val before = editorTextBeforeCursor(ic, expected.length)
@@ -5493,6 +5502,13 @@ class SuggestionHandler(
         // the typing pipeline and its specialPromptActive guard, and that guard dropped every
         // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
         // prompt was up — from the first autocorrection until the next typed letter.
+        // The caret is at the end of the corrected word (Backspace took the space after it, or the
+        // user moved there): a tap on the undo offer finds nothing to replace and does nothing
+        // (pre-tag audit 2026-12-27, 2.3). Only for the correction itself: a late read that still
+        // shows the word as typed is the R-7 race of [syncedWordIsThePromptsWord].
+        if (synced.equals(contextTracker.getLastAutoInsertedWord(), ignoreCase = true) &&
+            dropUndoPairTheCaretLeft(ic, editorInfo)
+        ) suggestionBar?.clearSuggestions()
         val syncIsAboutThePrompt = specialPromptActive && syncedWordIsThePromptsWord(synced)
         if (specialPromptActive && !syncIsAboutThePrompt) {
             endPromptForCaretMove()

@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the published ones, `thumbs-all-130k` and `thumbs-popular-25k` among them; the limit is 200,000 now.
 - A GIF pack whose GIFs were all installed already no longer reports "0 GIFs": the message gives the
   number the pack holds.
+- Backspace with text selected deletes the selection. After a swipe or an autocorrection it took the
+  word before the selection instead.
+- The offer to undo an autocorrection stays in editors that do not let the keyboard read their text,
+  and leaves the bar once the space after the correction is gone, where tapping it did nothing.
+- The timestamp key falls back to another formatter when Android accepts a pattern it cannot print.
+- Errors about unreadable backups, dictionaries and swipe data no longer quote their content in the
+  system log, and the length of a password is no longer logged.
 
 ### Changed
 

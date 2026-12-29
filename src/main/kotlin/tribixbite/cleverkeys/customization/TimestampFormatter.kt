@@ -34,34 +34,43 @@ object TimestampFormatter {
     }
 
     /** Whether [pattern] is not blank and one of the formatters can read it. */
-    fun isValid(pattern: String): Boolean = compile(pattern) != null
+    fun isValid(pattern: String): Boolean = printers(pattern).any()
 
     /** The current time in [pattern] and the system's language and time zone; null if it does not format. */
-    fun format(pattern: String): String? = try {
-        compile(pattern)?.invoke()
-    } catch (e: RuntimeException) {
-        // A readable pattern can still fail on the value: `pH`, a width of one, at 10 o'clock.
-        null
-    }
+    fun format(pattern: String): String? = firstPrinted(printers(pattern))
 
-    /** What types the current time in [pattern], or null when neither formatter reads it. */
-    @SuppressLint("NewApi") // the java.time branch runs only where java.time exists
-    private fun compile(pattern: String): (() -> String)? {
-        if (pattern.isBlank()) return null
-        if (javaTimeAvailable) {
-            try {
-                val formatter = DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
-                // With its zone: a LocalDateTime cannot print `z`, `Z` or `XXX`.
-                return { ZonedDateTime.now().format(formatter) }
-            } catch (e: IllegalArgumentException) {
-                // Not a java.time pattern; it may be an older one.
-            }
-        }
-        return try {
-            val formatter = SimpleDateFormat(pattern, Locale.getDefault())
-            ({ formatter.format(Date()) })
-        } catch (e: IllegalArgumentException) {
+    /**
+     * What the first of [printers] that does not fail prints. A pattern `java.time` reads can still
+     * fail on the value (`pH`, a width of one, at 10 o'clock; `DD` past day 99 on Android 8 to 11),
+     * and the older formatter may then print it.
+     */
+    internal fun firstPrinted(printers: Sequence<() -> String>): String? = printers.firstNotNullOfOrNull {
+        try {
+            it()
+        } catch (e: RuntimeException) {
             null
         }
+    }
+
+    /** What types the current time in [pattern]: one entry per formatter that reads it, `java.time` first. */
+    @SuppressLint("NewApi") // the java.time branch runs only where java.time exists
+    private fun printers(pattern: String): Sequence<() -> String> = sequence {
+        if (pattern.isBlank()) return@sequence
+        if (javaTimeAvailable) {
+            reading { DateTimeFormatter.ofPattern(pattern, Locale.getDefault()) }?.let { formatter ->
+                // With its zone: a LocalDateTime cannot print `z`, `Z` or `XXX`.
+                yield { ZonedDateTime.now().format(formatter) }
+            }
+        }
+        reading { SimpleDateFormat(pattern, Locale.getDefault()) }?.let { formatter ->
+            yield { formatter.format(Date()) }
+        }
+    }
+
+    /** The formatter [compile] makes, or null when its pattern is not one it reads. */
+    private inline fun <T : Any> reading(compile: () -> T): T? = try {
+        compile()
+    } catch (e: IllegalArgumentException) {
+        null
     }
 }

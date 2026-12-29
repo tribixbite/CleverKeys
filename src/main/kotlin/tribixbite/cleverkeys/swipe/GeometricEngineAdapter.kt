@@ -5,11 +5,11 @@ import android.graphics.PointF
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import org.json.JSONObject
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ContractionManager
 import tribixbite.cleverkeys.DirectBootAwarePreferences
 import tribixbite.cleverkeys.LanguagePrefs
+import tribixbite.cleverkeys.PrivateJson
 import tribixbite.cleverkeys.SwissSpelling
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
@@ -840,7 +840,7 @@ class GeometricEngineAdapter(
         val custom = ArrayList<Pair<String, Int>>()
         if (customJson != "{}") {
             try {
-                val obj = JSONObject(customJson)
+                val obj = PrivateJson.parse(customJson)
                 val it = obj.keys()
                 while (it.hasNext()) {
                     val word = it.next()

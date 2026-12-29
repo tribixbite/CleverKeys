@@ -1930,7 +1930,7 @@ class SuggestionBar : LinearLayout {
         updatePasswordDisplay()
         applyEyeState()
 
-        Log.d(TAG, "Password visibility toggled: ${if (isPasswordVisible) "visible" else "hidden"}, ${currentPasswordText.length} chars")
+        Log.d(TAG, "Password visibility toggled: ${if (isPasswordVisible) "visible" else "hidden"}")
     }
 
     /**

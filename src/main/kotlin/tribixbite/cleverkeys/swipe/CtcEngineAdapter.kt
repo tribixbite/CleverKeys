@@ -13,6 +13,7 @@ import tribixbite.cleverkeys.ContractionManager
 import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.DirectBootAwarePreferences
 import tribixbite.cleverkeys.LanguagePrefs
+import tribixbite.cleverkeys.PrivateJson
 import tribixbite.cleverkeys.SwissSpelling
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
@@ -194,7 +195,7 @@ class CtcEngineAdapter(
             val customPairs = ArrayList<Pair<String, Int>>()
             if (customJson == "{}") return customPairs
             try {
-                val obj = JSONObject(customJson)
+                val obj = PrivateJson.parse(customJson)
                 val it = obj.keys()
                 while (it.hasNext()) {
                     val word = it.next()

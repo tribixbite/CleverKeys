@@ -725,6 +725,7 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    'tribixbite.cleverkeys.PrivateJsonTest',
     // 2026-12-03 (audit H10): the runner of both tiers prints the skip count and the skipped tests.
     'tribixbite.cleverkeys.testsupport.SkipReportingRunnerTest',
     // 2026-12-03: on CI, ONNX Runtime must load, or the CTC swipe replay tests skip silently.

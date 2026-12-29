@@ -183,6 +183,17 @@ class TimestampKeyTest {
         }
     }
 
+    /**
+     * Pre-tag audit 2026-12-27, 2.1: java.time can accept a pattern and still fail on the value
+     * (`DD` past day 99 on Android 8 to 11); the older formatter then gets its turn.
+     */
+    @Test
+    fun aFormatterThatCannotPrintTheTimeLeavesItToTheNext() {
+        val fails = { throw java.time.DateTimeException("Field DayOfYear exceeds the maximum print width of 2") }
+        assertWithMessage("the next formatter").that(TimestampFormatter.firstPrinted(sequenceOf(fails, { "363" }))).isEqualTo("363")
+        assertWithMessage("none prints").that(TimestampFormatter.firstPrinted(sequenceOf(fails))).isNull()
+    }
+
     /** One formatter: every place that types, previews or checks a timestamp pattern uses it. */
     @Test
     fun timestampPatternsAreFormattedInOnePlace() {

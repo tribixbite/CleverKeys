@@ -1,9 +1,9 @@
 package tribixbite.cleverkeys.backup
 
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import tribixbite.cleverkeys.ClassifiedIoException
 import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.PrivateJson
 import tribixbite.cleverkeys.SwipePriority
 
 /**
@@ -48,7 +48,7 @@ object DictImportPlanBuilder {
         currentDisabledByLang: Map<String, Set<String>>,
         currentSwipePrioritiesByLang: Map<String, Map<String, SwipePriority>> = emptyMap(),
     ): DictImportPlan {
-        val root = JsonParser.parseString(jsonString).asJsonObject
+        val root = PrivateJson.parseGson(jsonString)
         val sourceVersion = root.getAsJsonObject("metadata")
             ?.get("app_version")?.asString ?: "unknown"
 

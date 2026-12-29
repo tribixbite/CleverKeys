@@ -8,7 +8,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
 import tribixbite.cleverkeys.BuildConfig
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -17,6 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import tribixbite.cleverkeys.PrivateJson
 
 /**
  * Persistent storage manager for ML swipe data.
@@ -530,7 +530,7 @@ class SwipeMLDataStore private constructor(context: Context) :
             val dataList = mutableListOf<SwipeMLData>()
             while (it.moveToNext()) {
                 try {
-                    dataList.add(SwipeMLData(JSONObject(it.getString(0))))
+                    dataList.add(PrivateJson.withoutQuoting { SwipeMLData(PrivateJson.parse(it.getString(0))) })
                 } catch (e: Exception) {
                     Log.e(TAG, "Error parsing stored JSON", e)
                 }
@@ -568,7 +568,7 @@ class SwipeMLDataStore private constructor(context: Context) :
                 "$COL_TRACE_ID=?", arrayOf(traceId),
                 null, null, null
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: return false
-            val relabelled = SwipeMLData.relabelJson(JSONObject(json), newWord)
+            val relabelled = SwipeMLData.relabelJson(PrivateJson.parse(json), newWord)
             val label = relabelled.getString("target_word")
             val values = newValues().apply {
                 put(COL_TARGET_WORD, label)

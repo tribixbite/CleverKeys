@@ -997,6 +997,14 @@ class KeyEventHandler(
     }
 
     /**
+     * Whether the editor shows selected text. Backspace then deletes that text and undoes nothing:
+     * a swiped word before the selection used to go instead (pre-tag audit 2026-12-27, 3.1). An
+     * editor that cannot tell counts as having none.
+     */
+    private fun textIsSelected(conn: InputConnection): Boolean =
+        !runCatching { conn.getSelectedText(0) }.getOrNull().isNullOrEmpty()
+
+    /**
      * #110: If backspace_undo_swipe is enabled and last input was a swipe,
      * delete the entire swiped word + trailing auto-space in one backspace press.
      * Returns true if the undo was handled, false to fall through to normal backspace.
@@ -1012,6 +1020,7 @@ class KeyEventHandler(
         if (swipedWord.isEmpty()) return false
 
         val conn = recv.getCurrentInputConnection() ?: return false
+        if (textIsSelected(conn)) return false
 
         // Read text before cursor to verify the swiped word is still there
         // and check for trailing auto-space (inserted by auto_space_after_suggestion)
@@ -1056,6 +1065,7 @@ class KeyEventHandler(
         if (correctedWord.isEmpty()) return false
 
         val conn = recv.getCurrentInputConnection() ?: return false
+        if (textIsSelected(conn)) return false
 
         // Verify the corrected word is still at cursor position (handles cursor-move edge case)
         val beforeCursor = conn.getTextBeforeCursor(correctedWord.length + 1, 0)?.toString() ?: ""

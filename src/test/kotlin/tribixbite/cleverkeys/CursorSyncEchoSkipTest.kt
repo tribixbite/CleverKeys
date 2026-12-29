@@ -5,6 +5,7 @@ import android.text.InputType
 import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
@@ -136,6 +137,8 @@ class CursorSyncEchoSkipTest {
             true
         }
         every { ic.getCursorCapsMode(any()) } returns 0
+        // `ExtractedTextRequest()` is an android.jar stub that throws here.
+        EditorSelectionReader.newExtractedTextRequest = { objenesis.newInstance(ExtractedTextRequest::class.java) }
         every { ic.getExtractedText(any(), any()) } answers {
             objenesis.newInstance(ExtractedText::class.java).apply {
                 text = editor.toString()
@@ -191,7 +194,10 @@ class CursorSyncEchoSkipTest {
     }
 
     @After
-    fun teardown() = unmockkAll()
+    fun teardown() {
+        EditorSelectionReader.newExtractedTextRequest = { ExtractedTextRequest() }
+        unmockkAll()
+    }
 
     // ------------------------------------------------------------------ fixtures
 
@@ -376,6 +382,36 @@ class CursorSyncEchoSkipTest {
         elapseDebounce()
 
         assertWithMessage("the bar").that(barWords).isEmpty()
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    /** Pre-tag audit 2026-12-27, 2.2: an editor that answers "" to every read proves nothing. */
+    @Test
+    fun theUndoPairStaysInAnEditorThatReadsBackNothing() {
+        correctedTehAtTheEndOf("hello the ")
+        every { ic.getTextBeforeCursor(any(), any()) } returns ""
+        every { ic.getExtractedText(any(), any()) } returns null
+        reportedCaret = caret - 1
+        selectionUpdate(field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).containsExactly("teh", "the").inOrder()
+        assertWithMessage("still undoable").that(tracker.getLastAutocorrectOriginalWord()).isEqualTo("teh")
+    }
+
+    /**
+     * Pre-tag audit 2026-12-27, 2.3: with "Backspace undoes autocorrect" off, Backspace took the
+     * space after the correction and the bar kept `teh | the`, whose `teh` then did nothing.
+     */
+    @Test
+    fun theUndoPairLeavesTheBarWhenTheSpaceAfterTheCorrectionIsDeleted() {
+        correctedTehAtTheEndOf("hello the ")
+        editor.setLength(editor.length - 1)
+        caret = editor.length
+        selectionUpdate(field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).doesNotContain("teh")
         assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
     }
 

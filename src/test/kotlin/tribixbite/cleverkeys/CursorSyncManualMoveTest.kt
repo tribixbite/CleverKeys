@@ -363,7 +363,7 @@ class CursorSyncManualMoveTest {
     /**
      * R-7 (WP9, 2026-07-20) stays fixed: a cursor sync that reads the editor before the
      * autocorrection's own write landed (it still shows `wrold|`) is about the prompt's word, and
-     * the undo prompt survives it. So does the caret returning to the end of the corrected word.
+     * the undo prompt survives it.
      */
     @Test
     fun aSyncOnTheAutocorrectedWordItselfKeepsTheUndoPrompt() {
@@ -381,13 +381,17 @@ class CursorSyncManualMoveTest {
         assertWithMessage("the undo still works").that(editor.toString()).isEqualTo("hello wrold ")
     }
 
+    /**
+     * The caret moved back to the end of the corrected word: the undo looks for the word and its
+     * space before the caret, so a tap on the offer changed nothing there (audit 2026-12-27, 2.3).
+     */
     @Test
-    fun theCaretBackAtTheEndOfTheAutocorrectedWordKeepsTheUndoPrompt() {
+    fun theCaretBackAtTheEndOfTheAutocorrectedWordEndsTheUndoPrompt() {
         val info = field()
         type("hello wrold ", info)
-        val prompt = barWords.toList()
         moveCaretTo("hello world".length, info)
-        assertWithMessage("the prompt is about this word").that(barWords).isEqualTo(prompt)
+        assertWithMessage("no offer that does nothing").that(barWords).doesNotContain("wrold")
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
     }
 
     // ------------------------------------------------------------------ context at the caret

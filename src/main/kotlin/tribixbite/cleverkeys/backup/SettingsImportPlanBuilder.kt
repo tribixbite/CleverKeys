@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys.backup
 
 import tribixbite.cleverkeys.IgnoredExtraKeyTicksMigration
+import tribixbite.cleverkeys.PrivateJson
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import com.google.gson.JsonArray
@@ -72,7 +73,7 @@ object SettingsImportPlanBuilder {
         currentDisabledWordsByLang: Map<String, Set<String>> = emptyMap(),
         currentSwipePrioritiesByLang: Map<String, Map<String, SwipePriority>> = emptyMap(),
     ): SettingsImportPlan {
-        val root = JsonParser.parseString(jsonString).asJsonObject
+        val root = PrivateJson.parseGson(jsonString)
 
         // DIY themes travel beside the preferences (their store is a separate prefs file).
         // Parsed before the preferences so a file carrying only themes still imports them.
