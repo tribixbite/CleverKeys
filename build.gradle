@@ -17,6 +17,9 @@ plugins {
 // Regenerate after ANY dependency change (else resolution fails with "Did not resolve … which
 // is part of the lock state"):
 //   ./gradlew assembleDebug assembleDebugAndroidTest compileReleaseKotlin --write-locks
+// Then run the same tasks once WITHOUT --write-locks: writing drops debugAndroidTestRuntimeClasspath
+// from kotlin-stdlib-common, which the locked build still resolves, so every androidTest build
+// fails (2026-08 and 2026-12-29). Put that entry back by hand.
 //   (real tasks, not `dependencies` — it resolves configurations differently; add
 //    -Pandroid.aapt2FromMavenOverride=… on Termux. Afterwards re-check that
 //    kotlin-stdlib-common still carries debugAndroidTestRuntimeClasspath — that line only
