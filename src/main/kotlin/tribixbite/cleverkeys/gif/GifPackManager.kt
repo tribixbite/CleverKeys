@@ -470,8 +470,12 @@ class GifPackManager private constructor(private val context: Context) {
             "Import failed partway through copying thumbnails (storage full?). " +
                 "The pack was not installed — free up space and try again."
 
+        /**
+         * Page the "download packs" links open. Up to 2.0.0 the app opened the `CleverKeys-GIF`
+         * release of the main repo, so that page has to stay as a pointer to this one.
+         */
         const val GITHUB_RELEASES_URL =
-            "https://github.com/tribixbite/CleverKeys/releases/tag/CleverKeys-GIF"
+            "https://github.com/tribixbite/CleverKeys-Aux/releases/tag/gif-packs"
 
         // Process-lifetime singleton holding only the applicationContext (see getInstance),
         // so it never leaks an Activity/Service. release() clears it when GIF is disabled.

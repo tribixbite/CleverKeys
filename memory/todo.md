@@ -49,6 +49,9 @@ The maintainer sets the repo description themself. The three throwaway branches 
 **GIF import and search, on `develop` 2026-12-28 (not pushed until the maintainer says so):** several packs at
 once, a question before a preview-only pack, sendable GIFs first in search, no more "0 GIFs". Checked on the Saga
 (four files at once, cancel, agree, already installed, panel search). The new string was not read by native speakers.
+**GIF packs move to [CleverKeys-Aux](https://github.com/tribixbite/CleverKeys-Aux)** (maintainer, 2026-12-29): all 27 files as
+pre-release `gif-packs`, copied byte for byte. The app link on `develop` points there. Next, each with its own yes: replace
+the text of the old `CleverKeys-GIF` page with a pointer and delete its files. Keep that page and tag: 2.0.0 and older open it.
 **Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
 [`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
 importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original

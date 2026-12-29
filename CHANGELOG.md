@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The link to the downloadable GIF packs opens their new home, the CleverKeys-Aux repository.
 - Several GIF packs can be picked and imported in one go, with a result line for each file.
 - A GIF pack that holds only still previews (nothing to send) asks before it is imported.
 - GIF search shows GIFs that can be sent first, then whole-word matches, then the ones used most.
