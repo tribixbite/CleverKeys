@@ -88,7 +88,7 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   re-read in the `v2.0.0` tag on 2026-12-29: 3.1 Backspace after a swipe deletes the swiped word instead of a selection (`handleBackspaceUndoSwipe`, also in 1.5.0);
   3.2 a failed JSON parse of a clipboard import logs the exception, whose message quotes the input (`BackupRestoreManager.kt:1822, 1884`);
   3.4 a new GIF pack overwrites another pack's image files (copy by numeric id, `GifAssetManager.kt:181`); 3.6 the password's length is logged (`SuggestionBar.kt:1933`).
-  Not re-read, their files unchanged since the audit: 2.1 timestamp key prints nothing when java.time accepts a pattern it cannot print; 2.2 undo offer dropped when the editor answers `""`;
+  Not re-read in the tag (carried from the report as written): 2.1 timestamp key prints nothing when java.time accepts a pattern it cannot print; 2.2 undo offer dropped when the editor answers `""`;
   2.3 the bar keeps `teh | the` after Backspace with a tap that does nothing; 2.4 the pack prompt's delay is not restarted on resume; 2.5 the import question shows 30 intents and no target type;
   3.3 a shared language pack with a bundled code gets no "replaces" warning; 3.5 emoji use counts recorded in password and incognito fields and included in Auto Backup;
   3.7 importers inflate skipped ZIP entries uncounted; 3.8-3.11 the small 1.5.0 upgrade items. Repo health (§6): unused dependencies, `bun-version: latest`, `AGENTS.md:55`.
