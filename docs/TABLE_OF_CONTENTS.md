@@ -191,6 +191,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-12-27-feature-comparison.md` | Feature comparison with five open keyboards, read in their source, and swipe typing in Termux tried on a phone; backs the README table | ✅ Complete |
 | `2026-10-28-stt-engine-deep-dive.md` | On-device speech-to-text engine comparison; recommends Moonshine v2 tiny-streaming on the app's ORT (the engine voice input ships with) | ✅ Complete |
 | `2026-10-28-whistle-offline-stt.md` | Cactus Whistle as an optional offline STT plugin: weights fit the pack model, the prebuilt runtime does not | ✅ Complete |
+| `2026-12-29-tinyasr-benchmark.md` | Telegram's TinyASR (GPL Rust runtime, 75 languages) measured against the shipped Moonshine engine on the same clips; candidate for non-English voice packs, not a replacement for the English default | ✅ Complete |
 
 ### `/docs/guides/` Guides
 

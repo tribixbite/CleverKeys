@@ -1,0 +1,23 @@
+# Benchmark driver for tinyasr, used by docs/research/2026-12-29-tinyasr-benchmark.md.
+# tinyasr is not vendored: its git repository carries every model (2.6 GB), so a cargo git
+# dependency would clone all of it. Clone it once and link it here as `tinyasr-src`:
+#   git clone --depth 1 https://github.com/dkaraush/tinyasr.git <scratch>/tinyasr
+#   ln -s <scratch>/tinyasr scripts/research/stt/tinyasr_bench/tinyasr-src
+#   CARGO_TARGET_DIR=<scratch>/target cargo build --release \
+#       --manifest-path scripts/research/stt/tinyasr_bench/Cargo.toml
+# Measured against tinyasr commit 8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0 (library version 10).
+[package]
+name = "tinyasr-bench"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+tinyasr = { path = "tinyasr-src" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
