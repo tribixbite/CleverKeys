@@ -52,7 +52,7 @@ Gemini 3.8 (`gemini-3.8-flash`) only; never substitute Gemini 3.1.
 The project is optimized for building directly on an Android device via Termux.
 -   **Script:** `./build-on-termux.sh [debug|release]`
 -   **Quirks:**
-    -   **AAPT2 Override:** Uses a custom `aapt2` binary (`tools/aapt2-arm64/aapt2`) because the standard SDK version is incompatible with Termux environment. This is injected via `-Pandroid.aapt2FromMavenOverride`.
+    -   **AAPT2 Override:** Uses Termux's own `aapt2` (`$PREFIX/bin/aapt2`) because the standard SDK version is incompatible with Termux environment. This is injected via `-Pandroid.aapt2FromMavenOverride`.
     -   **Memory:** JVM args are tuned (`-Xmx2048m`) for limited resource environments.
     -   **Layout Resources:** Keyboard layouts (`src/main/layouts/*.xml`) are processed and copied to `build/generated-resources/raw` via a custom Gradle `Copy` task (`copyLayoutDefinitions`) to ensure they are available as `raw` resources for the `LayoutManager`.
     -   **Temporary Output:** Do not use `/tmp` on Termux. Use an ignored directory under `build/`, `context.cacheDir` in Android code, or the documented `~/ew-output` location for ew-cli.
