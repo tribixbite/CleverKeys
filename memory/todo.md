@@ -940,6 +940,12 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 17. From the 2026-12-03 test audit: the #94 version card has no `onLongClickLabel` (TalkBack);
     `LanguageDetector.detectLanguage` returns a language only for text dense in common words
     (Auto-Detect uses the candidate-scoped call, so typing is unaffected).
+18. Voice, maintainer decision: TinyASR (Telegram; GPL-3.0-or-later Rust runtime, 75 languages in
+    ~35 MB packs) as a second voice engine for non-English packs. Measured on the dev box
+    2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`): level with Moonshine tiny on
+    short English clips, 58 vs 83 errors on long dictation, 53 MB resident, but about twice the
+    live CPU, a first project-owned native build, and the default beam dropped an 11-word clause
+    on one clip. Not started; the next step would be the phone spike in that note's §7.
 
 ### Test phones
 
