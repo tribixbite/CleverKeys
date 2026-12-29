@@ -9,7 +9,20 @@ Status: survey of GitHub and Hugging Face as they stood on 2026-12-29, plus one 
 the dev phone. No app code changed. Counts below are from API responses on that day and will
 drift.
 
+A second round the same day is in section 9: Peel with its published beam of 4 in its published
+runtime (sherpa-onnx), the other TinyASR exports and precisions (INT8, FP32, two sherpa-onnx
+exports), the arena-off memory figures, and a run on a Pixel 8 Pro. Where section 9 corrects an
+earlier statement, the earlier text says so.
+
 ## Summary
+
+- **Second round (section 9), the short version.** Beam 4 did not lower Peel's error count on
+  any set (ten pairs of runs: nine equal, one a word worse with the beam); it only cost time. sherpa-onnx documents
+  greedy as the only decoder for TinyASR, and onnx-asr has no other. The INT8 exports of TinyASR
+  are about 1.5× faster than INT4 under ONNX Runtime for one more error per set. On a quiet
+  Pixel 8 Pro the Rust runtime was the fastest engine by a wide margin (177 ms median on 5 s
+  clips against 276 ms for Peel 71 MB) and used a third of the memory, which reverses the speed
+  order seen on the loaded dev phone.
 
 - **TinyASR now runs on ONNX Runtime.** sherpa-onnx (its maintainer) and onnx-asr both published
   ONNX exports of TinyASR between 2026-12-26 and 2026-12-29, in FP32, FP16, INT8 and INT4. The
@@ -215,7 +228,8 @@ before any model loads):
   It is offline: a keyboard would re-run it over the growing sentence the way the app's
   pseudo-stream does today, and that cost was not measured. And it was published one day
   before this note, with 51 likes and 33 downloads; nobody else has reproduced its figures.
-- Decoding was greedy for Peel; its card uses a beam of 4. Its number here is therefore a floor.
+- Decoding was greedy for Peel; its card uses a beam of 4. Section 9 ran the beam: the error
+  counts did not change, so "a floor" (this bullet's earlier wording) was wrong.
 
 ## 6. What this changes
 
@@ -248,11 +262,10 @@ Suggested order if the maintainer wants to continue, cheapest first:
 - No phone, microphone, noise or battery measurement; LibriSpeech test-clean only, English only.
 - The ONNX ports ran under Python ONNX Runtime 1.26.0, not the app's 1.21.1, and with the arena
   on. Memory figures are therefore not what the app would see.
-- TinyASR ONNX on the long set was not run: the export rejects input over 40 s, and no cutting
-  was added for it.
-- Peel was run greedy, not with its published beam of 4, and its digit rewriting was left off.
-- sherpa-onnx's own exports and runtime were not run (no sherpa-onnx build on this box); the
-  onnx-asr export was used instead.
+- TinyASR through onnx-asr on the long set was not run: that export rejects input over 40 s, and
+  no cutting was added for it. (sherpa-onnx's export has no such limit; section 9 ran it.)
+- Peel's digit rewriting was left off. (Its beam of 4 and sherpa-onnx's own exports and runtime,
+  both missing from the first round, are in section 9.)
 - The GGUF, MLX, Core ML and GPU ports, every fork, the third-party language packs, Earlybird,
   miskal-en, SpeedASR and the Android keyboards were read, not run.
 - Hugging Face search was by name, base-model tag and likes; a model with no tag, few likes and
@@ -286,6 +299,195 @@ python3 scripts/research/stt/tinyasr_score.py --refs refs.json onnx_*.jsonl
 
 Clip lists and `refs.json` come from `scripts/research/stt/tinyasr_run.sh lists`.
 
+## 9. Second round: decoder settings, other exports, sherpa-onnx, Pixel 8 Pro
+
+Asked for after the first round: run Peel as published (beam 4), try the other exports and
+precisions, and put the most promising on a Pixel 8.
+
+### 9.1 Decoder settings, from the runtimes' own documentation and source
+
+| Model and runtime | Decoders | Source |
+|---|---|---|
+| Peel Listen 1, sherpa-onnx | `modified_beam_search`, `max_active_paths=4`, plus `provider="cpu:low-memory.cfg"` (ORT arena and memory pattern off), `model_type="transducer"`, optional hotwords | its `config.json` and `peel_listen.py` |
+| TinyASR, sherpa-onnx | greedy only. `modified_beam_search` makes recogniser creation fail ("TDT and TinyASR models require greedy_search") | `sherpa-onnx/c-api/docs/offline-asr.dox` and `offline-recognizer-transducer-impl.h` at master, pull request 4641 |
+| TinyASR, onnx-asr | greedy only; `max_tokens_per_step: 3` in the export's `config.json`. No beam option exists in the source | `onnx_asr/models/tinyasr.py` at `306c9db` |
+| TinyASR, Rust runtime | beam width is a parameter (1 = greedy); the first note measured 1 and 4 | upstream |
+
+The sherpa-onnx nightly used here (asset dated 2026-12-29 00:27 UTC) predates the merge of
+pull request 4641, so it has no such guard: it loaded the TinyASR exports as plain transducers
+and accepted beam 4. Those rows are marked "not supported upstream" below.
+
+### 9.2 What the Hugging Face base-model listings show
+
+Read in the phone's browser and through the API on 2026-12-29.
+
+- `base_model:quantized:BananaPeelLabs/peel-listen-1`: one model, `yankexe/peel-listen-1-mlx`
+  (Apple MLX, 22 downloads). No fine-tunes. The only ONNX files are the two the authors
+  publish; both are named `*.int8.onnx`, the 46 MB one with 4-bit weights. There is no FP32
+  export of Peel.
+- `base_model:quantized:TelegramMessenger/TinyASR`: 41 models (32 from sherpa-onnx's maintainer,
+  now one repository per language and precision, e.g. `sherpa-onnx-tiny-asr-zipformer-en` and
+  `-en-int8`). New since the first round: `infosave/TinyASR-cmf` (all 38 packs and the language
+  identifier re-packed for `cortiq`, another Rust engine; 32–39 MB per pack; not run).
+  Fine-tunes: `Andreiavadanei/ro-romgleza-v1` and `nokkela-ai/TinyASR`.
+
+### 9.3 Method
+
+Same clips and scorer as section 5. One thread throughout. New driver
+`scripts/research/stt/sherpa_cli_bench.py` runs sherpa-onnx's own `sherpa-onnx-offline` program,
+one process per decoded file, and takes the program's "Elapsed seconds" (decode only) as the
+time; fastest of two runs. Peak memory is the process's peak resident size, so it includes the
+model load. Peel's long clips are cut by its own rule and each piece decoded in its own process.
+
+- **Dev phone**: sherpa-onnx nightly, Linux arm64 build, ONNX Runtime 1.32.0, run under
+  glibc-runner. Load average 10.1–15.2 during the run. onnx-asr rows as in section 5 (Python
+  ONNX Runtime 1.26.0).
+- **Pixel 8 Pro** (Tensor G3, Android 17, on charge, load average 0.5–1.6, battery 23.6 °C at
+  the start and 36.7 °C at the highest reading): over `adb shell` from `/data/local/tmp`, no
+  app, no microphone. sherpa-onnx v2.0.4 Termux build (ONNX Runtime 1.28.2) with Termux's
+  libc++ 30 beside it (the build needs a symbol libc++ 29 lacks), and the Rust `tinyasr-bench`
+  binary built on the dev phone. Pinned with `taskset` to the fastest core (2.91 GHz) or to one
+  2.37 GHz core. The kit was deleted from the phone afterwards.
+- v2.0.4 has no TinyASR support, so the sherpa-onnx exports of TinyASR could not run on the
+  Pixel; `JustACluelessKidAtSchool/TinyASR-en-sherpa-onnx` could, because it presents the
+  English part of the `en-ru-uk` pack as a NeMo-style transducer that v2.0.4 already reads.
+
+### 9.4 Results on the dev phone
+
+Errors · median time per clip in ms. "b4" is `modified_beam_search` with four paths.
+
+| Engine, 1 thread, batch | 5 s set | 15 s set | long set |
+|---|---|---|---|
+| Peel 71 MB, sherpa-onnx, greedy | 7 · 297 | 4 · 830 | 30 · 3,118 |
+| Peel 71 MB, sherpa-onnx, b4 (as published) | 7 · 296 | 4 · 1,066 | 30 · 3,347 |
+| Peel 46 MB, sherpa-onnx, greedy | 8 · 289 | 6 · 1,105 | 31 · 3,322 |
+| Peel 46 MB, sherpa-onnx, b4 (as published) | 8 · 365 | 6 · 1,205 | 31 · 3,651 |
+| TinyASR `zipformer-en-int8`, sherpa-onnx, greedy | 14 · 346 | 11 · 1,096 | 50 · 3,690 |
+| same, b4 (not supported upstream) | 15 · 385 | 11 · 1,233 | 48 · 4,151 |
+| TinyASR `zipformer-en` FP32, sherpa-onnx, greedy | 14 · 542 | 10 · 1,911 | 51 · 5,916 |
+| same, b4 (not supported upstream) | 14 · 693 | 10 · 2,191 | 46 · 7,248 |
+| TinyASR English from `en-ru-uk`, INT8 (JustACluelessKidAtSchool), greedy | 17 · 581 | 7 · 1,789 | 49 · 5,864 |
+| same, b4 (not supported upstream) | 17 · 878 | 7 · 2,776 | 43 · 8,480 |
+| TinyASR `en-es-it-pt` INT8, onnx-asr, greedy | 15 · 341 | 11 · 1,073 | 40 s limit |
+| TinyASR `en-es-it-pt` FP32, onnx-asr, greedy | 14 · 581 | 10 · 1,808 | 40 s limit |
+| TinyASR `en-es-it-pt` INT4, onnx-asr, greedy (section 5) | 14 · 514 | 10 · 1,706 | 40 s limit |
+| TinyASR INT4, onnx-asr, arena off | 14 · 852 | 10 · 2,774 | — |
+| TinyASR INT8, onnx-asr, arena off | 15 · 506 | 11 · 1,780 | — |
+| TinyASR, Rust runtime, beam 1 (this round) | 14 · 420 | 12 · 1,259 | 57 · 3,309 |
+| TinyASR, Rust runtime, beam 4, batch | 14 · 429 | 22 · 1,365 | 65 · 3,452 |
+
+Load time and peak resident memory (MB) on the 5 s / 15 s / long sets:
+
+| Engine | Load | Peak |
+|---|---|---|
+| Peel 71 MB, sherpa-onnx, arena off | 0.56–0.62 s | 182 / 316 / 334 |
+| Peel 46 MB, sherpa-onnx, arena off | 0.56–0.62 s | 148 / 279 / 303 |
+| TinyASR `zipformer-en-int8`, sherpa-onnx | 1.75–1.82 s | 199 / 376 / 1,428 |
+| TinyASR `zipformer-en` FP32, sherpa-onnx | 1.75–2.02 s | 416 / 590 / 1,642 |
+| TinyASR INT8 (JustACluelessKidAtSchool), sherpa-onnx | 1.17–1.21 s | 185 / 312 / 1,421 |
+| TinyASR INT8, onnx-asr, arena on / off | 5.5–5.8 s | 288 / 582 on; 216 / 324 off |
+| TinyASR FP32, onnx-asr, arena on | 7.3–8.2 s | 450 / 752 |
+| TinyASR INT4, onnx-asr, arena off | 6.6 s | 181 / 289 |
+| TinyASR, Rust runtime | 0.47–0.54 s | 73 / 91 / 102 |
+
+### 9.5 Results on the Pixel 8 Pro
+
+Errors · median time per clip in ms, fastest core unless stated.
+
+| Engine, 1 thread, batch | 5 s set | 15 s set | long set | Load | Peak MB |
+|---|---|---|---|---|---|
+| TinyASR, Rust runtime, beam 1 | 14 · 177 | 12 · 538 | 57 · 1,475 | 0.26–0.27 s | 88 / 105 / 119 |
+| TinyASR, Rust runtime, beam 4 | 14 · 183 | 22 · 564 | 65 · 1,523 | 0.26–0.28 s | 90 / 108 / 120 |
+| Peel 71 MB, greedy | 7 · 276 | 3 · 1,053 | 30 · 3,319 | 0.82–0.86 s | 212 / 319 / 327 |
+| Peel 71 MB, b4 (as published) | 7 · 296 | 3 · 1,118 | 30 · 3,584 | 0.83–0.86 s | 211 / 319 / 328 |
+| Peel 46 MB, greedy | 8 · 281 | 5 · 1,054 | 31 · 3,403 | 0.79–0.84 s | 193 / 300 / 308 |
+| Peel 46 MB, b4 (as published) | 8 · 295 | 6 · 1,126 | 31 · 3,515 | 0.78–0.85 s | 192 / 300 / 308 |
+| TinyASR English INT8 (JustACluelessKidAtSchool), sherpa-onnx 2.0.4, greedy | 17 · 388 | 8 · 1,182 | 48 · 3,726 | 3.1–3.2 s | 229 / 358 / 1,467 |
+| Peel 71 MB, b4, one 2.37 GHz core | 7 · 551 | 3 · 2,082 | 30 · 6,011 | 1.3 s | 212 / 319 / 327 |
+| TinyASR, Rust runtime, beam 4, one 2.37 GHz core | 14 · 368 | 22 · 1,092 | 65 · 2,914 | 0.41–0.44 s | 90 / 108 / 120 |
+
+### 9.6 Reading the second round
+
+- **Beam 4 bought Peel nothing on these clips.** Same error counts as greedy in every pair but
+  one (46 MB, 15 s set on the Pixel: 5 greedy, 6 with the beam), for 0–28 % more time. The
+  first round's greedy figures were therefore not an understatement. Under sherpa-onnx the
+  counts differ by a word or two from onnx-asr's (71 MB: 7 / 4 / 30 against 7 / 3 / 29;
+  46 MB: 8 / 6 / 31 against 8 / 4 / 33); the two runtimes compute features separately.
+- **A wider beam hurts TinyASR's Rust runtime in batch on this set.** Beam 4 made 22 errors on
+  the 15 s set against 12: in one clip it dropped the opening eleven words ("But, continued
+  Raoul, not interrupted by this movement of his friend"). Elsewhere it mostly added commas.
+  The same counts appeared on both phones.
+- **INT8 is the precision to use under ONNX Runtime.** Through onnx-asr it took 341 and
+  1,073 ms against 514 and 1,706 ms for INT4 and 581 and 1,808 ms for FP32, for one error more
+  than either on each set (15 and 11). The sherpa-onnx INT8 export agrees (346 and 1,096 ms,
+  14 and 11 errors). INT4 saves 25 MB of download and costs half again the time, because ORT
+  unpacks 4-bit weights at run time; the Rust runtime computes on them directly.
+- **Turning the arena off roughly halves ONNX Runtime's memory peak and costs a great deal of
+  time in Python ORT 1.26**: INT4 went from 256 / 557 MB to 181 / 289 MB and from 514 / 1,706 ms
+  to 852 / 2,774 ms. sherpa-onnx with the same INT8 weights sat at 199 / 376 MB at the faster
+  speed, so the trade is not inherent to the model.
+- **Full-context TinyASR exports need over 1.4 GB for a 47–60 s recording** in sherpa-onnx
+  (attention memory grows with the square of the length; its documentation says to split long
+  input). They also made fewer errors there than the Rust runtime, which cuts at pauses: 48–51
+  against 57. A keyboard would cut at pauses anyway.
+- **The two exports of TinyASR's English differ.** The one from the `en-ru-uk` pack (LSTM
+  decoder with token durations) made 17 / 7 errors on the short sets and ran 1.6× slower than
+  the one from `en-es-it-pt` (stateless decoder), which made 14 / 11.
+- **The speed order depends on the phone.** On the Pixel 8 Pro, quiet and pinned to one core,
+  the Rust runtime took 177 / 538 / 1,475 ms against 276 / 1,053 / 3,319 ms for Peel 71 MB
+  greedy: 1.6 to 2.3 times faster, with 88–119 MB against 212–327 MB. On the dev phone the Rust
+  runtime took 420 / 1,259 / 3,309 ms and Peel 297 / 830 / 3,118 ms. Peel's times are close on
+  the two phones; the Rust runtime's are 2.2–2.4× apart. The dev phone ran at load 10–15 with
+  a different ONNX Runtime build, so the Pixel figures are the cleaner ones. Why the Rust
+  runtime suffers more from the dev phone's conditions was not investigated.
+- **Accuracy did not depend on the phone**: every engine made the same error counts on both,
+  within one word.
+
+### 9.7 What the second round changes
+
+1. Section 6's suggested first step is partly done: Peel and a TinyASR ONNX export have now
+   run on a phone, though still on LibriSpeech clips through a command-line program, not on
+   microphone speech in the app, and on ONNX Runtime 1.28.2 and 1.32.0, not the app's 1.21.1.
+2. For an ONNX TinyASR pack, use INT8 and greedy. Nothing else is supported or faster.
+3. For Peel, greedy is enough; the beam and its hotword list are optional extras.
+4. The Pixel result is an argument for TinyASR's Rust runtime that the dev-phone numbers hid:
+   lowest latency and lowest memory of everything run there, at the price of the native build
+   the first note describes. Peel remains the most accurate on these clips (7 / 3 / 30 against
+   14 / 12 / 57), with the LibriSpeech caveat of section 5.3 unchanged.
+
+### 9.8 What the second round did not do
+
+- Still no microphone, noise, far-field or non-English audio, and no measurement inside the app.
+- The app's ONNX Runtime 1.21.1 was not tried; whether it loads these graphs is still unknown.
+- The sherpa-onnx TinyASR exports ran only on the dev phone (no Android build of sherpa-onnx
+  with TinyASR support exists yet). FP16 was not run (its card recommends it for GPUs).
+- Pixel runs used one pinned core; the app would let the scheduler choose. The Pixel's
+  temperature rose 13 °C over the run and was not controlled.
+- `infosave/TinyASR-cmf`, the GGUF and MLX ports were not run.
+- Pseudo-streaming cost (re-decoding a growing sentence) was not measured for any offline model.
+- Peel's first long-set results were wrong because the driver passed two pieces to one process
+  and the program cuts its result log at 4,096 characters; the driver was fixed and those runs
+  repeated. The figures above are from the repeats.
+
+### 9.9 Reproduce the second round
+
+```bash
+# sherpa-onnx: k2-fsa/sherpa-onnx release "nightly", sherpa-onnx-nightly-linux-arm64-shared
+# (dev phone, under glibc-runner) and release v2.0.4,
+# sherpa-onnx-v2.0.4-android-aarch64-termux-shared (Pixel; put libc++_shared.so from Termux's
+# libc++ 30 package in its lib/).
+python3 scripts/research/stt/sherpa_cli_bench.py --sherpa <nightly dir> --kind peel \
+    --encoder 71mb/encoder.int8.onnx --decoder 71mb/decoder.int8.onnx --joiner 71mb/joiner.int8.onnx \
+    --tokens 71mb/tokens.txt --method modified_beam_search --provider cpu:low-memory.cfg \
+    --label peel71 --list 5s.tsv --out sherpa_peel71_b4_t1_5s.jsonl
+# TinyASR: --kind tinyasr with csukuangfj/sherpa-onnx-tiny-asr-zipformer-en[-int8]; add
+# --model-type nemo_transducer for JustACluelessKidAtSchool/TinyASR-en-sherpa-onnx.
+# On a phone: --adb <serial> --taskset 100 --launcher "" with --sherpa and the model paths
+# pointing into /data/local/tmp/<dir> on the phone.
+python3 scripts/research/stt/onnx_port_bench.py --kind tinyasr --model tiny-onnx --quant int8 \
+    --no-arena --threads 1 --list 5s.tsv --out onnx_tiny_int8_noarena_t1_5s.jsonl   # or fp32
+```
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
@@ -298,4 +500,10 @@ Clip lists and `refs.json` come from `scripts/research/stt/tinyasr_run.sh lists`
   `SpeedAudio261119/SpeedASR-v1-65M`, `sahilmahendrakar/Earlybird-29M`, `freyavoice/miskal-en`,
   `FermionResearch/Phonon-Nano`, `voxnexusai/VoxNexus-ASR-en-24M-v1` (metadata only),
   `CohereLabs/cohere-transcribe-2.0-nano`, `ai-sage/GigaAM-v4`, `FeanorLabs/Kirinki-110M`.
+- Second round: Hugging Face listings `models?other=base_model:quantized:…` for both base
+  models (browser and API), cards of `JustACluelessKidAtSchool/TinyASR-en-sherpa-onnx`,
+  `chaikas/tinyasr-winzap`, `infosave/TinyASR-cmf`; `k2-fsa/sherpa-onnx` master
+  (`c-api/docs/offline-asr.dox`, `csrc/offline-recognizer-transducer-impl.h`), pull request
+  4641, releases `nightly` and `v2.0.4`; Peel's `config.json`, `low-memory.cfg` and
+  `peel_listen.py`.
 - `docs/research/2026-12-29-tinyasr-benchmark.md` for every figure marked "first note".

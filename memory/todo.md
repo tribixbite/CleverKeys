@@ -934,11 +934,15 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     TinyASR has ONNX exports now (offline, greedy), and Peel Listen 1 (Apache-2.0, English, ONNX,
     46/71 MB, published 2026-12-28) made 7–8 / 3–4 / 29–33 errors on the same sets. Cheaper first
     step than the Rust spike: run both under the app's ONNX Runtime on a phone, on microphone
-    speech (that note's §6).
+    speech (that note's §6). Second round (that note's §9): Peel's published beam of 4 changed
+    nothing, INT8 is the TinyASR precision to use under ONNX Runtime, and on a quiet Pixel 8 Pro
+    the Rust runtime was 1.6–2.3× faster than Peel at a third of the memory. Still owed:
+    microphone speech, and the app's ONNX Runtime 1.21.1.
 
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
+Pixel 8 Pro on 2026-12-29: `192.168.0.31:37767` (wireless-debugging port, nothing on `:5555`; found with `nmap -p 30000-49999`).
 Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
 `.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
 

@@ -86,11 +86,16 @@ def main() -> None:
     p.add_argument("--list", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--repeat", type=int, default=2, help="runs per clip; the fastest is reported")
+    p.add_argument("--no-arena", action="store_true",
+                   help="ORT CPU arena and memory pattern off, as Peel's low-memory.cfg sets them")
     a = p.parse_args()
 
     so = rt.SessionOptions()
     so.intra_op_num_threads = a.threads
     so.inter_op_num_threads = 1
+    if a.no_arena:
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
     if a.kind == "peel":
         # Peel's stateless decoder takes 3 previous tokens; onnx-asr's Kaldi class assumes 2.
         # Icefall's start context is [-1] * (context - 1) + [blank]; onnx-asr builds it for a
@@ -109,7 +114,7 @@ def main() -> None:
     rss_before = rss_kb("VmRSS")
     t0 = time.perf_counter()
     model = onnx_asr.load_model(
-        "tinyasr" if a.kind == "tinyasr" else "kaldi-rnnt", a.model, quantization=a.quant,
+        "tinyasr" if a.kind == "tinyasr" else "kaldi-rnnt", a.model, quantization=None if a.quant == "fp32" else a.quant,
         sess_options=so, providers=["CPUExecutionProvider"])
     load_ms = (time.perf_counter() - t0) * 1000
 
@@ -128,7 +133,7 @@ def main() -> None:
         out.write(json.dumps({
             "kind": "run", "engine": "onnx-asr@306c9db greedy", "ort": rt.__version__, "port": a.kind,
             "asr": a.model, "quant": a.quant, "mode": "file", "threads": a.threads, "beam": 1,
-            "repeat": a.repeat, "load_ms": round(load_ms, 2),
+            "repeat": a.repeat, "arena": not a.no_arena, "load_ms": round(load_ms, 2),
             "rss_before_load_kb": rss_before, "rss_after_load_kb": rss_kb("VmRSS")}) + "\n")
         for clip_id, path in clips:
             audio = read_wav(path)
