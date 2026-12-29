@@ -192,6 +192,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-10-28-stt-engine-deep-dive.md` | On-device speech-to-text engine comparison; recommends Moonshine v2 tiny-streaming on the app's ORT (the engine voice input ships with) | ✅ Complete |
 | `2026-10-28-whistle-offline-stt.md` | Cactus Whistle as an optional offline STT plugin: weights fit the pack model, the prebuilt runtime does not | ✅ Complete |
 | `2026-12-29-tinyasr-benchmark.md` | Telegram's TinyASR (GPL Rust runtime, 75 languages) measured against the shipped Moonshine engine on the same clips; candidate for non-English voice packs, not a replacement for the English default | ✅ Complete |
+| `2026-12-29-tinyasr-ecosystem-and-new-models.md` | TinyASR ports (ONNX, GGUF, MLX, Core ML), forks and Android keyboards, and speech models released since October; ONNX route and Peel Listen 1 measured on the same clips | ✅ Complete |
 
 ### `/docs/guides/` Guides
 

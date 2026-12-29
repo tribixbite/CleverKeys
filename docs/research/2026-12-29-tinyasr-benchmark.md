@@ -321,6 +321,10 @@ Fits the modularity contract of `docs/specs/voice-input.md`:
 
 ## 7. Recommendation and next step
 
+> Follow-up the same day: `2026-12-29-tinyasr-ecosystem-and-new-models.md`. ONNX exports of
+> TinyASR now exist, and a new English model (Peel Listen 1) made fewer errors on these clips
+> than any engine in this note. Read its section 6 before starting the spike below.
+
 Keep Moonshine v2 tiny-streaming as the English default. On these clips TinyASR is not more
 accurate on short dictation, costs more CPU live, and adds a native build.
 

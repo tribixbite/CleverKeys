@@ -585,7 +585,9 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 2. Default chunk size 1.0 s vs 0.5 s (0.5 s doubles retractions, research §5.2).
 3. Languages: de/es/ja/zh/ar/vi/tl streaming tiny models exist upstream; one pack each.
    A second engine is the alternative for languages Moonshine lacks: TinyASR, measured
-   2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`); no decision.
+   2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`); its ONNX exports and a new
+   English ONNX model are in `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md`;
+   no decision.
 4. Two packs for one language (tiny + the optional small): today the first by name is used and
    the user removes one to switch (2026-11-05). Roadmap: a per-language pack choice for voice AND
    dictionary packs (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §3.2, target 2.1).
