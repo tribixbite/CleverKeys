@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A language pack shared from another app says when it replaces a built-in language, with its code.
 - The question about keys that start other apps lists all of them and says which are services or
   broadcasts, and both import questions wait again each time they come back to the front.
+- Removing the language pack of the primary language puts the primary back to English instead of
+  leaving a language without a dictionary selected.
 - Data hidden in folder entries or refused paths of a pack counts toward its size limit.
 - A restored 1.x backup keeps the look of the key outline and stays learning if it was, as an update
   does; an update reads 1.x's finger offset as a restored backup does.

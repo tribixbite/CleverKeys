@@ -32,6 +32,22 @@ class RemovedPackLanguagePrefsTest {
             .containsExactly(LanguagePrefs.SECONDARY_ALT, LanguageDisplayNames.NONE)
     }
 
+    /** A primary without a dictionary gave no suggestions, while its dropdown showed another language. */
+    @Test
+    fun thePrimaryNamingItGoesBackToTheDefault() {
+        fun resets(primary: String?, primaryAlt: String?, secondary: String? = "none") = RemovedPackLanguagePrefs.resets(
+            "ru", stillAvailable, secondary = secondary, secondaryAlt = "none", primary = primary, primaryAlt = primaryAlt,
+        )
+        assertThat(resets("ru", "es")).containsExactly(LanguagePrefs.PRIMARY, "en")
+        assertWithMessage("never the same language twice")
+            .that(resets("ru", "es", secondary = "en"))
+            .containsExactly(LanguagePrefs.PRIMARY, "en", LanguagePrefs.SECONDARY, LanguageDisplayNames.NONE)
+        assertThat(resets("de", "ru")).containsExactly(LanguagePrefs.PRIMARY_ALT, "es")
+        assertWithMessage("a toggle needs two languages")
+            .that(resets("es", "ru")).containsExactly(LanguagePrefs.PRIMARY_ALT, "en")
+        assertThat(resets("de", "es")).isEmpty()
+    }
+
     @Test
     fun otherChoicesAreKept() {
         assertThat(RemovedPackLanguagePrefs.resets("ru", stillAvailable, secondary = "es", secondaryAlt = null)).isEmpty()
@@ -57,5 +73,6 @@ class RemovedPackLanguagePrefsTest {
         assertWithMessage("deleteLanguagePack's work stores them").that(work).contains(".commit()")
         assertWithMessage("the shown secondary follows at once")
             .that(body.substringAfter("followUp {")).contains("secondaryLanguage =")
+        assertWithMessage("and so does the primary").that(body.substringAfter("followUp {")).contains("primaryLanguage =")
     }
 }
