@@ -960,7 +960,11 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     on podcasts, YouTube, meetings and earnings calls Peel made 366–375 errors, TinyASR 502–557,
     shipped Moonshine 641 (3,869 words); through the Pixel's loudspeaker and microphone 385–399,
     554–614 and 826. Peel's and the TinyASR INT8 export's graphs load and run under the app's ONNX Runtime 1.21.1.
-    Still owed: a person speaking, and the cost of live text from an offline model.
+    Live-text spike (§11): Peel re-decoded every second made 429 live errors against 880 for
+    Moonshine streaming on the same recordings, at 2.2–2.6× Moonshine's compute; a pass costs
+    55–75 ms per second of open sentence on the Pixel's fastest core, so an engine needs a cap of
+    about 10 s on the open sentence. Still owed: a person speaking; then the engine itself
+    (`stt/peel/`: Kaldi filterbank features, greedy transducer loop, inline marks, pack).
 
 ### Test phones
 

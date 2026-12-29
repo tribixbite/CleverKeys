@@ -16,9 +16,17 @@ earlier statement, the earlier text says so.
 
 A third round the same day is in section 10: four sets of ordinary speech (podcasts, YouTube,
 meetings, earnings calls) and all sets re-recorded through a Pixel 8 Pro's loudspeaker and
-microphone, for the shipped Moonshine engine, TinyASR (two runtimes) and Peel.
+microphone, for the shipped Moonshine engine, TinyASR (two runtimes) and Peel. Section 11 is a
+spike on live text from an offline model.
 
 ## Summary
+
+- **Live-text spike (section 11), the short version.** Re-decoding the open sentence every
+  second turns Peel into a live engine at a cost of 28 extra errors in 3,869 words (429 against
+  880 for the shipped engine's streaming mode on the same recordings), with fewer retracted
+  words than Moonshine and the same delay to first text. It costs 2.2–2.6 times Moonshine's
+  compute, and one pass takes about 55–75 ms per second of open sentence on a Pixel 8 Pro's
+  fastest core, so the open sentence must be capped at about 10 s.
 
 - **Third round (section 10), the short version.** On ordinary speech every engine is two to
   seven times worse than on LibriSpeech. Over four new sets (3,869 words) Peel made 366–375
@@ -686,6 +694,143 @@ python3 scripts/research/stt/mic_rerecord.py --adb <serial> --volume 17 --out mi
 TINY=<scratch> STT=<scratch> bash scripts/research/stt/realworld_run.sh direct rw/lists podcast youtube meeting earnings
 TINY=<scratch> STT=<scratch> bash scripts/research/stt/realworld_run.sh mic mic/lists podcast youtube meeting earnings
 python3 scripts/research/stt/tinyasr_score.py --refs refs.json results/rw/*.jsonl
+```
+
+## 11. Live-text spike: an offline model re-decoded while the user speaks
+
+Same day. Peel Listen 1 and the ONNX exports of TinyASR are offline: they take a finished piece
+of audio. The keyboard shows words while the user speaks, so an offline engine has to decode the
+open sentence again and again. This spike measures what that costs and how the text behaves.
+
+### 11.1 Method
+
+- `onnx_port_bench.py --live-chunk S`: every S seconds the whole audio received so far is decoded
+  from scratch (onnx-asr, ONNX Runtime 1.26.0, one thread, dev phone). Words are committed by the
+  rule the app's `HypothesisStabilizer` and `moonshine_stream_ort.py stream` use: a word is
+  committed once two consecutive passes agree on it and on every word before it, and a committed
+  word is never changed. A retraction is a shown, uncommitted word that the next pass changed or
+  dropped.
+- Audio: the four ordinary-speech sets of section 10 as recorded by the Pixel 8 Pro's microphone
+  (152 clips of 4–20 s, 3,869 words). Each clip is one open sentence; nothing cuts it shorter.
+- Comparison: the shipped Moonshine tiny in its real streaming mode on the same recordings
+  (`stream --chunk 1.0 --max-segment 20 --tokens-per-s 6.5`), same day and machine.
+- Pass time on a quiet phone: Peel 46 MB in sherpa-onnx 2.0.4 on the Pixel 8 Pro, decoding the
+  first 2 to 18 s of four recorded clips of 18.5–19.8 s, twice each, at three thread settings.
+  The dev phone's own timings were taken at load average 10–19 and are used only to compare the
+  three engines with each other.
+
+### 11.2 One decode against the length of the open sentence (Pixel 8 Pro, Peel 46 MB, ms)
+
+| Open sentence | Fastest core, 1 thread | 2 threads, not pinned | 2.37 GHz core, 1 thread |
+|---|---|---|---|
+| 2 s | 103–115 | 171–217 | 190–198 |
+| 4 s | 222–230 | 365–435 | 411–440 |
+| 6 s | 351–357 | 516–634 | 631–649 |
+| 8 s | 501–517 | 635–762 | 914–928 |
+| 10 s | 658–675 | 848–878 | 1,154–1,197 |
+| 12 s | 820–830 | 960–1,120 | 1,450–1,488 |
+| 15 s | 1,072–1,090 | 1,268–1,489 | 1,866–1,917 |
+| 18 s | 1,346–1,373 | 1,604–1,754 | 2,337–2,364 |
+
+Battery temperature 23.6 °C before, 28.1 °C after.
+
+### 11.3 Text behaviour (errors against the references; 1 s between passes unless stated)
+
+| Engine | Set | Live errors | One batch pass | Retractions per 100 reference words | First text / first committed word (median, s of speech) |
+|---|---|---|---|---|---|
+| Peel 46 MB, re-decoded | podcast | 109 | 103 | 15.5 | 2.0 / 3.0 |
+| | youtube | 104 | 105 | 9.4 | 2.0 / 3.0 |
+| | meeting | 61 | 57 | 28.4 | 2.0 / 3.0 |
+| | earnings | 155 | 136 | 49.3 | 2.0 / 3.0 |
+| | all four | 429 | 401 | | |
+| TinyASR INT8 (onnx-asr), re-decoded | podcast | 141 | 135 | 27.4 | 2.0 / 3.0 |
+| | youtube | 150 | 139 | 22.3 | 2.0 / 3.0 |
+| | meeting | 121 | 111 | 40.8 | 2.5 / 4.0 |
+| | earnings | 214 | 220 | 42.6 | 2.0 / 3.0 |
+| | all four | 626 | 605 | | |
+| Moonshine tiny, streaming (shipped) | podcast | 195 | 169 | 45.1 | 2.0 / 3.0 |
+| | youtube | 193 | 178 | 40.7 | 2.0 / 3.0 |
+| | meeting | 149 | 148 | 86.8 | 2.0 / 3.0 |
+| | earnings | 343 | 331 | 88.3 | 2.0 / 3.0 |
+| | all four | 880 | 826 | | |
+
+Peel 46 MB at other intervals (podcast / meeting):
+
+| Interval | Live errors | Retractions per 100 words | First text / first commit (s) | Compute per second of speech, Pixel fastest core (modelled) |
+|---|---|---|---|---|
+| 0.5 s | 113 / 68 | 21.8 / 49.5 | 1.5 / 2.0 | 0.85 / 0.58 |
+| 1 s | 109 / 61 | 15.5 / 28.4 | 2.0 / 3.0 | 0.46 / 0.33 |
+| 2 s | 104 / 58 | 10.5 / 26.2 | 2.0 / 4.0 | 0.26 / 0.19 |
+
+### 11.4 Compute
+
+Seconds of compute per second of speech, the whole clip as one open sentence, 1 s interval:
+
+| Engine | podcast | youtube | meeting | earnings | Where |
+|---|---|---|---|---|---|
+| Moonshine tiny, streaming | 0.35 | 0.27 | 0.27 | 0.35 | dev phone, loaded |
+| TinyASR INT8, re-decoded | 0.50 | 0.39 | 0.37 | 0.50 | dev phone, loaded |
+| Peel 46 MB, re-decoded | 0.90 | 0.62 | 0.61 | 0.77 | dev phone, loaded |
+| Peel 46 MB, re-decoded | 0.46 | 0.34 | 0.33 | 0.49 | Pixel fastest core, modelled |
+| Peel 46 MB, re-decoded | 0.82 | 0.62 | 0.59 | 0.87 | Pixel 2.37 GHz core, modelled |
+
+"Modelled" means the simulation's pass schedule priced with the table in 11.2 (linear
+interpolation), not a live run on the Pixel. The slowest single pass in that model is 1.5 s on
+the fastest core and 2.6 s on the 2.37 GHz core (a 19.8 s sentence).
+
+### 11.5 Reading the spike
+
+- **Live text from Peel works and keeps its lead.** Committing words early cost it 28 errors
+  over 3,869 words (429 against 401); it still makes about half the live errors of the shipped
+  engine (880) and two thirds of TinyASR's (626). Words appear as early as Moonshine's: first
+  text after 2 s of speech, first committed word after 3 s.
+- **Peel's shown text is steadier than Moonshine's**: 9–49 retractions per 100 words against
+  41–88, on every set.
+- **The cost is the price.** On the same machine Peel re-decoded took 2.2–2.6 times Moonshine's
+  streaming compute. One pass grows with the open sentence (about 55–75 ms per second of
+  sentence on the Pixel's fastest core, about twice that on a 2.37 GHz core), so a pass every
+  second keeps up only while the open sentence is shorter than about 12 s on the fastest core
+  or about 8 s on the slower one.
+- **Two unpinned threads were slower than one thread on the fastest core** (the scheduler used
+  slower cores). The app's default of two threads cannot be assumed to help.
+- **The interval is a real knob.** Passes every 2 s halve the compute, lose nothing in accuracy
+  and retract less, at the price of the first committed word arriving a second later. Passes
+  every 0.5 s nearly double the compute for half a second.
+- TinyASR's export behaves like Peel under re-decoding (21 more errors than batch, 22–43
+  retractions per 100 words) at lower cost; the Rust runtime's own live session was measured in
+  the first note and is not repeated here.
+
+### 11.6 What an engine built on this needs
+
+1. Passes that follow the recogniser's pace, not a fixed clock: start the next pass when the
+   last one ends, with a floor of about 1 s (the app's capture thread already queues audio for
+   a slower recogniser).
+2. A cap on the open sentence. `SpeechSegmenter` already ends a segment at a pause; a forced
+   boundary at about 10 s bounds a pass at roughly 0.7 s on a fast core and 1.2 s on a mid one.
+   What a forced cut does to Peel's accuracy was not measured here.
+3. No two-thread default without a phone measurement.
+
+### 11.7 What the spike did not do
+
+- No run inside the app and no live run on a phone: the Pixel figures price a simulated schedule.
+- The simulation assumes every pass finishes before the next is due. On a slow core late passes
+  would be skipped, which changes when words appear; that was not simulated.
+- Segment cutting was not simulated: every clip was one open sentence of at most 20 s, the worst
+  case for cost and the best case for accuracy.
+- Peel 71 MB, battery drain and heat over minutes of dictation were not measured.
+- The agreement rule here is the research harness's; the app's stabiliser adds an anchor search
+  after the committed words that the harness does not have.
+
+### 11.8 Reproduce the spike
+
+```
+PYTHONPATH=<onnx-asr>/src python3 scripts/research/stt/onnx_port_bench.py --kind peel \
+    --model <peel46 dir> --quant int8 --threads 1 --live-chunk 1.0 --list mic/lists/podcast.tsv \
+    --out peel46_c1.0_podcast.jsonl
+python3 scripts/research/stt/moonshine_stream_ort.py --model-dir <moonshine> --tokenizer <tok> \
+    --threads 1 --tokens-per-s 6.5 stream manifest.json --chunk 1.0 --max-segment 20 --out m.json
+# pass time by length: cut prefixes of a long clip, then sherpa_cli_bench.py --adb <serial>
+#   --taskset 100 --threads 1 (or no --taskset with --threads 2) --kind peel --list prefixes.tsv
 ```
 
 ## Sources

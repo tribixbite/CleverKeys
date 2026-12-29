@@ -88,6 +88,9 @@ def main() -> None:
     p.add_argument("--repeat", type=int, default=2, help="runs per clip; the fastest is reported")
     p.add_argument("--no-arena", action="store_true",
                    help="ORT CPU arena and memory pattern off, as Peel's low-memory.cfg sets them")
+    p.add_argument("--live-chunk", type=float, default=0.0,
+                   help="simulate live text: re-decode the audio received so far every this many "
+                        "seconds (two-pass word agreement, as moonshine_stream_ort.py stream)")
     a = p.parse_args()
 
     so = rt.SessionOptions()
@@ -126,17 +129,66 @@ def main() -> None:
                  for x in parts]
         return " ".join(t for t in texts if t), len(parts)
 
+    def norm_word(w: str) -> str:
+        return "".join(ch for ch in w.lower() if ch.isalnum() or ch == "'")
+
+    def live(audio: np.ndarray) -> dict:
+        """An offline model as a live one: every `--live-chunk` seconds the whole audio so far
+        is decoded again. A word is committed once two consecutive passes agree on it and on
+        every word before it; committed words are never changed (the editor holds them), so the
+        final text can differ from one batch pass. Retractions count shown, uncommitted words
+        that the next pass changed or dropped."""
+        chunk = int(round(a.live_chunk * RATE))
+        passes, prev, committed = [], [], []
+        retractions, first_text_s, first_commit_s = 0, None, None
+        received = 0
+        while received < len(audio):
+            received = min(len(audio), received + chunk)
+            t = time.perf_counter()
+            text, _ = transcribe(audio[:received])
+            ms = (time.perf_counter() - t) * 1000
+            words = text.split()
+            norm, prev_norm = [norm_word(w) for w in words], [norm_word(w) for w in prev]
+            agree = 0
+            while agree < min(len(norm), len(prev_norm)) and norm[agree] == prev_norm[agree]:
+                agree += 1
+            newly = words[len(committed):agree] if agree > len(committed) else []
+            committed += newly
+            if words and first_text_s is None:
+                first_text_s = received / RATE
+            if newly and first_commit_s is None:
+                first_commit_s = received / RATE
+            pend_prev, pend_now = prev_norm[len(committed) - len(newly):], norm[len(committed) - len(newly):]
+            retractions += sum(1 for x, y in zip(pend_prev, pend_now) if x != y) + max(0, len(pend_prev) - len(pend_now))
+            passes.append([round(received / RATE, 2), round(ms, 1), len(words)])
+            prev = words
+        return {"text": " ".join(committed + prev[len(committed):]), "batch_text": " ".join(prev),
+                "passes": passes, "sum_pass_ms": round(sum(x[1] for x in passes), 1),
+                "max_pass_ms": max(x[1] for x in passes), "first_text_s": first_text_s,
+                "first_commit_s": first_commit_s, "retractions": retractions,
+                "committed_before_final": len(committed)}
+
     with open(a.list, encoding="utf-8") as f:
         clips = [line.rstrip("\n").split("\t") for line in f if line.strip()]
     transcribe(read_wav(clips[0][1])[:RATE * 2])  # warm-up, not timed
     with open(a.out, "w", encoding="utf-8") as out:
         out.write(json.dumps({
             "kind": "run", "engine": "onnx-asr@306c9db greedy", "ort": rt.__version__, "port": a.kind,
-            "asr": a.model, "quant": a.quant, "mode": "file", "threads": a.threads, "beam": 1,
+            "asr": a.model, "quant": a.quant, "mode": "live-sim" if a.live_chunk else "file",
+            "live_chunk_s": a.live_chunk, "threads": a.threads, "beam": 1,
             "repeat": a.repeat, "arena": not a.no_arena, "load_ms": round(load_ms, 2),
             "rss_before_load_kb": rss_before, "rss_after_load_kb": rss_kb("VmRSS")}) + "\n")
         for clip_id, path in clips:
             audio = read_wav(path)
+            if a.live_chunk:
+                r = live(audio)
+                seconds = len(audio) / RATE
+                out.write(json.dumps({"kind": "clip", "id": clip_id, "seconds": round(seconds, 3),
+                                      "total_ms": r["sum_pass_ms"],
+                                      "rtf": round(r["sum_pass_ms"] / 1000 / seconds, 5), **r},
+                                     ensure_ascii=False) + "\n")
+                out.flush()
+                continue
             best, text, pieces = None, "", 0
             for _ in range(a.repeat):
                 t = time.perf_counter()
