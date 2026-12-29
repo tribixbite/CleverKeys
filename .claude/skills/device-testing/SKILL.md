@@ -156,3 +156,12 @@ gesture. Dedicated repeating keys for a hold test: a custom layout row with `lef
   ended and ignore activity at or before it (`kbbench.py` `Phone.wait_user_idle`).
 - `am force-stop` of the selected keyboard makes Android fall back to another one and `ime set`
   restarts its process at once: a "no process" cold start does not exist without root.
+
+## Android 17 ignores `cmd media_session volume --set` (2026-12-29)
+
+On the Pixel 8 Pro (Android 17) `cmd media_session volume --stream 3 --set N` prints its usual
+lines, exits 0 and changes nothing; `--get` still works. Use `cmd audio set-volume 3 N` and read
+it back (`cmd audio get-stream-volume 3`). `scripts/kb-bench/voice_serial.sh` still uses the old
+command for the Pixel; `scripts/research/stt/mic_rerecord.py` falls back to the new one. Raw
+microphone audio for an engine that is not in the app: `scripts/research/stt/micrec` (plays a
+clip and records it with the app's recorder settings, files moved with `run-as`).

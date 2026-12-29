@@ -28,7 +28,10 @@ _APOS = re.compile(r"(?<!\w)'|'(?!\w)")
 def normalise(text: str) -> list[str]:
     """Return the normalised word list of `text`."""
     if _WHISPER_NORMALISER is not None:
-        return _WHISPER_NORMALISER(text).split()
+        # The Whisper normaliser keeps a lone "." when a hypothesis ends in "..." (TinyASR's
+        # runtime writes that for a trailing-off sentence); a token without a letter or digit
+        # is not a word, so it is dropped rather than counted as an insertion (2026-12-29).
+        return [w for w in _WHISPER_NORMALISER(text).split() if any(ch.isalnum() for ch in w)]
     t = text.lower().replace("-", " ")
     t = _PUNCT.sub(" ", t)
     t = _APOS.sub(" ", t)

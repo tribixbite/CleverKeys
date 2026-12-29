@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- STT research: play a WAV through the loudspeaker and record it with the microphone, with the
+     recorder settings of CleverKeys' AudioCapture (VOICE_RECOGNITION, 16 kHz mono 16-bit).
+     Debuggable so the harness moves files with run-as; never shipped, removed after each run. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.sttbench.micrec"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application android:label="STT mic rec" android:allowBackup="false" android:debuggable="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|density" />
+    </application>
+</manifest>

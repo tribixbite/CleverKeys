@@ -14,7 +14,18 @@ runtime (sherpa-onnx), the other TinyASR exports and precisions (INT8, FP32, two
 exports), the arena-off memory figures, and a run on a Pixel 8 Pro. Where section 9 corrects an
 earlier statement, the earlier text says so.
 
+A third round the same day is in section 10: four sets of ordinary speech (podcasts, YouTube,
+meetings, earnings calls) and all sets re-recorded through a Pixel 8 Pro's loudspeaker and
+microphone, for the shipped Moonshine engine, TinyASR (two runtimes) and Peel.
+
 ## Summary
+
+- **Third round (section 10), the short version.** On ordinary speech every engine is two to
+  seven times worse than on LibriSpeech. Over four new sets (3,869 words) Peel made 366–375
+  errors, TinyASR 502–557, the shipped Moonshine tiny 641. Re-recorded through a phone's
+  loudspeaker and microphone the counts were 385–399, 554–614 and 826: the microphone costs Peel
+  about 5 %, TinyASR about 10 % and Moonshine 29 %. Many of TinyASR's errors are dropped false
+  starts and repeated words, which verbatim references count against it.
 
 - **Second round (section 9), the short version.** Beam 4 did not lower Peel's error count on
   any set (ten pairs of runs: nine equal, one a word worse with the beam); it only cost time. sherpa-onnx documents
@@ -458,6 +469,7 @@ Errors · median time per clip in ms, fastest core unless stated.
 ### 9.8 What the second round did not do
 
 - Still no microphone, noise, far-field or non-English audio, and no measurement inside the app.
+  (Section 10 adds ordinary speech and a loudspeaker-to-microphone path.)
 - The app's ONNX Runtime 1.21.1 was not tried; whether it loads these graphs is still unknown.
 - The sherpa-onnx TinyASR exports ran only on the dev phone (no Android build of sherpa-onnx
   with TinyASR support exists yet). FP16 was not run (its card recommends it for GPUs).
@@ -486,6 +498,189 @@ python3 scripts/research/stt/sherpa_cli_bench.py --sherpa <nightly dir> --kind p
 # pointing into /data/local/tmp/<dir> on the phone.
 python3 scripts/research/stt/onnx_port_bench.py --kind tinyasr --model tiny-onnx --quant int8 \
     --no-arena --threads 1 --list 5s.tsv --out onnx_tiny_int8_noarena_t1_5s.jsonl   # or fp32
+```
+
+## 10. Third round: ordinary speech, and audio through a phone microphone
+
+Same day. Sections 5 and 9 used LibriSpeech only: clean read audiobooks, which Peel Listen 1 was
+trained on, fed to the engines as files. This round closes both gaps: four sets of ordinary
+speech with human transcripts, and every set played through a phone's loudspeaker and recorded
+by its microphone before decoding.
+
+### 10.1 Audio
+
+| Set | Source (test split) | Clips | Audio | Reference words | What it is |
+|---|---|---|---|---|---|
+| 5 s, 15 s | LibriSpeech test-clean, the sets of sections 5 and 9 | 21, 7 | 105 s, 99 s | 292, 308 | read audiobooks |
+| podcast | `fixie-ai/gigaspeech` xl, ids starting `POD` | 40 from 24 shows | 378 s | 1,268 | podcasts, one or several speakers |
+| youtube | `fixie-ai/gigaspeech` xl, ids starting `YOU` | 40 from 32 videos | 291 s | 999 | talks, vlogs, how-to videos |
+| meeting | `edinburghcstr/ami` ihm | 32 from 16 speakers | 212 s | 644 | project meetings, headset microphones, many non-native speakers, false starts |
+| earnings | `distil-whisper/earnings22` chunked | 40 from 24 calls | 391 s | 958 | company earnings calls, telephone quality, many accents, numbers |
+
+`scripts/research/stt/fetch_realworld.py` picks the clips through Hugging Face's dataset viewer
+API: pages spread evenly over each split, segments of 4–20 s with at least 8 reference words and
+no non-speech tag, ordered by the SHA-1 of their id, at most two per recording (per speaker for
+the meetings). Nothing was chosen by ear and no clip was dropped afterwards. Word counts are
+after normalisation.
+
+Scoring uses OpenAI Whisper's English normaliser (`whisper/normalizers/english.py` at
+`86098128c0b4`), the Open ASR Leaderboard's convention: "twenty five million dollars" equals
+"$25 million", fillers (um, uh) are dropped, contractions are expanded. `asr_metrics.py` picks it
+up when it is importable; one change was needed there, because the normaliser kept a lone "."
+for a hypothesis ending in "..." (TinyASR's runtime writes that) and nine phantom insertions
+appeared on one set. With the repo's basic normaliser this round's LibriSpeech counts equal
+section 9's exactly (Moonshine 14 / 11, TinyASR 14 / 12, Peel 7 / 4 and 8 / 6); with the Whisper
+one they move by at most one word, so the two LibriSpeech columns below are not identical to
+section 9's.
+
+### 10.2 The microphone path
+
+`scripts/research/stt/micrec/` is a 17 KB debug app built without Gradle. For each clip it opens
+an `AudioRecord` exactly as CleverKeys' `AudioCapture` does (`VOICE_RECOGNITION`, 16 kHz, mono,
+16-bit), starts recording, plays the clip on the media stream 0.5 s later and stops 0.7 s after
+it ends. `mic_rerecord.py` pushes the clips, runs it, pulls the recordings and removes the app.
+This is the acoustic path of the keyboard voice bench (`scripts/kb-bench`, the phone's own
+loudspeaker into its own microphone) at the same media volume, 17 of 25, on the Pixel 8 Pro
+(Android 17).
+
+All 212 recordings completed, none has a clipped sample, and the app never lost the foreground.
+Median peak level, of 32,767: LibriSpeech 11,281 and 11,032, podcast 11,255, youtube 6,902,
+earnings 6,060, meeting 1,274. The meeting clips are quiet at the source, so a second copy of
+that set was made with every clip scaled to a peak of 0.7 full scale before playback
+("meeting, level-matched": median recorded peak 6,124).
+
+What this path is and is not: real loudspeaker distortion, a real room, the phone's microphone
+and capture chain. It is not a person speaking at arm's length, and a loudspeaker 10 cm from
+the microphone gives a stronger signal than a far talker would.
+
+### 10.3 Engines
+
+One thread, the whole clip at once, on the dev phone (load average 10–15 throughout, so the
+timings below are only comparable within this table):
+
+- Moonshine v2 tiny-streaming, the shipped engine: `moonshine_stream_ort.py bench`, the app's
+  6.5 tokens/s cap, arena on.
+- TinyASR `en-es-it-pt`, Rust runtime, greedy (`--beam 1`), with its Silero VAD.
+- TinyASR English INT8, sherpa-onnx's export, greedy, sherpa-onnx nightly (ORT 1.32.0).
+- Peel Listen 1, 46 MB and 71 MB, sherpa-onnx, greedy (section 9 found the beam changes nothing).
+
+### 10.4 Results
+
+Word errors · WER %. "direct" is the published file, "mic" the Pixel's recording of it.
+
+| Engine | Audio | 5 s | 15 s | podcast | youtube | meeting | earnings | four new sets |
+|---|---|---|---|---|---|---|---|---|
+| Moonshine tiny (shipped) | direct | 14 · 4.8 | 11 · 3.6 | 133 · 10.5 | 164 · 16.4 | 92 · 14.3 | 252 · 26.3 | 641 · 16.6 |
+| | mic | 18 · 6.2 | 14 · 4.5 | 169 · 13.3 | 178 · 17.8 | 148 · 23.0 | 331 · 34.5 | 826 · 21.3 |
+| TinyASR, Rust runtime | direct | 15 · 5.1 | 11 · 3.6 | 123 · 9.7 | 120 · 12.0 | 96 · 14.9 | 218 · 22.8 | 557 · 14.4 |
+| | mic | 15 · 5.1 | 11 · 3.6 | 145 · 11.4 | 157 · 15.7 | 121 · 18.8 | 191 · 19.9 | 614 · 15.9 |
+| TinyASR INT8, sherpa-onnx | direct | 14 · 4.8 | 10 · 3.2 | 117 · 9.2 | 118 · 11.8 | 90 · 14.0 | 177 · 18.5 | 502 · 13.0 |
+| | mic | 16 · 5.5 | 10 · 3.2 | 133 · 10.5 | 126 · 12.6 | 106 · 16.5 | 189 · 19.7 | 554 · 14.3 |
+| Peel 46 MB | direct | 9 · 3.1 | 6 · 1.9 | 94 · 7.4 | 102 · 10.2 | 50 · 7.8 | 129 · 13.5 | 375 · 9.7 |
+| | mic | 9 · 3.1 | 6 · 1.9 | 103 · 8.1 | 105 · 10.5 | 56 · 8.7 | 135 · 14.1 | 399 · 10.3 |
+| Peel 71 MB | direct | 7 · 2.4 | 4 · 1.3 | 96 · 7.6 | 102 · 10.2 | 50 · 7.8 | 118 · 12.3 | 366 · 9.5 |
+| | mic | 10 · 3.4 | 3 · 1.0 | 102 · 8.0 | 98 · 9.8 | 53 · 8.2 | 132 · 13.8 | 385 · 10.0 |
+
+Substitutions / deletions / insertions on the four new sets together:
+
+| Engine | direct | mic |
+|---|---|---|
+| Moonshine tiny | 388 / 131 / 122 | 497 / 220 / 109 |
+| TinyASR, Rust runtime | 215 / 270 / 72 | 227 / 341 / 46 |
+| TinyASR INT8, sherpa-onnx | 228 / 221 / 53 | 247 / 253 / 54 |
+| Peel 46 MB | 212 / 84 / 79 | 218 / 90 / 91 |
+| Peel 71 MB | 205 / 84 / 77 | 220 / 79 / 86 |
+
+Meeting set, level-matched before playback (644 reference words):
+
+| Engine | direct | mic |
+|---|---|---|
+| Moonshine tiny | 95 · 14.8 | 120 · 18.6 |
+| TinyASR, Rust runtime | 96 · 14.9 | 97 · 15.1 |
+| TinyASR INT8, sherpa-onnx | 91 · 14.1 | 99 · 15.4 |
+| Peel 46 MB | 48 · 7.5 | 50 · 7.8 |
+| Peel 71 MB | 43 · 6.7 | 48 · 7.5 |
+
+Median ms per clip, direct audio (peak resident MB in brackets):
+
+| Engine | podcast | youtube | meeting | earnings |
+|---|---|---|---|---|
+| Moonshine tiny | 1,953 (410) | 855 (343) | 699 (332) | 1,261 (411) |
+| TinyASR, Rust runtime | 629 (89) | 804 (82) | 638 (79) | 558 (89) |
+| TinyASR INT8, sherpa-onnx | 562 (320) | 458 (268) | 392 (260) | 518 (317) |
+| Peel 46 MB | 730 (222) | 488 (195) | 372 (189) | 614 (226) |
+| Peel 71 MB | 734 (262) | 606 (231) | 362 (227) | 474 (262) |
+
+### 10.5 Reading the third round
+
+- **Every engine is two to seven times worse on ordinary speech than on LibriSpeech.** The
+  shipped engine goes from 4–5 % to 10–26 % WER on the published files. The LibriSpeech figures
+  of this and the October study describe a best case, not dictation.
+- **Peel's lead is not a LibriSpeech artefact.** On the four new sets together it made 366–375
+  errors (9.5–9.7 %) against 502–557 for TinyASR (13.0–14.4 %) and 641 for Moonshine (16.6 %):
+  41–43 % fewer errors than the shipped engine, 25–34 % fewer than TinyASR. It leads on every
+  set. The two Peel sizes are within 11 errors of each other on every set; the 71 MB file buys
+  little here.
+- **The microphone costs Peel about 5 %, TinyASR about 10 %, Moonshine 29 %** more errors (four
+  new sets: Peel 71 MB 366 to 385, Peel 46 MB 375 to 399, TinyASR 557 to 614 and 502 to 554,
+  Moonshine 641 to 826). Moonshine is the engine that suffers on recorded audio, and it is the
+  one the app ships. On the LibriSpeech sets the microphone changed each engine by at most
+  four words.
+- **TinyASR against Moonshine**: level on LibriSpeech and on the published meeting audio, 8–30 %
+  fewer errors on podcast, YouTube and earnings calls, and clearly better through the microphone
+  on every new set (614 or 554 against 826).
+- **TinyASR's errors are mostly deletions, and many of those are not mistakes for a keyboard.**
+  Read against the references, it leaves out false starts and repeated words ("but I think I I
+  think to sum it up" becomes "I think to sum it up") that a verbatim transcript keeps. Its
+  substitution count on the new sets is the same as Peel's (215–228 against 205–212); the gap to
+  Peel is in deletions (221–270 against 84). Not all deletions are of this kind: the Rust
+  runtime returned nothing for two earnings clips, and the sherpa-onnx export, which has no VAD
+  in front, deletes fewer words (221 against 270).
+- **Quiet speech hurts Moonshine most.** Raising the meeting clips' level before playback took
+  its microphone errors from 148 to 120, TinyASR's from 121 to 97 (Rust) and 106 to 99, Peel's
+  from 53–56 to 48–50. Peel is nearly level-independent.
+- One figure runs the other way: the Rust runtime made fewer errors on the recorded earnings
+  calls (191) than on the files (218). The recording has half a second of room sound before the
+  speech, which may suit its VAD; this was not investigated.
+- Timings were taken under load and include no surprises: the three transducers are within
+  about 1.8× of each other, Moonshine's batch pass is the slowest and largest on long clips, and
+  the Rust runtime stays under 95 MB.
+
+### 10.6 What the third round changes
+
+- The case for Peel Listen 1 as an English voice pack is stronger: it is the most accurate
+  engine on every kind of speech tried and the least affected by the microphone path. Its
+  remaining unknowns are unchanged (offline only, so live text needs re-decoding; untested under
+  the app's ONNX Runtime 1.21.1).
+- The case for TinyASR is also stronger than the LibriSpeech sets showed: it beats the shipped
+  engine on ordinary and on recorded speech, in 75 languages, in under 95 MB.
+- Any future voice comparison in this repo should include `fetch_realworld.py`'s sets and the
+  microphone path; LibriSpeech alone ranks Moonshine and TinyASR as equal, and they are not.
+
+### 10.7 What the third round did not do
+
+- No human speaking to the phone, no far-field or noisy-room recording, one phone only.
+- English only.
+- Nothing ran inside the app or under its ONNX Runtime 1.21.1; live (streaming) decoding was not
+  measured on these sets, and the app's Moonshine path is live, not the batch pass used here.
+- The sets are small (32–40 clips, 644–1,268 words each): differences of a few errors within a
+  set mean nothing; the totals over four sets are the figures to read.
+- GigaSpeech and AMI references are verbatim, which penalises an engine that cleans up
+  disfluencies; no second scoring against cleaned references was made.
+- Decoding ran on the loaded dev phone, not the Pixel, so no new speed claims are made.
+
+### 10.8 Reproduce the third round
+
+```
+python3 scripts/research/stt/fetch_realworld.py --out rw          # four sets, refs.json
+bash scripts/research/stt/micrec/build.sh
+python3 scripts/research/stt/mic_rerecord.py --adb <serial> --volume 17 --out mic \
+    --list rw/lists/podcast.tsv --list rw/lists/youtube.tsv ...   # needs an awake, unlocked phone
+# Whisper's normaliser: whisper/normalizers/{english.py,basic.py,english.json} as a package
+# named whisper_normalizer, plus more-itertools, on PYTHONPATH
+TINY=<scratch> STT=<scratch> bash scripts/research/stt/realworld_run.sh direct rw/lists podcast youtube meeting earnings
+TINY=<scratch> STT=<scratch> bash scripts/research/stt/realworld_run.sh mic mic/lists podcast youtube meeting earnings
+python3 scripts/research/stt/tinyasr_score.py --refs refs.json results/rw/*.jsonl
 ```
 
 ## Sources

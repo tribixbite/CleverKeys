@@ -936,13 +936,15 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     step than the Rust spike: run both under the app's ONNX Runtime on a phone, on microphone
     speech (that note's §6). Second round (that note's §9): Peel's published beam of 4 changed
     nothing, INT8 is the TinyASR precision to use under ONNX Runtime, and on a quiet Pixel 8 Pro
-    the Rust runtime was 1.6–2.3× faster than Peel at a third of the memory. Still owed:
-    microphone speech, and the app's ONNX Runtime 1.21.1.
+    the Rust runtime was 1.6–2.3× faster than Peel at a third of the memory. Third round (§10):
+    on podcasts, YouTube, meetings and earnings calls Peel made 366–375 errors, TinyASR 502–557,
+    shipped Moonshine 641 (3,869 words); through the Pixel's loudspeaker and microphone 385–399,
+    554–614 and 826. Still owed: a person speaking, the app's ONNX Runtime 1.21.1, live decoding.
 
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-Pixel 8 Pro on 2026-12-29: `192.168.0.31:37767` (wireless-debugging port, nothing on `:5555`; found with `nmap -p 30000-49999`).
+Pixel 8 Pro on 2026-12-29: `192.168.0.31:37767` (wireless-debugging port, nothing on `:5555`; found with `nmap -p 30000-49999`); from 14:45 EST the same day it also answered on `192.168.0.31:5555`.
 Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
 `.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
 
