@@ -1563,6 +1563,7 @@
     <string name="pack_share_confirm_body_gif">Jiná aplikace poslala do CleverKeys balíček GIF: %1$s. Importujte ho jen tehdy, pokud důvěřujete jeho zdroji.</string>
     <string name="pack_share_confirm_replaces">Nahradí nainstalovaný balíček %1$s.</string>
     <string name="pack_share_confirm_import">Importovat</string>
+    <string name="gif_preview_only_note">Jen statické obrázky: klepnutím se žádný GIF neodešle.</string>
     <string name="gif_toast_pack_removed">Balíček GIF odebrán</string>
     <string name="gif_toast_all_removed">Všechna data GIF odstraněna</string>
     <string name="privacy_error_loading_data">Chyba při načítání dat: %1$s</string>

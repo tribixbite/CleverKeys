@@ -1996,6 +1996,8 @@
     <string name="pack_share_confirm_body_gif">Another app sent a GIF pack to CleverKeys: %1$s. Import it only if you trust where it came from.</string>
     <string name="pack_share_confirm_replaces">It replaces the installed pack %1$s.</string>
     <string name="pack_share_confirm_import">Import</string>
+    <!-- Asked before a GIF pack is imported that has only thumbnails, no animations and no links. -->
+    <string name="gif_preview_only_note">Still pictures only: tapping one doesn\'t send a GIF.</string>
     <string name="gif_toast_pack_removed">GIF pack removed</string>
     <string name="gif_toast_all_removed">All GIF data removed</string>
     <string name="privacy_error_loading_data">Error loading data: %1$s</string>

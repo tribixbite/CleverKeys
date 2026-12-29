@@ -1574,6 +1574,7 @@
     <string name="pack_share_confirm_body_gif">Інший застосунок передав до CleverKeys пакет GIF: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
     <string name="pack_share_confirm_replaces">Він замінить встановлений пакет %1$s.</string>
     <string name="pack_share_confirm_import">Імпортувати</string>
+    <string name="gif_preview_only_note">Лише нерухомі зображення: після натискання GIF не надсилається.</string>
     <string name="gif_toast_pack_removed">Пакет GIF видалено</string>
     <string name="gif_toast_all_removed">Усі дані GIF видалено</string>
     <string name="privacy_error_loading_data">Помилка завантаження даних: %1$s</string>

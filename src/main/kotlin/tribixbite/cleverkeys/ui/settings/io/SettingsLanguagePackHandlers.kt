@@ -194,7 +194,7 @@ internal fun SettingsActivity.deleteLanguagePack(code: String) {
                 // language could otherwise restore identical bytes whose mtime happens to match
                 // the stored fingerprint and inherit a stale measurement.
                 CtcInstalledPacks.invalidate(appContext, code)
-                // A secondary choice naming the removed language goes back to "none", here and
+                // A language choice naming the removed language is reset, here and
                 // not in the follow-up, so the keyboard drops it even when Settings was left: it
                 // kept the language as its active secondary otherwise (Saga 2026-11-26).
                 resets = RemovedPackLanguagePrefs.resets(
@@ -204,13 +204,17 @@ internal fun SettingsActivity.deleteLanguagePack(code: String) {
                     secondaryAlt = Config.safeGetString(
                         languagePrefs, LanguagePrefs.SECONDARY_ALT, Defaults.SECONDARY_LANGUAGE_ALT
                     ),
+                    primary = Config.safeGetString(languagePrefs, LanguagePrefs.PRIMARY, Defaults.PRIMARY_LANGUAGE),
+                    primaryAlt = Config.safeGetString(
+                        languagePrefs, LanguagePrefs.PRIMARY_ALT, Defaults.PRIMARY_LANGUAGE_ALT
+                    ),
                 )
                 // The keyboard re-resolves at once (a removal that resets no preference too).
                 CleverKeysService.notifyLanguagePacksChanged(appContext)
                 if (resets.isNotEmpty()) {
                     // commit: the keyboard's preference listener reloads its languages from it.
                     languagePrefs.edit().apply { resets.forEach { (key, value) -> putString(key, value) } }.commit()
-                    if (LanguagePrefs.SECONDARY in resets) {
+                    if (resets.keys.any { it in LanguagePrefs.SERVING_KEYS }) {
                         // As saveSetting does for a serving key: other screens refresh their lists.
                         LocalBroadcastManager.getInstance(appContext)
                             .sendBroadcast(Intent("tribixbite.cleverkeys.LANGUAGE_CHANGED"))
@@ -221,6 +225,8 @@ internal fun SettingsActivity.deleteLanguagePack(code: String) {
                 if (deleted) {
                     // The shown choices follow the stored ones at once (the block under the
                     // secondary dropdown hides with "None").
+                    resets[LanguagePrefs.PRIMARY]?.let { primaryLanguage = it }
+                    resets[LanguagePrefs.PRIMARY_ALT]?.let { primaryLanguageAlt = it }
                     resets[LanguagePrefs.SECONDARY]?.let { secondaryLanguage = it }
                     resets[LanguagePrefs.SECONDARY_ALT]?.let { secondaryLanguageAlt = it }
                     if (resets.isNotEmpty()) updateConfigFromSettings()
@@ -255,10 +261,9 @@ internal fun SettingsActivity.deleteLanguagePack(code: String) {
 /**
  * The language choices a pack removal must reset (pure, `RemovedPackLanguagePrefsTest`): the
  * secondary and the quick-toggle secondary, back to "none", when they name the removed language
- * [code] and it is not in [stillAvailable] (a bundled dictionary can still serve it).
- *
- * # TODO: the primary and its quick-toggle alternate have no "none"; a removed primary's pack
- * still leaves that choice stored (its dropdown then shows the first option).
+ * [code] and it is not in [stillAvailable] (a bundled dictionary can still serve it). The primary
+ * and its quick-toggle alternate have no "none" and go back to their defaults, which are bundled,
+ * without naming one language twice.
  */
 internal object RemovedPackLanguagePrefs {
     fun resets(
@@ -266,10 +271,22 @@ internal object RemovedPackLanguagePrefs {
         stillAvailable: Collection<String>,
         secondary: String?,
         secondaryAlt: String?,
+        primary: String? = null,
+        primaryAlt: String? = null,
     ): Map<String, String> {
         if (code in stillAvailable) return emptyMap()
         return buildMap {
-            if (secondary == code) put(LanguagePrefs.SECONDARY, LanguageDisplayNames.NONE)
+            if (primary == code) put(LanguagePrefs.PRIMARY, Defaults.PRIMARY_LANGUAGE)
+            val newPrimary = this[LanguagePrefs.PRIMARY] ?: primary
+            if (primaryAlt == code) {
+                put(
+                    LanguagePrefs.PRIMARY_ALT,
+                    listOf(Defaults.PRIMARY_LANGUAGE_ALT, Defaults.PRIMARY_LANGUAGE).first { it != newPrimary },
+                )
+            }
+            if (secondary == code || (primary == code && secondary == newPrimary)) {
+                put(LanguagePrefs.SECONDARY, LanguageDisplayNames.NONE)
+            }
             if (secondaryAlt == code) put(LanguagePrefs.SECONDARY_ALT, LanguageDisplayNames.NONE)
         }
     }

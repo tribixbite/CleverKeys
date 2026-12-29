@@ -1549,6 +1549,7 @@
     <string name="pack_share_confirm_body_gif">May ibang app na nagpadala ng GIF pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
     <string name="pack_share_confirm_replaces">Papalitan nito ang naka-install na pack na %1$s.</string>
     <string name="pack_share_confirm_import">I-import</string>
+    <string name="gif_preview_only_note">Mga larawang hindi gumagalaw lang: walang GIF na maipapadala kapag tinap.</string>
     <string name="gif_toast_pack_removed">Inalis ang GIF pack</string>
     <string name="gif_toast_all_removed">Inalis ang lahat ng GIF data</string>
     <string name="privacy_error_loading_data">Error sa pag-load ng data: %1$s</string>

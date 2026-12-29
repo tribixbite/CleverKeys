@@ -11,9 +11,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.PackImportFailure
 import tribixbite.cleverkeys.ResourcesResultText
 import tribixbite.cleverkeys.ResultText
 import tribixbite.cleverkeys.PendingExternalPackImport
+import tribixbite.cleverkeys.PendingGifPreviewImport
 import tribixbite.cleverkeys.PendingGifReplace
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.backup.HeadlessTargetGuard
@@ -52,7 +54,19 @@ sealed interface GifImportStatus {
     /** An import that failed. Rendered in the error colour, in any language. */
     data class Failed(override val message: String) : GifImportStatus
 
+    /** Several files imported in one go: [parts] has one status per file. */
+    data class Batch(val parts: List<GifImportStatus>) : GifImportStatus {
+        override val message: String get() = parts.joinToString("\n") { it.message }
+    }
+
+    /** The statuses to render, one per line. */
+    val lines: List<GifImportStatus> get() = (this as? Batch)?.parts ?: listOf(this)
+
     companion object {
+
+        /** One status for [parts]: null for none, the status itself for one, else a [Batch]. */
+        fun of(parts: List<GifImportStatus>): GifImportStatus? =
+            if (parts.size > 1) Batch(parts) else parts.firstOrNull()
 
         /**
          * Classifies [result] by its own sealed variant — the only place the mapping lives.
@@ -64,11 +78,15 @@ sealed interface GifImportStatus {
         internal fun forImportResult(result: GifPackImportResult, text: ResultText): GifImportStatus = when (result) {
             is GifPackImportResult.Success ->
                 Ok(
-                    text.plural(R.plurals.gif_import_status_imported, result.gifCount, result.name, result.gifCount),
+                    // What the pack holds, as the installed list says: a pack whose GIFs another
+                    // one had already brought used to read "0 GIFs".
+                    text.plural(R.plurals.gif_import_status_imported, result.packGifs, result.name, result.packGifs),
                     packId = result.packId,
                 )
             is GifPackImportResult.AlreadyInstalled ->
                 Ok(text.string(R.string.gif_import_status_already_installed, result.name), packId = result.packId)
+            is GifPackImportResult.PreviewOnly ->
+                Ok("${result.name}: ${text.string(R.string.gif_preview_only_note)}", packId = result.packId)
             is GifPackImportResult.Error -> Failed(result.failure.render(text))
         }
 
@@ -78,6 +96,7 @@ sealed interface GifImportStatus {
          * removed, device pass 2026-11-18) goes away; any other status stays as it was.
          */
         fun afterRemoval(status: GifImportStatus?, installedPackIds: Set<String>): GifImportStatus? {
+            if (status is Batch) return of(status.parts.mapNotNull { afterRemoval(it, installedPackIds) })
             val named = (status as? Ok)?.packId ?: return status
             return if (named in installedPackIds) status else null
         }
@@ -136,14 +155,19 @@ private fun SettingsActivity.inspectExternalPack(uri: Uri) {
     }
 }
 
-/** The name of the installed pack an import of [found] would replace, or null when it is new. */
+/** What an import of [found] would replace: an installed pack or a built-in language; null when it is new. */
 private fun installedPackName(context: Context, found: PackInspection): String? {
     val id = found.id ?: return null
     return when (found.kind) {
         PackArchiveKind.GIF -> tribixbite.cleverkeys.gif.GifPackManager.getInstance(context)
             .getInstalledPacks().firstOrNull { it.packId == id }?.name
-        PackArchiveKind.LANGUAGE -> tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
-            .getInstalledPacks().firstOrNull { it.code == id }?.name
+        PackArchiveKind.LANGUAGE -> replacedLanguage(
+            code = id,
+            installedName = tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
+                .getInstalledPacks().firstOrNull { it.code == id }?.name,
+            bundled = tribixbite.cleverkeys.LanguageAvailability.isBundled(context, id),
+            uiLocale = context.resources.configuration.locales[0],
+        )
         PackArchiveKind.VOICE -> tribixbite.cleverkeys.stt.VoicePacks.manager(context)
             .run { installedPacks() + unsupportedPacks() }.firstOrNull { it.manifest.id == id }?.manifest?.name
         else -> null
@@ -174,13 +198,20 @@ private fun SettingsActivity.importConfirmedGifPack(pending: PendingExternalPack
                 val result = tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext).importPack(
                     replaceExisting = pending.replacesName != null,
                     expectedPackId = pending.id,
+                    askPreviewOnly = !pending.previewOnly,
                 ) { pending.staged.open() }
-                if (result is GifPackImportResult.AlreadyInstalled) {
+                when (result) {
                     // Installed since the prompt, which called it new: say what it replaces now.
-                    askAgain = true
-                    ExternalPackOffer(pending.copy(replacesName = result.name))
-                } else {
-                    followUp { showGifPackImportResult(result) }
+                    is GifPackImportResult.AlreadyInstalled -> {
+                        askAgain = true
+                        ExternalPackOffer(pending.copy(replacesName = result.name))
+                    }
+                    // Only known once it is unpacked: ask again, saying nothing in it can be sent.
+                    is GifPackImportResult.PreviewOnly -> {
+                        askAgain = true
+                        ExternalPackOffer(pending.copy(previewOnly = true))
+                    }
+                    else -> followUp { showGifPackImportResult(result) }
                 }
             }) { e -> gifPackImportFailure(e) }
         } finally {
@@ -228,12 +259,14 @@ private fun SettingsActivity.importVoicePackFile(source: PackSource) {
  *
  * For a document the user picked; a pack from another app goes through [confirmExternalPackImport].
  * [expectedPackId] is the pack the user just agreed to replace: the document is read again for it,
- * and only that pack is imported.
+ * and only that pack is imported. [askPreviewOnly] is false once the user agreed to a pack whose
+ * GIFs cannot be sent.
  */
 internal fun SettingsActivity.performGifPackImport(
     uri: Uri,
     replaceExisting: Boolean = false,
     expectedPackId: String? = null,
+    askPreviewOnly: Boolean = true,
 ) {
     val appContext = applicationContext
     val started = SettingsImports.gifPack.start(null) {
@@ -246,7 +279,7 @@ internal fun SettingsActivity.performGifPackImport(
                     ?: PackArchiveKind.GIF
             val step = SharedPackStep.forKind(kind) {
                 tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext)
-                    .importPackFromUri(uri, replaceExisting, expectedPackId)
+                    .importPackFromUri(uri, replaceExisting, expectedPackId, askPreviewOnly)
             }
             when (step) {
                 is SharedPackStep.Gif -> followUp { showGifPackImportResult(step.result, picked = uri) }
@@ -273,6 +306,93 @@ internal fun SettingsActivity.performGifPackImport(
     }
 }
 
+/**
+ * Import the picked documents [uris], one after the other as one operation, so a rotation cuts
+ * none of them. One file goes through [performGifPackImport], which can offer to replace an
+ * installed pack; among several, an installed pack is only reported. Packs whose GIFs cannot be
+ * sent are held back and asked about together at the end, unless [previewsAgreed]. [earlier] is
+ * what a first round already reported, kept above this one's lines.
+ */
+internal fun SettingsActivity.performGifPackImports(
+    uris: List<Uri>,
+    previewsAgreed: Boolean = false,
+    earlier: List<GifImportStatus> = emptyList(),
+) {
+    if (uris.isEmpty()) return
+    if (uris.size == 1 && earlier.isEmpty()) {
+        performGifPackImport(uris.single(), askPreviewOnly = !previewsAgreed)
+        return
+    }
+    val appContext = applicationContext
+    val started = SettingsImports.gifPack.start(null) {
+        val followUp = catchingFailures({
+            val results = uris.map { uri ->
+                val result = importOneOfSeveral(appContext, uri, askPreviewOnly = !previewsAgreed)
+                // Asking the provider for a name blocks: here, not in the follow-up.
+                val file = if (result is GifPackImportResult.Error) appContext.documentDisplayName(uri) else ""
+                PickedPackResult(uri, file, result)
+            }
+            followUp { showGifPackImportResults(results, earlier) }
+        }) { e -> gifPackImportFailure(e) }
+        ImportTracker.Outcome(null, followUp)
+    }
+    if (started) {
+        gifImportStatus = GifImportStatus.Ok(getString(R.string.gif_importing))
+    } else {
+        android.util.Log.w(SettingsActivity.TAG, "GIF pack operation already running; ${uris.size} files not imported")
+        showGifPackBusy()
+    }
+}
+
+/** What became of the picked document [uri]; [file] is its name, looked up for a failure only. */
+private class PickedPackResult(val uri: Uri, val file: String, val result: GifPackImportResult)
+
+/**
+ * Import [uri] as a GIF pack. A failure is its result, so the files after it are still imported; a
+ * language or voice pack among several files is refused, its own import reports in another section.
+ */
+private suspend fun importOneOfSeveral(context: Context, uri: Uri, askPreviewOnly: Boolean): GifPackImportResult = try {
+    val kind = context.contentResolver.openInputStream(uri)?.use { PackArchiveKind.classify(it) } ?: PackArchiveKind.GIF
+    val step = SharedPackStep.forKind(kind) {
+        tribixbite.cleverkeys.gif.GifPackManager.getInstance(context)
+            .importPackFromUri(uri, askPreviewOnly = askPreviewOnly)
+    }
+    when (step) {
+        is SharedPackStep.Gif -> step.result
+        is SharedPackStep.NotAPack -> step.result
+        SharedPackStep.Language, SharedPackStep.Voice ->
+            GifPackImportResult.Error(PackImportFailure.InvalidMember(PackArchiveKind.MANIFEST_FILE))
+    }
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Exception) {
+    android.util.Log.e(SettingsActivity.TAG, "GIF pack import failed: $uri", e)
+    GifPackImportResult.Error(PackImportFailure.fromException(e))
+}
+
+/** Show the [results] of several files under [earlier], and ask about the preview-only ones. */
+private fun SettingsActivity.showGifPackImportResults(
+    results: List<PickedPackResult>,
+    earlier: List<GifImportStatus>,
+) {
+    val text = ResourcesResultText(resources)
+    val (previews, finished) = results.partition { it.result is GifPackImportResult.PreviewOnly }
+    val done = earlier + finished.map {
+        val status = GifImportStatus.forImportResult(it.result, text)
+        // Every other message names its pack; a failure among several must name its file.
+        if (status is GifImportStatus.Failed) GifImportStatus.Failed("${it.file}: ${status.message}") else status
+    }
+    gifImportStatus = GifImportStatus.of(done)
+    refreshInstalledGifPacks()
+    if (previews.isNotEmpty()) {
+        pendingGifPreviewImport = PendingGifPreviewImport(
+            uris = previews.map { it.uri },
+            names = previews.map { (it.result as GifPackImportResult.PreviewOnly).name },
+            earlier = done,
+        )
+    }
+}
+
 /** The follow-up of a pack import (or the look into a shared pack) that threw [e]. */
 private fun gifPackImportFailure(e: Exception): SettingsFollowUp {
     android.util.Log.e(SettingsActivity.TAG, "GIF pack import failed", e)
@@ -295,6 +415,11 @@ private fun SettingsActivity.showGifPackBusy() {
  */
 private fun SettingsActivity.showGifPackImportResult(result: GifPackImportResult, picked: Uri? = null) {
     val _self = this
+    if (result is GifPackImportResult.PreviewOnly && picked != null) {
+        gifImportStatus = null
+        pendingGifPreviewImport = PendingGifPreviewImport(listOf(picked), listOf(result.name))
+        return
+    }
     // ARC-075: ONE classification of the result, by variant, shared with the section.
     gifImportStatus = GifImportStatus.forImportResult(result, ResourcesResultText(resources))
     when (result) {
@@ -315,6 +440,8 @@ private fun SettingsActivity.showGifPackImportResult(result: GifPackImportResult
             // a platform dialog built here belonged to this activity and vanished on a rotation.
             if (picked != null) pendingGifReplace = PendingGifReplace(picked, result.packId, result.name)
         }
+        // Asked about above; a shared pack is asked about by its own prompt.
+        is GifPackImportResult.PreviewOnly -> Unit
         is GifPackImportResult.Error -> {
             android.util.Log.w(SettingsActivity.TAG, "GIF pack import refused: ${result.message}")
             Toast.makeText(

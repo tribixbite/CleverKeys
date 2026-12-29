@@ -2972,7 +2972,7 @@ class WordPredictor : Predictor {
             val customWordsJson = prefs.getString(customWordsKey, "{}") ?: "{}"
 
             if (customWordsJson != "{}") {
-                val jsonObj = JSONObject(customWordsJson)
+                val jsonObj = PrivateJson.parse(customWordsJson)
                 val keys = jsonObj.keys()
 
                 while (keys.hasNext()) {
@@ -3302,7 +3302,7 @@ class WordPredictor : Predictor {
             if (customWordsJson != "{}") {
                 try {
                     // Parse JSON map: {"word": frequency, ...}
-                    val jsonObj = JSONObject(customWordsJson)
+                    val jsonObj = PrivateJson.parse(customWordsJson)
                     for (word in jsonObj.keys()) rows.add(word to jsonObj.optInt(word, 1000))
                 } catch (e: JSONException) {
                     Log.e(TAG, "Failed to parse custom words JSON", e)

@@ -1548,6 +1548,7 @@
     <string name="pack_share_confirm_body_gif">Başka bir uygulama CleverKeys\'e bir GIF paketi gönderdi: %1$s. Yalnızca kaynağına güveniyorsanız içe aktarın.</string>
     <string name="pack_share_confirm_replaces">Yüklü %1$s paketinin yerini alır.</string>
     <string name="pack_share_confirm_import">İçe Aktar</string>
+    <string name="gif_preview_only_note">Yalnızca durağan görseller: dokununca GIF gönderilmez.</string>
     <string name="gif_toast_pack_removed">GIF paketi kaldırıldı</string>
     <string name="gif_toast_all_removed">Tüm GIF verisi kaldırıldı</string>
     <string name="privacy_error_loading_data">Veriler yüklenirken hata: %1$s</string>

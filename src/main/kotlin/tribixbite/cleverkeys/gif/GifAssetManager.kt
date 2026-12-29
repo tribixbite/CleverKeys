@@ -156,11 +156,14 @@ class GifAssetManager private constructor(private val context: Context) {
      * back when [ThumbnailImportResult.failed] > 0.
      *
      * @param journal records every file written, for a caller that may have to take them back
+     * @param heldByOthers GIFs another installed pack holds: a file they already have is kept, and
+     *   counts as imported
      * @return imported/failed counts
      */
     internal suspend fun importThumbnails(
         sourceThumbsDir: File,
         journal: ImportFileJournal? = null,
+        heldByOthers: Set<Long> = emptySet(),
     ): ThumbnailImportResult = withContext(Dispatchers.IO) {
         if (!sourceThumbsDir.exists() || !sourceThumbsDir.isDirectory) {
             return@withContext ThumbnailImportResult(0, 0)
@@ -175,6 +178,10 @@ class GifAssetManager private constructor(private val context: Context) {
                 val idStr = srcFile.nameWithoutExtension
                 val id = idStr.toLongOrNull() ?: return@forEach
                 val destFile = thumbFileById(id)
+                if (id in heldByOthers && destFile.hasContent()) {
+                    count++
+                    return@forEach
+                }
                 destFile.parentFile?.mkdirs()
                 val existed = destFile.exists()
                 try {
@@ -200,9 +207,14 @@ class GifAssetManager private constructor(private val context: Context) {
      * out would never play (audit 2026-12-24, M-26).
      *
      * @param journal records every file written, for the caller to take back when the import fails
+     * @param heldByOthers as for [importThumbnails]
      * @return number of full GIFs imported
      */
-    internal suspend fun importFullGifs(sourceFullDir: File, journal: ImportFileJournal): Int = withContext(Dispatchers.IO) {
+    internal suspend fun importFullGifs(
+        sourceFullDir: File,
+        journal: ImportFileJournal,
+        heldByOthers: Set<Long> = emptySet(),
+    ): Int = withContext(Dispatchers.IO) {
         if (!sourceFullDir.exists() || !sourceFullDir.isDirectory) return@withContext 0
 
         var count = 0
@@ -211,12 +223,16 @@ class GifAssetManager private constructor(private val context: Context) {
             .forEach { srcFile ->
                 val idStr = srcFile.nameWithoutExtension
                 val id = idStr.toLongOrNull() ?: return@forEach
-                journal.copy(srcFile, fullFileById(id))
+                val destFile = fullFileById(id)
+                if (id !in heldByOthers || !destFile.hasContent()) journal.copy(srcFile, destFile)
                 count++
             }
         Log.i(TAG, "Imported $count full GIFs from ${sourceFullDir.absolutePath}")
         count
     }
+
+    /** An empty file is what a full disk leaves behind: as good as missing. */
+    private fun File.hasContent(): Boolean = isFile && length() > 0
 
     /**
      * Remove thumbnail and full animation files for specific GIF IDs.

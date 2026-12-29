@@ -2144,6 +2144,22 @@ open class LearningFunnelBookkeepingTest {
         assertWithMessage("no yes→no across the send").that(bigram("yes", "no")).isEqualTo(0)
     }
 
+    /** Pre-tag audit 2026-12-27, 3.1: the tap replaced the swiped word AND the selected text. */
+    @Test
+    fun aBarAlternateWithTextSelectedChangesNothing() {
+        editor.append("world")
+        cursorAt = 0
+        swipe("hello", "hallo")
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("hello world")
+
+        selectionAnchor = "hello ".length
+        cursorAt = editor.length
+        tap("hallo")
+
+        assertWithMessage("the tap writes nothing").that(editor.toString()).isEqualTo("hello world")
+        assertWithMessage("the old alternates leave the bar").that(barWords).isEmpty()
+    }
+
     /** Finding 3a: an editor that reads back "" is no evidence against the swipe REPLACE. */
     @Test
     fun aBarAlternateReplacesTheSwipeWhenTheEditorReadsBackNothing() {

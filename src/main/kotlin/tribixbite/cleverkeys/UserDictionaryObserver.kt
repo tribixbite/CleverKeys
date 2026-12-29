@@ -280,7 +280,7 @@ class UserDictionaryObserver(private val context: Context) : ContentObserver(Han
         val customWordsJson = prefs.getString(customWordsKey, "{}") ?: "{}"
 
         if (customWordsJson != "{}") {
-            val jsonObj = JSONObject(customWordsJson)
+            val jsonObj = PrivateJson.parse(customWordsJson)
             val keys = jsonObj.keys()
 
             while (keys.hasNext()) {

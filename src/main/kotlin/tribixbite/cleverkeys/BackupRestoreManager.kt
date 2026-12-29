@@ -1721,7 +1721,7 @@ open class BackupRestoreManager(
                             entry.name == "clipboard_data.json" -> {
                                 // Read JSON manifest (bounded — zip-bomb defense)
                                 val jsonBytes = readBoundedBytes(zipIn, budget = budget)
-                                jsonData = org.json.JSONObject(String(jsonBytes, Charsets.UTF_8))
+                                jsonData = PrivateJson.parse(String(jsonBytes, Charsets.UTF_8))
                             }
                             entry.name.startsWith("clipboard_media/") -> {
                                 // CK-150-021: a directory member ("clipboard_media/x/") carries no
@@ -1758,7 +1758,7 @@ open class BackupRestoreManager(
                     val stage = createImportStagingDir().also { stagingDir = it }
                     mediaCommit = commitStagedMedia(stagedMedia, spool, mediaManager, stage)
                     val importResult = try {
-                        clipboardDb.importFromJSON(jsonData)
+                        PrivateJson.withoutQuoting { clipboardDb.importFromJSON(jsonData) }
                     } catch (e: Exception) {
                         mediaCommit?.rollback()
                         mediaCommit = null
@@ -1843,14 +1843,14 @@ open class BackupRestoreManager(
         return try {
             // #70: Read JSON with scoped-storage fallbacks (+ transparent decrypt).
             val jsonContent = readJsonFromUri(uri, setOf(EncryptedBackupFormat.CLIPBOARD_JSON))
-            val importData = org.json.JSONObject(jsonContent)
+            val importData = PrivateJson.parse(jsonContent)
             val clipboardDb = ClipboardDatabase.getInstance(context)
             // CK-150-019: importFromJSON now propagates DB failures instead of returning
             // partial counts. There is no media commit on this path, so the only work is to
             // attribute the failure before it converts into this function's failure shape
             // (the wrapped rethrow in the catch below).
             val importResult = try {
-                clipboardDb.importFromJSON(importData)
+                PrivateJson.withoutQuoting { clipboardDb.importFromJSON(importData) }
             } catch (e: Exception) {
                 Log.e(TAG, "Clipboard JSON import failed while writing the database", e)
                 throw e
@@ -2313,7 +2313,7 @@ open class BackupRestoreManager(
                             }
                             entry.name == ENTRY_CLIPBOARD_JSON -> {
                                 val bytes = readBoundedBytes(zipIn, budget = budget)
-                                clipboardJsonData = org.json.JSONObject(String(bytes, Charsets.UTF_8))
+                                clipboardJsonData = PrivateJson.parse(String(bytes, Charsets.UTF_8))
                             }
                             entry.name.startsWith("clipboard_media/") -> {
                                 // CK-150-021: skip payload-less directory members (see the
@@ -2444,7 +2444,7 @@ open class BackupRestoreManager(
                 // failure, which lands in the catch below (prefs restored) and then in the outer
                 // catch (media rolled back, success = false).
                 clipboardJsonData?.let { json ->
-                    val importResult = clipboardDb.importFromJSON(json)
+                    val importResult = PrivateJson.withoutQuoting { clipboardDb.importFromJSON(json) }
                     clipboardEntriesImported = importResult[0] + importResult[1] + importResult[2]
                     clipboardEntriesSkipped = importResult[3]
                     clipboardEntriesTooLarge = importResult[5]  // H3: over the clipping cap

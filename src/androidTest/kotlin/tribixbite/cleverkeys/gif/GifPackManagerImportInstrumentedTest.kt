@@ -129,6 +129,33 @@ class GifPackManagerImportInstrumentedTest {
         assertFalse(thumb(3).exists())
     }
 
+    /** The real pack.db is read for `gid:` links; the fixture has none, and thumbnails only. */
+    @Test
+    fun aPackWithNothingToSendIsHeldBackAndRanksBelowSendableGifs() = runBlocking {
+        val uri = packZip(listOf(0, 1, 2), tag = "v1")
+        assertEquals(GifPackImportResult.PreviewOnly(PACK, "Import Test"), manager.importPackFromUri(uri, askPreviewOnly = true))
+        assertFalse(database.isPackInstalled(PACK))
+        assertFalse(thumb(0).exists())
+
+        assertEquals(GifPackImportResult.Success(PACK, "Import Test", 3), manager.importPackFromUri(uri))
+        // Whole words beat prefixes, then use, then id; a sendable GIF beats them all.
+        val db = SQLiteDatabase.openDatabase(context.getDatabasePath(GifDatabase.DATABASE_NAME).path, null, SQLiteDatabase.OPEN_READWRITE)
+        db.use {
+            it.execSQL("UPDATE gifs SET search_text = 'rankcatx' WHERE gif_id IN (?, ?)", arrayOf(id(0), id(2)))
+            it.execSQL("UPDATE gifs SET search_text = 'my rankcat' WHERE gif_id = ?", arrayOf(id(1)))
+            it.execSQL("INSERT INTO gifs_fts(gifs_fts) VALUES('rebuild')")
+        }
+        suspend fun order() = database.searchGifs("rankcat").map { (it.id - BASE_ID).toInt() }
+        assertEquals(listOf(1, 0, 2), order())
+        database.recordGifUsage(id(2))
+        assertEquals(listOf(1, 2, 0), order())
+        SQLiteDatabase.openDatabase(context.getDatabasePath(GifDatabase.DATABASE_NAME).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("UPDATE gif_pack_membership SET has_full_gif = 1 WHERE gif_id = ?", arrayOf(id(0)))
+        }
+        assertEquals(listOf(0, 1, 2), order())
+        assertEquals(listOf(1), database.searchGifs("rankcat", limit = 1, offset = 1).map { (it.id - BASE_ID).toInt() })
+    }
+
     @Test
     fun rowsWithoutThumbnailsAreRolledBack() = runBlocking {
         val result = manager.importPackFromUri(packZip(listOf(0, 1), tag = "x", gifCount = null, withThumbs = false))

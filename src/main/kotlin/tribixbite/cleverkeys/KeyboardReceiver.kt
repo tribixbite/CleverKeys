@@ -555,6 +555,7 @@ class KeyboardReceiver(
                         grid.setSearchManager(emojiSearchManager!!)
                         // #41 v10: Wire up service for suggestion bar messages on long-press
                         grid.setService(keyboard2)
+                        grid.mayRecordUse = ::fieldMayRecordUse
                     }
 
                     // #41 v10: Close button callback to return to keyboard
@@ -670,6 +671,7 @@ class KeyboardReceiver(
                 val gifColumns = Config.globalConfig().gif_thumbnail_columns
                 val gifGrid = recyclerView?.let { gifGridFactory(context, it, gifColumns) }
                 this.gifGrid = gifGrid
+                gifGrid?.mayRecordUse = ::fieldMayRecordUse
                 gifGrid?.onGifSelected = { gif ->
                     // #149: primary delivery is the locally-shipped media via commitContent;
                     // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
@@ -875,6 +877,12 @@ class KeyboardReceiver(
             label = context.getString(R.string.voice_chooser_builtin),
             start = keyboard2::onVoiceInputKey,
         )
+    }
+
+    /** Whether the app's current field lets the panes remember what was picked in it. */
+    private fun fieldMayRecordUse(): Boolean {
+        val info = keyboard2.currentInputEditorInfo ?: return true
+        return LearningGate.fieldMayRecordUse(info.imeOptions, SuggestionBar.isPasswordField(info))
     }
 
     /**

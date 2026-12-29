@@ -188,4 +188,13 @@ class ExternalPackStagingTest {
         assertWithMessage("left while the file was read").that(copies()).isEmpty()
         assertThat(tracker.state.value.inProgress).isFalse()
     }
+
+    /** Pre-tag audit 2026-12-27, 3.3: a pack called "Emoji fun" for `en` replaced English unannounced. */
+    @Test
+    fun aLanguagePackSaysWhichLanguageItReplaces() {
+        val ui = java.util.Locale.ENGLISH
+        assertThat(replacedLanguage("en", null, bundled = true, uiLocale = ui)).isEqualTo("English (en)")
+        assertThat(replacedLanguage("de", "Deutsch", bundled = false, uiLocale = ui)).isEqualTo("Deutsch (de)")
+        assertThat(replacedLanguage("nl", null, bundled = false, uiLocale = ui)).isNull()
+    }
 }

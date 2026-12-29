@@ -1577,6 +1577,7 @@
     <string name="pack_share_confirm_body_gif">Altă aplicație a trimis către CleverKeys un pachet GIF: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
     <string name="pack_share_confirm_replaces">Înlocuiește pachetul instalat %1$s.</string>
     <string name="pack_share_confirm_import">Importă</string>
+    <string name="gif_preview_only_note">Doar imagini statice: atingerea lor nu trimite un GIF.</string>
     <string name="gif_toast_pack_removed">Pachet GIF eliminat</string>
     <string name="gif_toast_all_removed">Toate datele GIF au fost eliminate</string>
     <string name="privacy_error_loading_data">Eroare la încărcarea datelor: %1$s</string>

@@ -64,8 +64,11 @@ Ready-made packs are available on the
 [CleverKeys-GIF release](https://github.com/tribixbite/CleverKeys/releases/tag/CleverKeys-GIF):
 
 - **6 Discord Community packs** — 5,232 full animated GIFs (575 MB)
-- **7 Category thumbnail packs** — organized by emotion (130K GIFs)
-- **1 All-in-one thumbnail pack** — thumbs-all-130k.zip (187 MB)
+- **11 Category thumbnail packs** — organized by emotion (130K GIFs), plus thumbs-popular (top 20K)
+- **7 numbered thumbnail packs** — thumbs-part-1-of-7 to 7-of-7, the same 130K GIFs
+- **1 All-in-one thumbnail pack** — thumbs-all-130k.zip (187 MB); CleverKeys 2.0.0 refuses it
+
+CleverKeys 2.0.0 imports at most 20,000 files per pack; `split_thumb_packs.py` cut the larger ones.
 - **Base database** — gifs_v2.db.gz (metadata index, no images)
 
 ---

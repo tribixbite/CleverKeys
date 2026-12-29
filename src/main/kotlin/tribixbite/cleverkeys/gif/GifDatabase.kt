@@ -107,9 +107,17 @@ class GifDatabase private constructor(private val appContext: Context) {
 
     /**
      * Execute a single FTS4 MATCH query and return raw Gif results.
+     *
+     * Order: GIFs that can be sent (an animation or a `gid:` link; a thumbnail pack has neither)
+     * before preview-only ones, then those holding more of the typed words whole ("cat" before
+     * "category"), then the most used, then by id so pages never overlap.
      */
     private fun executeFtsSearch(db: SQLiteDatabase, ftsQuery: String, limit: Int, offset: Int = 0): List<Gif> {
         val results = mutableListOf<Gif>()
+        val words = ftsQuery.split(" ").map { it.removeSuffix("*") }.filter { it.isNotEmpty() }
+        if (words.isEmpty()) return results
+        // Bound, not spliced: sanitizeFtsQuery leaves a-z0-9 only, so no LIKE wildcard either.
+        val wholeWords = words.joinToString(" + ") { "((' ' || g.search_text || ' ') LIKE ?)" }
         try {
             val cursor = db.rawQuery(
                 """
@@ -117,11 +125,17 @@ class GifDatabase private constructor(private val appContext: Context) {
                        g.pack_id, g.search_text
                 FROM gifs_fts fts
                 JOIN gifs g ON g.gif_id = fts.docid
+                LEFT JOIN gif_usage u ON u.gif_id = g.gif_id
                 WHERE fts.search_text MATCH ?
-                ORDER BY g.gif_id
+                ORDER BY (g.search_text LIKE '%${Gif.GIPHY_ID_MARKER}%' OR EXISTS (
+                             SELECT 1 FROM gif_pack_membership m
+                             WHERE m.gif_id = g.gif_id AND m.has_full_gif = 1)) DESC,
+                         ($wholeWords) DESC,
+                         COALESCE(u.use_count, 0) DESC,
+                         g.gif_id
                 LIMIT ? OFFSET ?
                 """.trimIndent(),
-                arrayOf(ftsQuery, limit.toString(), offset.toString())
+                arrayOf(ftsQuery, *words.map { "% $it %" }.toTypedArray(), limit.toString(), offset.toString())
             )
             cursor.use {
                 while (it.moveToNext()) {
@@ -538,6 +552,21 @@ class GifDatabase private constructor(private val appContext: Context) {
         SwapInResult(imported, committed, orphanedThumbIds, orphanedFullIds)
     }
 
+    /**
+     * Whether any GIF of the not yet imported [packDbFile] carries a `gid:` link marker. A file
+     * SQLite cannot read counts as linked: the import itself then reports what is wrong with it.
+     */
+    fun packHasLinks(packDbFile: File): Boolean = try {
+        // Its own error handler: Android's default one deletes the file it finds corrupt.
+        SQLiteDatabase.openDatabase(packDbFile.path, null, SQLiteDatabase.OPEN_READONLY) { }.use { db ->
+            db.rawQuery("SELECT 1 FROM gifs WHERE search_text LIKE '%${Gif.GIPHY_ID_MARKER}%' LIMIT 1", null)
+                .use { it.moveToFirst() }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Pack database not readable for the link check: ${e.message}")
+        true
+    }
+
     // ==================== PACK REMOVAL ====================
 
     /**
@@ -689,6 +718,17 @@ class GifDatabase private constructor(private val appContext: Context) {
         )
         return cursor.use { it.moveToFirst() }
     }
+
+    /**
+     * The GIFs an installed pack other than [packId] holds. By membership, not by the row's owner:
+     * a row outlives the pack that brought it while another pack still holds the GIF.
+     */
+    fun gifIdsHeldByOtherPacks(packId: String): Set<Long> =
+        dbHelper.readableDatabase.rawQuery(
+            "SELECT DISTINCT gif_id FROM gif_pack_membership WHERE pack_id != ?", arrayOf(packId)
+        ).use { cursor ->
+            HashSet<Long>(cursor.count * 2).apply { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        }
 
     // ==================== INTERNAL HELPERS ====================
 

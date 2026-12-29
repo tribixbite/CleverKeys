@@ -1344,4 +1344,14 @@ class LanguagePackImportTest {
             .that(crashAfter).isAtLeast(2)
     }
 
+    /** Pre-tag audit 2026-12-27, 3.7: a folder entry's content was inflated without being counted. */
+    @Test
+    fun aFolderEntryThatCarriesDataIsRefused() {
+        val entries = listOf("manifest.json" to manifestJson("nl", "Dutch").toByteArray(), "dictionary.bin" to dictionaryBytes())
+        assertThat(import(packZip("folder-data.zip", listOf("wrapper/" to ByteArray(10)) + entries)))
+            .isEqualTo(ImportResult.Error(PackImportFailure.InvalidMember("wrapper/")))
+        assertWithMessage("an empty folder entry is ordinary")
+            .that(import(packZip("folder.zip", listOf("wrapper/" to ByteArray(0)) + entries)))
+            .isInstanceOf(ImportResult.Success::class.java)
+    }
 }

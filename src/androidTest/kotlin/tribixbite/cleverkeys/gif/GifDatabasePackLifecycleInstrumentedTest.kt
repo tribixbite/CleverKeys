@@ -179,6 +179,21 @@ class GifDatabasePackLifecycleInstrumentedTest {
         assertEquals("the last used comes first", listOf(id(3), id(1)), recent.map { it.id })
     }
 
+    /** Whose files a new pack must leave alone (pre-tag audit 2026-12-27, 3.4). */
+    @Test
+    fun theGifsHeldByOtherPacksFollowMembershipNotTheRowsOwner() = runBlocking {
+        importA()
+        importB()
+        fun held(packId: String) = database.gifIdsHeldByOtherPacks(packId)
+            .filter { it in id(0)..id(99) }.map { (it - BASE_ID).toInt() }.sorted()
+
+        assertEquals(listOf(0, 1, 2, 3, 4), held(PACK_B))
+        assertEquals(listOf(3, 4, 5, 6), held(PACK_A))
+        database.removePack(PACK_A)
+        // Rows 3 and 4 came with A, which is gone; B still holds them.
+        assertEquals(listOf(3, 4, 5, 6), held("a new pack"))
+    }
+
     @Test
     fun removingAPackKeepsTheGifsAnotherPackStillHolds() = runBlocking {
         importA()

@@ -42,10 +42,17 @@ its exact words approved first (very short, in the maintainer's style). Agent, l
 are refused (10 of the 21 published, #152). Limit now 200,000; checked with the real 130k pack on the Saga.
 **2.0.1 on hold (maintainer, 2026-12-28); ask before ANY push.** Instead: 14 packs of at most 20,000 files, cut by
 `tools/gif_pipeline/split_thumb_packs.py`, all imported into the published 2.0.0 on the Saga (4 s for the largest,
-130,010 GIFs in all, shared GIFs survive removing one pack). Uploading them, deleting the nine oversized files
-and the new pack-page text wait for the maintainer's yes. If a 2.0.1 comes, its page repeats the full v2 notes.
+130,010 GIFs in all, shared GIFs survive removing one pack). Uploaded with the maintainer's yes 2026-12-28; the nine
+oversized files are deleted and the page text updated. `thumbs-all-130k` stays, marked as not for 2.0.0. If a 2.0.1 comes, its page repeats the full v2 notes.
 2026-12-28: replies posted on #31 #70 #184 #209 (closed) and #194 (open: expand while selecting); 30 issues open.
 The maintainer sets the repo description themself. The three throwaway branches are deleted (2026-12-28).
+**GIF import and search, on `develop` 2026-12-28 (not pushed until the maintainer says so):** several packs at
+once, a question before a preview-only pack, sendable GIFs first in search, no more "0 GIFs". Checked on the Saga
+(four files at once, cancel, agree, already installed, panel search). The new string was not read by native speakers.
+**Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
+[`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
+importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original
+collection is not on the Legion laptop or its SSD (three sessions looked), so #149 cannot be rebuilt from it.
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).
@@ -84,6 +91,21 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   start other apps, emoji, GIF (Saga), rotations, themes, fields. Dictation (Pixel 11 Pro): permission
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
+- **Open for 2.0.1, from the pre-tag audit** ([report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md) §2, §3, §6; all shipped in v2.0.0, none fixed; owner agent, each needs a failing test first):
+  **FIXED on `develop` 2026-12-29 (local, push needs a yes): 2.1-2.6, 3.1-3.8, 3.10 and four §6 items** (unused dependencies with
+  the lock file, Bun 1.5.0 pinned, `AGENTS.md`); the #152 fix `dc526771c` is pushed, both CI runs green.
+  **Left as they are:** 3.9 (1.5.0 stored word pairs without a language; giving them to whichever language loads first is the bug
+  L10 fixed, so they stay with English); 3.11 (2.0.0 shipped the new Greek entry: changing it back unticks it for whoever ticked it since).
+  Known limit of 3.4: a pack that brings an animation another pack's GIF lacks still adds it, since the published thumbnail and
+  full packs work together that way; a foreign pack with the same number could so attach its animation to another pack's picture.
+  re-read in the `v2.0.0` tag on 2026-12-29: 3.1 Backspace after a swipe deletes the swiped word instead of a selection (`handleBackspaceUndoSwipe`, also in 1.5.0);
+  3.2 a failed JSON parse of a clipboard import logs the exception, whose message quotes the input (`BackupRestoreManager.kt:1822, 1884`);
+  3.4 a new GIF pack overwrites another pack's image files (copy by numeric id, `GifAssetManager.kt:181`); 3.6 the password's length is logged (`SuggestionBar.kt:1933`).
+  Not re-read in the tag (carried from the report as written): 2.1 timestamp key prints nothing when java.time accepts a pattern it cannot print; 2.2 undo offer dropped when the editor answers `""`;
+  2.3 the bar keeps `teh | the` after Backspace with a tap that does nothing; 2.4 the pack prompt's delay is not restarted on resume; 2.5 the import question shows 30 intents and no target type;
+  3.3 a shared language pack with a bundled code gets no "replaces" warning; 3.5 emoji use counts recorded in password and incognito fields and included in Auto Backup;
+  3.7 importers inflate skipped ZIP entries uncounted; 3.8-3.11 the small 1.5.0 upgrade items. Repo health (§6): unused dependencies, `bun-version: latest`, `AGENTS.md:55`.
+  The audit missed the 20,000-file GIF pack limit (#152): it read code against code, not against the published packs.
 - **Pre-tag audit 2026-12-27** of `main` `3714ec9b8`: [report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md). No blocker.
   **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; rehearsal on `113ba4924` (final notes, audited docs) green: dry run 52141816186.**
   **README, store text, banners and site landing refocused (2026-12-27, maintainer's request):** swipe is one optional part, not the headline; feature table
@@ -853,8 +875,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
    floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
    model quantization, Spanish `es.cklm`).
 3. Known issues of 2.0: the Samsung no-hint gesture-nav padding fix `4cedf342e` has no device
-   check yet; a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
-   primary language's pack leaves it selected with no dictionary.
+   check yet. (The confirmation for a shared ZIP is in 2.0.)
 4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
    words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
    text (`docs/eval/2026-11-28-auto-detect-comparative-english.md`); pairs typed during the
@@ -889,8 +910,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
       CTC trie, the Views count grows per service recreation, the English contraction list loads
       6× on a primary change ([11-26](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26),
       [11-26 morning](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26-morning));
-    - stale Config outside the keyboard (clip captures, `applyHistoryLimits`), the GIF "replace
-      pack?" dialog lost on rotation, a second import mid-import refused with a log line only, a
+    - stale Config outside the keyboard (clip captures, `applyHistoryLimits`), a second import mid-import refused with a log line only, a
       full-backup restore not counting 1.x words
       ([11-25 late night](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-25-late-night));
     - Swiss German spelling: not run on a phone; Dictionary Manager still lists `straße` with the

@@ -160,6 +160,9 @@ on Android 8 and later a saved short swipe with one of these types something els
 |---------|--------|-----|
 | `u` | weekday number (`4`) | year (`2026`) |
 | `S`, `SS`, `SSSS` and longer | milliseconds (`123`, `0123`) | that many decimals of the second (`1`, `12`, `1230`); `SSS` is the same |
+| `c` | short weekday name (`Wed`) | weekday number, counted from the region's first day of the week (`4`) |
+| `F` | which one of its weekday in the month (`2` for the second Wednesday) | on Android versions with an older `java.time`: the day within a 7-day block of the month (`1`-`7`) |
+| `DD` | day of the year, two digits or more (`07`, `123`) | the same; where `java.time` cannot print day 100 and later in two digits, the older formatter does |
 | `ZZZZ` | `+0100` | `GMT+01:00` |
 | `ZZZZZ` | `+0100` | `+01:00` |
 | `[HH:mm]` | `[14:05]` | `14:05`; quote the brackets to type them: `'['HH:mm']'` |

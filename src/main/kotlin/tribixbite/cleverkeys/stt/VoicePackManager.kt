@@ -166,7 +166,10 @@ class VoicePackManager(
                 if (!PackFiles.isSafeEntryName(entry.name)) {
                     return error(VoicePackImportFailure.InvalidMember(entry.name.take(128)))
                 }
-                if (!entry.isDirectory) {
+                if (entry.isDirectory) {
+                    // A folder has no content; skipping one that does would inflate it uncounted.
+                    if (zis.read() != -1) return error(VoicePackImportFailure.InvalidMember(entry.name.take(128)))
+                } else {
                     val fileName = entry.name.substringAfterLast('/')
                     if (fileName.isEmpty() || fileName.startsWith(".") || !extracted.add(fileName)) {
                         return error(VoicePackImportFailure.InvalidMember(fileName.take(128)))

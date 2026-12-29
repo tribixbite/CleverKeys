@@ -13,6 +13,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Large GIF packs import again (#152). 2.0.0 refused every pack with more than 20,000 files, ten of
   the published ones, `thumbs-all-130k` and `thumbs-popular-25k` among them; the limit is 200,000 now.
+- A GIF pack whose GIFs were all installed already no longer reports "0 GIFs": the message gives the
+  number the pack holds.
+- Backspace with text selected deletes the selection. After a swipe or an autocorrection it took the
+  word before the selection instead.
+- The offer to undo an autocorrection stays in editors that do not let the keyboard read their text,
+  and leaves the bar once the space after the correction is gone, where tapping it did nothing.
+- The timestamp key falls back to another formatter when Android accepts a pattern it cannot print.
+- Errors about unreadable backups, dictionaries and swipe data no longer quote their content in the
+  system log, and the length of a password is no longer logged.
+- Importing a GIF pack no longer replaces pictures of another installed pack that uses the same
+  numbers; it only adds the ones that are missing.
+- "Recently used" emoji and GIFs no longer remember what was picked in a password or incognito field.
+- A language pack shared from another app says when it replaces a built-in language, with its code.
+- The question about keys that start other apps lists all of them and says which are services or
+  broadcasts, and both import questions wait again each time they come back to the front.
+- Removing the language pack of the primary language puts the primary back to English instead of
+  leaving a language without a dictionary selected.
+- Data hidden in folder entries or refused paths of a pack counts toward its size limit.
+- A restored 1.x backup keeps the look of the key outline and stays learning if it was, as an update
+  does; an update reads 1.x's finger offset as a restored backup does.
+
+### Changed
+
+- Several GIF packs can be picked and imported in one go, with a result line for each file.
+- A GIF pack that holds only still previews (nothing to send) asks before it is imported.
+- GIF search shows GIFs that can be sent first, then whole-word matches, then the ones used most.
 
 ### Planned for v2.1
 

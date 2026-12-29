@@ -119,6 +119,31 @@ class GifImportStatusTest {
         assertThat(installed.message).isEqualTo("Pack 'Cats' already installed")
     }
 
+    /** A pack whose GIFs were all there already (thumbs-positive after the big pack) read "0 GIFs". */
+    @Test
+    fun `an overlapping pack reports what it holds, not how many GIFs were new`() {
+        val status = GifImportStatus.forImportResult(
+            tribixbite.cleverkeys.gif.GifPackImportResult.Success("p.id", "Cats", gifCount = 0, packGifs = 10_550),
+            EnglishResourceText,
+        )
+        assertThat(status.message).isEqualTo("Imported: Cats (10550 GIFs)")
+    }
+
+    @Test
+    fun `several files keep a status each`() {
+        val cats = GifImportStatus.Ok("Imported: Cats (3 GIFs)", packId = "cats")
+        val broken = GifImportStatus.Failed("x.zip: broken")
+        val batch = GifImportStatus.of(listOf(cats, broken))!!
+        assertThat(batch.lines).containsExactly(cats, broken).inOrder()
+        assertThat(batch.message).isEqualTo("Imported: Cats (3 GIFs)\nx.zip: broken")
+        assertThat(GifImportStatus.of(listOf(cats))).isEqualTo(cats)
+        assertThat(cats.lines).containsExactly(cats)
+        assertThat(GifImportStatus.of(emptyList())).isNull()
+        assertWithMessage("only the removed pack's line goes")
+            .that(GifImportStatus.afterRemoval(batch, emptySet())).isEqualTo(broken)
+        assertThat(GifImportStatus.afterRemoval(batch, setOf("cats"))).isEqualTo(batch)
+    }
+
     @Test
     fun `progress and failure are distinguishable without reading the text`() {
         assertThat(GifImportStatus.Ok("Importing…")).isInstanceOf(GifImportStatus.Ok::class.java)

@@ -1561,6 +1561,7 @@
     <string name="pack_share_confirm_body_gif">Cita lietotne nosūtīja CleverKeys GIF pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
     <string name="pack_share_confirm_replaces">Tā aizstāj instalēto pakotni %1$s.</string>
     <string name="pack_share_confirm_import">Importēt</string>
+    <string name="gif_preview_only_note">Tikai nekustīgi attēli: pieskaroties GIF netiek nosūtīts.</string>
     <string name="gif_toast_pack_removed">GIF pakotne noņemta</string>
     <string name="gif_toast_all_removed">Visi GIF dati noņemti</string>
     <string name="privacy_error_loading_data">Kļūda, ielādējot datus: %1$s</string>
