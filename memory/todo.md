@@ -84,6 +84,15 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   start other apps, emoji, GIF (Saga), rotations, themes, fields. Dictation (Pixel 11 Pro): permission
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
+- **Open for 2.0.1, from the pre-tag audit** ([report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md) §2, §3, §6; all shipped in v2.0.0, none fixed; owner agent, each needs a failing test first):
+  re-read in the `v2.0.0` tag on 2026-12-29: 3.1 Backspace after a swipe deletes the swiped word instead of a selection (`handleBackspaceUndoSwipe`, also in 1.5.0);
+  3.2 a failed JSON parse of a clipboard import logs the exception, whose message quotes the input (`BackupRestoreManager.kt:1822, 1884`);
+  3.4 a new GIF pack overwrites another pack's image files (copy by numeric id, `GifAssetManager.kt:181`); 3.6 the password's length is logged (`SuggestionBar.kt:1933`).
+  Not re-read, their files unchanged since the audit: 2.1 timestamp key prints nothing when java.time accepts a pattern it cannot print; 2.2 undo offer dropped when the editor answers `""`;
+  2.3 the bar keeps `teh | the` after Backspace with a tap that does nothing; 2.4 the pack prompt's delay is not restarted on resume; 2.5 the import question shows 30 intents and no target type;
+  3.3 a shared language pack with a bundled code gets no "replaces" warning; 3.5 emoji use counts recorded in password and incognito fields and included in Auto Backup;
+  3.7 importers inflate skipped ZIP entries uncounted; 3.8-3.11 the small 1.5.0 upgrade items. Repo health (§6): unused dependencies, `bun-version: latest`, `AGENTS.md:55`.
+  The audit missed the 20,000-file GIF pack limit (#152): it read code against code, not against the published packs.
 - **Pre-tag audit 2026-12-27** of `main` `3714ec9b8`: [report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md). No blocker.
   **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; rehearsal on `113ba4924` (final notes, audited docs) green: dry run 52141816186.**
   **README, store text, banners and site landing refocused (2026-12-27, maintainer's request):** swipe is one optional part, not the headline; feature table
