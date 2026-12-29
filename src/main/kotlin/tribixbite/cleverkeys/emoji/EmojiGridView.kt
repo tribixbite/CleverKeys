@@ -60,6 +60,9 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         this.searchManager = manager
     }
 
+    /** Whether a use may be remembered: not in a password or incognito field ([LearningGate.fieldMayRecordUse]). */
+    var mayRecordUse: () -> Boolean = { true }
+
     /**
      * Set the service reference.
      * #41 v10: Needed for showing emoji name in suggestion bar on long-press.
@@ -210,8 +213,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         // The list can have changed (a search result, EmojiCompat's re-filter) under the finger.
         val emoji = emojiArray.getOrNull(pos) ?: return
         val config = Config.globalConfig()
-        val used = lastUsed[emoji]
-        lastUsed[emoji] = (used ?: 0) + 1
+        val record = mayRecordUse()
+        if (record) lastUsed[emoji] = (lastUsed[emoji] ?: 0) + 1
 
         // #41 v8: Temporarily disable search routing so emoji goes to app, not search bar
         searchManager?.onEmojiSelected()
@@ -221,7 +224,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         // #41 v8: Re-enable search routing for continued searching
         searchManager?.onEmojiInserted()
 
-        scheduleSaveLastUsed()
+        if (record) scheduleSaveLastUsed()
     }
 
     /**

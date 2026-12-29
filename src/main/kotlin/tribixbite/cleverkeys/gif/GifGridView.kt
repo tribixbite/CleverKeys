@@ -239,10 +239,13 @@ class GifGridManager(
         else (totalItems + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE
     }
 
-    /** A tap on [gif]'s cell: record the use, then hand it to [onGifSelected]. */
+    /** Whether a use may be remembered: not in a password or incognito field ([LearningGate.fieldMayRecordUse]). */
+    var mayRecordUse: () -> Boolean = { true }
+
+    /** A tap on [gif]'s cell: record the use ([mayRecordUse]), then hand it to [onGifSelected]. */
     internal fun select(gif: Gif) {
         // Not on this grid's scope: the callback closes the pane, which cancels it.
-        database.recordGifUsageAsync(gif.id)
+        if (mayRecordUse()) database.recordGifUsageAsync(gif.id)
         onGifSelected?.invoke(gif)
     }
 

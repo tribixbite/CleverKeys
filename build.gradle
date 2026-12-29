@@ -1132,6 +1132,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.customization.CommandCatalogLocalizationTest',
     // Locale-aware language names (replaced the English-only tables; fa/hu device finding).
     'tribixbite.cleverkeys.LanguageDisplayNamesTest',
+    'tribixbite.cleverkeys.ImportQuestionDriftTest',
     // GH #186/#61: per-layout language binding — code validation, entry precedence, active-language
     // resolution, and the single diff-based language-change path (ActiveLanguageSync).
     'tribixbite.cleverkeys.LayoutLanguageBindingTest',
@@ -1858,6 +1859,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.theme.MonetDynamicColorGateTest',
     'tribixbite.cleverkeys.theme.MaterialThemeVariantRecoveryTest',
     'tribixbite.cleverkeys.langpack.LanguagePackImportTest',
+    'tribixbite.cleverkeys.EmojiUseRecordingTest',
     // 2026-10-08 audit: per-process dictionary-availability cache, invalidated by pack import/delete.
     'tribixbite.cleverkeys.LanguageAvailabilityCacheTest',
     'tribixbite.cleverkeys.UserDictionaryLocaleFilterTest',

@@ -86,6 +86,18 @@ class ConfigMigrationStepsTest {
         }
     }
 
+    // ------------------------------------------------- 1.x finger occlusion (audit 2026-12-27, 3.10)
+
+    /** 1.x's default (12.5) and values past today's 25 mean what they do in a restored backup: the default. */
+    @Test
+    fun a1xFingerOcclusionValueIsReadAsARestoredBackupReadsIt() {
+        for (stored in listOf(12.5f, 40f, Float.NaN)) {
+            assertThat(migrated(mapOf("version" to 3, "finger_occlusion_offset" to stored))).doesNotContainKey("finger_occlusion_offset")
+        }
+        assertThat(migrated(mapOf("version" to 3, "finger_occlusion_offset" to 7.6f))["finger_occlusion_offset"]).isEqualTo(8)
+        assertThat(migrated(mapOf("version" to 7, "finger_occlusion_offset" to 12))["finger_occlusion_offset"]).isEqualTo(12)
+    }
+
     // ------------------------------------------------- v8 Max Distance cap (F2, 2026-12-13)
 
     @Test

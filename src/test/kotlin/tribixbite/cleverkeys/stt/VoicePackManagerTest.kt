@@ -273,6 +273,12 @@ class VoicePackManagerTest {
             .isEqualTo(VoicePackImportFailure.MemberTooLarge("ZIP", 5_000))
     }
 
+    /** Pre-tag audit 2026-12-27, 3.7: a folder entry's content was inflated without being counted. */
+    @Test
+    fun aFolderEntryThatCarriesDataIsRefused() {
+        assertThat(failure(zip(listOf("wrapper/" to ByteArray(10))))).isEqualTo(VoicePackImportFailure.InvalidMember("wrapper/"))
+    }
+
     @Test
     fun importsAndRemovalsAreAnnounced() {
         val m = manager()

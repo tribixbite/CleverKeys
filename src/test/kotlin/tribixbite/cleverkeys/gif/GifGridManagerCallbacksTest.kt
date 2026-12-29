@@ -72,6 +72,7 @@ class GifGridManagerCallbacksTest {
 
     private fun grid(database: GifDatabase): GifGridManager =
         ObjenesisStd().newInstance(GifGridManager::class.java).apply {
+            mayRecordUse = { true }
             setField("database", database)
             setField("scope", scope)
             setField("recyclerView", mockk<RecyclerView>(relaxed = true))
@@ -109,6 +110,21 @@ class GifGridManagerCallbacksTest {
             db.execSQL(match { it.startsWith("INSERT OR IGNORE INTO gif_usage") }, match { it[0] == 42L })
         }
         verify(timeout = 3_000, exactly = 1) { db.setTransactionSuccessful() }
+    }
+
+    /** Pre-tag audit 2026-12-27, 3.5: "recently used" took GIFs sent from an incognito field too. */
+    @Test
+    fun aTapInAPrivateFieldIsNotRecorded() {
+        val database = mockk<GifDatabase>(relaxed = true)
+        val grid = grid(database)
+        grid.mayRecordUse = { false }
+        val chosen = mutableListOf<Long>()
+        grid.onGifSelected = { chosen += it.id }
+
+        grid.select(gif)
+
+        assertThat(chosen).containsExactly(42L)
+        verify(exactly = 0) { database.recordGifUsageAsync(any()) }
     }
 
     @Test

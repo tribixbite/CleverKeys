@@ -238,7 +238,10 @@ class LanguagePackManager(
                         parts.any { it == ".." || it == "." }) {
                         return ImportResult.Error(PackImportFailure.InvalidMember(entry.name))
                     }
-                    if (!entry.isDirectory) {
+                    if (entry.isDirectory) {
+                        // A folder has no content; skipping one that does would inflate it uncounted.
+                        if (zis.read() != -1) return ImportResult.Error(PackImportFailure.InvalidMember(entry.name))
+                    } else {
                         val fileName = parts.last()
                         if (fileName.isEmpty() || !extractedFiles.add(fileName)) {
                             return ImportResult.Error(PackImportFailure.InvalidMember(fileName))

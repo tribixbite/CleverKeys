@@ -719,6 +719,17 @@ class GifDatabase private constructor(private val appContext: Context) {
         return cursor.use { it.moveToFirst() }
     }
 
+    /**
+     * The GIFs an installed pack other than [packId] holds. By membership, not by the row's owner:
+     * a row outlives the pack that brought it while another pack still holds the GIF.
+     */
+    fun gifIdsHeldByOtherPacks(packId: String): Set<Long> =
+        dbHelper.readableDatabase.rawQuery(
+            "SELECT DISTINCT gif_id FROM gif_pack_membership WHERE pack_id != ?", arrayOf(packId)
+        ).use { cursor ->
+            HashSet<Long>(cursor.count * 2).apply { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        }
+
     // ==================== INTERNAL HELPERS ====================
 
     /**

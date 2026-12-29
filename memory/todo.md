@@ -92,7 +92,12 @@ previous word, the same for English autocorrect, and 269 newer English words. St
   prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
   "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
 - **Open for 2.0.1, from the pre-tag audit** ([report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md) §2, §3, §6; all shipped in v2.0.0, none fixed; owner agent, each needs a failing test first):
-  **FIXED on `develop` 2026-12-29 (local, push needs a yes): 2.1, 2.2, 2.3, 3.1, 3.2, 3.6;** the #152 fix `dc526771c` is pushed.
+  **FIXED on `develop` 2026-12-29 (local, push needs a yes): 2.1-2.6, 3.1-3.8, 3.10 and four §6 items** (unused dependencies with
+  the lock file, Bun 1.5.0 pinned, `AGENTS.md`); the #152 fix `dc526771c` is pushed, both CI runs green.
+  **Left as they are:** 3.9 (1.5.0 stored word pairs without a language; giving them to whichever language loads first is the bug
+  L10 fixed, so they stay with English); 3.11 (2.0.0 shipped the new Greek entry: changing it back unticks it for whoever ticked it since).
+  Known limit of 3.4: a pack that brings an animation another pack's GIF lacks still adds it, since the published thumbnail and
+  full packs work together that way; a foreign pack with the same number could so attach its animation to another pack's picture.
   re-read in the `v2.0.0` tag on 2026-12-29: 3.1 Backspace after a swipe deletes the swiped word instead of a selection (`handleBackspaceUndoSwipe`, also in 1.5.0);
   3.2 a failed JSON parse of a clipboard import logs the exception, whose message quotes the input (`BackupRestoreManager.kt:1822, 1884`);
   3.4 a new GIF pack overwrites another pack's image files (copy by numeric id, `GifAssetManager.kt:181`); 3.6 the password's length is logged (`SuggestionBar.kt:1933`).
@@ -870,8 +875,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
    floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
    model quantization, Spanish `es.cklm`).
 3. Known issues of 2.0: the Samsung no-hint gesture-nav padding fix `4cedf342e` has no device
-   check yet; a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
-   primary language's pack leaves it selected with no dictionary.
+   check yet. (The confirmation for a shared ZIP is in 2.0.)
 4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
    words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
    text (`docs/eval/2026-11-28-auto-detect-comparative-english.md`); pairs typed during the
@@ -906,8 +910,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
       CTC trie, the Views count grows per service recreation, the English contraction list loads
       6× on a primary change ([11-26](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26),
       [11-26 morning](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26-morning));
-    - stale Config outside the keyboard (clip captures, `applyHistoryLimits`), the GIF "replace
-      pack?" dialog lost on rotation, a second import mid-import refused with a log line only, a
+    - stale Config outside the keyboard (clip captures, `applyHistoryLimits`), a second import mid-import refused with a log line only, a
       full-backup restore not counting 1.x words
       ([11-25 late night](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-25-late-night));
     - Swiss German spelling: not run on a phone; Dictionary Manager still lists `straße` with the

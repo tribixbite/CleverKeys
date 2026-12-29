@@ -155,14 +155,19 @@ private fun SettingsActivity.inspectExternalPack(uri: Uri) {
     }
 }
 
-/** The name of the installed pack an import of [found] would replace, or null when it is new. */
+/** What an import of [found] would replace: an installed pack or a built-in language; null when it is new. */
 private fun installedPackName(context: Context, found: PackInspection): String? {
     val id = found.id ?: return null
     return when (found.kind) {
         PackArchiveKind.GIF -> tribixbite.cleverkeys.gif.GifPackManager.getInstance(context)
             .getInstalledPacks().firstOrNull { it.packId == id }?.name
-        PackArchiveKind.LANGUAGE -> tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
-            .getInstalledPacks().firstOrNull { it.code == id }?.name
+        PackArchiveKind.LANGUAGE -> replacedLanguage(
+            code = id,
+            installedName = tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
+                .getInstalledPacks().firstOrNull { it.code == id }?.name,
+            bundled = tribixbite.cleverkeys.LanguageAvailability.isBundled(context, id),
+            uiLocale = context.resources.configuration.locales[0],
+        )
         PackArchiveKind.VOICE -> tribixbite.cleverkeys.stt.VoicePacks.manager(context)
             .run { installedPacks() + unsupportedPacks() }.firstOrNull { it.manifest.id == id }?.manifest?.name
         else -> null

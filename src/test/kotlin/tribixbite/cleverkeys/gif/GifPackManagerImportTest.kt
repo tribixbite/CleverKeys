@@ -105,6 +105,9 @@ class GifPackManagerImportTest {
     private fun fakeDatabase(): GifDatabase {
         val db = mockk<GifDatabase>()
         every { db.packHasLinks(any()) } answers { linked }
+        every { db.gifIdsHeldByOtherPacks(any()) } answers {
+            installed.filterKeys { it != firstArg<String>() }.values.flatten().toSet()
+        }
         every { db.isPackInstalled(any()) } answers { firstArg<String>() in installed }
         coEvery { db.removePack(any()) } answers {
             val packId = firstArg<String>()
@@ -485,5 +488,34 @@ class GifPackManagerImportTest {
         import(pack("alpha", listOf(1)))
         assertWithMessage("two hours old").that(old.exists()).isFalse()
         assertWithMessage("another import's, still running").that(fresh.exists()).isTrue()
+    }
+
+    /**
+     * Pre-tag audit 2026-12-27, 3.4: rows stay with the pack that brought them, but the files of
+     * the same numbers were overwritten, so one pack could change what another one shows and sends.
+     */
+    @Test
+    fun aNewPackLeavesTheFilesOfAnotherPackAlone() {
+        import(pack("alpha", listOf(1, 2), fulls = listOf(1)))
+
+        val result = import(pack("beta", listOf(1, 2, 3), fulls = listOf(1, 2, 3)))
+
+        assertThat(result).isInstanceOf(GifPackImportResult.Success::class.java)
+        assertThat(thumb(1).readText()).isEqualTo("alpha-1")
+        assertThat(full(1).readText()).isEqualTo("alpha-full-1")
+        assertWithMessage("its own GIF").that(thumb(3).readText()).isEqualTo("beta-3")
+        assertWithMessage("a file nobody had is still added").that(full(2).readText()).isEqualTo("beta-full-2")
+    }
+
+    /** A replacement renews the files only that pack holds. */
+    @Test
+    fun aReplacementOverwritesOnlyItsOwnFiles() {
+        import(pack("alpha", listOf(1, 2)))
+        import(pack("beta", listOf(2, 3)))
+
+        import(pack("beta", listOf(2, 3), tag = "new"), replace = true)
+
+        assertThat(thumb(2).readText()).isEqualTo("alpha-2")
+        assertThat(thumb(3).readText()).isEqualTo("new-3")
     }
 }

@@ -102,6 +102,14 @@ object LanguageAvailability {
         true
     }
 
+    /** Whether the app itself carries a dictionary for [code], pack or no pack. */
+    fun isBundled(context: Context, code: String): Boolean = try {
+        code in snapshot(context).bundled
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to check the built-in dictionary for '$code'", e)
+        false
+    }
+
     private fun bundledLanguages(context: Context): Set<String> =
         (context.assets.list(DICTIONARY_ASSET_DIR) ?: emptyArray())
             .filter { it.endsWith(DICTIONARY_SUFFIX) }

@@ -1523,4 +1523,23 @@ class SettingsImportPlanBuilderTest {
         assertThat(change.current).isEqualTo(PrefValue.JsonBlob("{not-json"))
         assertThat(change.type).isEqualTo(ChangeType.MODIFIED)
     }
+
+    /** Pre-tag audit 2026-12-27, 3.8: an update from 1.x seeds both; a restored 1.x backup did not. */
+    @Test
+    fun a1xBackupSeedsWhatAnUpdateFrom1xSeeds() {
+        fun proposed(version: String, prefs: String) = extraKeyPlan(version, prefs).changes.associate { it.key to it.proposed }
+        val old = proposed("1.5.0", """"key_opacity":35,"context_aware_predictions_enabled":true,"personalized_learning_enabled":false""")
+        assertThat(old["key_border_opacity"]).isEqualTo(PrefValue.IntV(35))
+        assertThat(old["on_device_learning_enabled"]).isEqualTo(PrefValue.Bool(true))
+
+        val off = proposed("1.5.0", """"context_aware_predictions_enabled":false,"personalized_learning_enabled":false""")
+        assertWithMessage("both learning switches off").that(off).doesNotContainKey("on_device_learning_enabled")
+        assertWithMessage("no key opacity in the file").that(off).doesNotContainKey("key_border_opacity")
+        assertWithMessage("a file without the switches says nothing about learning")
+            .that(proposed("1.5.0", """"key_opacity":35""")).doesNotContainKey("on_device_learning_enabled")
+
+        val new = proposed("2.0.0", """"key_opacity":35,"context_aware_predictions_enabled":true""")
+        assertThat(new).doesNotContainKey("key_border_opacity")
+        assertThat(new).doesNotContainKey("on_device_learning_enabled")
+    }
 }

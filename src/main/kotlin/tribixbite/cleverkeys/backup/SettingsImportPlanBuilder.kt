@@ -1,6 +1,9 @@
 package tribixbite.cleverkeys.backup
 
+import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.IgnoredExtraKeyTicksMigration
+import tribixbite.cleverkeys.KeyBorderOpacityMigration
+import tribixbite.cleverkeys.LearningMigration
 import tribixbite.cleverkeys.PrivateJson
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
@@ -323,6 +326,19 @@ object SettingsImportPlanBuilder {
                 val value = out.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
                 if (value?.asBoolean == false) out.remove(key)
             }
+
+            // 5. What an update from 1.x seeds from the values stored then (Config.migrate; audit
+            //    2026-12-27, 3.8): the outline starts at the key opacity that drew it, and learning
+            //    stays on for a file that says one of its 1.x switches was. 1.x wrote both switches
+            //    into every backup, so a file without them says nothing.
+            val keyOpacity = out.get("key_opacity")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+            if (keyOpacity != null && !out.has(KeyBorderOpacityMigration.PREF_KEY)) {
+                out.add(KeyBorderOpacityMigration.PREF_KEY, keyOpacity)
+            }
+            val learned = LearningMigration.LEGACY_LEARNING_SWITCHES.any { (key, _) ->
+                out.get(key)?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean } == true
+            }
+            if (learned && !out.has(LearningMigration.MASTER_PREF_KEY)) out.addProperty(LearningMigration.MASTER_PREF_KEY, true)
         }
 
         return out to MigrationOutputs(removes, skipped)
@@ -428,7 +444,7 @@ object SettingsImportPlanBuilder {
      * note); 2.0 defaults to 0 because CTC was trained on uncorrected touches, and an in-place
      * upgrade from 1.5 reads 0. Restoring a 1.4/1.5 backup set 13 (Pixel and Note10+, 2026-11-24).
      */
-    private val LEGACY_DEFAULTS: Map<String, Float> = mapOf("finger_occlusion_offset" to 12.5f)
+    private val LEGACY_DEFAULTS: Map<String, Float> = mapOf("finger_occlusion_offset" to Config.LEGACY_FINGER_OCCLUSION_DEFAULT)
 
     /**
      * Int settings whose slider once offered more than today's range, with that older range. A

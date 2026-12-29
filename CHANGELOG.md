@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The timestamp key falls back to another formatter when Android accepts a pattern it cannot print.
 - Errors about unreadable backups, dictionaries and swipe data no longer quote their content in the
   system log, and the length of a password is no longer logged.
+- Importing a GIF pack no longer replaces pictures of another installed pack that uses the same
+  numbers; it only adds the ones that are missing.
+- "Recently used" emoji and GIFs no longer remember what was picked in a password or incognito field.
+- A language pack shared from another app says when it replaces a built-in language, with its code.
+- The question about keys that start other apps lists all of them and says which are services or
+  broadcasts, and both import questions wait again each time they come back to the front.
+- Data hidden in folder entries or refused paths of a pack counts toward its size limit.
+- A restored 1.x backup keeps the look of the key outline and stays learning if it was, as an update
+  does; an update reads 1.x's finger offset as a restored backup does.
 
 ### Changed
 

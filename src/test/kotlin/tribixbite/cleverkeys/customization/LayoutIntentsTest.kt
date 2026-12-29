@@ -85,4 +85,12 @@ class LayoutIntentsTest {
         assertThat(LayoutIntents.describe("""{"name":"a\nb\u202Ec\u200Bd","packageName":"x.y"}""")).isEqualTo("a bcd · x.y")
         assertThat(LayoutIntents.describe("x\n\u202E" + "y".repeat(5_000))).isEqualTo("x " + "y".repeat(298) + "…")
     }
+
+    /** Pre-tag audit 2026-12-27, 2.5: a broadcast or a service read like an activity. */
+    @Test
+    fun theDescriptionNamesATargetThatIsNotAScreen() {
+        assertThat(LayoutIntents.describe("""{"name":"T","targetType":"SERVICE","packageName":"x.y"}""")).isEqualTo("T · service · x.y")
+        assertThat(LayoutIntents.describe("""{"name":"T","targetType":"BROADCAST","action":"a.b.C"}""")).isEqualTo("T · broadcast · a.b.C")
+        assertThat(LayoutIntents.describe("""{"name":"T","targetType":"ACTIVITY","action":"a.b.C"}""")).isEqualTo("T · a.b.C")
+    }
 }

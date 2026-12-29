@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.customization
 
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
+import java.util.Locale
 
 /**
  * The intents a layout's keys start (`label:intent:'json'`). A layout file can come from anybody
@@ -45,14 +46,16 @@ internal object LayoutIntents {
 
     /**
      * One line saying what [json] starts: its name and every field that chooses the target, since
-     * the name alone is whatever the file's author wrote, then the extras it sends (what a Termux
+     * the name alone is whatever the file's author wrote (a service or a broadcast says so, neither
+     * shows a screen), then the extras it sends (what a Termux
      * intent runs is in them). All of it is somebody else's text: each field has its own limit, so
      * a long name cannot push the target out of the line.
      */
     fun describe(json: String): String {
         val def = IntentDefinition.parseFromGson(json) ?: return shown(json, MAX_LINE)
         val extras = def.extras?.entries?.joinToString(", ") { (key, value) -> "$key=$value" }
-        val target = listOf(def.action, def.data, def.packageName, def.className, extras)
+        val kind = def.targetType.takeIf { it != IntentTargetType.ACTIVITY }?.name?.lowercase(Locale.ROOT)
+        val target = listOf(kind, def.action, def.data, def.packageName, def.className, extras)
             .map { shown(it.orEmpty(), MAX_FIELD) }
         return (listOf(shown(def.name, MAX_NAME)) + target)
             .filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { shown(json, MAX_LINE) }

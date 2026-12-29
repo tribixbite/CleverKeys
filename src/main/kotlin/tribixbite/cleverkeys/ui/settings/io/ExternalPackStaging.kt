@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import tribixbite.cleverkeys.ClassifiedIoException
 import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.LanguageDisplayNames
 import tribixbite.cleverkeys.PendingExternalPackImport
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.gif.GifPackManager
@@ -11,6 +12,7 @@ import tribixbite.cleverkeys.langpack.PackFiles
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.util.Locale
 
 /**
  * Private copies of the pack ZIPs other apps hand to Settings.
@@ -167,4 +169,14 @@ internal sealed interface PackSource : AutoCloseable {
         override fun close() = pending.staged.close()
         override fun toString() = "shared pack ${pending.id}"
     }
+}
+
+/**
+ * What an import of a language pack for [code] takes the place of: the installed pack
+ * ([installedName]) or the language's built-in dictionary, which an installed pack is loaded ahead
+ * of; null when there is neither. With the code, because a pack's name is whatever its author wrote.
+ */
+internal fun replacedLanguage(code: String, installedName: String?, bundled: Boolean, uiLocale: Locale): String? {
+    val replaced = installedName ?: if (bundled) LanguageDisplayNames.displayName(code, uiLocale) else return null
+    return "$replaced ($code)"
 }

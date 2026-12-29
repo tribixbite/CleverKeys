@@ -98,6 +98,13 @@ object LearningGate {
         (imeOptions and IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
 
     /**
+     * May the panes remember that an emoji or a GIF was used here ("recently used")? Not in a
+     * password field (an emoji can be part of one) and not in an incognito field.
+     */
+    fun fieldMayRecordUse(imeOptions: Int, passwordField: Boolean): Boolean =
+        !passwordField && fieldAllowsPersonalizedLearning(imeOptions)
+
+    /**
      * Blind and terminal fields learn nothing (maintainer decision, final pre-tag audit
      * 2026-11-28). What is typed into a REMOTE field (RustDesk, any `TYPE_NULL` editor) goes to
      * another machine and is often a login password there; what is typed into a TERMINAL is shell

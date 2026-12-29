@@ -1181,6 +1181,9 @@ object LearningMigration {
     ): Boolean = !isFreshInstall && savedVersion < INTRODUCED_IN_VERSION && !hasExplicitChoice &&
         anyLegacyLearningSwitchOn
 
+    /** The 2.0 master switch, "Learn From My Typing". */
+    const val MASTER_PREF_KEY = "on_device_learning_enabled"
+
     /** The 1.x learning switches [seedsMasterGateOn] reads. */
     val LEGACY_LEARNING_SWITCHES: List<Pair<String, Boolean>> = listOf(
         "context_aware_predictions_enabled" to Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED,
@@ -2819,6 +2822,11 @@ class Config private constructor(
             }
         }
 
+        private const val FINGER_OCCLUSION_PREF_KEY = "finger_occlusion_offset"
+
+        /** 1.x's default for [FINGER_OCCLUSION_PREF_KEY], the retired neural engine's; never a calibration. */
+        internal const val LEGACY_FINGER_OCCLUSION_DEFAULT = 12.5f
+
         @JvmStatic
         fun migrate(prefs: SharedPreferences) {
             // Read BEFORE the version stamp below: every install that ever ran wrote
@@ -2861,6 +2869,15 @@ class Config private constructor(
                 )
             ) {
                 e.putBoolean(SubkeyPopoverMigration.PREF_KEY, false)
+            }
+
+            // 1.x stored the finger offset as a Float of 0..50 for another engine. Read as a
+            // restored 1.x backup reads it (audit 2026-12-27, 3.10): its never-measured default
+            // 12.5 and values today's range does not have become the default, others are rounded.
+            (prefs.all[FINGER_OCCLUSION_PREF_KEY] as? Float)?.takeIf { !isFreshInstall && saved_version < 4 }?.let { stored ->
+                val rounded = stored.takeIf { it.isFinite() && it != LEGACY_FINGER_OCCLUSION_DEFAULT }?.roundToInt()
+                if (rounded != null && rounded in SettingsRanges.FINGER_OCCLUSION_OFFSET) e.putInt(FINGER_OCCLUSION_PREF_KEY, rounded)
+                else e.remove(FINGER_OCCLUSION_PREF_KEY)
             }
 
             // The three legacy steps, each run once for every version below the one that

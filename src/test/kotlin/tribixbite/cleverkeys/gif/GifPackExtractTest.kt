@@ -105,4 +105,16 @@ class GifPackExtractTest {
 
         assertThat(File(dest, "thumbs/20/20000.webp").isFile).isTrue()
     }
+
+    /** Pre-tag audit 2026-12-27, 3.7: what is not written still has to be inflated to get past it. */
+    @Test
+    fun entriesThatAreNotWrittenCountTowardTheByteCap() {
+        for (skipped in listOf("../outside.bin", "folder/")) {
+            val bytes = zip(skipped to ByteArray(4096), "b.bin" to ByteArray(4096))
+            val thrown = runCatching {
+                GifPackManager.extractZip(ByteArrayInputStream(bytes), dest, maxTotalBytes = 6_000L, maxEntries = 100)
+            }.exceptionOrNull()
+            assertWithMessage(skipped).that((thrown as? ClassifiedIoException)?.reason).isEqualTo(IoFailureReason.TOO_LARGE)
+        }
+    }
 }
