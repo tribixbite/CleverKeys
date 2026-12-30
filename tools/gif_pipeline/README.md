@@ -123,6 +123,20 @@ python build_discord_pack.py --published discord_processed.jsonl --first-pack 7 
     --output processed/ --packs-dir packs/
 ```
 
+The same GIF often comes from several providers, or as an upload, under different links.
+`find_duplicate_gifs.py` compares the pictures of the built packs with the published ones and with
+each other, and writes the links to leave out; build again with them (nothing is converted twice):
+
+```bash
+python find_duplicate_gifs.py --published published/discord*.zip --new packs/*.zip \
+    --metadata processed/metadata --output duplicates.txt
+python build_discord_pack.py --published discord_processed.jsonl --first-pack 7 \
+    --output processed/ --packs-dir packs/ --exclude duplicates.txt
+```
+
+Look at files members uploaded themselves (`cdn.discordapp.com/attachments`) before publishing: some
+are screen recordings with chats in them, or private pictures.
+
 ## Pipeline Steps
 
 ### 1. Download (`download_tgif.py`)

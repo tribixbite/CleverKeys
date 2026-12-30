@@ -662,6 +662,8 @@ def main():
                         help="Analyze and plan without processing/building")
     parser.add_argument("--published", type=Path,
                         help="Records of the published GIFs, one JSON object per line: leave them out and number on")
+    parser.add_argument("--exclude", type=Path, nargs="*", default=[],
+                        help="Files with links to leave out, one per line (find_duplicate_gifs.py writes one)")
     parser.add_argument("--first-pack", type=int, default=1,
                         help="Number of the first new pack (default: 1)")
     parser.add_argument("--limit", type=int, default=None,
@@ -824,7 +826,14 @@ def main():
         # Score: usage dominates, keywords add bonus
         entry["score"] = entry["usage_count"] * 1000 + len(search_keywords) * 10
 
-    print(f"  Assigned IDs {first_id} - {first_id + len(entries) - 1}")
+    # After numbering, so the ids of files converted earlier do not move.
+    excluded = {gif_key(line) for path in args.exclude for line in path.read_text().split()}
+    if excluded:
+        before = len(entries)
+        entries = [e for e in entries if gif_key(e["url"]) not in excluded]
+        print(f"  Left out by --exclude: {before - len(entries)}")
+
+    print(f"  Assigned IDs {first_id} - {entries[-1]["gif_id"]}")
     print(f"  GIFs with keywords: {sum(1 for e in entries if e['search_keywords'])}")
     print(f"  GIFs without keywords: {sum(1 for e in entries if not e['search_keywords'])}")
 
