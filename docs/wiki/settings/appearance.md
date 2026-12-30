@@ -41,8 +41,8 @@ thumb. It works with every layout, and the symbol and number pages are split too
 
 | Setting | Description |
 |---------|-------------|
-| **Split keyboard** | Two halves on a wide screen. On by default on foldable phones, off on tablets |
-| **Repeat middle letters when split** | Letters in the middle (G and V on QWERTY) appear on both halves, so either thumb reaches them (on by default) |
+| **Split keyboard** | Where the keyboard splits: **Never**, **Foldable phones** (the default) or **Foldable phones and tablets** |
+| **Repeat middle keys when split** | Keys in the middle (G and V on QWERTY, the colon on symbol pages) appear on both halves, so either thumb reaches them (on by default) |
 
 - The keys keep their usual size and order, so they are where you expect them after unfolding.
 - A folded phone, and a regular phone held sideways, keep the whole keyboard.

@@ -56,7 +56,7 @@ class KeyboardSplitterTest {
         s.rows.flatMap { cells(it) }.filter { it.first == c }.map { it.third }
 
     @Test
-    fun theLettersOnTheCutAreOnBothHalvesAndMoveNothingElse() {
+    fun theKeysOnTheCutAreOnBothHalvesAndMoveNothingElse() {
         val with = split(qwerty, repeat = true)
         val without = split(qwerty, repeat = false)
         val twice = with.rows.flatMap { cells(it) }.groupingBy { it.first }.eachCount().filter { it.key != null && it.value == 2 }.keys
@@ -86,12 +86,24 @@ class KeyboardSplitterTest {
     }
 
     @Test
-    fun aSymbolOnTheCutGoesLeftAndIsNeverRepeated() {
+    fun aSymbolOnTheCutIsRepeatedLikeALetter() {
+        // Gboard's first symbol page: the colon lies across the cut.
         val rows = listOf(row("1234567890"), row("*\"':;!?", indent = 1.5f))
-        val s = split(rows)
-        val colon = cells(s.rows[1]).filter { it.first == ':' }
-        assertThat(colon).hasSize(1)
-        assertThat(colon.single().second).isWithin(1e-4f).of(4.5f + 0.4f)
+        fun colons(repeat: Boolean) = split(rows, repeat).let { s -> cells(s.rows[1]).filter { it.first == ':' }.map { it.second } }
+        assertThat(colons(true)).hasSize(2)
+        assertThat(colons(true)[0]).isWithin(1e-4f).of(4.5f + 0.4f)
+        assertThat(colons(true)[1]).isWithin(1e-4f).of(4.5f + 0.4f + 2.625f)
+        // Off: on the left half only, where it is when the setting is on too.
+        assertThat(colons(false)).isEqualTo(colons(true).take(1))
+    }
+
+    @Test
+    fun aKeyThatTypesNothingIsNeverRepeated() {
+        // Shift, Delete and the like have no character: one key, on the half it is more on.
+        val rows = listOf(row("1234567890"), row(key('a', 4.5f), key(null), key('b', 4.5f)))
+        val middle = cells(split(rows).rows[1]).filter { it.first == null }
+        assertThat(middle).hasSize(1)
+        assertThat(middle.single().second).isWithin(1e-4f).of(4.5f + 0.4f)
     }
 
     @Test

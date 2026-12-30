@@ -426,9 +426,12 @@
     <string name="appearance_height_no_fold_detected">Bu cihazda katlanabilir ekran algılanmadı.</string>
     <string name="appearance_split_title">Bölünmüş klavye</string>
     <string name="appearance_split_desc">Geniş ekranda (açılmış katlanabilir telefon veya tablet) klavye, her başparmak için bir tane olmak üzere iki yarım hâlinde görünür. Sayısal tuş takımı gösterilirken geçerli değildir.</string>
+    <string name="appearance_split_never">Asla</string>
+    <string name="appearance_split_foldables">Katlanabilir telefonlar</string>
+    <string name="appearance_split_foldables_tablets">Katlanabilir telefonlar ve tabletler</string>
     <string name="appearance_split_too_narrow">Bu ekran bölünmüş klavye için fazla dar.</string>
-    <string name="appearance_split_repeat_title">Bölünmüş klavyede ortadaki harfleri tekrarla</string>
-    <string name="appearance_split_repeat_desc">Ortadaki harfler (QWERTY düzeninde G ve V) her iki yarımda da görünür.</string>
+    <string name="appearance_split_repeat_title">Bölünmüş klavyede ortadaki tuşları tekrarla</string>
+    <string name="appearance_split_repeat_desc">Ortadaki tuşlar (QWERTY düzeninde G ve V) her iki yarımda da görünür.</string>
     <string name="appearance_scale_numpad_title">Sayısal tuş takımı yüksekliğini ölçekle</string>
     <string name="appearance_scale_numpad_desc">PIN ve sayısal tuş takımı satırlarını klavyenin tam yüksekliğine uzat</string>
     <string name="appearance_bottom_margin_portrait_title">Alt Kenar Boşluğu (Dikey)</string>

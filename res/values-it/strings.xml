@@ -458,9 +458,12 @@
     <string name="appearance_height_no_fold_detected">Nessuno schermo pieghevole rilevato su questo dispositivo.</string>
     <string name="appearance_split_title">Tastiera divisa</string>
     <string name="appearance_split_desc">Su uno schermo largo (un telefono aperto o un tablet) la tastiera appare in due metà, una per ogni pollice. Non vale quando è visibile il tastierino numerico.</string>
+    <string name="appearance_split_never">Mai</string>
+    <string name="appearance_split_foldables">Telefoni pieghevoli</string>
+    <string name="appearance_split_foldables_tablets">Telefoni pieghevoli e tablet</string>
     <string name="appearance_split_too_narrow">Questo schermo è troppo stretto per una tastiera divisa.</string>
-    <string name="appearance_split_repeat_title">Ripeti le lettere centrali con la tastiera divisa</string>
-    <string name="appearance_split_repeat_desc">Le lettere al centro (G e V su QWERTY) compaiono in entrambe le metà.</string>
+    <string name="appearance_split_repeat_title">Ripeti i tasti centrali con la tastiera divisa</string>
+    <string name="appearance_split_repeat_desc">I tasti al centro (G e V su QWERTY) compaiono in entrambe le metà.</string>
     <string name="appearance_scale_numpad_title">Adatta altezza tastierino</string>
     <string name="appearance_scale_numpad_desc">Estende le righe di PIN e tastierino numerico a tutta l\'altezza della tastiera</string>
     <string name="appearance_bottom_margin_portrait_title">Margine inferiore (verticale)</string>

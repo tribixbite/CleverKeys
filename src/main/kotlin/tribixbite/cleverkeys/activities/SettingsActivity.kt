@@ -337,7 +337,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     // outer-screen value (KeyboardHeightPrefs), so these show the effective height.
     internal var keyboardHeightUnfolded by mutableIntStateOf(Defaults.KEYBOARD_HEIGHT_PORTRAIT)
     internal var keyboardHeightLandscapeUnfolded by mutableIntStateOf(Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
-    internal var splitKeyboard by mutableStateOf(false)  // the device's default, read in loadCurrentSettings
+    internal var splitKeyboardMode by mutableStateOf(SplitKeyboardMode.FOLDABLES)
     internal var splitRepeatMiddleKeys by mutableStateOf(Defaults.SPLIT_REPEAT_MIDDLE_KEYS)
     internal var scaleNumpadHeight by mutableStateOf(Defaults.SCALE_NUMPAD_HEIGHT)  // F-8 / #58: numpad row scaling
     internal var vibrationEnabled by mutableStateOf(Defaults.HAPTIC_ENABLED)

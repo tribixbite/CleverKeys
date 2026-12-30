@@ -94,6 +94,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "number_row" to PrefValue.Str(Defaults.NUMBER_ROW),
     "number_entry_layout" to PrefValue.Str(Defaults.NUMBER_ENTRY_LAYOUT),
     "scale_numpad_height" to PrefValue.Bool(Defaults.SCALE_NUMPAD_HEIGHT),
+    SplitKeyboardPrefs.MODE to PrefValue.Str(Defaults.SPLIT_KEYBOARD),
     SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS to PrefValue.Bool(Defaults.SPLIT_REPEAT_MIDDLE_KEYS),
 
     // ── Input behavior ───────────────────────────────────────────────
@@ -327,7 +328,6 @@ internal fun lookupDefault(key: String): PrefValue? = SETTINGS_DEFAULTS[key]
 internal fun lookupStorageType(key: String): PrefValue? = lookupDefault(key) ?: when {
     key == "clipboard_custom_rules_uri" -> PrefValue.Str("")
     key in KeyboardHeightPrefs.UNFOLDED_KEYS || key in MarginPrefKeys.UNFOLDED_KEYS -> PrefValue.IntV(0)
-    key == SplitKeyboardPrefs.ENABLED -> PrefValue.Bool(false)
     // `ExtraKeysPreference.prefKeyOfKeyName` prefix, spelled out: that class is an Android
     // PreferenceCategory and this file runs in pure-JVM tests.
     key.startsWith("extra_key_") -> PrefValue.Bool(false)
@@ -352,8 +352,6 @@ internal val NON_DEFAULTED_KEYS: Set<String> = setOf(
     // (KeyboardHeightPrefs), so Reset removes them and never seeds a value.
     KeyboardHeightPrefs.PORTRAIT_UNFOLDED,
     KeyboardHeightPrefs.LANDSCAPE_UNFOLDED,
-    // Split keyboard: "unset" means "on for a foldable, off elsewhere" (SplitKeyboardPrefs).
-    SplitKeyboardPrefs.ENABLED,
     // Inner-screen margins, the same rule (MarginPrefKeys): Reset left them behind (M-51).
 ) + MarginPrefKeys.UNFOLDED_KEYS
 

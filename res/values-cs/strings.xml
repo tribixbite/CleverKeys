@@ -422,9 +422,12 @@
     <string name="appearance_height_no_fold_detected">Na tomto zařízení nebyl zjištěn skládací displej.</string>
     <string name="appearance_split_title">Rozdělená klávesnice</string>
     <string name="appearance_split_desc">Na široké obrazovce (rozložený telefon nebo tablet) se klávesnice zobrazí ve dvou polovinách, jedna pro každý palec. Neplatí při zobrazeném numerickém panelu.</string>
+    <string name="appearance_split_never">Nikdy</string>
+    <string name="appearance_split_foldables">Skládací telefony</string>
+    <string name="appearance_split_foldables_tablets">Skládací telefony a tablety</string>
     <string name="appearance_split_too_narrow">Tato obrazovka je pro rozdělenou klávesnici příliš úzká.</string>
-    <string name="appearance_split_repeat_title">Opakovat prostřední písmena při rozdělení</string>
-    <string name="appearance_split_repeat_desc">Písmena uprostřed (G a V na QWERTY) jsou na obou polovinách.</string>
+    <string name="appearance_split_repeat_title">Opakovat prostřední klávesy při rozdělení</string>
+    <string name="appearance_split_repeat_desc">Klávesy uprostřed (G a V na QWERTY) jsou na obou polovinách.</string>
     <string name="appearance_scale_numpad_title">Škálovat výšku numerické klávesnice</string>
     <string name="appearance_scale_numpad_desc">Roztáhnout řádky PIN a numerické klávesnice na plnou výšku klávesnice</string>
     <string name="appearance_bottom_margin_portrait_title">Spodní okraj (na výšku)</string>

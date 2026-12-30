@@ -9,9 +9,11 @@ import tribixbite.cleverkeys.KeyboardHeightPrefs
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SplitKeyboardMode
 import tribixbite.cleverkeys.SplitKeyboardPrefs
 import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
+import tribixbite.cleverkeys.ui.settings.SettingsDropdown
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
 import tribixbite.cleverkeys.ui.settings.saveSetting
@@ -92,13 +94,19 @@ internal fun SettingsActivity.AppearanceSection() {
                 val canSplit = foldable ||
                     SplitKeyboardPrefs.isWideEnough(LocalConfiguration.current.smallestScreenWidthDp)
                 val splitNote = if (canSplit) "" else "\n" + stringResource(R.string.appearance_split_too_narrow)
-                SettingsSwitch(
+                SettingsDropdown(
                     title = stringResource(R.string.appearance_split_title),
                     description = stringResource(R.string.appearance_split_desc) + splitNote,
-                    checked = splitKeyboard,
-                    onCheckedChange = {
-                        splitKeyboard = it
-                        saveSetting(SplitKeyboardPrefs.ENABLED, it)
+                    // In the order of SplitKeyboardMode.
+                    options = listOf(
+                        stringResource(R.string.appearance_split_never),
+                        stringResource(R.string.appearance_split_foldables),
+                        stringResource(R.string.appearance_split_foldables_tablets)
+                    ),
+                    selectedIndex = splitKeyboardMode.ordinal,
+                    onSelectionChange = { index ->
+                        splitKeyboardMode = SplitKeyboardMode.entries[index]
+                        saveSetting(SplitKeyboardPrefs.MODE, splitKeyboardMode.value)
                     },
                     enabled = canSplit
                 )
@@ -111,7 +119,7 @@ internal fun SettingsActivity.AppearanceSection() {
                         splitRepeatMiddleKeys = it
                         saveSetting(SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS, it)
                     },
-                    enabled = canSplit && splitKeyboard
+                    enabled = canSplit && splitKeyboardMode.covers(foldable)
                 )
 
                 // F-8 / #58 (maintainer decision 2026-09-08): scale_numpad_height had a

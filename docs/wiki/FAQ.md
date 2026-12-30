@@ -166,7 +166,7 @@ A: Adjust in **Settings → Appearance**:
 
 **Q: My keyboard is in two halves when I unfold my phone.**
 
-A: That is the split keyboard, on by default on foldable phones. Turn off **Settings → Appearance → Split keyboard** for one wide keyboard.
+A: That is the split keyboard, on by default on foldable phones. Set **Settings → Appearance → Split keyboard** to **Never** for one wide keyboard.
 
 **Q: Autocorrect stopped working while I was typing a web address.**
 

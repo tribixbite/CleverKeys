@@ -14,10 +14,12 @@ bottom row and the extra keys, and so are the symbol, Greek/Math, number and pho
   and a folded foldable, keep the whole keyboard. Folding and unfolding switch at once.
 - **Not** while the numpad is shown beside the letters (Settings → Input Behavior → Show Numpad): it
   already takes the extra width.
-- **Settings → Appearance.** *Split keyboard* and *Repeat middle letters when split*. Until the first is ever
-  touched it is on for a foldable and off for everything else, tablets included; Gboard and Samsung
-  Keyboard start the same way on foldables, and Samsung's tablets start whole. Both are visible but
-  disabled on a device whose screen can never be wide enough.
+- **Settings → Appearance.** *Split keyboard* says where: **Never**, **Foldable phones** (the
+  default) or **Foldable phones and tablets**. It names the devices rather than being on or off so
+  that the default is one value everywhere and a backup restored on another kind of device means the
+  same there. Gboard and Samsung Keyboard also start split on foldables, and Samsung's tablets start
+  whole. *Repeat middle keys when split* is a switch, on by default. Both are visible but disabled
+  on a device whose screen can never be wide enough.
 
 ## The cut
 
@@ -36,10 +38,11 @@ A key that lies across the cut:
 
 1. the space bar, or a key as wide as one, is stretched over the gap and stays one key: a thumb finds
    it anywhere, and sliding along it moves the cursor as usual;
-2. a letter with at least a quarter of its width on each side is on both halves while *Repeat middle
-   letters when split* is on (G and V on QWERTY, three letters on ЙЦУКЕН). The copy stands in the gap, one key
-   left of its right-hand neighbour, so turning the setting on or off moves no other key. It is left
-   out where it would not leave half a key of empty strip;
+2. a key that types a character, with at least a quarter of its width on each side, is on both halves
+   while *Repeat middle keys when split* is on (G and V on QWERTY, three letters on ЙЦУКЕН, the colon
+   on the symbol pages). The copy stands in the gap, one key left of its right-hand neighbour, so
+   turning the setting on or off moves no other key. It is left out where it would not leave half a
+   key of empty strip;
 3. anything else goes to the half it is more on, the left one when that is a tie.
 
 A number pad cannot be cut in the middle, through its digits: `numeric.xml` and `pin.xml` declare
@@ -59,7 +62,7 @@ leaves a key or more of empty space at the cut (a custom layout that is split by
   - `KeyboardGeometry` (taps and TalkBack): the gap is shared by the two keys beside it. Any other gap
     still belongs to the key on its right.
   - `swipe/SplitGap` (both swipe engines): keys and trace are CLOSED before decoding. The right half
-    moves back by the gap and a repeated letter falls on its first copy, which leaves exactly the
+    moves back by the gap and a repeated key falls on its first copy, which leaves exactly the
     keyboard in one piece. Where the finger crossed, the samples over the gap are dropped and the
     crossing takes as much less time as it is shorter. The first and the last sample count for the
     nearer half, because G and V reach into the gap.
@@ -67,8 +70,8 @@ leaves a key or more of empty space at the cut (a custom layout that is split by
 - Per-key customization is keyed by the key's own value, so both copies of a letter share it.
 - Whether the device folds is `FoldStateTracker.isFoldableDevice` (hinge sensor), handed to `Config`
   as `Config.foldableDevice` by the service and by Settings.
-- Backup: `split_keyboard` is in `NON_DEFAULTED_KEYS` (Reset removes it, so the device decides again);
-  `split_repeat_middle_keys` is an ordinary default-on switch.
+- Both preferences are ordinary defaults for Backup & Restore and Reset; an import accepts only the
+  three stored values of `split_keyboard` (`SplitKeyboardMode`).
 
 ## Accuracy
 

@@ -444,9 +444,12 @@
     <string name="appearance_height_no_fold_detected">Không phát hiện màn hình gập trên thiết bị này.</string>
     <string name="appearance_split_title">Bàn phím tách đôi</string>
     <string name="appearance_split_desc">Trên màn hình rộng (điện thoại gập đang mở hoặc máy tính bảng), bàn phím hiển thị thành hai nửa, mỗi nửa cho một ngón cái. Không áp dụng khi đang hiển thị bàn phím số.</string>
+    <string name="appearance_split_never">Không bao giờ</string>
+    <string name="appearance_split_foldables">Điện thoại gập</string>
+    <string name="appearance_split_foldables_tablets">Điện thoại gập và máy tính bảng</string>
     <string name="appearance_split_too_narrow">Màn hình này quá hẹp cho bàn phím tách đôi.</string>
-    <string name="appearance_split_repeat_title">Lặp lại các chữ cái ở giữa khi tách đôi</string>
-    <string name="appearance_split_repeat_desc">Các chữ cái ở giữa (G và V trên QWERTY) xuất hiện ở cả hai nửa.</string>
+    <string name="appearance_split_repeat_title">Lặp lại các phím ở giữa khi tách đôi</string>
+    <string name="appearance_split_repeat_desc">Các phím ở giữa (G và V trên QWERTY) xuất hiện ở cả hai nửa.</string>
     <string name="appearance_scale_numpad_title">Co giãn chiều cao bàn phím số</string>
     <string name="appearance_scale_numpad_desc">Kéo giãn các hàng PIN và bàn phím số theo toàn bộ chiều cao bàn phím</string>
     <string name="appearance_bottom_margin_portrait_title">Lề dưới (Dọc)</string>

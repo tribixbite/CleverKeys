@@ -63,7 +63,7 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             KeyboardHeightPrefs.PORTRAIT_UNFOLDED, KeyboardHeightPrefs.LANDSCAPE_UNFOLDED -> {
                 refreshUnfoldedHeights()
             }
-            SplitKeyboardPrefs.ENABLED, SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS -> refreshSplitKeyboard()
+            SplitKeyboardPrefs.MODE, SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS -> refreshSplitKeyboard()
             // GH #190: a backup import or reset must move the dropdown/slider too.
             "selection_delete_mode" -> { selectionDeleteMode = readSelectionDeleteMode() }
             "selection_delete_step_dp" -> { selectionDeleteStepDp = readSelectionDeleteStepDp() }
@@ -649,9 +649,9 @@ internal fun SettingsActivity.refreshUnfoldedHeights() {
     keyboardHeightLandscapeUnfolded = KeyboardHeightPrefs.percent(prefs, landscape = true, unfolded = true)
 }
 
-/** Re-reads the split-keyboard switches; the first follows the device until it is ever set. */
+/** Re-reads the two split-keyboard settings. */
 internal fun SettingsActivity.refreshSplitKeyboard() {
-    splitKeyboard = SplitKeyboardPrefs.enabled(prefs, Config.foldableDevice)
+    splitKeyboardMode = SplitKeyboardPrefs.mode(prefs)
     splitRepeatMiddleKeys = SplitKeyboardPrefs.repeatMiddleKeys(prefs)
 }
 

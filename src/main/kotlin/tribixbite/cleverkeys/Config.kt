@@ -92,8 +92,8 @@ object Defaults {
     const val NUMBER_ENTRY_LAYOUT = "pin"
     // Scale numeric keyboards (PIN/numpad) to fill full keyboard height
     const val SCALE_NUMPAD_HEIGHT = true
-    // Split keyboard (SplitKeyboardPrefs). Whether it starts on depends on the device, so that has
-    // no constant here.
+    // Split keyboard (SplitKeyboardMode): on wide foldables, not on tablets.
+    const val SPLIT_KEYBOARD = "foldables"
     const val SPLIT_REPEAT_MIDDLE_KEYS = true
 
     // Margin settings (percentages of screen dimension)
@@ -1731,7 +1731,8 @@ class Config private constructor(
         }
 
         split_active = SplitKeyboardPrefs.active(
-            enabled = SplitKeyboardPrefs.enabled(_prefs, foldableDevice),
+            mode = SplitKeyboardPrefs.mode(_prefs),
+            foldable = foldableDevice,
             smallestWidthDp = res.configuration.smallestScreenWidthDp,
             numberPadBeside = show_numpad,
         )
@@ -2503,8 +2504,8 @@ class Config private constructor(
         }
 
         /**
-         * Whether this phone folds, which decides where the split keyboard starts on
-         * ([SplitKeyboardPrefs.enabled]). Set by [ensureFoldableDevice], before [initGlobalConfig].
+         * Whether this phone folds, which the split keyboard's default asks for
+         * ([SplitKeyboardMode.covers]). Set by [ensureFoldableDevice], before [initGlobalConfig].
          */
         @Volatile
         var foldableDevice: Boolean = false

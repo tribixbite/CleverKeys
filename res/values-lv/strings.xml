@@ -431,9 +431,12 @@
     <string name="appearance_height_no_fold_detected">Šajā ierīcē salokāms ekrāns netika noteikts.</string>
     <string name="appearance_split_title">Dalīta tastatūra</string>
     <string name="appearance_split_desc">Platā ekrānā (atvērtā salokāmā tālrunī vai planšetē) tastatūra ir redzama divās daļās, pa vienai katram īkšķim. Neattiecas, kamēr tiek rādīta ciparu tastatūra.</string>
+    <string name="appearance_split_never">Nekad</string>
+    <string name="appearance_split_foldables">Salokāmi tālruņi</string>
+    <string name="appearance_split_foldables_tablets">Salokāmi tālruņi un planšetes</string>
     <string name="appearance_split_too_narrow">Šis ekrāns ir pārāk šaurs dalītai tastatūrai.</string>
-    <string name="appearance_split_repeat_title">Atkārtot vidējos burtus dalītā tastatūrā</string>
-    <string name="appearance_split_repeat_desc">Burti vidū (G un V QWERTY izkārtojumā) ir redzami abās daļās.</string>
+    <string name="appearance_split_repeat_title">Atkārtot vidējos taustiņus dalītā tastatūrā</string>
+    <string name="appearance_split_repeat_desc">Taustiņi vidū (G un V QWERTY izkārtojumā) ir redzami abās daļās.</string>
     <string name="appearance_scale_numpad_title">Mērogot ciparu tastatūras augstumu</string>
     <string name="appearance_scale_numpad_desc">Izstiept PIN un ciparu tastatūras rindas visā tastatūras augstumā</string>
     <string name="appearance_bottom_margin_portrait_title">Apakšējā mala (portrets)</string>

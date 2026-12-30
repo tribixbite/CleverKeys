@@ -962,7 +962,7 @@ class CleverKeysService : InputMethodService(),
         }
     }
 
-    /** Whether the keyboard is split, and with repeated letters, as the shown keys were built. */
+    /** Whether the keyboard is split, and with repeated keys, as the shown keys were built. */
     private var _shownSplit: Pair<Boolean, Boolean>? = null
 
     private fun splitStateOf(config: Config) = config.split_active to config.split_repeat_middle_keys

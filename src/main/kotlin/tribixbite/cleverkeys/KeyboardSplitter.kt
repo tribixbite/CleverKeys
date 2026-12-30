@@ -25,8 +25,8 @@ data class KeyboardSplit(val cut: Float, val gap: Float) {
  * key right of Y, as on the folded phone. A key that lies across the cut
  *
  * - is stretched over the gap when it is the space bar (or as wide as one);
- * - is on both halves when it is a letter and repeated keys are on (G and V on QWERTY), which adds
- *   a key in the gap and moves nothing;
+ * - is on both halves when it types a character and repeated keys are on (G and V on QWERTY, the
+ *   colon on a symbol page), which adds a key in the gap and moves nothing;
  * - goes to the half it is more on otherwise, the left one when that is a tie.
  */
 object KeyboardSplitter {
@@ -38,7 +38,7 @@ object KeyboardSplitter {
     /** Below this width (in keys) a keyboard has too few columns to be worth two halves. */
     private const val MIN_WIDTH = 6f
 
-    /** How much of a letter key must be on each side of the cut for it to be repeated. */
+    /** How much of a key must be on each side of the cut for it to be repeated. */
     private const val MIN_SHARE_PER_SIDE = 0.25f
 
     /** The empty strip a repeated key must leave between its two copies, in keys. */
@@ -90,7 +90,7 @@ object KeyboardSplitter {
                 pastLeft <= EPSILON -> place(key, margin + left)
                 pastRight <= EPSILON -> place(key, margin + gap + left)
                 isSpace(key) || least > gap / 2f -> place(key, margin + left, key.width + gap)
-                repeat && isLetter(key) && least >= key.width * MIN_SHARE_PER_SIDE && key.width <= gap - MIN_STRIP -> {
+                repeat && isCharacter(key) && least >= key.width * MIN_SHARE_PER_SIDE && key.width <= gap - MIN_STRIP -> {
                     place(key, margin + left)
                     place(key, margin + gap + left)
                 }
@@ -137,6 +137,9 @@ object KeyboardSplitter {
     private fun isSpace(key: KeyboardData.Key): Boolean =
         key.keys[0]?.let { it.getKind() == KeyValue.Kind.Char && it.getChar() == ' ' } == true
 
-    private fun isLetter(key: KeyboardData.Key): Boolean =
-        key.keys[0]?.let { KeyLetter.centreLetterOf(it) } != null
+    /** Whether [key] types a character. Shift, Delete and the like are never repeated. */
+    private fun isCharacter(key: KeyboardData.Key): Boolean {
+        val kv = key.keys[0] ?: return false
+        return kv.getKind() == KeyValue.Kind.Char && !kv.getChar().isWhitespace() || KeyLetter.centreLetterOf(kv) != null
+    }
 }

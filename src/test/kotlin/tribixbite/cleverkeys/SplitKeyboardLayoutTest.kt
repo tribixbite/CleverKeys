@@ -102,6 +102,8 @@ class SplitKeyboardLayoutTest {
         val symbols = LayoutModifier.modify_symbols(layout("symbols_samsung_1"), text)
         assertThat(symbols.split).isNotNull()
         assertThat(symbols.leftOf('6').single() - symbols.leftOf('5').single()).isWithin(1e-3f).of(1f + symbols.split!!.gap)
+        // The colon lies across the cut: on both halves, as letters are.
+        assertThat(symbols.count(':')).isEqualTo(2)
         for (page in listOf(LayoutModifier.modify_numpad(layout("numeric"), text), LayoutModifier.modify_pinentry(layout("pin"), text))) {
             assertThat(page.split).isNotNull()
             for ((a, b) in listOf('1' to '2', '2' to '3', '4' to '5', '5' to '6', '7' to '8', '8' to '9')) {

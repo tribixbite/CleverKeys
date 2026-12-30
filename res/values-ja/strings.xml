@@ -415,9 +415,12 @@
     <string name="appearance_height_no_fold_detected">この端末では折りたたみ画面が検出されませんでした。</string>
     <string name="appearance_split_title">分割キーボード</string>
     <string name="appearance_split_desc">幅の広い画面（開いた折りたたみ端末やタブレット）で、キーボードを左右の親指用に 2 つに分けて表示します。テンキーの表示中は分割されません。</string>
+    <string name="appearance_split_never">分割しない</string>
+    <string name="appearance_split_foldables">折りたたみ端末</string>
+    <string name="appearance_split_foldables_tablets">折りたたみ端末とタブレット</string>
     <string name="appearance_split_too_narrow">この画面は分割キーボードには幅が足りません。</string>
-    <string name="appearance_split_repeat_title">分割時に中央の文字を両側に表示</string>
-    <string name="appearance_split_repeat_desc">中央の文字（QWERTY では G と V）を左右両方に表示します。</string>
+    <string name="appearance_split_repeat_title">分割時に中央のキーを両側に表示</string>
+    <string name="appearance_split_repeat_desc">中央のキー（QWERTY では G と V）を左右両方に表示します。</string>
     <string name="appearance_scale_numpad_title">テンキーの高さを調整</string>
     <string name="appearance_scale_numpad_desc">PIN・テンキーの行をキーボードの高さいっぱいに広げます</string>
     <string name="appearance_bottom_margin_portrait_title">下余白（縦向き）</string>
