@@ -317,4 +317,37 @@ class KeyboardGeometryTest {
             }
         }
     }
+
+    // ── the split keyboard's gap ─────────────────────────────────────────────────
+
+    /** q w e | 3 keys of nothing | i o p, cut after e. */
+    private val splitRow = listOf(row(charKey('q'), charKey('w'), charKey('e'), charKey('i', shift = 3f), charKey('o'), charKey('p')))
+    private val split = tribixbite.cleverkeys.KeyboardSplit(cut = 3f, gap = 3f)
+
+    private fun charAt(tx: Float, split: tribixbite.cleverkeys.KeyboardSplit?) =
+        KeyboardGeometry.keyAt(splitRow, params(), tx, 100f, split)?.keys?.get(0)?.getChar()
+
+    @Test
+    fun theGapOfASplitKeyboardBelongsToTheNearerKey() {
+        // e ends at 350, i starts at 650.
+        assertThat(charAt(340f, split)).isEqualTo('e')
+        assertThat(charAt(360f, split)).isEqualTo('e')
+        assertThat(charAt(499f, split)).isEqualTo('e')
+        assertThat(charAt(501f, split)).isEqualTo('i')
+        assertThat(charAt(660f, split)).isEqualTo('i')
+        // Any other gap still belongs to the key on its right.
+        assertThat(charAt(360f, null)).isEqualTo('i')
+    }
+
+    @Test
+    fun talkBackSharesTheGapTheSameWay() {
+        val rects = KeyboardGeometry.computeAccessibilityKeyRects(splitRow, params(), 1000f, split)
+        fun of(c: Char) = rects.single { it.kv.getChar() == c }.bounds
+        assertThat(of('e').right).isEqualTo(500f)
+        assertThat(of('i').left).isEqualTo(500f)
+        assertThat(of('w').right).isEqualTo(250f)
+        for (r in rects) {
+            assertThat(KeyboardGeometry.keyAt(splitRow, params(), (r.bounds.left + r.bounds.right) / 2f, 100f, split)).isSameInstanceAs(r.key)
+        }
+    }
 }

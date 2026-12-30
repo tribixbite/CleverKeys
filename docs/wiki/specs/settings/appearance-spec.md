@@ -235,6 +235,8 @@ are shown.
 | **Landscape Height** | `keyboard_height_landscape` | 40 | 20-60, same shared range |
 | **Keyboard Height (Inner Screen)** | `keyboard_height_unfolded` | follows Portrait Height until set | 20-60; slider enabled only when `FoldStateTracker.isFoldableDevice` (`AppearanceSection.kt:57`) |
 | **Landscape Height (Inner Screen)** | `keyboard_height_landscape_unfolded` | follows Landscape Height until set | 20-60; same foldable gate (`AppearanceSection.kt:57`) |
+| **Split keyboard** | `split_keyboard` | on for a foldable, off elsewhere, until set | bool; two halves while the screen's smallest width is 600 dp or more ([spec](../../../specs/split-keyboard.md)); enabled on a foldable or a screen that wide |
+| **Repeat middle letters** | `split_repeat_middle_keys` | true | bool; enabled while the row above is on |
 | **Scale Numpad Height** | `scale_numpad_height` | true | bool — explicitly opted-in layouts (`numpad_height=true`) stretch rows to the full keyboard height; bottom-row-free compact layouts retain normal row height (consumer `Theme.kt`; #58/#90) |
 | **Bottom Margin (Portrait)** | `margin_bottom_portrait` | 0 | 0-30 (% of screen height) |
 | **Bottom Margin (Landscape)** | `margin_bottom_landscape` | 0 | 0-30 |

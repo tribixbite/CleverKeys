@@ -2,12 +2,14 @@ package tribixbite.cleverkeys.ui.settings.sections
 
 import tribixbite.cleverkeys.MarginPrefKeys
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import tribixbite.cleverkeys.FoldStateTracker
 import tribixbite.cleverkeys.KeyboardHeightPrefs
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SplitKeyboardPrefs
 import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
@@ -82,6 +84,34 @@ internal fun SettingsActivity.AppearanceSection() {
                     },
                     displayValue = "$keyboardHeightLandscapeUnfolded%",
                     enabled = foldable
+                )
+
+                // Split keyboard (docs/specs/split-keyboard.md). Usable where a screen of this device
+                // can be wide enough: a foldable, folded or not, and anything as wide as a tablet.
+                // Elsewhere visible but inert, like the inner-screen heights above.
+                val canSplit = foldable ||
+                    SplitKeyboardPrefs.isWideEnough(LocalConfiguration.current.smallestScreenWidthDp)
+                val splitNote = if (canSplit) "" else "\n" + stringResource(R.string.appearance_split_too_narrow)
+                SettingsSwitch(
+                    title = stringResource(R.string.appearance_split_title),
+                    description = stringResource(R.string.appearance_split_desc) + splitNote,
+                    checked = splitKeyboard,
+                    onCheckedChange = {
+                        splitKeyboard = it
+                        saveSetting(SplitKeyboardPrefs.ENABLED, it)
+                    },
+                    enabled = canSplit
+                )
+
+                SettingsSwitch(
+                    title = stringResource(R.string.appearance_split_repeat_title),
+                    description = stringResource(R.string.appearance_split_repeat_desc),
+                    checked = splitRepeatMiddleKeys,
+                    onCheckedChange = {
+                        splitRepeatMiddleKeys = it
+                        saveSetting(SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS, it)
+                    },
+                    enabled = canSplit && splitKeyboard
                 )
 
                 // F-8 / #58 (maintainer decision 2026-09-08): scale_numpad_height had a

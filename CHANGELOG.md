@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)
 
+### Added
+
+- **Split keyboard for unfolded phones and tablets.** On a wide screen the keyboard shows in two
+  halves, one for each thumb, with any layout; the symbol and number pages are split too. Keys keep
+  their usual size and order, so they are where you expect them after unfolding, and swipe typing
+  works across the gap. **Settings → Appearance → Split keyboard** is on by default on foldable phones
+  and off on tablets. **Repeat middle letters** puts the letters in the middle (G and V on QWERTY) on
+  both halves. A custom layout can choose its own cut with `split_at` (#115).
+
 ---
 
 ## [2.0.0] - 2026-12-27

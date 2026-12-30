@@ -92,6 +92,9 @@ object Defaults {
     const val NUMBER_ENTRY_LAYOUT = "pin"
     // Scale numeric keyboards (PIN/numpad) to fill full keyboard height
     const val SCALE_NUMPAD_HEIGHT = true
+    // Split keyboard (SplitKeyboardPrefs). Whether it starts on depends on the device, so that has
+    // no constant here.
+    const val SPLIT_REPEAT_MIDDLE_KEYS = true
 
     // Margin settings (percentages of screen dimension)
     // Bottom margin as % of screen height
@@ -1675,6 +1678,9 @@ class Config private constructor(
 
     @JvmField var orientation_landscape = false
     @JvmField var foldable_unfolded = false
+    /** The keyboard shows in two halves now ([SplitKeyboardPrefs.active], [KeyboardSplitter]). */
+    @JvmField var split_active = false
+    @JvmField var split_repeat_middle_keys = Defaults.SPLIT_REPEAT_MIDDLE_KEYS
     @JvmField var wide_screen = false
     @JvmField var version = 0
 
@@ -1723,6 +1729,13 @@ class Config private constructor(
         } else {
             keyboardHeightPercent = KeyboardHeightPrefs.percent(_prefs, landscape = false, unfolded = this.foldable_unfolded)
         }
+
+        split_active = SplitKeyboardPrefs.active(
+            enabled = SplitKeyboardPrefs.enabled(_prefs, foldableDevice),
+            smallestWidthDp = res.configuration.smallestScreenWidthDp,
+            numberPadBeside = show_numpad,
+        )
+        split_repeat_middle_keys = SplitKeyboardPrefs.repeatMiddleKeys(_prefs)
 
         // Keep nulls - they represent SystemLayout entries (resolved to localeTextLayout at runtime).
         // GH #186/#61: each entry's effective language binding is loaded in the same pass.
@@ -2487,6 +2500,17 @@ class Config private constructor(
             if (themeAvailability == null) {
                 themeAvailability = tribixbite.cleverkeys.theme.ThemeProvider.getInstance(context)::isAvailable
             }
+        }
+
+        /**
+         * Whether this phone folds, which decides where the split keyboard starts on
+         * ([SplitKeyboardPrefs.enabled]). Set by [ensureFoldableDevice], before [initGlobalConfig].
+         */
+        @Volatile
+        var foldableDevice: Boolean = false
+
+        fun ensureFoldableDevice(context: android.content.Context) {
+            foldableDevice = FoldStateTracker.isFoldableDevice(context)
         }
 
         /**

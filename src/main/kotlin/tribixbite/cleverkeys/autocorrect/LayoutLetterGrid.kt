@@ -25,7 +25,9 @@ object LayoutLetterGrid {
 
     /**
      * Centre of every centre-letter key of [keyboard], keyed by its lowercase letter. A letter
-     * that appears on two keys keeps the first one in row-major order.
+     * that appears on two keys keeps the first one in row-major order. A split keyboard gives the
+     * grid of the keyboard in one piece, as the built-in table does for Latin letters whatever the
+     * screen: which typo is likely must not change when the phone is unfolded.
      */
     fun of(keyboard: KeyboardData): Map<Char, Pair<Float, Float>> {
         val out = LinkedHashMap<Char, Pair<Float, Float>>()
@@ -33,7 +35,8 @@ object LayoutLetterGrid {
             val letter = KeyLetter.centreLetterOf(rect.kv) ?: continue
             if (letter in out) continue
             val b = rect.bounds
-            out[letter] = ((b.left + b.right) / 2f) to ((b.top + b.bottom) / 2f)
+            val x = (b.left + b.right) / 2f
+            out[letter] = (keyboard.split?.close(x) ?: x) to ((b.top + b.bottom) / 2f)
         }
         return out
     }

@@ -260,6 +260,7 @@ class ThemeKeyboardPreviewView(context: Context) : ViewGroup(context) {
             if (Config.globalConfigOrNull() == null) {
                 val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
                 Config.ensureThemeAvailability(context)
+                Config.ensureFoldableDevice(context)
                 Config.initGlobalConfig(prefs, context.resources, null, null)
             }
             ComposeKeyData.initialize(context)

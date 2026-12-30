@@ -529,6 +529,7 @@ class CleverKeysService : InputMethodService(),
         // A stored secondary with no installed or bundled dictionary resolves to none at read
         // time ([Config.languageAvailability]); before initGlobalConfig, like the theme check.
         Config.ensureLanguageAvailability(this)
+        Config.ensureFoldableDevice(this)
 
         // Keyboard sizing reads the display's full bounds, never this service's displayMetrics
         // (their height changes after the first configuration change on Android 15+).
@@ -557,6 +558,7 @@ class CleverKeysService : InputMethodService(),
         // Initialize configuration manager (v1.32.345: extracted configuration management)
         _configManager = ConfigurationManager(this, Config.globalConfig(), foldStateTracker)
         _config = _configManager.getConfig() // Cache reference for convenience
+        _shownSplit = splitStateOf(_configManager.getConfig())
         _configManager.registerConfigChangeListener(this) // Register for config change notifications
 
         // Register ConfigurationManager as SharedPreferences listener
@@ -939,6 +941,7 @@ class CleverKeysService : InputMethodService(),
 
         // Propagate config to all managers (v1.32.386: delegated to ConfigPropagator)
         _configPropagator?.propagateConfig(newConfig, resources)
+        reshapeKeyboardIfSplitChanged(newConfig)
 
         // GH #186/#61: the ONE language-change path. Runs after every Config refresh, so a
         // layout switch onto/off a layout with a language binding reloads exactly like a
@@ -957,6 +960,30 @@ class CleverKeysService : InputMethodService(),
         } catch (t: Throwable) {
             android.util.Log.e("CleverKeysService", "Active language sync failed", t)
         }
+    }
+
+    /** Whether the keyboard is split, and with repeated letters, as the shown keys were built. */
+    private var _shownSplit: Pair<Boolean, Boolean>? = null
+
+    private fun splitStateOf(config: Config) = config.split_active to config.split_repeat_middle_keys
+
+    /**
+     * Folding or unfolding the phone, like the split settings, gives the keyboard other keys. The
+     * framework shows the keyboard again for a new configuration BEFORE [refresh_config] has read it
+     * ([onConfigurationChanged]), so those keys still have the old screen's shape; an app that is not
+     * recreated starts no input after that, and the old shape stayed. A number or phone pad is a
+     * layout of its own, loaded per field, and is loaded again.
+     */
+    private fun reshapeKeyboardIfSplitChanged(config: Config) {
+        val split = splitStateOf(config)
+        if (split == _shownSplit) return
+        _shownSplit = split
+        if (!::_keyboardView.isInitialized) return
+        val info = currentInputEditorInfo
+        if (info != null && _layoutManager?.getCurrentSpecialLayout() != null) {
+            refresh_special_layout(info)?.let { _layoutManager?.setSpecialLayout(it) }
+        }
+        _keyboardView.setKeyboardKeepingHeldModifiers(current_layout())
     }
 
     /**

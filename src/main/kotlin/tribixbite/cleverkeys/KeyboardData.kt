@@ -75,6 +75,13 @@ class KeyboardData private constructor(
      * number pane. A symbol page names the page its own `switch_symbols` key turns to.
      */
     val symbols_pane: String? = null,
+    /**
+     * Where a split keyboard cuts this layout (`<keyboard split_at="1.5">`), in key widths from the
+     * left edge; null = the middle, 0 = never. For a number pad, whose digits must stay together.
+     */
+    val split_at: Float? = null,
+    /** Set on a keyboard that [KeyboardSplitter] has cut in two; null = in one piece. */
+    val split: KeyboardSplit? = null,
 ) {
     /** Position of every keys on the layout, see [getKeys()]. */
     private var _key_pos: Map<KeyValue, KeyPos>? = null
@@ -221,10 +228,19 @@ class KeyboardData private constructor(
         return _key_pos!!
     }
 
-    /** Copies the fields of a keyboard, with rows changed. */
-    private constructor(src: KeyboardData, rows: List<Row>) : this(
+    /** This keyboard cut in two by [KeyboardSplitter]. */
+    internal fun splitInto(halves: KeyboardSplitter.SplitRows): KeyboardData =
+        KeyboardData(this, halves.rows, halves.width, halves.split)
+
+    /** Copies the fields of a keyboard, with rows changed. A split keyboard keeps its margins. */
+    private constructor(
+        src: KeyboardData,
+        rows: List<Row>,
+        width: Float = maxOf(compute_max_width(rows), if (src.split != null) src.keysWidth else 0f),
+        split: KeyboardSplit? = src.split,
+    ) : this(
         rows,
-        positiveOrOne(compute_max_width(rows)),
+        positiveOrOne(width),
         positiveOrOne(compute_total_height(rows)),  // FIXED: compute keysHeight properly
         src.modmap,
         src.script,
@@ -240,6 +256,8 @@ class KeyboardData private constructor(
         src.embedded_theme,
         src.style_problems,
         src.symbols_pane,
+        src.split_at,
+        split,
     )
 
     data class Row(
@@ -641,6 +659,8 @@ class KeyboardData private constructor(
             val declared_theme = parser.getAttributeValue(null, LayoutThemeBinding.XML_ATTRIBUTE)?.trim()
             // Optional own symbol pane (switch_symbols); a resource-safe file name or nothing.
             val symbols_pane = parser.getAttributeValue(null, "symbols")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
+            // Optional cut of the split keyboard (KeyboardSplitter); absent = the middle.
+            val split_at = parser.getAttributeValue(null, "split_at")?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() }
             // Optional per-layout key-geometry defaults (see LayoutKeyGeometry); kept raw.
             val declared_key_geometry = KeyGeometryField.entries.mapNotNull { f ->
                 parser.getAttributeValue(null, f.xmlAttribute)?.let { f.xmlAttribute to it.trim() }
@@ -679,7 +699,8 @@ class KeyboardData private constructor(
             }
             return KeyboardData(rows, maxOf(kw, 1f), positiveOrOne(kh), modmap, script, numpad_script, name,
                 bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
-                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane)
+                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane,
+                split_at)
         }
 
         /** Attribute name → value of the current start tag. */

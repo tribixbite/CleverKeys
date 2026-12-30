@@ -665,6 +665,11 @@
     <string name="appearance_height_landscape_unfolded_title">Landscape Height (Inner Screen)</string>
     <string name="appearance_height_landscape_unfolded_desc">Landscape keyboard height on the unfolded inner screen. Until you change it, it matches the landscape height above.</string>
     <string name="appearance_height_no_fold_detected">No foldable screen detected on this device.</string>
+    <string name="appearance_split_title">Split keyboard</string>
+    <string name="appearance_split_desc">On a wide screen (an unfolded phone or a tablet), the keyboard shows in two halves, one for each thumb. Not while the numpad is shown.</string>
+    <string name="appearance_split_too_narrow">This screen is too narrow for a split keyboard.</string>
+    <string name="appearance_split_repeat_title">Repeat middle letters</string>
+    <string name="appearance_split_repeat_desc">Letters in the middle (G and V on QWERTY) appear on both halves.</string>
     <string name="appearance_scale_numpad_title">Scale numpad height</string>
     <string name="appearance_scale_numpad_desc">Stretch PIN and numpad rows to fill the full keyboard height</string>
     <string name="appearance_bottom_margin_portrait_title">Bottom Margin (Portrait)</string>

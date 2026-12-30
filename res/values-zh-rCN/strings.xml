@@ -412,6 +412,11 @@
     <string name="appearance_height_landscape_unfolded_title">横屏高度（内屏）</string>
     <string name="appearance_height_landscape_unfolded_desc">展开后内屏上的横屏键盘高度。未修改时与上方的横屏高度相同。</string>
     <string name="appearance_height_no_fold_detected">此设备上未检测到折叠屏。</string>
+    <string name="appearance_split_title">分体键盘</string>
+    <string name="appearance_split_desc">在宽屏（展开的折叠屏手机或平板电脑）上，键盘分成左右两半显示，左右拇指各用一半。显示数字键盘时不生效。</string>
+    <string name="appearance_split_too_narrow">此屏幕太窄，无法使用分体键盘。</string>
+    <string name="appearance_split_repeat_title">重复中间的字母</string>
+    <string name="appearance_split_repeat_desc">位于中间的字母（QWERTY 上的 G 和 V）在左右两半都显示。</string>
     <string name="appearance_scale_numpad_title">缩放数字键盘高度</string>
     <string name="appearance_scale_numpad_desc">将 PIN 和数字键盘的行拉伸至键盘全高</string>
     <string name="appearance_bottom_margin_portrait_title">底部边距（竖屏）</string>

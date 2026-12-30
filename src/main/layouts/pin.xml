@@ -9,7 +9,7 @@
      keys and big gaps that were hard to reach one-handed.
      No explicit width: the keyboard is as wide as its rows (6.0 units, as 123+), so no column is
      left empty (#58 removed a width="6.0" on four-key rows that left a dead column). -->
-<keyboard bottom_row="false" numpad_height="true">
+<keyboard bottom_row="false" numpad_height="true" split_at="1.5">
   <row>
     <!-- The dialer's pause (`,`) and wait (`;`) where 123+ has Esc and Tab. -->
     <key width="0.75" key0=","/>

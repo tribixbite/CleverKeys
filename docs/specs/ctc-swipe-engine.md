@@ -263,6 +263,10 @@ path, geometric always gets the smoothed path, the ML capture records both).
    here). The raw `PointF` trace is normalized under the SAME letter-box affine. Layouts
    missing any a–z letter build no `CtcLayout` → `supportsLayout` is false → the dispatcher
    hands the swipe to geometric before any CTC work starts.
+   **Split keyboard (2026-12-30, `swipe/SplitGap.kt`).** The encoder learned from keyboards whose
+   letters are one key apart, so a split keyboard is mapped closed: its right half and the trace
+   move back by the gap, which gives the layout and frame of the whole keyboard
+   ([split-keyboard.md](./split-keyboard.md)).
    **Accented centre keys (2026-10-25, `swipe/CtcMappedLayoutBuilder.kt`).** A single-letter
    centre key outside the alphabet whose a–z projection is ONE letter (bépo `é`, QWERTZ
    `ü ö ä`, Swedish `å`, Spanish `ñ`, Swiss-French `è é à ê`) is an ALIAS slot after the 26:

@@ -420,6 +420,11 @@
     <string name="appearance_height_landscape_unfolded_title">Výška na šířku (vnitřní displej)</string>
     <string name="appearance_height_landscape_unfolded_desc">Výška klávesnice na šířku na rozloženém vnitřním displeji. Dokud ji nezměníte, odpovídá výšce na šířku uvedené výše.</string>
     <string name="appearance_height_no_fold_detected">Na tomto zařízení nebyl zjištěn skládací displej.</string>
+    <string name="appearance_split_title">Rozdělená klávesnice</string>
+    <string name="appearance_split_desc">Na široké obrazovce (rozložený telefon nebo tablet) se klávesnice zobrazí ve dvou polovinách, jedna pro každý palec. Neplatí při zobrazeném numerickém panelu.</string>
+    <string name="appearance_split_too_narrow">Tato obrazovka je pro rozdělenou klávesnici příliš úzká.</string>
+    <string name="appearance_split_repeat_title">Opakovat prostřední písmena</string>
+    <string name="appearance_split_repeat_desc">Písmena uprostřed (G a V na QWERTY) jsou na obou polovinách.</string>
     <string name="appearance_scale_numpad_title">Škálovat výšku numerické klávesnice</string>
     <string name="appearance_scale_numpad_desc">Roztáhnout řádky PIN a numerické klávesnice na plnou výšku klávesnice</string>
     <string name="appearance_bottom_margin_portrait_title">Spodní okraj (na výšku)</string>

@@ -420,6 +420,11 @@
     <string name="appearance_height_landscape_unfolded_title">Высота в альбомном режиме (внутренний экран)</string>
     <string name="appearance_height_landscape_unfolded_desc">Высота клавиатуры в альбомном режиме на раскрытом внутреннем экране. Пока вы её не измените, она совпадает с альбомной высотой выше.</string>
     <string name="appearance_height_no_fold_detected">На этом устройстве складной экран не обнаружен.</string>
+    <string name="appearance_split_title">Разделённая клавиатура</string>
+    <string name="appearance_split_desc">На широком экране (раскрытый складной телефон или планшет) клавиатура показывается двумя половинами, по одной для каждого большого пальца. Не действует, пока показана цифровая клавиатура.</string>
+    <string name="appearance_split_too_narrow">Этот экран слишком узкий для разделённой клавиатуры.</string>
+    <string name="appearance_split_repeat_title">Повторять средние буквы</string>
+    <string name="appearance_split_repeat_desc">Буквы посередине (G и V в QWERTY) есть на обеих половинах.</string>
     <string name="appearance_scale_numpad_title">Масштаб высоты цифровой клавиатуры</string>
     <string name="appearance_scale_numpad_desc">Растягивать ряды PIN и цифровой клавиатуры на всю высоту клавиатуры</string>
     <string name="appearance_bottom_margin_portrait_title">Нижний отступ (портрет)</string>

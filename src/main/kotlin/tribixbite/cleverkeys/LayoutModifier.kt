@@ -55,6 +55,7 @@ object LayoutModifier {
      * - Swap the enter and action keys
      * - Add the optional numpad and number row
      * - Add the extra keys
+     * - Cut the result in two on a wide screen ([KeyboardSplitter])
      */
     @JvmStatic
     fun modify_layout(kw: KeyboardData): KeyboardData {
@@ -90,7 +91,7 @@ object LayoutModifier {
         var added_numpad: KeyboardData? = null
 
         if (globalConfig.show_numpad) {
-            added_numpad = modify_numpad(num_pad, kw)
+            added_numpad = modifyPane(num_pad, kw, invertDigits = true)
             remove_keys.addAll(added_numpad.getKeys().keys)
         } else if (globalConfig.add_number_row && !kw.embedded_number_row) {
             // The numpad removes the number row
@@ -144,6 +145,9 @@ object LayoutModifier {
             newKw = newKw.insert_row(added_number_row, 0)
         }
 
+        // Last, so that every row and key added above is on the right half too.
+        newKw = splitForWideScreen(newKw)
+
         layoutCache.put(cacheKey, newKw)
         return newKw
     }
@@ -187,12 +191,17 @@ object LayoutModifier {
         localized && extraKeysCheckboxKeys.contains(key) &&
             !extraKeysParam.containsKey(key) && !extraKeysCustom.containsKey(key)
 
+    /** [kw] in two halves while the split keyboard applies ([SplitKeyboardPrefs.active]). */
+    private fun splitForWideScreen(kw: KeyboardData): KeyboardData =
+        if (globalConfig.split_active) KeyboardSplitter.split(kw, globalConfig.split_repeat_middle_keys) else kw
+
     /**
      * Handle the numpad layout. The [main_kw] is used to adapt the numpad to
      * the main layout's script.
      */
     @JvmStatic
-    fun modify_numpad(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = true)
+    fun modify_numpad(kw: KeyboardData, main_kw: KeyboardData): KeyboardData =
+        splitForWideScreen(modifyPane(kw, main_kw, invertDigits = true))
 
     /**
      * Modify a layout's own symbol pane (`switch_symbols`, e.g. Samsung-style's pages) like the
@@ -200,7 +209,8 @@ object LayoutModifier {
      * the numpad's digit inversion: a symbol page's digits are a ROW, not a keypad.
      */
     @JvmStatic
-    fun modify_symbols(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = false)
+    fun modify_symbols(kw: KeyboardData, main_kw: KeyboardData): KeyboardData =
+        splitForWideScreen(modifyPane(kw, main_kw, invertDigits = false))
 
     private fun modifyPane(kw: KeyboardData, main_kw: KeyboardData, invertDigits: Boolean): KeyboardData {
         val map_digit = KeyModifier.modify_numpad_script(main_kw.numpad_script)
@@ -247,7 +257,8 @@ object LayoutModifier {
      * used to map the digits only, so its action key read "Action" in every field (2026-11-24).
      */
     @JvmStatic
-    fun modify_pinentry(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = false)
+    fun modify_pinentry(kw: KeyboardData, main_kw: KeyboardData): KeyboardData =
+        splitForWideScreen(modifyPane(kw, main_kw, invertDigits = false))
 
     /** Modify the number row according to [main_kw]'s script. */
     private fun modify_number_row(row: KeyboardData.Row, main_kw: KeyboardData): KeyboardData.Row {
