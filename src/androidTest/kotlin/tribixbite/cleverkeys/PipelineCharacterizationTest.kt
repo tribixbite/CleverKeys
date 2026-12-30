@@ -942,11 +942,12 @@ class PipelineCharacterizationTest {
      * SH prompt could clobber it. Step 5 put cursor-sync on SH's guarded pipeline — but the guard
      * then dropped EVERY cursor-sync result while a prompt was up, so tapping back into an earlier
      * word showed nothing until the next typed letter (maintainer report on release 2.0.0). The rule
-     * now: a sync onto the prompt's own word (the race: the editor still reading the corrected or
-     * original word at the caret) keeps the prompt; a caret on another word ends it.
+     * now: a sync that still reads the word as typed (the race: it read the editor before the
+     * correction landed) keeps the prompt; a caret on another word ends it, and so does one at the
+     * end of the corrected word (2026-12-29, [oracle_cursorSync_endsTheUndoPromptAtTheEndOfTheCorrection]).
      *
      *   1. Seed "its ", type "teh " → SH autocorrects "teh"→"the" and raises the undo prompt.
-     *   2. Caret to the end of "the" (pos 7) → the prompt survives.
+     *   2. The editor still reads "its teh", caret at its end → the prompt survives.
      *   3. Caret into "its" (pos 3) → the bar shows the cursor-sync's "it's".
      */
     @Test
@@ -966,15 +967,18 @@ class PipelineCharacterizationTest {
             "teh", h.suggestionBar.getCurrentSuggestions().firstOrNull()
         )
 
-        // (2) A cursor-sync on the corrected word itself: the prompt is about it and survives.
-        val promptWordEnd = "its $corrected".length
-        onMain { h.inputConnection.setSelection(promptWordEnd, promptWordEnd) }
+        // (2) A cursor-sync that reads the word as typed: the prompt is about it and survives.
+        val promptWordEnd = "its teh".length
+        onMain {
+            h.inputConnection.deleteSurroundingText("$corrected ".length, 0)
+            h.inputConnection.commitText("teh", 1)
+        }
         drainMainThread()
         onMain { h.inputCoordinator.onCursorMoved(promptWordEnd, h.inputConnection, "en", textEditor()) }
         Thread.sleep(1200)
         drainMainThread()
         assertEquals(
-            "a sync on the prompt's own word keeps the undo prompt (R-7). " +
+            "a sync that reads the word as typed keeps the undo prompt (R-7). " +
                 "Got: ${h.suggestionBar.getCurrentSuggestions()}",
             "teh", h.suggestionBar.getCurrentSuggestions().firstOrNull()
         )
@@ -990,6 +994,31 @@ class PipelineCharacterizationTest {
                 "Got: ${h.suggestionBar.getCurrentSuggestions()}",
             h.suggestionBar.getCurrentSuggestions().any { it == "it's" }
         )
+    }
+
+    /**
+     * The caret at the end of the corrected word (Backspace took the space, or the user moved there):
+     * a tap on the undo offer would find nothing to replace, so the offer ends and the bar shows that
+     * word's candidates (pre-tag audit 2026-12-27, item 2.3).
+     */
+    @Test
+    fun oracle_cursorSync_endsTheUndoPromptAtTheEndOfTheCorrection() {
+        val corrected = sharedPredictor!!.autoCorrect("teh")
+        assertTrue("dictionary must autocorrect 'teh'", corrected != "teh")
+        val h = harness(initialText = "its ")
+        h.config.autocorrect_enabled = true
+        typeInto(h, "teh ", textEditor())
+        awaitMain { h.suggestionBar.getCurrentSuggestions().firstOrNull() == "teh" }
+
+        val end = "its $corrected".length
+        onMain { h.inputConnection.setSelection(end, end) }
+        drainMainThread()
+        onMain { h.inputCoordinator.onCursorMoved(end, h.inputConnection, "en", textEditor()) }
+        awaitMain { h.suggestionBar.getCurrentSuggestions().firstOrNull() == corrected }
+        drainMainThread()
+        val bar = h.suggestionBar.getCurrentSuggestions()
+        assertEquals("the bar follows the caret onto the corrected word. Got: $bar", corrected, bar.firstOrNull())
+        assertFalse("the undo offer is gone. Got: $bar", "teh" in bar)
     }
 
     // =========================================================================

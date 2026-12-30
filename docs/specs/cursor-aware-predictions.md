@@ -58,7 +58,10 @@ prefer-when-swiping prompt sets `specialPromptActive`, which keeps every predict
 bar. A synced word at the caret that is not the prompt's word (the typed or corrected word, or the
 offered swipe word, with the caret at its end) means the user moved the caret elsewhere:
 `handleCursorSyncPrediction` ends the prompt (its undo target goes, a swipe offer is deferred) and
-the bar shows the caret word's candidates. A sync on the prompt's own word keeps it: that is the
+the bar shows the caret word's candidates. The caret at the end of the corrected word ends an undo
+prompt too, since a tap on it would find nothing to replace (2026-12-29; instrumented
+`PipelineCharacterizationTest.oracle_cursorSync_endsTheUndoPromptAtTheEndOfTheCorrection`). A sync
+that still reads the word as typed, or the offered swipe word, keeps the prompt: that is the
 R-7 race of WP9 step 5, an editor read before the keyboard's own commit landed. From step 5
 (`63ebf231`, 2026-07-20) to this fix the guard dropped every cursor-sync result while a prompt was
 up, so tapping back into an earlier word after an autocorrection showed nothing and a bar tap
