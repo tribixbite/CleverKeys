@@ -57,14 +57,14 @@ rebuild the packs with proper metadata. **Rebuilt 2026-12-30** from a USB drive 
 byte for byte the same, by `tools/gif_pipeline/repair_packs.py`. Real sizes (all were 200x200), durations for the Discord packs, search
 words without the dead IDs, categories by whole words (no match = no category; most were "Funny" by default), and the original-case Giphy
 ID of all 130,010 thumbnails, so they can be sent as links (#149). Manifest version 2, same pack ids: an installed pack is updated by
-importing it again and choosing to replace it. NOT uploaded: that needs a yes. Sources and records: `~/.cache/cleverkeys-gifsrc/` (never commit).
+importing it again and choosing to replace it. Uploaded to CleverKeys-Aux with the maintainer's yes 2026-12-30, each file downloaded again and compared; import and replace checked in the published 2.0.0 on the Saga. Sources and records: `~/.cache/cleverkeys-gifsrc/` (never commit).
 `gifs_v2.db.gz` was not rebuilt.
 **Swipe fails when the layout's language is only the SECONDARY one** (#31 and discussion #9, 2026-12-30). Published 2.0.0, Saga
 .83, Russian pack imported, ЙЦУКЕН layout set to "Follow Multi-Language settings": with Russian as secondary, typing predicts Russian but
 every swipe says "No word found for that swipe"; with Russian as primary, or the layout's own language set to Russian, 6 of 6
 words were right. Swipe reads only the dictionary's current (primary) language. Importing a pack changes no language setting
 either. Fixed on `develop` (2026-12-30, `SwipeLanguageChoice`): on a layout the primary is not written in, swipes decode in the secondary.
-Not on a phone yet. Left: a swiped word's correction offer and dictionary add are filed under the primary, as for tapped secondary words.
+Checked on the Saga (develop build, 2026-12-30): English primary, Russian secondary, 6 of 6 words; English swipes on the Latin layout stay English. Left: a swiped word's correction offer and dictionary add are filed under the primary, as for tapped secondary words.
 **Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
 [`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
 importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original
