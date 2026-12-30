@@ -45,13 +45,19 @@ class SpeechEngineRegistryTest {
         assertThrows(IllegalArgumentException::class.java) { SpeechEngineRegistry(listOf(FakeFactory("x", 2..1))) }
     }
 
+    /**
+     * The name predates the second engine and stays: `docs/RELEASE_RECORD.md` anchors it in a
+     * published, hash-pinned section.
+     */
     @Test
     fun theDefaultRegistryShipsTheMoonshineEngineOnly() {
-        // The id a published pack names; changing it orphans every installed pack.
-        assertThat(SpeechEngineRegistry.DEFAULT.engineIds).containsExactly("moonshine-v2-streaming")
+        // The ids a pack names; changing one orphans every installed pack of that engine.
+        assertThat(SpeechEngineRegistry.DEFAULT.engineIds).containsExactly("moonshine-v2-streaming", "zipformer-transducer-offline")
         assertThat(SpeechEngineRegistry.DEFAULT.resolve("moonshine-v2-streaming", 1))
             .isInstanceOf(SpeechEngineRegistry.Resolution.Supported::class.java)
         assertThat(SpeechEngineRegistry.DEFAULT.resolve("moonshine-v2-streaming", 2))
             .isInstanceOf(SpeechEngineRegistry.Resolution.Unsupported::class.java)
+        assertThat(SpeechEngineRegistry.DEFAULT.resolve("zipformer-transducer-offline", 1))
+            .isInstanceOf(SpeechEngineRegistry.Resolution.Supported::class.java)
     }
 }

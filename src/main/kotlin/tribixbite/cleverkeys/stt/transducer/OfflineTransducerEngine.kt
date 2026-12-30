@@ -39,12 +39,14 @@ import kotlin.math.min
  *
  * Nothing outside this package and `SpeechEngineRegistry` names it.
  *
- * TODO: not registered in `SpeechEngineRegistry` yet and never run on a phone. To measure
- * before registering (review 2026-12-30): pass timing in the app; what a forced cut every
- * `maxSegmentSeconds` (10 s, against 20 s for the attention engine) does to accuracy and to the
- * capital and full-stop marks at the cut, and the two seconds before each cut in which the
- * segmenter holds audio back; and how often a mark that arrives in a later pass is lost because
- * its word was already committed ([HypothesisStabilizer] never changes a committed word).
+ * TODO: registered on the research branch only; no pack is published and the engine is not
+ * in `docs/specs/voice-input.md`. The phone run (that document, section 14: Pixel 8 Pro,
+ * 2026-12-30) found two things to fix first: a pass costs a median 0.6 s on 4.5–11 s clips,
+ * twice the simulation, with the features recomputed over the whole segment every pass (keep
+ * the frames already computed, and measure features against encoder against search); and a
+ * cut at `maxSegmentSeconds` ends the text with a full stop and starts the next segment with a
+ * capital in mid-sentence. No mark was lost to an early commit on those clips; one word
+ * ending was.
  */
 class OfflineTransducerEngine private constructor(
     private val env: OrtEnvironment,
@@ -251,7 +253,7 @@ class OfflineTransducerEngine private constructor(
     /** A segment may run this far past the declared maximum before [Session.accept] refuses. */
     private val hardLimitSamples: Int = (config.maxSegmentSeconds + HARD_LIMIT_SLACK_SECONDS) * TransducerConfig.SAMPLE_RATE
 
-    /** Registered under [ENGINE_ID] once the engine has run on a phone (see the class TODO). */
+    /** Registered under [ENGINE_ID] in `SpeechEngineRegistry` (research branch; see the class TODO). */
     object Factory : SpeechEngineFactory {
         override val engineId: String = ENGINE_ID
         override val versions: IntRange = 1..1

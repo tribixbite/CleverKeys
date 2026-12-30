@@ -81,6 +81,17 @@ class SttArchitectureDriftTest {
     }
 
     @Test
+    fun theRegistryNamesTheTransducerEngineExactlyOnceInCode() {
+        val codeLines = registryFile.readLines().filter { line ->
+            val t = line.trim()
+            !t.startsWith("*") && !t.startsWith("/*") && !t.startsWith("//") && "Transducer" in t
+        }
+        // The import and the DEFAULT_FACTORIES entry.
+        assertThat(codeLines).hasSize(2)
+        assertThat(codeLines.single { it.trim().startsWith("import") }).contains("stt.transducer.OfflineTransducerEngine")
+    }
+
+    @Test
     fun theTransducerPackageDependsOnlyOnTheNeutralSttTypes() {
         val dir = File(mainRoot, "stt/transducer")
         assertWithMessage("stt/transducer exists").that(dir.isDirectory).isTrue()

@@ -1098,6 +1098,96 @@ Two are recorded only: signed audio URLs may expire during a long selection, and
 a few milliseconds of the 4 s or 20 s limit may be picked on one ffmpeg version and not another
 (`picked.json` records the choice).
 
+## 14. The transducer engine on a phone (2026-12-30)
+
+`OfflineTransducerEngine` was added to the registry on this branch and run on the Pixel 8 Pro
+(Android 17, battery 21.8–26.1 °C, nobody using it) with Peel Listen 1, 46 MB, as a local test
+pack (`scripts/research/stt/build_transducer_test_pack.py`; not a publishable pack). The run is
+`VoiceEngineDeviceBenchmark` in the debug app: the pack is imported by `VoicePackManager`,
+the engine comes from the registry, and 18 LibriSpeech clips (119.5 s, 353 reference words,
+4.5–11.1 s each) are fed as files. No sound is played. The shipped Moonshine tiny pack ran the
+same way for comparison. Peel ran twice; the second run gave the same texts and error counts.
+
+### 14.1 Clip by clip, a pass each second
+
+| | Peel 46 MB, transducer engine | Moonshine tiny, shipped engine |
+|---|---|---|
+| Engine settings | CPU, 1 thread, arena off | CPU, 2 threads, arena on |
+| Load | 1,232–1,270 ms | 448–476 ms |
+| Word errors | 8 of 353 | 14 of 353 |
+| Passes run | 78–79 | 112 |
+| Pass, median · 90th percentile · longest | 596–607 · 1,044–1,063 · 1,698–1,742 ms | 366–376 · 509–513 · 757–779 ms |
+| Passes longer than 1 s | 20–22 | 0 |
+| Final pass, median | 1,167–1,239 ms | 358–367 ms |
+| CPU seconds per second of audio | 0.571–0.581 | 0.823–0.843 |
+| Process memory, peak | 457–458 MB | 624–655 MB |
+| Process memory before load · after the clips | 279 · 384–417 MB | 279 · 564–571 MB |
+
+- **A pass costs about twice what section 11 predicted.** That simulation gave 55–75 ms per
+  second of open segment on the phone's fastest core; here the median pass over clips of
+  4.5–11 s is 0.6 s and one pass in four takes more than a second. The engine's pacing then
+  skips passes (78–79 ran where 112 one-second steps were offered), so live text updates less
+  often than once a second on the longer clips. What the time goes to was not measured: the
+  features are computed in Kotlin over the whole segment on every pass, and the thread is not
+  pinned to the fastest core as it was in the simulation.
+- **Accuracy holds**: 8 errors against Moonshine's 14 on the same clips.
+- **Less memory and less CPU than the shipped engine**, at one thread against two.
+
+### 14.2 What committing words early costs
+
+Each clip was also decoded in one pass. Peel: 7 errors in one pass, 8 live; the text differs in
+3 of 18 clips ("happen" for "happened", and a comma added or lost twice); punctuation marks
+49 and 49, capitalised words 31 and 31. Moonshine: 13 and 14 errors, 4 clips differ, 46 and 49
+marks. So on these clips no capital or full stop was lost to an early commit; one word ending
+was.
+
+### 14.3 One dictation through the segmenter
+
+All clips joined into one 119.5 s stream and fed in 100 ms steps through `SegmentedRecognizer`:
+
+| | Peel | Moonshine tiny |
+|---|---|---|
+| Segments (cap) | 14 (10 s): 13 forced cuts | 7 (20 s): 6 forced cuts |
+| Word errors | 12 of 353 | 17 of 353 |
+| Interim pass, median · 90th percentile · longest | 693–728 · 1,389–1,395 · 1,654–1,730 ms | 539 · 764 · 1,266 ms |
+| Step that closes a segment, median · longest | 2,065–2,117 · 2,165–2,245 ms | 2,305 · 2,645 ms |
+
+With one second of silence put between the clips (136.5 s): Peel 19 segments, 15 ended by the
+pause and 3 forced, 9 errors, interim passes 628 ms median; Moonshine 18 segments, none forced,
+14 errors, 351 ms median. (The silence is digital zeros, which lowers the segmenter's noise
+floor in a way a microphone does not; read these as an upper bound on how well pauses are
+found.)
+
+- **A forced cut writes a full stop and a capital in the middle of a sentence.** The model
+  ends every piece of audio as a sentence, so the committed text of the joined run reads
+  "…where a brilliant future. Open for them.", "…at least had. Been removed…", and once splits
+  a word: "large and shapely app? Appear distinctly…". The word error count barely shows it
+  (12 against 8) because the scorer ignores marks. With a 10 s cap this happens every 8–10 s
+  of unbroken speech; Moonshine's 20 s cap halves the number of cuts but its text has the same
+  fault at each.
+- **The step that closes a 10 s segment takes about 2.1 s**, during which no text appears.
+
+### 14.4 What follows for the engine
+
+1. Find where a pass spends its time (features, encoder, search) on the phone, and keep the
+   feature frames of audio already seen instead of recomputing them on every pass.
+2. A forced cut must not end a sentence: either drop the closing mark and the next segment's
+   opening capital when the end reason is the length cap, or give the engine the tail of the
+   previous segment as context. The first is engine-neutral and would also fix Moonshine.
+3. Then the published pack (pinned upstream files, Apache-2.0 LICENSE and NOTICE), the spec,
+   the licence list entries for the two ported pieces, and the release record row that still
+   says only `stt/moonshine/` names an engine. Until then the registration stays on this
+   branch: a test pack imported through Settings would sort ahead of the Moonshine pack and
+   become the English dictation engine.
+
+Not measured: a person speaking, long dictation memory (rounds, reloads), other phones, the
+71 MB Peel model, any TinyASR export in this engine (its search is not ported).
+
+Review: the registry change, the pack script and the benchmark additions were reviewed by a
+second model before the run. One important finding (every one-second step was counted as a
+pass, including the ones the engine skipped) and three smaller ones in the dictation run's
+bookkeeping were fixed before the numbers above were taken.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare

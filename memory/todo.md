@@ -997,8 +997,13 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     `OfflineTransducerEngine` (ONNX Runtime, one pass over the open segment per second of new
     audio, paced by what the last pass cost) gives sherpa-onnx's greedy text on nine LibriSpeech
     clips with Peel 46 MB; test pack directory `~/.cache/cleverkeys-test/transducer-pack/`.
-    NOT registered. Next: a phone run (pass timing, forced cuts every 10 s, marks lost to early
-    commits: the engine's TODO), then the registry entry, pack builder (`build_voice_pack.py`),
+    Registered on the research branch and run on the Pixel 8 Pro 2026-12-30 (§14): 8 errors of 353
+    against Moonshine tiny's 14, peak memory 458 against 624 MB, but a pass costs a median 0.6 s
+    (twice the simulation; 1 in 4 over a second) and a forced cut at the 10 s cap writes a full
+    stop and a capital in mid-sentence. Next: keep computed feature frames between passes and
+    time features/encoder/search; no sentence end at a forced cut (engine-neutral, helps
+    Moonshine too); then the published pack (`build_voice_pack.py`), licence list entries,
+    `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the
     spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).
 

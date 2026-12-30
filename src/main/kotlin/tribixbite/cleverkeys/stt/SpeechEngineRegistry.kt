@@ -1,13 +1,15 @@
 package tribixbite.cleverkeys.stt
 
 import tribixbite.cleverkeys.stt.moonshine.MoonshineV2StreamingEngine
+import tribixbite.cleverkeys.stt.transducer.OfflineTransducerEngine
 
 /**
  * Maps a voice pack's `engine.id` + `engine.version` to the [SpeechEngineFactory] that runs it.
  *
- * This file is the ONLY place outside `stt/moonshine/` allowed to name a concrete engine
- * (`SttArchitectureDriftTest`): replacing the engine means writing the new factory, adding it to
- * [DEFAULT_FACTORIES] and publishing a pack that names its id. A pack for an engine this build
+ * This file is the ONLY place outside the engine packages (`stt/moonshine/`, `stt/transducer/`)
+ * allowed to name a concrete engine (`SttArchitectureDriftTest`): adding or replacing an engine
+ * means writing the new factory, adding it to [DEFAULT_FACTORIES] and publishing a pack that
+ * names its id. A pack for an engine this build
  * does not register — a pack built for a newer CleverKeys — is refused at import with
  * [VoicePackImportFailure.NeedsNewerApp], never half-loaded.
  *
@@ -52,6 +54,7 @@ class SpeechEngineRegistry(factories: List<SpeechEngineFactory>) {
         /** Every engine this build ships. Add a successor engine here (and only here). */
         val DEFAULT_FACTORIES: List<SpeechEngineFactory> = listOf(
             MoonshineV2StreamingEngine.Factory,
+            OfflineTransducerEngine.Factory,
         )
 
         /** The process-wide registry of [DEFAULT_FACTORIES]. */
