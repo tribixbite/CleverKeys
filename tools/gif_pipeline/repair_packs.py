@@ -30,7 +30,7 @@ import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Set
+from typing import Callable, Dict, Hashable, List, NamedTuple, Optional, Set
 from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -117,6 +117,14 @@ def search_words(words: List[str], drop: Optional[str] = None) -> List[str]:
     return (kept + list(dict.fromkeys(joined)))[:MAX_KEYWORDS]
 
 
+def with_common_words(found: List[str], words: List[str]) -> List[str]:
+    """[found] and then the common words it left out: the app asks for every word typed ("thank you")."""
+    if not found:
+        return found
+    rest = [w for w in dict.fromkeys(words) if w not in found and w in STOP_WORDS | {"t", "s", "re", "m"} and w not in ("gif", "image")]
+    return found + rest
+
+
 def categories_of(words: List[str], known: Optional[int] = None) -> List[int]:
     """Emotion categories by whole words; [known] (what the GIF was searched for) comes first."""
     have, line = set(words), " " + " ".join(words) + " "
@@ -125,6 +133,22 @@ def categories_of(words: List[str], known: Optional[int] = None) -> List[int]:
         if cat not in found and (have & single or any(p in line for p in phrases)):
             found.append(cat)
     return found[:MAX_CATEGORIES]
+
+
+def load_tags(path: Path, key: Callable[[Dict], Hashable]) -> Dict[Hashable, List[str]]:
+    """The phrases tag_gifs.py wrote for each GIF, best first, by [key] of its record."""
+    tags = {}
+    for line in path.read_text().splitlines():
+        t = json.loads(line)
+        phrases = t["reactions"] + [t["source"]] + t["subjects"] + t["actions"] + [t["text"]]
+        tags[key(t)] = [p for p in phrases if p.strip()]
+    return tags
+
+
+def phrase_search_words(phrases: List[str]) -> List[str]:
+    """Search terms of separate phrases: words are joined ("thumbsup") only within one phrase."""
+    parts = [search_words(tokens(p)) for p in phrases]
+    return list(dict.fromkeys(w for part in parts for w in part))[:MAX_KEYWORDS]
 
 
 class Picture(NamedTuple):
@@ -159,10 +183,11 @@ def webp_info(data: bytes) -> Optional[Picture]:
 class Records:
     """The pipeline's own records, looked up per GIF."""
 
-    def __init__(self, history: Optional[Path], discord: Optional[Path]):
+    def __init__(self, history: Optional[Path], discord: Optional[Path], tags: Optional[Path] = None):
         self.giphy_ids: Dict[str, str] = {}
         self.searched: Dict[str, int] = {}
         self.discord: Dict[int, Dict] = {}
+        self.tags = load_tags(tags, lambda t: int(t["id"])) if tags else {}
         names = {c["name"].lower(): i for i, c in CATEGORIES.items()}
         names["laugh"] = names["funny"]
         if history:
@@ -183,7 +208,11 @@ class Records:
         rec = self.discord.get(gif_id)
         if rec:
             words = tokens(re.sub(r"-gif(-\d+)?$", "", rec["slug"])) + tokens(rec["description"])
-            return " ".join(search_words(words)), categories_of(words)
+            found = search_words(words)
+            if not found and gif_id in self.tags:
+                found = phrase_search_words(self.tags[gif_id])
+                words = [w for p in self.tags[gif_id] for w in tokens(p)]
+            return " ".join(with_common_words(found, words)), categories_of(words)
         old = [t for t in old_search.split() if not t.startswith(GIPHY_ID_MARKER)]
         low = next((t for t in old if t in self.giphy_ids), None)
         if low is None:
@@ -246,12 +275,13 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True, help="Folder for the repaired ZIPs")
     parser.add_argument("--history", type=Path, help="download_history.json of the Giphy pipeline")
     parser.add_argument("--discord", type=Path, help="Discord records, one JSON object per line")
+    parser.add_argument("--tags", type=Path, help="Words for Discord GIFs that have none (tag_gifs.py writes them)")
     parser.add_argument("--only", default="*.zip", help="Glob of pack files (default: all)")
     args = parser.parse_args()
     if args.output.resolve() == args.packs.resolve():
         raise SystemExit("--output must be another folder than --packs")
     args.output.mkdir(parents=True, exist_ok=True)
-    records = Records(args.history, args.discord)
+    records = Records(args.history, args.discord, args.tags)
     for src in sorted(args.packs.glob(args.only)):
         print(src.name, dict(repair(src, args.output / src.name, records)), flush=True)
 

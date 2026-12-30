@@ -58,7 +58,7 @@ from tqdm import tqdm
 # Import shared utilities from existing pipeline
 sys.path.insert(0, str(Path(__file__).parent))
 from build_database import CATEGORIES, STOP_WORDS
-from repair_packs import categories_of, search_words, tokens, webp_info
+from repair_packs import categories_of, load_tags, phrase_search_words, search_words, tokens, webp_info, with_common_words
 
 # ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -664,6 +664,8 @@ def main():
                         help="Records of the published GIFs, one JSON object per line: leave them out and number on")
     parser.add_argument("--exclude", type=Path, nargs="*", default=[],
                         help="Files with links to leave out, one per line (find_duplicate_gifs.py writes one)")
+    parser.add_argument("--tags", type=Path,
+                        help="Words for GIFs whose link says nothing (tag_gifs.py writes them)")
     parser.add_argument("--first-pack", type=int, default=1,
                         help="Number of the first new pack (default: 1)")
     parser.add_argument("--limit", type=int, default=None,
@@ -812,6 +814,7 @@ def main():
     # Sort by usage count descending (most popular GIFs first)
     entries.sort(key=lambda e: (-e["usage_count"], -e["disk_size"]))
 
+    tags = load_tags(args.tags, lambda t: gif_key(t["url"])) if args.tags else {}
     for i, entry in enumerate(entries):
         gif_id = first_id + i
         entry["gif_id"] = gif_id
@@ -820,7 +823,11 @@ def main():
         if not words:
             words = entry["keywords"]
         search_keywords = search_words(words)
-        entry["search_keywords"] = search_keywords
+        phrases = tags.get(gif_key(entry["url"]), [])
+        if not search_keywords and phrases:
+            search_keywords = phrase_search_words(phrases)
+            words = [w for p in phrases for w in tokens(p)]
+        entry["search_keywords"] = with_common_words(search_keywords, words)
         entry["categories"] = categories_of(words)
 
         # Score: usage dominates, keywords add bonus

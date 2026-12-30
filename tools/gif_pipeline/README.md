@@ -137,6 +137,18 @@ python build_discord_pack.py --published discord_processed.jsonl --first-pack 7 
 Look at files members uploaded themselves (`cdn.discordapp.com/attachments`) before publishing: some
 are screen recordings with chats in them, or private pictures.
 
+Uploads are often called `image0.gif` and have no search words. `tag_gifs.py` shows three frames of each
+to a vision model behind an OpenAI-style API and writes the words; build again with `--tags`. They are
+used only where the link has none. Try `--limit 20` first and compare the words with the pictures, and
+look yourself at everything it marks private or adult:
+
+```bash
+python tag_gifs.py --packs packs/*.zip --metadata processed/metadata \
+    --endpoint http://HOST:PORT/v1 --model MODEL --output tags.ndjson
+```
+
+`repair_packs.py --discord … --tags tags.ndjson` adds the words to packs that are already published.
+
 ## Pipeline Steps
 
 ### 1. Download (`download_tgif.py`)
