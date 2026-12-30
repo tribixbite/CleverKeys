@@ -30,6 +30,11 @@ editor that used to be listed here already ship in 2.0.)
   and off on tablets. **Repeat middle letters** puts the letters in the middle (G and V on QWERTY) on
   both halves. A custom layout can choose its own cut with `split_at` (#115).
 
+### Fixed
+
+- A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
+  ignored on the keyboard.
+
 ---
 
 ## [2.0.0] - 2026-12-27

@@ -123,6 +123,14 @@ class SplitKeyboardLayoutTest {
     }
 
     @Test
+    fun aLayoutsOwnWidthSurvivesModification() {
+        config(4, split = false)
+        val declared = KeyboardData.load_string_exn("<keyboard bottom_row=\"false\" width=\"6\"><row>${"<key c=\"a\"/>".repeat(5)}</row></keyboard>")
+        assertThat(declared.keysWidth).isEqualTo(6f)
+        assertThat(LayoutModifier.modify_layout(declared).keysWidth).isEqualTo(6f)
+    }
+
+    @Test
     fun autocorrectSeesTheSameNeighboursOnBothScreens() {
         val whole = layout("cyrl_jcuken_ru")
         val split = KeyboardSplitter.split(whole, true)

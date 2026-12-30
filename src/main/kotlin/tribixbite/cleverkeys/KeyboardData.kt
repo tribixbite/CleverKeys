@@ -232,11 +232,15 @@ class KeyboardData private constructor(
     internal fun splitInto(halves: KeyboardSplitter.SplitRows): KeyboardData =
         KeyboardData(this, halves.rows, halves.width, halves.split)
 
-    /** Copies the fields of a keyboard, with rows changed. A split keyboard keeps its margins. */
+    /**
+     * Copies the fields of a keyboard, with rows changed. A keyboard wider than its rows keeps its
+     * width, which is a right margin: a split one's, or a layout's own `width`. The latter used to be
+     * lost here, on the first modification, which every layout goes through.
+     */
     private constructor(
         src: KeyboardData,
         rows: List<Row>,
-        width: Float = maxOf(compute_max_width(rows), if (src.split != null) src.keysWidth else 0f),
+        width: Float = maxOf(compute_max_width(rows), src.keysWidth),
         split: KeyboardSplit? = src.split,
     ) : this(
         rows,
