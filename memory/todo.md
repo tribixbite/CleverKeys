@@ -1000,9 +1000,13 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     Registered on the research branch and run on the Pixel 8 Pro 2026-12-30 (§14): 8 errors of 353
     against Moonshine tiny's 14, peak memory 458 against 624 MB, but a pass costs a median 0.6 s
     (twice the simulation; 1 in 4 over a second) and a forced cut at the 10 s cap writes a full
-    stop and a capital in mid-sentence. Next: keep computed feature frames between passes and
-    time features/encoder/search; no sentence end at a forced cut (engine-neutral, helps
-    Moonshine too); then the published pack (`build_voice_pack.py`), licence list entries,
+    stop and a capital in mid-sentence. Same day (§14.5): feature frames are reused, the encoder
+    is 84 % of a pass, and with the hints `threads=options,arena=on` a pass is 308 ms median with
+    none over a second (peak 541 MB); a forced cut in mid-speech no longer ends a sentence
+    (`withoutClosingSentenceMark`, both engines; costs a full stop when the cut is a real
+    sentence end with no pause after it). Next: memory after close with the arena on, then the
+    engine's default settings; a person speaking; then the published pack
+    (`build_voice_pack.py`), licence list entries,
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the
     spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).

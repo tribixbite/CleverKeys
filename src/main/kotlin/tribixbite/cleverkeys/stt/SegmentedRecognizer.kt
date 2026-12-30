@@ -30,9 +30,15 @@ class SegmentedRecognizer(
 
         /**
          * A segment ended: its final hypothesis (every word stable); the next starts fresh.
-         * [samples] is the audio the segment's session received.
+         * [samples] is the audio the segment's session received; [midSpeech] as in
+         * [SegmentEvent.End]: the cut was forced while the speaker went on.
          */
-        data class SegmentFinal(override val hypothesis: SpeechHypothesis, val reason: SegmentEndReason, val samples: Int) : Update
+        data class SegmentFinal(
+            override val hypothesis: SpeechHypothesis,
+            val reason: SegmentEndReason,
+            val samples: Int,
+            val midSpeech: Boolean = false,
+        ) : Update
     }
 
     @Volatile
@@ -74,7 +80,7 @@ class SegmentedRecognizer(
             if (cancelled) return emptyList()
             when (event) {
                 is SegmentEvent.Audio -> feed(event.pcm)?.let { out += Update.Partial(it) }
-                is SegmentEvent.End -> finishSegment()?.let { out += Update.SegmentFinal(it, event.reason, lastSegmentSamples) }
+                is SegmentEvent.End -> finishSegment()?.let { out += Update.SegmentFinal(it, event.reason, lastSegmentSamples, event.midSpeech) }
             }
         }
         return if (cancelled) emptyList() else out

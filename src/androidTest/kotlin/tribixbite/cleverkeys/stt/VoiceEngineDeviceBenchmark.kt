@@ -40,7 +40,9 @@ import java.io.File
  *   100 ms chunks, as the keyboard runs it (`-e voiceBenchGapMs N` puts N ms of silence
  *   between clips; 0 joins them). `VOICE_BENCH_SEGMENTED` gives the segments by end reason,
  *   the word errors of the committed text, its marks, and the cost of the interim passes and
- *   of the accepts that closed a segment; `VOICE_BENCH_SEGMENT` one line a segment. The mark
+ *   of the accepts that closed a segment; `VOICE_BENCH_SEGMENT` one line a segment,
+ *   and `VOICE_BENCH_FIELD` the text a field would hold after the keyboard's planner (no
+ *   sentence end at a forced cut). The mark
  *   counts are totals: a forced cut can add a capital or a full stop as well as lose one, so
  *   read the segment lines before calling a difference a loss. The gap is digital silence,
  *   which a microphone never gives: it drops the segmenter's noise floor for the next 3 s, so
@@ -114,6 +116,8 @@ class VoiceEngineDeviceBenchmark {
                         "finalMedian=${s.finalMedian}ms errors=${s.errors}/${s.words} cpuPerAudioS=${"%.3f".format(s.cpuPerAudioSecond)} " +
                         "rssBeforeLoad=${rssBefore / 1024}MB rssAfter=${statusKb("VmRSS") / 1024}MB peak=${statusKb("VmHWM") / 1024}MB",
                 )
+                // An engine may add where its passes' time went to its report once it has run.
+                Log.i(TAG, "VOICE_BENCH_ENGINE $pack after the rounds | ${engine.memoryReport().detail}")
                 if (oneShot) logOneShot(engine, pack, clips)
                 if (segmented) logSegmented(engine, pack, clips, gapMillis)
                 assertTrue("WER ${s.errors}/${s.words}", s.errors.toDouble() / s.words < 0.2)
@@ -306,6 +310,15 @@ class VoiceEngineDeviceBenchmark {
         val closing = ArrayList<Long>()
         val finals = ArrayList<String>()
         val reasons = HashMap<SegmentEndReason, Int>()
+        // The text an ordinary field would hold: the keyboard's planner, with its rule that a
+        // cut at the length limit while the speaker goes on is not a sentence end
+        // (`withoutClosingSentenceMark`). The planner sees only the segments' finals here, with
+        // an empty field before and no automatic space; on the keyboard a last word that a
+        // partial already committed keeps its mark, so this text shows the rule's full effect.
+        val planner = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        val field = StringBuilder()
+        var midSpeechCuts = 0
+        fun write(ops: List<VoiceTextOp>) = ops.forEach { if (it is VoiceTextOp.Commit) field.append(it.text) }
         var accepts = 0
         var index = 0
         fun segmentDone(text: String, reason: SegmentEndReason, samples: Int) {
@@ -330,7 +343,11 @@ class VoiceEngineDeviceBenchmark {
                     updates.isNotEmpty() -> interim += millis
                 }
                 for (u in updates) {
-                    if (u is SegmentedRecognizer.Update.SegmentFinal) segmentDone(u.hypothesis.text, u.reason, u.samples)
+                    if (u is SegmentedRecognizer.Update.SegmentFinal) {
+                        segmentDone(u.hypothesis.text, u.reason, u.samples)
+                        if (u.midSpeech) midSpeechCuts++
+                        write(planner.onSegmentEnd(if (u.midSpeech) u.hypothesis.withoutClosingSentenceMark() else u.hypothesis))
+                    }
                 }
                 off += n
             }
@@ -343,6 +360,7 @@ class VoiceEngineDeviceBenchmark {
                 closing += (System.nanoTime() - t0) / 1_000_000
                 segmentDone(last.text, SegmentEndReason.FLUSH, recognizer.lastSegmentSamples)
             }
+            write(planner.onHypothesis(last))
         }
         val cpuMillis = Process.getElapsedCpuTime() - cpu0
         val text = finals.filter { it.isNotBlank() }.joinToString(" ")
@@ -358,6 +376,15 @@ class VoiceEngineDeviceBenchmark {
                 "closingMedian=${pct(closing, 0.5)}ms closingMax=${pct(closing, 1.0)}ms " +
                 "cpuPerAudioS=${"%.3f".format(cpuMillis / 1000.0 / audioSeconds)}",
         )
+        val fieldMarks = Marks(field.toString())
+        Log.i(
+            TAG,
+            "VOICE_BENCH_FIELD $pack gapMs=$gapMillis midSpeechCuts=$midSpeechCuts errors=${wordErrors(reference, field.toString())}/${norm(reference).size} " +
+                "punctuation=${fieldMarks.punctuation} capitalised=${fieldMarks.capitalised}",
+        )
+        // Logcat cuts a line near 4,000 characters.
+        field.chunked(3_000).forEachIndexed { i, part -> Log.i(TAG, "VOICE_BENCH_FIELD_TEXT $pack $i | $part") }
+        Log.i(TAG, "VOICE_BENCH_ENGINE $pack after the dictation | ${engine.memoryReport().detail}")
     }
 
     private companion object {

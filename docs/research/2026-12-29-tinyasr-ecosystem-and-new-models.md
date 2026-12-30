@@ -1169,11 +1169,10 @@ found.)
 
 ### 14.4 What follows for the engine
 
-1. Find where a pass spends its time (features, encoder, search) on the phone, and keep the
-   feature frames of audio already seen instead of recomputing them on every pass.
-2. A forced cut must not end a sentence: either drop the closing mark and the next segment's
-   opening capital when the end reason is the length cap, or give the engine the tail of the
-   previous segment as context. The first is engine-neutral and would also fix Moonshine.
+1. Done the same day (14.5): the time is the encoder's, and the arena and thread settings
+   decide it. Open: measure memory after close with the arena on, then choose the default.
+2. Done the same day (14.5), engine-neutral: no sentence end at a forced cut in mid-speech.
+   Open: the cost at real sentence ends with a person speaking; a word split by a cut.
 3. Then the published pack (pinned upstream files, Apache-2.0 LICENSE and NOTICE), the spec,
    the licence list entries for the two ported pieces, and the release record row that still
    says only `stt/moonshine/` names an engine. Until then the registration stays on this
@@ -1187,6 +1186,58 @@ Review: the registry change, the pack script and the benchmark additions were re
 second model before the run. One important finding (every one-second step was counted as a
 pass, including the ones the engine skipped) and three smaller ones in the dictation run's
 bookkeeping were fixed before the numbers above were taken.
+
+### 14.5 Second run the same day: where a pass spends its time, and the forced-cut rule
+
+Two changes went in after 14.1–14.4 and were measured on the same phone with the same clips:
+the engine keeps the feature frames that more audio cannot change and reports where its
+passes' time went, and a segment cut at the length limit while the speaker goes on loses its
+closing sentence mark (`withoutClosingSentenceMark`; the segmenter now says whether the
+speaker went on).
+
+**Where the time goes** (clip-by-clip round, all passes of the run summed):
+
+| Engine settings | Passes | Features | Encoder | Search | Pass median · 90th pct. · over 1 s | Peak memory |
+|---|---|---|---|---|---|---|
+| 1 thread, arena off (the engine's default) | 96–102 | 6.3 s | 52.2–55.9 s | 3.5–3.8 s | 494–502 · 1,017–1,052 ms · 10–13 | 458–466 MB |
+| 2 threads, arena off | 104 | 6.3 s | 44.9–45.9 s | 4.3–4.4 s | 417–418 · 879–884 ms · 5 | 468–469 MB |
+| 2 threads, arena on | 126 | 6.3 s | 30.8 s | 5.8 s | 308 · 468 ms · 0 | 541 MB |
+| Moonshine tiny as shipped (2 threads, arena on) | — | — | — | — | 375 · 500 ms · 0 | 636 MB |
+
+- **The encoder is 84 % of a pass at the default settings**, the features 10 %, the search 6 %.
+  Keeping settled frames took the median pass from about 600 to about 500 ms (two thirds of
+  the frames are now reused); what is left of the feature time is about 0.5 ms a frame in a
+  debug build, which a real-input FFT would cut further but which is no longer the problem.
+- **The settings are the problem.** With ONNX Runtime's arena on and two threads, which is
+  how the app runs Moonshine, a pass is 308 ms at the median, none exceeds a second, and the
+  step that closes a 10 s segment takes 829 ms at the median (1,014 ms at most) instead of
+  about 1.7 s. That is faster than Moonshine tiny on the same clips, for 75 MB more peak
+  memory than arena off and still 95 MB less than Moonshine. Word errors 9 of 353 in that run
+  against 8 (the pass schedule differs, so different words are committed early).
+- The run with the hints `threads=2` and `threads=4` changed nothing because the engine only
+  understands `threads=options`; they are two more samples of the default.
+- Not decided here: the engine's default stays one thread with the arena off until the memory
+  left behind after close is measured with the arena on (the app's rule for Moonshine:
+  `Debug.getNativeHeapAllocatedSize()` after close, not RSS).
+
+**The forced-cut rule.** In the joined dictation (13 forced cuts, all with the speaker going
+on) the field text went from 54 marks and 35 capitalised words to 43 and 24; word errors are
+unchanged at 12. The nine cuts that fell inside a sentence now read as one: "…whether there
+was not some truth in what had been said,", "Surface dust, at least had been removed…". The
+four that fell on a real sentence end, with the next sentence following at once, lost their
+full stop: "…the danger he was about to incur she taught her daughter…". With a second of
+silence between the clips only 3 cuts are forced and 1 is mid-speech (marks 48, capitalised
+33 to 31). So the rule trades a false sentence end at most forced cuts for a missing one at
+some; joined audiobook sentences with no pause are the worst case for it, and how a person
+dictating fares was not measured. The word split at a cut ("shapely app appear") stays.
+Moonshine's field text changes the same way (51 marks to 45).
+
+Review: a second model reviewed both changes before the run and found no important defect; it
+checked by brute force over 56 frame geometries that no reused frame can differ from a
+computed one. Its smaller findings gave the still-speaking flag, the exemption for
+abbreviations ("U.S."), and a per-session reuse check in the engine test. A new segmenter
+test then showed the flag was false when the cut fell on a short dip between words; a cut on
+the newest audio now counts as mid-speech unless the quiet before it lasted 0.26 s.
 
 ## Sources
 

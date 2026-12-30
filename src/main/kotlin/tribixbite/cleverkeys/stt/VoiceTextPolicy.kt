@@ -44,6 +44,38 @@ sealed interface VoiceTextOp {
 }
 
 /**
+ * The final text of a segment that was cut at the engine's length limit while the speaker was
+ * still speaking ([SegmentEvent.End.midSpeech]), not at a pause.
+ *
+ * An engine decodes each segment as a whole utterance and so ends it like a sentence; at such a
+ * cut the speaker was in mid-sentence more often than not, and the text read "…at least had.
+ * Been removed…" (Pixel 8 Pro, 2026-12-30, both engines). The closing `.`, `!`, `?` or `…` of
+ * the last word is dropped; [VoiceTextPlanner] with `matchSentenceCase` (the keyboard always
+ * sets it) then lowers the next segment's capital by its own rule, because the text before it
+ * no longer ends a sentence. Commas and marks inside the segment stay. A last word the editor
+ * already holds keeps its mark (committed words are never rewritten): the planner skips words
+ * it has committed. A last word with a full stop inside it ("U.S.", "a.m.") is an abbreviation
+ * and is left alone.
+ *
+ * The costs, accepted: a sentence that does end at the cut with the next one following at once
+ * loses its full stop; "Dr." before the cut loses its dot; and a proper noun that opens the
+ * next segment is lowered like any other capital (the planner spares only "I" and words such
+ * as "iPhone"). Only a mark that is the word's last character is dropped (`had."` stays). The
+ * marks are the Latin ones: the planner's own sentence rule knows no others either.
+ */
+fun SpeechHypothesis.withoutClosingSentenceMark(): SpeechHypothesis {
+    val all = words
+    val last = all.lastOrNull() ?: return this
+    val trimmed = last.trimEnd { it in CLOSING_SENTENCE_MARKS }
+    if (trimmed.length == last.length || '.' in trimmed) return this
+    // A last "word" that was only marks ("…") goes entirely.
+    val kept = if (trimmed.isEmpty()) all.dropLast(1) else all.dropLast(1) + trimmed
+    return SpeechHypothesis(kept.joinToString(" "), stableWordCount.coerceAtMost(kept.size), isFinal)
+}
+
+private const val CLOSING_SENTENCE_MARKS = ".!?…"
+
+/**
  * Turns a listening period's hypotheses into editor operations for one field (pure;
  * `VoiceTextPolicyTest`).
  *

@@ -19,6 +19,7 @@ import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.math.max
 import kotlin.math.min
@@ -40,13 +41,12 @@ import kotlin.math.min
  * Nothing outside this package and `SpeechEngineRegistry` names it.
  *
  * TODO: registered on the research branch only; no pack is published and the engine is not
- * in `docs/specs/voice-input.md`. The phone run (that document, section 14: Pixel 8 Pro,
- * 2026-12-30) found two things to fix first: a pass costs a median 0.6 s on 4.5–11 s clips,
- * twice the simulation, with the features recomputed over the whole segment every pass (keep
- * the frames already computed, and measure features against encoder against search); and a
- * cut at `maxSegmentSeconds` ends the text with a full stop and starts the next segment with a
- * capital in mid-sentence. No mark was lost to an early commit on those clips; one word
- * ending was.
+ * in `docs/specs/voice-input.md`. Phone runs (that document, section 14: Pixel 8 Pro,
+ * 2026-12-30): the encoder is 84 % of a pass; with one thread and the arena off (the default
+ * here) a pass over a 4.5–11 s clip takes a median 0.5 s and one in eight over a second, with
+ * the hints `threads=options` and `arena=on` 0.31 s and none, for 75 MB more peak memory.
+ * Before changing the default, measure what the arena leaves allocated after [close]. A cut at
+ * `maxSegmentSeconds` can still split a word between two segments.
  */
 class OfflineTransducerEngine private constructor(
     private val env: OrtEnvironment,
@@ -67,7 +67,26 @@ class OfflineTransducerEngine private constructor(
 
     override fun newSession(): SpeechSession = Session()
 
-    override fun memoryReport(): SpeechMemoryReport = report
+    /**
+     * The load report; once passes have run its detail also says where their time went
+     * (features, encoder, search), summed over every session of this engine.
+     */
+    override fun memoryReport(): SpeechMemoryReport {
+        val n = timedPasses.get()
+        if (n == 0L) return report
+        fun ms(nanos: AtomicLong) = nanos.get() / 1_000_000
+        return report.copy(
+            detail = "${report.detail}; $n passes: features ${ms(featureNanos)} ms " +
+                "(${reusedFrames.get()} of ${totalFrames.get()} frames reused), encoder ${ms(encoderNanos)} ms, search ${ms(searchNanos)} ms",
+        )
+    }
+
+    private val timedPasses = AtomicLong()
+    private val featureNanos = AtomicLong()
+    private val encoderNanos = AtomicLong()
+    private val searchNanos = AtomicLong()
+    private val reusedFrames = AtomicLong()
+    private val totalFrames = AtomicLong()
 
     /** Set first by [close]: a pass in flight stops at its next frame and no new pass starts. */
     @Volatile
@@ -121,6 +140,18 @@ class OfflineTransducerEngine private constructor(
         private var passInterval = PASS_SAMPLES
         private var text = ""
         private val stabilizer = HypothesisStabilizer()
+
+        /**
+         * The last pass's features and how many of their leading frames more audio cannot
+         * change ([KaldiFbank.settledFrames] of the real audio, never of the silence a short
+         * segment is padded with): the next pass computes only the frames after them.
+         */
+        private var lastFeatures = FloatArray(0)
+        private var settledFrames = 0
+
+        /** Frames this session took from an earlier pass; read by the engine test. */
+        internal var reusedFrames = 0L
+            private set
         private var finished = false
 
         @Volatile
@@ -194,8 +225,16 @@ class OfflineTransducerEngine private constructor(
             val samples = max(length, minSamples)
             val input = if (samples <= pcm.size) pcm else pcm.copyOf(samples)
             if (samples > length && input === pcm) java.util.Arrays.fill(pcm, length, samples, 0f)
-            val features = fbank.compute(input, samples)
+            val t0 = System.nanoTime()
+            val features = fbank.compute(input, samples, lastFeatures, settledFrames)
             val frames = features.size / fbank.numBins
+            reusedFrames += settledFrames
+            this@OfflineTransducerEngine.reusedFrames.addAndGet(settledFrames.toLong())
+            totalFrames.addAndGet(frames.toLong())
+            lastFeatures = features
+            settledFrames = fbank.settledFrames(length)
+            val t1 = System.nanoTime()
+            featureNanos.addAndGet(t1 - t0)
             if (frames == 0 || stopped) return if (stopped) null else IntArray(0)
 
             var encoded = FloatArray(0)
@@ -217,6 +256,8 @@ class OfflineTransducerEngine private constructor(
                     }
                 }
             }
+            val t2 = System.nanoTime()
+            encoderNanos.addAndGet(t2 - t1)
             if (stopped) return null
 
             val logits = FloatArray(config.vocabSize)
@@ -246,7 +287,10 @@ class OfflineTransducerEngine private constructor(
                     }
                 }
             }
-            return search.decode(encodedFrames, predictor, joiner) { stopped }
+            val ids = search.decode(encodedFrames, predictor, joiner) { stopped }
+            searchNanos.addAndGet(System.nanoTime() - t2)
+            timedPasses.incrementAndGet()
+            return ids
         }
     }
 

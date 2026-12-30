@@ -61,7 +61,7 @@ class SpeechSegmenterTest {
         SpeechSegmenter(SegmenterConfig(sampleRate = rate, maxSegmentSeconds = maxSegmentSeconds))
 
     /** One closed or open segment as the events describe it. */
-    private data class Seg(val samples: Int, val end: SegmentEndReason?)
+    private data class Seg(val samples: Int, val end: SegmentEndReason?, val midSpeech: Boolean = false)
 
     /** Feed [pcm] in [piece]-sample calls (then flush when [flush]); fold the events into segments. */
     private fun run(s: SpeechSegmenter, pcm: FloatArray, piece: Int = 5_120, flush: Boolean = false): List<Seg> {
@@ -83,7 +83,7 @@ class SpeechSegmenterTest {
             is SegmentEvent.Audio -> open = (if (open < 0) 0 else open) + e.pcm.size
             is SegmentEvent.End -> {
                 assertWithMessage("an End always closes an open segment").that(open).isAtLeast(0)
-                segs += Seg(open, e.reason)
+                segs += Seg(open, e.reason, e.midSpeech)
                 open = -1
             }
         }
@@ -270,5 +270,21 @@ class SpeechSegmenterTest {
         val segs = run(segmenter(maxSegmentSeconds = 20), concat(first, silence(0.4), second, silence(1.0)))
         assertThat(segs.map { it.end }).containsExactly(SegmentEndReason.MAX_LENGTH, SegmentEndReason.PAUSE).inOrder()
         assertThat(segs[1].samples).isAtLeast(second.size)
+    }
+
+    /**
+     * A forced cut says whether the speaker went on: only then is the segment's text not the
+     * end of a sentence (`withoutClosingSentenceMark`). A pause, and a cut that fell where a
+     * pause had begun, do not.
+     */
+    @Test
+    fun aForcedCutSaysWhetherTheSpeakerWentOn() {
+        val unbroken = run(segmenter(maxSegmentSeconds = 20), concat(speech(25.0), silence(1.5)))
+        assertThat(unbroken.map { it.end }).containsExactly(SegmentEndReason.MAX_LENGTH, SegmentEndReason.PAUSE).inOrder()
+        assertThat(unbroken.map { it.midSpeech }).containsExactly(true, false).inOrder()
+
+        val stopped = run(segmenter(maxSegmentSeconds = 20), concat(speech(19.7), silence(2.0)))
+        assertThat(stopped.map { it.end }).containsExactly(SegmentEndReason.MAX_LENGTH)
+        assertThat(stopped.single().midSpeech).isFalse()
     }
 }

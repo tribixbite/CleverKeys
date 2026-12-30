@@ -169,6 +169,12 @@ class OfflineTransducerEngineTest {
                 assertThat(partials.size).isAtMost(seconds.toInt())
                 assertThat(session.passes).isAtLeast(1)
                 assertThat(session.passes).isAtMost(seconds.toInt() + 1)
+                // Later passes take the settled feature frames from the pass before (this
+                // session's own count), and the engine says where its time went.
+                if (session.passes > 1) {
+                    assertThat(session.reusedFrames).isGreaterThan(0)
+                    assertThat(engine.memoryReport().detail).containsMatch("[1-9][0-9]* of [0-9]+ frames reused")
+                }
                 if (seconds > 2.5) assertWithMessage("a clip over 2.5 s yields partials").that(partials).isNotEmpty()
                 // Committed words never change: each partial's stable words are a prefix of the final.
                 for (p in partials) {

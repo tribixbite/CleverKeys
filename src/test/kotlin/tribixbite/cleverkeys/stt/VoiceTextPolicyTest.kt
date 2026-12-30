@@ -325,4 +325,51 @@ class VoiceTextPolicyTest {
         assertThat(blind.contextStale).isFalse()
         assertThat(blind.onHypothesis(final("ls minus l"))).containsExactly(Commit(" minus l"))
     }
+
+    @Test
+    fun aForcedCutDropsTheClosingSentenceMarkOfItsLastWord() {
+        assertThat(final("at least had.").withoutClosingSentenceMark()).isEqualTo(final("at least had"))
+        assertThat(final("shapely app?").withoutClosingSentenceMark().text).isEqualTo("shapely app")
+        assertThat(final("and so on…").withoutClosingSentenceMark().text).isEqualTo("and so on")
+        assertThat(final("really?!").withoutClosingSentenceMark().text).isEqualTo("really")
+        // Commas, marks inside the segment and a word without a mark are left alone.
+        val untouched = final("Open for them. The story, then,")
+        assertThat(untouched.withoutClosingSentenceMark()).isSameInstanceAs(untouched)
+        assertThat(final("One. Two.").withoutClosingSentenceMark().text).isEqualTo("One. Two")
+        // An abbreviation keeps its dots.
+        assertThat(final("in the U.S.").withoutClosingSentenceMark().text).isEqualTo("in the U.S.")
+        assertThat(final("at nine a.m.").withoutClosingSentenceMark().text).isEqualTo("at nine a.m.")
+        // A last word that is only marks goes; an empty final stays empty.
+        assertThat(final("and then …").withoutClosingSentenceMark()).isEqualTo(final("and then"))
+        assertThat(final("").withoutClosingSentenceMark()).isEqualTo(final(""))
+        assertThat(final(".").withoutClosingSentenceMark()).isEqualTo(final(""))
+        // Stability never exceeds the words left.
+        assertThat(SpeechHypothesis("a b …", 3, isFinal = true).withoutClosingSentenceMark().stableWordCount).isEqualTo(2)
+    }
+
+    /** The Pixel 8 Pro run of 2026-12-30: "…at least had. Been removed…" at a forced cut. */
+    @Test
+    fun theSegmentAfterAForcedCutContinuesTheSentence() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        ed.apply(p.onSegmentEnd(final("Surface dust, at least had.").withoutClosingSentenceMark()))
+        ed.apply(p.onHypothesis(final("Been removed and the furniture gave a hint.")))
+        assertThat(ed.text).isEqualTo("Surface dust, at least had been removed and the furniture gave a hint.")
+        // A segment that ended at a pause keeps its full stop and the next keeps its capital.
+        val ed2 = FakeEditor("")
+        val p2 = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        ed2.apply(p2.onSegmentEnd(final("It is done.")))
+        ed2.apply(p2.onHypothesis(final("Been there.")))
+        assertThat(ed2.text).isEqualTo("It is done. Been there.")
+    }
+
+    /** A mark the editor already holds is not taken back: committed words are never rewritten. */
+    @Test
+    fun aClosingMarkCommittedBeforeTheForcedCutStays() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        ed.apply(p.onHypothesis(partial("It is done.", 3)))
+        ed.apply(p.onSegmentEnd(final("It is done.").withoutClosingSentenceMark()))
+        assertThat(ed.text).isEqualTo("It is done.")
+    }
 }

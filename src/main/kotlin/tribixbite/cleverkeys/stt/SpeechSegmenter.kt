@@ -88,8 +88,12 @@ sealed interface SegmentEvent {
      */
     class Audio(val pcm: FloatArray) : SegmentEvent
 
-    /** The current segment is complete. */
-    data class End(val reason: SegmentEndReason) : SegmentEvent
+    /**
+     * The current segment is complete. [midSpeech]: a [SegmentEndReason.MAX_LENGTH] cut after
+     * which the speaker was still speaking, so the segment's text is not the end of a sentence.
+     * False for a cut that fell where a pause had begun, and for every other reason.
+     */
+    data class End(val reason: SegmentEndReason, val midSpeech: Boolean = false) : SegmentEvent
 }
 
 /**
@@ -273,8 +277,11 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
             }
         }
         releaseHeld(cut + 1)
-        endSegment(SegmentEndReason.MAX_LENGTH)
         val speaking = if (held.isEmpty()) hopsSinceVoiced == 0 else heldVoiced.any { it }
+        // For the text, a cut on the newest hop is still mid-speech when that hop is only the
+        // dip between two words; a pause that had begun shows as a longer unvoiced run.
+        val midSpeech = if (held.isEmpty()) hopsSinceVoiced < MID_SPEECH_HOPS else speaking
+        endSegment(SegmentEndReason.MAX_LENGTH, midSpeech)
         if (speaking) {
             inSegment = true
             idleHops = 0
@@ -307,9 +314,9 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
         }
     }
 
-    private fun endSegment(reason: SegmentEndReason) {
+    private fun endSegment(reason: SegmentEndReason, midSpeech: Boolean = false) {
         closePending()
-        events += SegmentEvent.End(reason)
+        events += SegmentEvent.End(reason, midSpeech)
         inSegment = false
         segmentSamples = 0
         idleHops = 0
@@ -348,6 +355,12 @@ class SpeechSegmenter(private val config: SegmenterConfig) {
     companion object {
         /** Level of digital silence (log of zero), well below any gate. */
         const val SILENCE_DB = -120.0
+
+        /**
+         * Unvoiced hops in a row (0.26 s) from which a forced cut on the newest hop counts as
+         * the start of a pause, not a dip between words ([SegmentEvent.End.midSpeech]).
+         */
+        const val MID_SPEECH_HOPS = 8
 
         /** RMS level of [frame] in dBFS (full-scale sine ≈ -3 dB). */
         fun levelDb(frame: FloatArray): Double {

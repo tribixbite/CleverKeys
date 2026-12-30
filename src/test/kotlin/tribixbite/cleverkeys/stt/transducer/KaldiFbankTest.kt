@@ -44,6 +44,47 @@ class KaldiFbankTest {
         return worst
     }
 
+    /**
+     * What the engine relies on to decode a growing segment: frames whose window lies inside
+     * the audio do not change when audio is appended, so a pass may take them from the pass
+     * before. Bit for bit, at lengths around the frame and shift boundaries.
+     */
+    @Test
+    fun settledFramesAreTheSameHoweverMuchAudioFollows() {
+        val samples = pcm("speech_20833.s16le")
+        val whole = fbank.compute(samples)
+        for (n in listOf(0, 1, 279, 280, 281, 439, 440, 441, 600, 8_000, 16_000, 16_001, 16_079, 16_080, 20_832, 20_833)) {
+            val settled = fbank.settledFrames(n)
+            val prefix = fbank.compute(samples, n)
+            assertWithMessage("settled frames of $n samples").that(settled).isAtMost(fbank.frameCount(n))
+            assertWithMessage("frames of $n samples that the whole signal changes")
+                .that(prefix.copyOf(settled * 80).contentEquals(whole.copyOf(settled * 80))).isTrue()
+            // The first frame past the settled ones does reach beyond the audio: it differs
+            // (speech is not its own mirror image), or the count would be too cautious.
+            if (settled < fbank.frameCount(n) && n >= 600 && n < 20_000) {
+                assertWithMessage("frame $settled of $n samples").that(
+                    prefix.copyOfRange(settled * 80, (settled + 1) * 80).contentEquals(whole.copyOfRange(settled * 80, (settled + 1) * 80)),
+                ).isFalse()
+            }
+            // Taking the settled frames from the shorter signal gives the whole signal's features.
+            assertWithMessage("reuse from $n samples").that(fbank.compute(samples, samples.size, prefix, settled).contentEquals(whole)).isTrue()
+        }
+        assertThat(fbank.settledFrames(279)).isEqualTo(0)
+        assertThat(fbank.settledFrames(280)).isEqualTo(1)
+        assertThat(fbank.settledFrames(440)).isEqualTo(2)
+        assertThat(fbank.settledFrames(16_000)).isEqualTo(99)
+    }
+
+    @Test
+    fun moreKnownFramesThanAreSettledOrHeldAreRefused() {
+        val samples = pcm("speech_20833.s16le")
+        val whole = fbank.compute(samples)
+        val settled = fbank.settledFrames(samples.size)
+        assertThrows(IllegalArgumentException::class.java) { fbank.compute(samples, samples.size, whole, settled + 1) }
+        assertThrows(IllegalArgumentException::class.java) { fbank.compute(samples, samples.size, FloatArray(79), 1) }
+        assertThrows(IllegalArgumentException::class.java) { fbank.compute(samples, samples.size, whole, -1) }
+    }
+
     @Test
     fun geometryIsTheReferences() {
         assertThat(fbank.frameLength).isEqualTo(400)

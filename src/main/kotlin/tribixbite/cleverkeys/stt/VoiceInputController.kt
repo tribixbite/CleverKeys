@@ -530,7 +530,11 @@ class VoiceInputController(
         for (u in updates) {
             val event = when (u) {
                 is SegmentedRecognizer.Update.Partial -> VoiceEvent.Partial(u.hypothesis)
-                is SegmentedRecognizer.Update.SegmentFinal -> VoiceEvent.SegmentFinal(u.hypothesis)
+                // A cut at the engine's length limit while the speaker goes on is not a sentence
+                // end (see the function).
+                is SegmentedRecognizer.Update.SegmentFinal -> VoiceEvent.SegmentFinal(
+                    if (u.midSpeech) u.hypothesis.withoutClosingSentenceMark() else u.hypothesis,
+                )
             }
             post(gen) { dispatch(event) }
         }

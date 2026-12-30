@@ -135,22 +135,46 @@ class KaldiFbank(val options: Options = Options()) {
     fun frameCount(samples: Int): Int = if (samples <= 0) 0 else (samples + frameShift / 2) / frameShift
 
     /**
+     * How many leading frames of a signal of [samples] values stay the same however much audio
+     * is appended: the frames whose window ends inside the signal. Later frames reach past the
+     * end and are filled by reflection, so they change when the signal grows. (A first frame
+     * that starts before sample 0 reflects around the start, which appending does not move.)
+     */
+    fun settledFrames(samples: Int): Int {
+        // Frame f covers [f * shift + shift / 2 - length / 2, … + length); it ends inside the
+        // signal when that upper bound is at most `samples`.
+        val room = samples.toLong() - (frameShift / 2 - frameLength / 2 + frameLength)
+        if (room < 0) return 0
+        return minOf(room / frameShift + 1, frameCount(samples).toLong()).toInt()
+    }
+
+    /**
      * The features of the first [samples] values of [pcm] (mono, [-1, 1], at
      * [Options.sampleRate]): `frameCount(samples) * numBins` floats, frame by frame.
      *
-     * @throws IllegalArgumentException for more audio than gives 2^24 values.
+     * A caller that decodes a growing signal again and again passes what it computed last time:
+     * the first [knownFrames] frames are copied from [known] instead of being computed. They
+     * must be frames of this same signal that were settled when computed
+     * ([settledFrames] of the length they were computed for).
+     *
+     * @throws IllegalArgumentException for more audio than gives 2^24 values, or for more known
+     *   frames than [known] holds or this signal has settled.
      */
-    fun compute(pcm: FloatArray, samples: Int = pcm.size): FloatArray {
+    fun compute(pcm: FloatArray, samples: Int = pcm.size, known: FloatArray = NO_FRAMES, knownFrames: Int = 0): FloatArray {
         require(samples in 0..pcm.size) { "$samples samples of ${pcm.size}" }
         val frames = frameCount(samples)
         require(frames.toLong() * options.numBins <= MAX_OUTPUT_VALUES) { "$frames frames of ${options.numBins} bins" }
+        require(knownFrames in 0..settledFrames(samples) && knownFrames.toLong() * options.numBins <= known.size) {
+            "$knownFrames known frames (${known.size} values) for a signal with ${settledFrames(samples)} settled"
+        }
         val out = FloatArray(frames * options.numBins)
         if (frames == 0) return out
+        System.arraycopy(known, 0, out, 0, knownFrames * options.numBins)
         val frame = FloatArray(frameLength)
         val re = DoubleArray(fftSize)
         val im = DoubleArray(fftSize)
         val power = FloatArray(fftSize / 2)
-        for (f in 0 until frames) {
+        for (f in knownFrames until frames) {
             extract(pcm, samples, f, frame)
             process(frame)
             powerSpectrum(frame, re, im, power)
@@ -245,6 +269,8 @@ class KaldiFbank(val options: Options = Options()) {
 
         /** Most values one [compute] returns: 64 MiB of floats, 35 minutes at the defaults. */
         private const val MAX_OUTPUT_VALUES = 1L shl 24
+
+        private val NO_FRAMES = FloatArray(0)
 
         /** Kaldi's mel scale, in single precision as the reference computes it. */
         private fun melScale(freq: Float): Float = 1127f * ln(1f + freq / 700f)
