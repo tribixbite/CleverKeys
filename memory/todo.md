@@ -965,6 +965,10 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     55–75 ms per second of open sentence on the Pixel's fastest core, so an engine needs a cap of
     about 10 s on the open sentence. Still owed: a person speaking; then the engine itself
     (`stt/peel/`: Kaldi filterbank features, greedy transducer loop, inline marks, pack).
+    Other languages (§12, survey only, nothing run): Moonshine publishes MIT streaming tiny models
+    for ar, de, es, ja, tl, vi, zh (32 MB, the shipped pack's file layout; non-Latin scripts need a
+    per-pack token cap, the app's is a constant 6.5/s); TinyASR INT8 exports cover 16 languages.
+    Next measurement: the two side by side for Spanish and German, direct and through a microphone.
 
 ### Test phones
 
