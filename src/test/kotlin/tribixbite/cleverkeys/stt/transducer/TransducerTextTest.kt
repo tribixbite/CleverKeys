@@ -18,6 +18,8 @@ class TransducerTextTest {
         assertThat(table.piece(9)).isEqualTo("▁pe")
         assertThat(table.piece(13)).isNull()
         assertThat(table.piece(-1)).isNull()
+        assertThat(table.idOf("<unk>")).isEqualTo(7)
+        assertThat(table.idOf("<nope>")).isEqualTo(-1)
         assertThat(table.decode(intArrayOf(8, 5, 9, 10, 5, 3))).isEqualTo(" hey<cap> peel<cap><,>")
         // An id outside the table is skipped, not a crash.
         assertThat(table.decode(intArrayOf(8, 99, -3, 9, 10))).isEqualTo(" hey peel")

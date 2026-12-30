@@ -14,6 +14,9 @@ class TokenTable private constructor(private val pieces: Array<String>) {
     /** The piece of [id], or null when the id is outside the table. */
     fun piece(id: Int): String? = pieces.getOrNull(id)
 
+    /** The id of the first token spelled exactly [piece], or -1. */
+    fun idOf(piece: String): Int = pieces.indexOf(piece)
+
     /**
      * The text of [ids] as sherpa-onnx builds it: the pieces joined, `▁` turned into a space.
      * Ids outside the table are skipped. Nothing is trimmed or collapsed here; [InlineMarks] and

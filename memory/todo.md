@@ -975,8 +975,13 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     TinyASR. Owed: the same sets through the Pixel's microphone, timings on a quiet phone, ja/zh.
     Transducer engine (for Peel; `stt/transducer/`), started 2026-12-30: Kaldi filterbank features
     with a parity test against kaldi-native-fbank, token table and inline marks, greedy search.
-    Next: the ONNX Runtime engine and factory, registry entry and `SttArchitectureDriftTest`,
-    pack builder, spec.
+    `OfflineTransducerEngine` (ONNX Runtime, one pass over the open segment per second of new
+    audio, paced by what the last pass cost) gives sherpa-onnx's greedy text on nine LibriSpeech
+    clips with Peel 46 MB; test pack directory `~/.cache/cleverkeys-test/transducer-pack/`.
+    NOT registered. Next: a phone run (pass timing, forced cuts every 10 s, marks lost to early
+    commits: the engine's TODO), then the registry entry, pack builder (`build_voice_pack.py`),
+    spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
+    Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).
 
 ### Test phones
 
