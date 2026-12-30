@@ -1018,9 +1018,75 @@ ein Türhüter." and continue in lower case.
   accurate small model there but is offline, GPL-3.0 as a runtime (the INT8 exports' metadata
   also says GPL-3.0), and would arrive with the transducer engine being built for Peel.
   Moonshine small matches TinyASR at 121.6 MB.
-- Owed: the same four sets re-recorded through the Pixel 8 Pro's microphone (waits for the end
-  of quiet hours); timings on a quiet phone; Japanese and Mandarin with the token cap at 13.
+- The microphone run (13.6) settles it for these two languages: through a phone microphone
+  TinyASR is ahead of Moonshine tiny on all four sets (by 14–19 errors on Spanish audiobooks,
+  by 23 to 146 on the others), and Moonshine tiny's live text is not usable as measured (an invented opening in 37 of 160
+  clips).
+- Owed: timings on a quiet phone; Japanese and Mandarin with the token cap at 13; a person
+  speaking instead of a loudspeaker.
 - Not done: FLEURS; any language beyond these two; the app-side engine change of 13.1.
+
+### 13.6 The same clips through the Pixel 8 Pro's loudspeaker and microphone
+
+All 160 clips were played by the Pixel 8 Pro's own loudspeaker (media volume 17) and
+recorded by its microphone on 2026-12-30 from 04:11 EST, the method of section 10. Every
+recording completed with no clipped sample and no pause (peaks 4,309–6,285 of 32,767 in the
+first three). The recordings then went through the same four engines on the dev phone.
+Afterwards the volume was back at 9, the recorder app uninstalled.
+
+Whole clip, word errors · WER (direct figures from 13.3 in brackets):
+
+| Engine | `mls-de` | `cv-de` | `mls-es` | `cv-es` |
+|---|---|---|---|---|
+| Moonshine tiny streaming | 285 · 19.4 % (155) | 157 · 36.4 % (94) | 150 · 10.1 % (80) | 60 · 13.9 % (49) |
+| Moonshine small streaming | 187 · 12.8 % (110) | 100 · 23.2 % (59) | 105 · 7.1 % (73) | 70 · 16.2 % (36) |
+| TinyASR, Rust runtime, greedy | 145 · 9.9 % (142) | 64 · 14.8 % (51) | 131 · 8.8 % (110) | 37 · 8.6 % (36) |
+| TinyASR, sherpa-onnx INT8 export, greedy | 139 · 9.5 % (139) | 61 · 14.2 % (54) | 136 · 9.1 % (102) | 37 · 8.6 % (33) |
+
+Substitutions/deletions/insertions:
+
+| Engine | `mls-de` | `cv-de` | `mls-es` | `cv-es` |
+|---|---|---|---|---|
+| Moonshine tiny | 229/32/24 | 121/11/25 | 114/12/24 | 49/3/8 |
+| Moonshine small | 153/16/18 | 76/4/20 | 81/12/12 | 53/3/14 |
+| TinyASR Rust | 115/12/18 | 47/9/8 | 80/36/15 | 30/4/3 |
+| TinyASR INT8 | 111/12/16 | 47/6/8 | 77/39/20 | 29/5/3 |
+
+Moonshine tiny live on the recordings (a pass every second):
+
+| Set | Live errors · WER (S/D/I) | Whole-clip errors, same run | First partial, median | First committed word, median |
+|---|---|---|---|---|
+| `mls-de` | 327 · 22.3 % (238/45/44) | 285 | 1.0 s | 3.0 s |
+| `cv-de` | 183 · 42.5 % (144/8/31) | 157 | 1.0 s | 4.0 s |
+| `mls-es` | 188 · 12.6 % (122/26/40) | 150 | 1.0 s | 3.0 s |
+| `cv-es` | 118 · 27.3 % (107/2/9) | 60 | 1.0 s | 3.0 s |
+
+Reading it:
+
+- **The microphone costs Moonshine far more than TinyASR.** Over the four sets Moonshine tiny
+  went from 378 to 652 errors and Moonshine small from 278 to 462; the TinyASR INT8 export
+  from 328 to 373 and the Rust runtime from 339 to 377. In German TinyASR's audiobook count did
+  not move at all (139 and 139). The same was seen in English in section 10.
+- **Moonshine small loses its place.** Direct it was level with TinyASR; through the
+  microphone it is behind on three sets and ahead only on Spanish audiobooks (105 against
+  131–136). On Spanish Common Voice it made more errors than the tiny model (70 against 60).
+- **Spanish audiobooks are the one set where TinyASR got clearly worse** (102–110 to 131–136),
+  mostly by dropping words (deletions 17–18 to 36–39).
+- **Live Moonshine invents an opening on microphone audio.** The live transcript began with
+  "Vielen Dank" in 23 of the 80 German recordings (8 audiobook, 15 Common Voice) and with "El
+  nombre es" in 14 of the 80 Spanish ones (2 and 12); direct, the counts were 3 and 0, and no
+  whole-clip transcript of either kind begins that way. The first pass sees one second that is
+  mostly room noise before the speech, writes a stock phrase, the next pass agrees, and the
+  words are committed and can no longer change: "El nombre es el que más se ha visto en" was
+  the whole live result for a clip the same model transcribed without an error in one pass.
+  This is the research harness with the other-language packs, not the app: the app ships only
+  the English pack, and whether its voice-activity gate would hold back that first second for
+  these packs was not tested.
+
+Timings are again not reported (load average 13–19 while decoding). Not checked: the
+recordings by ear, and whether capitals and punctuation survive the microphone. When the run
+ended the Pixel was showing a USB-debugging authorisation dialog that this run did not open;
+it was left as found.
 
 Review: the new and changed scripts and the first Kotlin file of the transducer engine were
 reviewed by a second model on 2026-12-30. No fault in a default path; nine findings on

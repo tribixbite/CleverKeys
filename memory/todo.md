@@ -972,7 +972,10 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     export (cached encoder, three-output decoder) that the shipped engine cannot load without a
     change; on Common Voice Moonshine tiny made 94 (de) and 49 (es) errors against TinyASR's 51–54
     and 33–36, on audiobooks 155 and 80 against 139–142 and 102–110; Moonshine small is level with
-    TinyASR. Owed: the same sets through the Pixel's microphone, timings on a quiet phone, ja/zh.
+    TinyASR. Through the Pixel 8 Pro's loudspeaker and microphone (§13.6): Moonshine tiny 652 errors
+    over the four sets (378 direct), Moonshine small 462 (278), TinyASR 373–377 (328–339); live
+    Moonshine tiny committed an invented opening ("Vielen Dank", "El nombre es") in 37 of 160
+    recordings. Owed: timings on a quiet phone, ja/zh, a person speaking.
     Transducer engine (for Peel; `stt/transducer/`), started 2026-12-30: Kaldi filterbank features
     with a parity test against kaldi-native-fbank, token table and inline marks, greedy search.
     `OfflineTransducerEngine` (ONNX Runtime, one pass over the open segment per second of new
@@ -986,7 +989,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-Pixel 8 Pro on 2026-12-29: `192.168.0.31:37767` (wireless-debugging port, nothing on `:5555`; found with `nmap -p 30000-49999`); from 14:45 EST the same day it also answered on `192.168.0.31:5555`.
+Pixel 8 Pro on 2026-12-29: `192.168.0.31:37767` (wireless-debugging port, nothing on `:5555`; found with `nmap -p 30000-49999`); from 14:45 EST the same day it also answered on `192.168.0.31:5555`. New lease on 2026-12-30 about 04:00 EST: `192.168.0.252:5555` (maintainer).
 Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
 `.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
 
