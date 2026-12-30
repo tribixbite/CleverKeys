@@ -52,6 +52,13 @@ once, a question before a preview-only pack, sendable GIFs first in search, no m
 **GIF packs move to [CleverKeys-Aux](https://github.com/tribixbite/CleverKeys-Aux)** (maintainer, 2026-12-29): all 27 files as
 pre-release `gif-packs`, copied byte for byte. The app link on `develop` points there. Next, each with its own yes: replace
 the text of the old `CleverKeys-GIF` page with a pointer and delete its files. Keep that page and tag: 2.0.0 and older open it.
+Not before the next release (maintainer, 2026-12-29). The maintainer connected the SSD with the original GIF files that day, to
+rebuild the packs with proper metadata: access asked of the Gphotos session, no answer yet.
+**Swipe fails when the layout's language is only the SECONDARY one** (#31 and discussion #9, 2026-12-30). Published 2.0.0, Saga
+.83, Russian pack imported, ЙЦУКЕН layout set to "Follow Multi-Language settings": with Russian as secondary, typing predicts Russian but
+every swipe says "No word found for that swipe"; with Russian as primary, or the layout's own language set to Russian, 6 of 6
+words were right. Swipe reads only the dictionary's current (primary) language. Importing a pack changes no language setting
+either. TODO: on a layout the primary cannot be typed on, swipe in the secondary; until then, say what to set instead of "No word found".
 **Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
 [`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
 importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original
