@@ -71,6 +71,11 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
+**New Discord packs 07-12 built, not published** (2026-12-30): 5,067 GIFs, 558 MB, in `~/.cache/cleverkeys-gifsrc/new/packs/`. Left out: 1,017
+near-identical copies of published or other new GIFs, the maintainer's own 33 uploads (screen recordings), adult names, 14 private-looking
+pictures. 1,383 have no search words (uploads named `image0.gif`). Owed: an import on the rooted Saga (offline that day), then the maintainer's
+yes to upload. After publishing, append `discord_processed-07-12.jsonl` to the `--published` records.
+
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).
 Checked: three APKs carry the release certificate and versionCodes 200001-200003, their contents equal the dry run's,
 the page holds the full notes. From here `main` = release branch, `develop` = work. Open, agent: after 24-48 h check
