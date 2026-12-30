@@ -67,6 +67,47 @@ class SpmTokenizer:
         return out.decode("utf-8", "replace").strip()
 
 
+class BinTokenizer:
+    """Decode-only reader of the pack's own `tokenizer.bin`, as the app's MoonshineTokenizer.kt
+    (a port of `BinTokenizer` in moonshine-ai/moonshine `core/bin-tokenizer.cpp`).
+
+    One record per token id, in id order: a length, then that many bytes. The length is one byte
+    when below 128, else two bytes `b0, b1` meaning `b1 * 128 + b0 - 128`; a zero length byte is
+    an unused slot. Token bytes are UTF-8 fragments with U+2581 for a space; `<...>` tokens are
+    specials and are skipped. The other-language packs (2026-12-30) ship only this file.
+    """
+
+    def __init__(self, path: str) -> None:
+        data = open(path, "rb").read()
+        self.tokens: list[bytes] = []
+        offset = 0
+        while offset < len(data):
+            count = data[offset]
+            offset += 1
+            if count >= 128:
+                if offset >= len(data):
+                    raise ValueError(f"{path}: truncated length at {offset}")
+                count = data[offset] * 128 + count - 128
+                offset += 1
+            if count > len(data) - offset:
+                raise ValueError(f"{path}: truncated record at {offset}")
+            self.tokens.append(data[offset:offset + count])
+            offset += count
+        if not self.tokens:
+            raise ValueError(f"{path}: empty tokenizer")
+
+    def decode(self, ids: list[int]) -> str:
+        out = bytearray()
+        for i in ids:
+            if not 0 <= i < len(self.tokens):
+                continue
+            b = self.tokens[i]
+            if len(b) > 2 and b[:1] == b"<" and b[-1:] == b">":
+                continue
+            out += b
+        return out.decode("utf-8", "replace").replace("\u2581", " ").strip()
+
+
 @dataclass
 class Timing:
     frontend_ms: float = 0.0
@@ -96,11 +137,14 @@ class State:
     memory_len: int = 0
     tokens: list[int] = field(default_factory=list)  # last pass's text tokens (speculative prefix)
     timing: Timing = field(default_factory=Timing)
+    enc_cache: np.ndarray | None = None  # cached encoder only: [depth, 1, cache_frames, dim]
+    enc_cache_len: int = 0               # real frames in it; -1 after a final flush (unusable)
 
 
 class MoonshineStream:
     def __init__(self, model_dir: str, tokenizer: str, *, prefix: str = "", int8: bool = False,
-                 threads: int = 4, ep: str = "cpu", arena: bool = True, tokens_per_s: float = 0.0) -> None:
+                 threads: int = 4, ep: str = "cpu", arena: bool = True, tokens_per_s: float = 0.0,
+                 encoder_cache: bool = True) -> None:
         import onnxruntime as ort
 
         self.cfg = json.load(open(os.path.join(model_dir, "streaming_config.json")))
@@ -151,13 +195,29 @@ class MoonshineStream:
             self.load_ms[key] = round((time.perf_counter() - t0) * 1000, 1)
             self.model_bytes += os.path.getsize(path)
         self.providers = {k: s.get_providers()[0] for k, s in self.sessions.items()}
-        self.tok = SpmTokenizer(tokenizer)
+        self.tok = BinTokenizer(tokenizer) if tokenizer.endswith(".bin") else SpmTokenizer(tokenizer)
         self.depth = self.cfg["depth"]
         self.lookahead = self.cfg["total_lookahead"]
         self.bos, self.eos = self.cfg["bos_id"], self.cfg["eos_id"]
         self.vocab = self.cfg["vocab_size"]
         self.max_tokens = self.cfg.get("max_seq_len", 448)
         self.tokens_per_s = tokens_per_s
+        # 26_11_07 exports: the encoder takes (features, cache, cache_valid). 0 = the older
+        # one-input encoder. The cache input is [depth, 1, cache_frames, encoder_dim].
+        enc_in = self.sessions["encoder"].get_inputs()
+        self.cache_frames = 0
+        self.cache_shape: tuple[int, ...] = ()
+        if len(enc_in) != 1:
+            if [i.name for i in enc_in] != ["features", "cache", "cache_valid"]:
+                raise ValueError(f"unknown encoder inputs {[i.name for i in enc_in]}")
+            # The conditions of upstream's detect_encoder_kind: fixed [depth, 1, 1..1024, dim].
+            shape = enc_in[1].shape
+            if (len(shape) != 4 or not all(isinstance(d, int) for d in shape) or shape[0] != self.depth
+                    or shape[1] != 1 or not 1 <= shape[2] <= 1024 or shape[3] != self.cfg["encoder_dim"]):
+                raise ValueError(f"unexpected encoder cache shape {shape}")
+            self.cache_shape = tuple(shape)
+            self.cache_frames = self.cache_shape[2]
+        self.use_encoder_cache = encoder_cache
 
     def new_state(self) -> State:
         shp = self.cfg["frontend_state_shapes"]
@@ -188,10 +248,13 @@ class MoonshineStream:
         new = stable - st.emitted
         if new <= 0:
             return 0
-        window_start = max(0, st.emitted - 16 * self.depth)
         all_feats = np.concatenate(st.features, axis=1) if len(st.features) > 1 else st.features[0]
         st.features = [all_feats]
-        encoded = self.sessions["encoder"].run(None, {"features": all_feats[:, window_start:, :]})[0]
+        if self.cache_frames:
+            window_start, encoded = self.encode_cached(st, all_feats, stable, final)
+        else:
+            window_start = max(0, st.emitted - 16 * self.depth)
+            encoded = self.sessions["encoder"].run(None, {"features": all_feats[:, window_start:, :]})[0]
         t2 = time.perf_counter()
         start = st.emitted - window_start
         piece = np.ascontiguousarray(encoded[:, start : start + new, :])
@@ -204,6 +267,32 @@ class MoonshineStream:
         st.timing.encoder_ms += (t2 - t1) * 1000
         st.timing.adapter_ms += (t3 - t2) * 1000
         return new
+
+    def encode_cached(self, st: State, all_feats: np.ndarray, stable: int, final: bool) -> tuple[int, np.ndarray]:
+        """The encoder of the 26_11_07 exports: `features` plus a per-layer cache of the last
+        `cache_frames` frames and a mask saying which cache slots hold real frames. Follows
+        `run_encoder_cached`/`encode` in moonshine-ai/moonshine `core/moonshine-streaming-model.cpp`
+        (branch dev-v0.1.7, 2026-11-10): with a trusted cache the window starts at the first
+        frame not yet emitted; otherwise every slot is masked and the window carries the full
+        left context (`cache_frames` x depth), which that source says equals the stateless graph.
+        Returns (window_start, encoded)."""
+        frames = self.cache_frames
+        if st.enc_cache is None:
+            st.enc_cache = np.zeros(self.cache_shape, np.float32)
+        ready = self.use_encoder_cache and st.enc_cache_len == min(frames, st.emitted)
+        window_start = st.emitted if ready else max(0, st.emitted - frames * self.depth)
+        valid = np.zeros(frames, np.float32)
+        if ready and st.enc_cache_len > 0:
+            valid[frames - st.enc_cache_len:] = 1.0
+        encoded, cache_out = self.sessions["encoder"].run(None, {
+            "features": all_feats[:, window_start:, :], "cache": st.enc_cache, "cache_valid": valid})
+        if final:
+            # The next cache is cut from before the lookahead and a final flush has none.
+            st.enc_cache_len = -1
+        else:
+            st.enc_cache = cache_out
+            st.enc_cache_len = min(frames, stable)
+        return window_start, encoded
 
     def decode(self, st: State) -> list[int]:
         """Greedy decode against the current memory, re-verifying last pass's tokens in one call."""
@@ -219,7 +308,10 @@ class MoonshineStream:
         empty = np.zeros((self.depth, 1, self.cfg["nheads"], 0, self.cfg["head_dim"]), np.float32)
 
         def run(tokens: list[int], k_self: np.ndarray, v_self: np.ndarray):
-            logits, k_self, v_self, _, _ = dec.run(None, {
+            # The 26_08_21 decoder also returns the cross K/V it was given; 26_11_07 does not.
+            # Asked for by name, as upstream does, so an export with another output order
+            # still decodes correctly.
+            logits, k_self, v_self = dec.run(["logits", "out_k_self", "out_v_self"], {
                 "token": np.array([tokens], np.int64), "k_self": k_self, "v_self": v_self,
                 "out_k_cross": k_cross, "out_v_cross": v_cross})
             return logits[0], k_self, v_self
@@ -324,12 +416,14 @@ class MoonshineStream:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model-dir", required=True)
-    ap.add_argument("--tokenizer", required=True, help="tokenizer.json")
+    ap.add_argument("--tokenizer", required=True, help="tokenizer.json, or the pack's tokenizer.bin")
     ap.add_argument("--prefix", default="", help="file prefix for the plain-ONNX export (e.g. masterx_)")
     ap.add_argument("--int8", action="store_true")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--ep", choices=("cpu", "xnnpack"), default="cpu")
     ap.add_argument("--no-arena", action="store_true", help="disable ORT's CPU memory arena (steady-state RSS)")
+    ap.add_argument("--no-encoder-cache", action="store_true",
+                    help="26_11_07 exports: mask the encoder cache and feed the full left context instead")
     ap.add_argument("--tokens-per-s", type=float, default=0.0,
                     help="per-pass decode cap in tokens per second of audio (the app uses 6.5); 0 = max_seq_len only")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -350,7 +444,8 @@ def main() -> None:
     args = ap.parse_args()
     rss0, _ = rss_mb()
     model = MoonshineStream(args.model_dir, args.tokenizer, prefix=args.prefix, int8=args.int8, threads=args.threads, ep=args.ep,
-                            arena=not args.no_arena, tokens_per_s=args.tokens_per_s)
+                            arena=not args.no_arena, tokens_per_s=args.tokens_per_s,
+                            encoder_cache=not args.no_encoder_cache)
     rss1, _ = rss_mb()
     print(f"# sessions {model.load_ms} (+{rss1-rss0:.0f} MB) providers {model.providers} bytes {model.model_bytes:,}", file=sys.stderr)
     clips = load_manifest(args.manifest, args.ids, args.min_s, args.max_s)
@@ -390,7 +485,7 @@ def main() -> None:
                 for p in st["passes"]:
                     print(f"   @{p['received_s']:5.1f}s {p['pass_ms']:6.0f} ms (enc {p['encoder_ms']:.0f} dec {p['decoder_ms']:.0f}) +[{p['committed']}] ...{p['pending']}")
     rss, hwm = rss_mb()
-    out = {"engine": f"moonshine-{os.path.basename(os.path.normpath(args.model_dir))}", "int8": args.int8, "prefix": args.prefix, "threads": args.threads, "ep": args.ep, "tokens_per_s": args.tokens_per_s,
+    out = {"engine": f"moonshine-{os.path.basename(os.path.normpath(args.model_dir))}", "int8": args.int8, "prefix": args.prefix, "threads": args.threads, "ep": args.ep, "tokens_per_s": args.tokens_per_s, "encoder_cache": bool(model.cache_frames) and model.use_encoder_cache,
            "load_ms": model.load_ms, "providers": model.providers, "model_bytes": model.model_bytes, "rss_mb": round(rss, 1),
            "hwm_mb": round(hwm, 1), "env": env_info(), "clips": rows, "normaliser": NORMALISER_NAME}
     if args.cmd == "bench":

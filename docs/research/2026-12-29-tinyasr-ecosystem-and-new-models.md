@@ -846,8 +846,8 @@ and a licence that can ship with a GPL-3.0 app.
 
 | Candidate | Languages | Licence | Size | Live text | Runs on what the app has | Notes |
 |---|---|---|---|---|---|---|
-| **Moonshine v2 tiny streaming** (`moonshine-ai/moonshine-voice-assets`, `quantized_26_11_07`) | ar, de, es, ja, tl, vi, zh (one model each) | MIT | 32.2–32.3 MB, largest file 19.7 MB | Yes, the shipped engine's own | **Yes**: the same eight files as the shipped English pack | Authors' scores, 400 clips each: es 6.2 %, vi 9.4 %, de 12.0 %, tl 14.9 %, ar 15.5 % WER; zh 16.1 %, ja 19.7 % character error. Their docs say scripts other than Latin need a token cap of 13 per second; the app's is a constant 6.5 (`MoonshineV2StreamingEngine.TOKENS_PER_SECOND`). No Korean or Ukrainian streaming model; the older ones for those are non-commercial. |
-| Moonshine v2 small streaming | de, es, ja | MIT | 121.6 MB, largest file 61.3 MB | Yes | Yes | es 4.9 %, de 7.5 % WER, ja 17.2 % character error by the authors. |
+| **Moonshine v2 tiny streaming** (`moonshine-ai/moonshine-voice-assets`, `quantized_26_11_07`) | ar, de, es, ja, tl, vi, zh (one model each) | MIT | 32.2–32.3 MB, largest file 19.7 MB | Yes, the shipped engine's own | **Not as shipped** (corrected 2026-12-30, section 13): the same eight file names, but a newer export whose encoder takes a cache and whose decoder returns fewer outputs; the app's engine needs a small change to load it | Authors' scores, 400 clips each: es 6.2 %, vi 9.4 %, de 12.0 %, tl 14.9 %, ar 15.5 % WER; zh 16.1 %, ja 19.7 % character error. Their docs say scripts other than Latin need a token cap of 13 per second; the app's is a constant 6.5 (`MoonshineV2StreamingEngine.TOKENS_PER_SECOND`). No Korean or Ukrainian streaming model; the older ones for those are non-commercial. |
+| Moonshine v2 small streaming | de, es, ja | MIT | 121.6 MB, largest file 61.3 MB | Yes | As the tiny ones | es 4.9 %, de 7.5 % WER, ja 17.2 % character error by the authors. |
 | **TinyASR, sherpa-onnx INT8 exports** (`csukuangfj/sherpa-onnx-tiny-asr-*`) | 16 so far: en, es, it, pt, fr, de, zh (two scripts), ja, ko, th, lo, kk, ky, lt, lv | GPL-3.0 | encoder 63.8–67.3 MB | Only by re-decoding, as section 11 did for Peel | Graphs load in ORT 1.21.1 (English checked, section 10); would use the transducer engine proposed for Peel | The other 59 languages exist only as upstream packs for the Rust runtime. sherpa-onnx's `scripts/tiny_asr/export_onnx.py` is the exporter; not tried here. |
 | TinyASR, Rust runtime | 75 | GPL-3.0 | 30–38 MiB | Yes, its own | No: Rust library and JNI | First note; unchanged. |
 | Parakeet-EOU-120M (`soniqo/Parakeet-EOU-120M-ONNX-INT8`) | 25 European by its card | CC-BY-4.0 | about 132 + 16 + 6 MB by its card | Yes, cache-aware streaming in 320 ms steps | ONNX, but needs a 128-bin mel front end and a cache-carrying loop | The only true-streaming multi-language model found near the limits. The encoder is at the per-file limit. Its language list and stated base model (`nvidia/parakeet_realtime_eou_120m-v1`) were not verified. |
@@ -875,8 +875,11 @@ as in section 4.
 ### 12.3 Reading it
 
 - **The cheapest step for other languages needs no new engine**: Moonshine publishes streaming
-  tiny models for seven more languages under MIT, in the file layout the shipped engine already
-  loads. Cost: a pack per language and a per-pack token cap for non-Latin scripts.
+  tiny models for seven more languages under MIT, for the engine the app already has. Cost: a
+  pack per language, a per-pack token cap for non-Latin scripts, and (found on 2026-12-30 when
+  the models were first loaded, section 13) support for the newer export's encoder cache and
+  decoder outputs; this bullet first said the shipped engine loads them as they are, which is
+  wrong.
 - **TinyASR is now the comparison, not the only option**, for es and de; for fr, it and pt it
   remains the only one found that fits. Both can be measured on the same clips with the
   harnesses in this directory.
@@ -897,6 +900,137 @@ cap does; (3) a desk run of Parakeet-EOU-120M to check its language list and cos
 - Whether Moonshine's other-language models emit punctuation and capitals was not checked.
 - Omnilingual ASR, Cohere Transcribe 2 Nano, Rumble-2-Flash and the 0.6 B Parakeet and Nemotron
   families were left out as too large without sizing each export.
+
+## 13. Spanish and German measured (2026-12-30)
+
+First measurement of section 12's candidates: Moonshine's tiny and small streaming models for
+Spanish and German against TinyASR (its Rust runtime and sherpa-onnx's INT8 export), on this
+phone's CPU, one thread, whole clip at once, plus Moonshine tiny in live mode (a pass every
+second, the app's 6.5 tokens per second cap). Audio as published; the microphone re-recording
+is still owed (section 13.5).
+
+### 13.1 Correction to section 12: the Moonshine packs do not load in the shipped engine
+
+Section 12 said the other-language Moonshine models use "the same eight files as the shipped
+English pack" and so need only a build-script change. The file names are the same; the graphs
+are not. The `quantized_26_11_07` export differs from the `quantized_26_08_21` one the app's
+`MoonshineV2StreamingEngine` was written for:
+
+| | Shipped English pack (26_08_21) | Other-language packs (26_11_07) |
+|---|---|---|
+| Encoder inputs | `features` | `features`, `cache` `[depth, 1, 16, dim]`, `cache_valid` `[16]` |
+| Encoder outputs | `encoded` | `encoded`, `cache_out` |
+| Decoder outputs | logits, self K/V, and the cross K/V passed through | logits and self K/V only |
+| Vocabulary | 32,768 | 12,288 |
+| Tokenizer file | `tokenizer.bin` (the app reads this one) | `tokenizer.bin` |
+
+The harness failed on first load ("Required inputs ['cache', 'cache_valid'] are missing"). It
+now implements the cached encoder as upstream's runtime does (`moonshine-ai/moonshine` branch
+`dev-v0.1.7`, `core/moonshine-streaming-model.cpp`: `detect_encoder_kind`,
+`run_encoder_cached`, `encode`; `main` does not have it), and reads `tokenizer.bin` (it read
+only the English `tokenizer.json` before). Shipping these packs therefore needs the same
+change in the app's engine (a second encoder path and the three-output decoder), a
+pack-format note, and for non-Latin scripts the higher token cap. That is an engine change of moderate size, not a new engine.
+
+The cache saves encoder work: on one 17 s German clip fed a second at a time the encoder took
+495.8 ms with the cache and 1,519.1 ms with the full left context. The two do not compute the
+same numbers on these quantised packs: a review measured 6.4–6.7 % RMS difference between the
+cached and the masked path, below the 11 % by which the output moves when the same graph is
+given a different window, so live and whole-clip text can differ for that reason alone.
+
+### 13.2 Audio
+
+Hugging Face dataset viewer rows, picked by `fetch_realworld.py` (SHA-1 order of the clip id,
+4–20 s, at most two clips a speaker), 40 clips a set:
+
+| Set | Source | Audio | Reference words | Speakers |
+|---|---|---|---|---|
+| `mls-de` | Multilingual LibriSpeech German, test (audiobooks, pre-reform spelling) | 602.1 s | 1,465 | 27 |
+| `cv-de` | Common Voice 17 German, test (read sentences, volunteers' microphones) | 268.0 s | 431 | 40 |
+| `mls-es` | Multilingual LibriSpeech Spanish, test | 610.0 s | 1,488 | 20 |
+| `cv-es` | Common Voice 17 Spanish, test | 262.4 s | 432 | 40 |
+
+FLEURS and VoxPopuli could not be read this way (the rows API refuses them: scan size limit),
+so the figures in section 12 that quote FLEURS are still the authors' only. Scoring: the basic
+normaliser (lower case, punctuation removed; never the English Whisper one), with "ß" folded
+to "ss" so an engine is not charged for the old spelling "daß" in the audiobook references.
+Digits against number words are not reconciled and count as errors.
+
+### 13.3 Whole clip: word errors · WER
+
+| Engine | Files | `mls-de` | `cv-de` | `mls-es` | `cv-es` |
+|---|---|---|---|---|---|
+| Moonshine tiny streaming | 32.2 MB | 155 · 10.6 % | 94 · 21.8 % | 80 · 5.4 % | 49 · 11.3 % |
+| Moonshine small streaming | 121.6 MB | 110 · 7.5 % | 59 · 13.7 % | 73 · 4.9 % | 36 · 8.3 % |
+| TinyASR, Rust runtime, greedy | pack for the language group | 142 · 9.7 % | 51 · 11.8 % | 110 · 7.4 % | 36 · 8.3 % |
+| TinyASR, sherpa-onnx INT8 export, greedy | per language | 139 · 9.5 % | 54 · 12.5 % | 102 · 6.8 % | 33 · 7.6 % |
+
+Substitutions/deletions/insertions:
+
+| Engine | `mls-de` | `cv-de` | `mls-es` | `cv-es` |
+|---|---|---|---|---|
+| Moonshine tiny | 125/15/15 | 66/6/22 | 61/5/14 | 42/1/6 |
+| Moonshine small | 80/23/7 | 43/6/10 | 50/9/14 | 33/1/2 |
+| TinyASR Rust | 110/15/17 | 39/4/8 | 73/17/20 | 28/5/3 |
+| TinyASR INT8 | 110/13/16 | 41/6/7 | 66/18/18 | 30/2/1 |
+
+Reading it, with 40 clips a set (differences of a few errors are noise):
+
+- **Audiobooks favour Moonshine, ordinary microphones favour TinyASR.** On Spanish audiobooks
+  Moonshine tiny made the fewest errors of the small models (80 against 102–110); on Common
+  Voice it made the most in both languages, and in German nearly twice TinyASR's (94 against
+  51–54). Common Voice is the closer of the two to a person dictating into a phone.
+- **Moonshine small is level with TinyASR on Common Voice and ahead on audiobooks**, at four
+  times the tiny model's files.
+- **Capitals and punctuation**: TinyASR wrote them in all 160 clips. Moonshine wrote them in
+  every Common Voice clip but on audiobooks mostly produced lower-case text with no punctuation
+  (tiny: capitals in 8 of 40 German and 1 of 40 Spanish clips; small: 5 and 1). The scorer
+  ignores both, so this is not in the table; for a keyboard it matters, and which of the two
+  behaviours long dictation gets is not known from these sets.
+- The German INT8 export needs a sherpa-onnx build from 2026-12-30 or later (its recurrent
+  decoder; the 12-28 nightly aborts with "Missing Input: state") and keeps that decoder in
+  FP32. The German and Spanish exports are separate files; the Rust packs group languages.
+
+**Timings were not kept.** The run shared the phone with a Gradle build and a review job
+(load average 16–21 throughout), so its per-clip times and real-time factors are not
+comparable with the earlier rounds and are not reported. Accuracy does not depend on load.
+
+### 13.4 Moonshine tiny live (a pass every second)
+
+| Set | Live errors · WER (S/D/I) | Whole-clip errors, same model | First partial, median | First committed word, median |
+|---|---|---|---|---|
+| `mls-de` | 174 · 11.9 % (127/23/24) | 155 | 1.0 s | 3.0 s |
+| `cv-de` | 101 · 23.4 % (72/9/20) | 94 | 1.0 s | 3.0 s |
+| `mls-es` | 103 · 6.9 % (73/13/17) | 80 | 2.0 s | 3.0 s |
+| `cv-es` | 56 · 13.0 % (47/2/7) | 49 | 1.0 s | 3.0 s |
+
+Live text costs 7 to 23 more errors a set than one pass over the whole clip, the same
+direction as in English (section 11). In German the first pass sometimes invents an opening:
+"Vielen Dank." began 3 of the 80 German live transcripts and was committed, because the next
+pass agreed with it. In live mode the capitals also appear on audiobooks (36 of 40 German
+clips have one), usually only in the first words, so one transcript can start "Gesetz steht
+ein Türhüter." and continue in lower case.
+
+### 13.5 What this changes, and what is still owed
+
+- For Spanish and German the choice is not obvious the way section 12 assumed. Moonshine tiny
+  is live and small but weakest on the set that most resembles dictation; TinyASR is the more
+  accurate small model there but is offline, GPL-3.0 as a runtime (the INT8 exports' metadata
+  also says GPL-3.0), and would arrive with the transducer engine being built for Peel.
+  Moonshine small matches TinyASR at 121.6 MB.
+- Owed: the same four sets re-recorded through the Pixel 8 Pro's microphone (waits for the end
+  of quiet hours); timings on a quiet phone; Japanese and Mandarin with the token cap at 13.
+- Not done: FLEURS; any language beyond these two; the app-side engine change of 13.1.
+
+Review: the new and changed scripts and the first Kotlin file of the transducer engine were
+reviewed by a second model on 2026-12-30. No fault in a default path; nine findings on
+failure paths and unusual options, of which the seven with a code fix were applied (a stale
+result file surviving a failed engine, scratch files shared between concurrent runs,
+half-written WAV files trusted on a rerun, cache shape checks, decoder outputs taken by
+position, forcing the basic normaliser with `ASR_NORMALISER=basic`, feature option bounds).
+Two are recorded only: signed audio URLs may expire during a long selection, and a clip within
+a few milliseconds of the 4 s or 20 s limit may be picked on one ffmpeg version and not another
+(`picked.json` records the choice).
 
 ## Sources
 

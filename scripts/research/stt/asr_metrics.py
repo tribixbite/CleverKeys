@@ -9,10 +9,16 @@ and the report says so.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 
 try:  # optional: pip install whisper-normalizer
+    # ASR_NORMALISER=basic forces the basic rules. Required for any language but English: the
+    # Whisper normaliser is the ENGLISH one (number words, contractions, accents stripped), and
+    # scores made with it are not comparable with a machine that lacks the package.
+    if os.environ.get("ASR_NORMALISER", "") == "basic":
+        raise ImportError("basic normaliser requested")
     from whisper_normalizer.english import EnglishTextNormalizer  # type: ignore
 
     _WHISPER_NORMALISER: EnglishTextNormalizer | None = EnglishTextNormalizer()
@@ -32,7 +38,9 @@ def normalise(text: str) -> list[str]:
         # runtime writes that for a trailing-off sentence); a token without a letter or digit
         # is not a word, so it is dropped rather than counted as an insertion (2026-12-29).
         return [w for w in _WHISPER_NORMALISER(text).split() if any(ch.isalnum() for ch in w)]
-    t = text.lower().replace("-", " ")
+    # German: "ß" and "ss" are one spelling for scoring ("daß" in older reference texts, "dass"
+    # today); without the fold an engine is charged for the reference's orthography (2026-12-30).
+    t = text.lower().replace("ß", "ss").replace("-", " ")
     t = _PUNCT.sub(" ", t)
     t = _APOS.sub(" ", t)
     return t.split()

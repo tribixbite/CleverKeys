@@ -12,6 +12,12 @@ other STT research scripts read:
   meeting   edinburghcstr/ami (ihm/test): headset microphones in project meetings
   earnings  distil-whisper/earnings22 (chunked/test): company earnings calls, many accents
 
+and, for languages other than English (2026-12-30; not in the default --sets):
+
+  mls-de, mls-es  facebook/multilingual_librispeech (german, spanish / test): read audiobooks
+  cv-de, cv-es    fixie-ai/common_voice_17_0 (de, es / test): volunteers reading one sentence
+                  into their own phone or computer microphone
+
   python3 fetch_realworld.py --out DIR [--per-set 40] [--sets podcast,meeting]
 
 Output: DIR/wav/<set>/<id>.wav, DIR/lists/<set>.tsv (id TAB path), DIR/refs.json (id -> text),
@@ -20,7 +26,9 @@ DIR/picked.json (what was chosen and why it is reproducible).
 Selection is fixed by the data, not by ear: rows are read in pages spread evenly over the split,
 kept when they are 4-20 s long with at least 8 reference words and no non-speech tag, ordered by
 the SHA-1 of their id, and taken in that order with at most two segments per recording (per
-speaker for the meetings, which have only 16 recordings).
+speaker for the meetings, which have only 16 recordings, for the audiobooks and for Common Voice).
+Common Voice rows carry no duration, so there the length test is made on the downloaded clip,
+in the same order, and a clip outside 4-20 s is deleted and the next one tried.
 Needs ffmpeg on PATH.
 """
 from __future__ import annotations
@@ -34,6 +42,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,12 +64,13 @@ class Source:
     config: str
     split: str
     text: str            # column holding the transcript
-    begin: str
+    begin: str           # "" when the rows carry no times: the downloaded clip is measured instead
     end: str
     id_cols: tuple[str, ...]
     group: str           # column naming the recording (or speaker) a segment was cut from
     id_prefix: str = ""  # keep only ids starting with this
     pages: int = 30
+    id_is_path: bool = False  # the id column is a file path: use its name without the extension
 
 
 SOURCES: dict[str, Source] = {
@@ -72,7 +82,16 @@ SOURCES: dict[str, Source] = {
                       ("audio_id",), "speaker_id"),
     "earnings": Source("distil-whisper/earnings22", "chunked", "test", "transcription",
                        "start_ts", "end_ts", ("file_id", "segment_id"), "file_id"),
+    "mls-de": Source("facebook/multilingual_librispeech", "german", "test", "transcript",
+                     "begin_time", "end_time", ("id",), "speaker_id"),
+    "mls-es": Source("facebook/multilingual_librispeech", "spanish", "test", "transcript",
+                     "begin_time", "end_time", ("id",), "speaker_id"),
+    "cv-de": Source("fixie-ai/common_voice_17_0", "de", "test", "sentence", "", "",
+                    ("path",), "client_id", id_is_path=True),
+    "cv-es": Source("fixie-ai/common_voice_17_0", "es", "test", "sentence", "", "",
+                    ("path",), "client_id", id_is_path=True),
 }
+DEFAULT_SETS = ("podcast", "youtube", "meeting", "earnings")
 
 
 def get_json(url: str, tries: int = 6) -> dict:
@@ -112,30 +131,60 @@ def candidates(name: str, src: Source) -> tuple[list[dict], int]:
         for item in rows(src, off)["rows"]:
             r = item["row"]
             cid = "_".join(str(r[c]) for c in src.id_cols)
+            if src.id_is_path:
+                cid = Path(cid).stem
             if src.id_prefix and not cid.startswith(src.id_prefix):
                 continue
-            seconds = float(r[src.end]) - float(r[src.begin])
+            # None = not known yet; select() measures the clip after downloading it.
+            seconds = float(r[src.end]) - float(r[src.begin]) if src.begin else None
             text = clean_text(src, r[src.text])
-            if text is None or not (MIN_S <= seconds <= MAX_S) or len(text.split()) < MIN_WORDS:
+            if text is None or len(text.split()) < MIN_WORDS:
                 continue
-            seen[cid] = {"id": f"{name}-{cid}", "text": text, "seconds": round(seconds, 2),
+            if seconds is not None and not (MIN_S <= seconds <= MAX_S):
+                continue
+            seen[cid] = {"id": f"{name}-{cid}", "text": text,
+                         "seconds": None if seconds is None else round(seconds, 2),
                          "group": str(r[src.group]), "src": r["audio"][0]["src"],
                          "offset": item["row_idx"]}
         print(f"  {name}: page {p + 1}/{src.pages}, {len(seen)} candidates", file=sys.stderr)
     return list(seen.values()), total
 
 
-def pick(cands: list[dict], n: int) -> list[dict]:
+def wav_seconds(path: Path) -> float:
+    with wave.open(str(path), "rb") as w:
+        return w.getnframes() / w.getframerate()
+
+
+def select(cands: list[dict], n: int, wav_dir: Path) -> list[dict]:
+    """Take candidates in SHA-1 order, at most PER_RECORDING per group, and download each one.
+
+    A candidate whose length the rows did not give is measured once downloaded; outside
+    MIN_S..MAX_S it is deleted and does not count against its group.
+    """
     order = sorted(cands, key=lambda c: hashlib.sha1(c["id"].encode()).hexdigest())
     per: dict[str, int] = {}
     out: list[dict] = []
     for c in order:
-        if per.get(c["group"], 0) >= PER_RECORDING:
-            continue
-        per[c["group"]] = per.get(c["group"], 0) + 1
-        out.append(c)
         if len(out) == n:
             break
+        if per.get(c["group"], 0) >= PER_RECORDING:
+            continue
+        dest = wav_dir / f"{c['id']}.wav"
+        if not dest.exists():
+            # Convert next to the target and rename: a run killed mid-conversion must not leave
+            # a short file that the next run trusts (and, for the sets measured here, rejects,
+            # which would change the selection).
+            part = dest.with_name(dest.stem + ".part.wav")
+            download_wav(c["src"], part)
+            part.replace(dest)
+        if c["seconds"] is None:
+            seconds = wav_seconds(dest)
+            if not (MIN_S <= seconds <= MAX_S):
+                dest.unlink()
+                continue
+            c = {**c, "seconds": round(seconds, 2)}
+        per[c["group"]] = per.get(c["group"], 0) + 1
+        out.append({**c, "wav": dest})
     return out
 
 
@@ -161,7 +210,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--per-set", type=int, default=40)
-    ap.add_argument("--sets", default=",".join(SOURCES))
+    ap.add_argument("--sets", default=",".join(DEFAULT_SETS))
     args = ap.parse_args()
     (args.out / "lists").mkdir(parents=True, exist_ok=True)
     refs_path = args.out / "refs.json"
@@ -171,18 +220,15 @@ def main() -> None:
     for name in args.sets.split(","):
         src = SOURCES[name]
         cands, total = candidates(name, src)
-        chosen = pick(cands, args.per_set)
-        if len(chosen) < args.per_set:
-            print(f"{name}: only {len(chosen)} of {args.per_set} segments passed", file=sys.stderr)
         wav_dir = args.out / "wav" / name
         wav_dir.mkdir(parents=True, exist_ok=True)
+        chosen = select(cands, args.per_set, wav_dir)
+        if len(chosen) < args.per_set:
+            print(f"{name}: only {len(chosen)} of {args.per_set} segments passed", file=sys.stderr)
         lines = []
         for c in chosen:
-            dest = wav_dir / f"{c['id']}.wav"
-            if not dest.exists():
-                download_wav(c["src"], dest)
             refs[c["id"]] = c["text"]
-            lines.append(f"{c['id']}\t{dest.resolve()}")
+            lines.append(f"{c['id']}\t{c['wav'].resolve()}")
         (args.out / "lists" / f"{name}.tsv").write_text("\n".join(lines) + "\n")
         picked[name] = {
             "dataset": src.dataset, "config": src.config, "split": src.split, "rows_total": total,

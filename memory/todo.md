@@ -968,7 +968,15 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     Other languages (§12, survey only, nothing run): Moonshine publishes MIT streaming tiny models
     for ar, de, es, ja, tl, vi, zh (32 MB, the shipped pack's file layout; non-Latin scripts need a
     per-pack token cap, the app's is a constant 6.5/s); TinyASR INT8 exports cover 16 languages.
-    Next measurement: the two side by side for Spanish and German, direct and through a microphone.
+    Spanish and German measured direct on 2026-12-30 (§13): Moonshine's packs for them are a newer
+    export (cached encoder, three-output decoder) that the shipped engine cannot load without a
+    change; on Common Voice Moonshine tiny made 94 (de) and 49 (es) errors against TinyASR's 51–54
+    and 33–36, on audiobooks 155 and 80 against 139–142 and 102–110; Moonshine small is level with
+    TinyASR. Owed: the same sets through the Pixel's microphone, timings on a quiet phone, ja/zh.
+    Transducer engine (for Peel; `stt/transducer/`), started 2026-12-30: Kaldi filterbank features
+    with a parity test against kaldi-native-fbank, token table and inline marks, greedy search.
+    Next: the ONNX Runtime engine and factory, registry entry and `SttArchitectureDriftTest`,
+    pack builder, spec.
 
 ### Test phones
 
