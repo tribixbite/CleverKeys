@@ -1236,6 +1236,7 @@ tasks.register('runPureTests', JavaExec) {
     // layout-caused CTC→geometric fallback (non-routed script, a–z-incomplete board,
     // letters only in corners) was completely invisible; the card only knew about languages.
     'tribixbite.cleverkeys.swipe.SwipeEngineFallbackTest',
+    'tribixbite.cleverkeys.swipe.SwipeLanguageChoiceTest',
     // ARC-083 (2026-08-29): the CTC decode/dispatch seam. A TRANSIENT decode failure must
     // reach the geometric engine; only a SUPERSEDED decode is silent, and neither latches.
     'tribixbite.cleverkeys.swipe.CtcDecodeDeliveryTest',

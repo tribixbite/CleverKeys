@@ -74,6 +74,16 @@ class SwipeEngineFallbackBoundLayoutTest {
         assertThat(finding.layout.displayName).isEqualTo("ЙЦУКЕН (Русский)")
     }
 
+    /** #31: with Russian as the secondary the unbound ЙЦУКЕН board is swiped in Russian. */
+    @Test
+    fun theSameRussianBoardWithARussianSecondaryNeedsNoExplanation() {
+        val d = SwipeEngineFallback.diagnoseBoards(
+            ctc, "en", listOf(shippedBoard("cyrl_jcuken_ru") to null, shippedBoard("latn_qwerty_us") to null),
+            "Unnamed", secondaryLanguage = "ru",
+        )
+        assertWithMessage("${d.layoutFindings}").that(d.hasAny).isFalse()
+    }
+
     @Test
     fun aLayoutBoundToALanguageCtcDoesNotServeNamesThatLanguage() {
         val d = SwipeEngineFallback.diagnoseBoards(

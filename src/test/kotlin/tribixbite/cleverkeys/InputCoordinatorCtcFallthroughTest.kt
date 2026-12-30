@@ -47,6 +47,7 @@ class InputCoordinatorCtcFallthroughTest {
     private lateinit var ctc: CtcEngineAdapter
     private lateinit var geometric: GeometricEngineAdapter
     private lateinit var language: String
+    private lateinit var board: KeyboardData
     private val resources = mockk<Resources>(relaxed = true)
 
     @Before
@@ -68,10 +69,8 @@ class InputCoordinatorCtcFallthroughTest {
         every { Config.globalConfigOrNull() } returns config
 
         val view = mockk<Keyboard2View>(relaxed = true)
-        val latin = mockk<KeyboardData>(relaxed = true)
-        every { latin.script } returns "latin"
-        every { latin.name } returns "latn_qwerty_us"
-        every { view.getKeyboard() } returns latin
+        board = board("latin", "latn_qwerty_us")
+        every { view.getKeyboard() } answers { board }
         every { view.geometryParams() } returns mockk(relaxed = true)
         every { view.width } returns 1000
         every { view.height } returns 300
@@ -106,6 +105,11 @@ class InputCoordinatorCtcFallthroughTest {
     fun tearDown() {
         filesDir.deleteRecursively()
         unmockkAll()
+    }
+
+    private fun board(script: String, name: String): KeyboardData = mockk<KeyboardData>(relaxed = true).also {
+        every { it.script } returns script
+        every { it.name } returns name
     }
 
     private val path = listOf(PointF(50f, 100f), PointF(140f, 100f), PointF(240f, 100f))
@@ -192,5 +196,69 @@ class InputCoordinatorCtcFallthroughTest {
 
         noCtcDecode()
         geometricDecodes(1)
+    }
+
+    // ── The secondary language on a board the primary is not written in (#31, 2026-12-30) ──
+
+    /** [decodedIn] is the language handed to CTC, [merged] the secondary merged into the slate. */
+    private fun ctcDecodedOnceIn(decodedIn: String, merged: String?) =
+        verify(exactly = 1) { ctc.decodeAsync(any(), any(), any(), any(), any(), any(), decodedIn, merged, any(), any()) }
+
+    /** English primary, Russian secondary, ЙЦУКЕН: every swipe said "No word found". */
+    @Test
+    fun aCyrillicBoardUnderEnglishDecodesInTheRussianSecondary() {
+        installRussianPack()
+        board = board("cyrillic", "cyrl_jcuken_ru")
+        config.active_secondary_language = "ru"
+
+        swipeIn("en")
+
+        ctcDecodedOnceIn("ru", merged = null)
+        geometricDecodes(0)
+    }
+
+    /** The Latin board of the same user keeps English. */
+    @Test
+    fun theLatinBoardOfTheSamePairStaysOnThePrimary() {
+        installRussianPack()
+        config.active_secondary_language = "ru"
+
+        swipeIn("en")
+
+        ctcDecodedOnceIn("en", merged = "ru")
+    }
+
+    /** The other way round: Russian primary, English secondary, QWERTY. */
+    @Test
+    fun aLatinBoardUnderRussianDecodesInTheEnglishSecondary() {
+        installRussianPack()
+        config.active_secondary_language = "en"
+
+        swipeIn("ru")
+
+        ctcDecodedOnceIn("en", merged = null)
+    }
+
+    /** A secondary CTC does not serve reaches geometric in the secondary, not in the primary. */
+    @Test
+    fun aSecondaryOnlyGeometricServesIsDecodedThere() {
+        board = board("devanagari", "deva_inscript")
+        config.active_secondary_language = "hi"
+
+        swipeIn("en")
+
+        noCtcDecode()
+        verify(exactly = 1) { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), "hi", any()) }
+    }
+
+    @Test
+    fun withoutASecondaryTheCyrillicBoardStillDecodesInThePrimary() {
+        board = board("cyrillic", "cyrl_jcuken_ru")
+        every { ctc.supportsLayout(any(), any(), any(), any(), any()) } returns false
+
+        swipeIn("en")
+
+        noCtcDecode()
+        verify(exactly = 1) { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), "en", any()) }
     }
 }

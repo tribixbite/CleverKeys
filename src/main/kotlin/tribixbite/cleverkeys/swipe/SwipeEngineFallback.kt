@@ -130,17 +130,27 @@ object SwipeEngineFallback {
     /**
      * [diagnose] over the configured layouts, each paired with its language binding (null =
      * follows [primaryLanguage]), as `LayoutsPreference.loadLayoutsWithBindings` reads them: each
-     * board is measured against the alphabet of the language it is typed in.
+     * board is measured against the alphabet of the language it is typed in. An unbound board the
+     * primary is not written in is swiped in [secondaryLanguage] when that one fits
+     * ([SwipeLanguageChoice], the swipe path's own rule), so it is judged as if bound to it.
+     *
+     * @param secondaryLanguage the active secondary, null when there is none
      */
     fun diagnoseBoards(
         mode: SwipeEngineRouter.Mode,
         primaryLanguage: String?,
         boards: List<Pair<KeyboardData, String?>>,
         unnamedName: String,
+        secondaryLanguage: String? = null,
     ): Diagnosis = diagnose(
         mode,
         primaryLanguage,
-        boards.map { (layout, bound) -> factsFor(layout, bound ?: primaryLanguage, unnamedName, bound) },
+        boards.map { (layout, bound) ->
+            val own = bound ?: primaryLanguage
+                ?.let { SwipeLanguageChoice.choose(layout.script, it, secondaryLanguage) }
+                ?.takeIf { it.usesSecondary }?.language
+            factsFor(layout, own ?: primaryLanguage, unnamedName, own)
+        },
     )
 
     private fun formatLetters(raw: String): String {

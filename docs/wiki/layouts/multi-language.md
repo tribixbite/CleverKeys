@@ -82,6 +82,12 @@ switches the language with it, and the suggestion bar shows the new language. La
 on **Follow Multi-Language settings** use the Primary and Secondary languages above, exactly
 as before. This also works for three or more languages: bind one layout per language.
 
+On such an unbound layout a swipe is read in the primary language. If the layout's script is not
+one the primary language is written in, but is one the secondary language is written in (Russian
+as the secondary language on ЙЦУКЕН, with English as the primary), the swipe is read in the
+secondary language. Version 2.0.0 does not do this yet: there, set the layout's language to
+Russian in Layout Manager to swipe on it.
+
 - A custom layout can declare a default with `language="fa"` on its `<keyboard>` element;
   the choice in Layout Manager overrides it. The built-in **Persian PC** layout declares
   `language="fa"`, so its chip reads "Persian (layout default)"; pick **Follow Multi-Language
