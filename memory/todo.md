@@ -1005,7 +1005,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     none over a second (peak 541 MB); a forced cut in mid-speech no longer ends a sentence
     (`withoutClosingSentenceMark`, both engines; costs a full stop when the cut is a real
     sentence end with no pause after it). Native heap 8 MB after every close with the arena on
-    (§14.6), so two threads with the arena on is now the engine's default. Next: a person
+    (§14.6), so two threads with the arena on is now the engine's default; one thread for the
+    decoder and joiner saves 23 % CPU and is the default too, spinning off and a 15/20 s
+    segment limit were measured and not adopted (§14.7). Spec section written. Next: a person
     speaking; then the published pack
     (`build_voice_pack.py`), licence list entries,
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the

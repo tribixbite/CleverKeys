@@ -324,23 +324,39 @@ class OfflineTransducerEngine private constructor(
             val env = OrtEnvironment.getEnvironment()
             val opened = ArrayList<OrtSession>(3)
             try {
-                OrtSession.SessionOptions().use { so ->
-                    so.setIntraOpNumThreads(settings.threads)
-                    so.setInterOpNumThreads(1)
-                    so.setCPUArenaAllocator(settings.arena)
-                    so.setMemoryPatternOptimization(false)
-                    fun open(name: String) = env.createSession(File(packDir, name).path, so).also { opened += it }
-                    val encoder = open(ENCODER)
-                    val decoder = open(DECODER)
-                    val joiner = open(JOINER)
+                // Two option sets: the decoder and joiner (the search) are tiny graphs run once a
+                // token and get one thread; see OrtSettings.
+                fun sessionOptions(threads: Int) = OrtSession.SessionOptions().also { so ->
+                    try {
+                        so.setIntraOpNumThreads(threads)
+                        so.setInterOpNumThreads(1)
+                        so.setCPUArenaAllocator(settings.arena)
+                        // The encoder's input grows with every pass: no fixed memory pattern.
+                        so.setMemoryPatternOptimization(false)
+                        if (!settings.spin) so.addConfigEntry("session.intra_op.allow_spinning", "0")
+                    } catch (e: Throwable) {
+                        so.close()
+                        throw e
+                    }
+                }
+                sessionOptions(settings.threads).use { encoderOptions ->
+                  sessionOptions(settings.searchThreads).use { searchOptions ->
+                    fun open(name: String, so: OrtSession.SessionOptions) =
+                        env.createSession(File(packDir, name).path, so).also { opened += it }
+                    val encoder = open(ENCODER, encoderOptions)
+                    val decoder = open(DECODER, searchOptions)
+                    val joiner = open(JOINER, searchOptions)
                     checkGraphs(config, encoder, decoder, joiner)
                     val report = SpeechMemoryReport(
                         modelBytes = REQUIRED_FILES.sumOf { File(packDir, it).length() },
                         loadMillis = (System.nanoTime() - started) / 1_000_000,
                         detail = "offline transducer, context ${config.contextSize}, ${config.vocabSize} tokens, CPU EP, " +
-                            "${settings.threads} threads, arena ${if (settings.arena) "on" else "off"}",
+                            "${settings.threads} threads, arena ${if (settings.arena) "on" else "off"}" +
+                            ", search ${settings.searchThreads}" +
+                            (if (settings.spin) "" else ", spin off"),
                     )
                     return OfflineTransducerEngine(env, config, encoder, decoder, joiner, tokens, report)
+                  }
                 }
             } catch (e: Throwable) {
                 // Everything, not only exceptions: the graphs are native memory nothing else frees.
@@ -406,15 +422,29 @@ class OfflineTransducerEngine private constructor(
      * thread with the arena off (the model's own `low-memory.cfg`, and this engine's first
      * default) the median pass fell from 0.5 s to 0.3 s and no pass took over a second, for
      * 75 to 100 MB more peak memory; after [close] the native heap was back at its level before
-     * the load in every one of six load–use–close cycles. The hints restore the old settings
-     * for a comparison. Pure (`OfflineTransducerEngineTest`).
+     * the load in every one of six load–use–close cycles. The decoder and joiner sessions get
+     * ONE thread: with the encoder's two the engine used 30 % more CPU for the same text and no
+     * faster a pass (section 14.7). Spinning stays on: with it off a pass took nearly twice as
+     * long for the same CPU. The hints exist for comparisons. Pure (`OfflineTransducerEngineTest`).
      */
-    internal data class OrtSettings(val threads: Int, val arena: Boolean) {
+    internal data class OrtSettings(
+        val threads: Int,
+        val arena: Boolean,
+        /** Threads of the decoder and joiner sessions: one unless a hint says the encoder's. */
+        val searchThreads: Int = 1,
+        /** Whether idle ONNX Runtime threads spin before they sleep (its default). */
+        val spin: Boolean = true,
+    ) {
         companion object {
-            fun of(options: SpeechEngineOptions) = OrtSettings(
-                threads = if (options.engineHints[HINT_THREADS] == "one") 1 else options.threads.coerceIn(1, 8),
-                arena = options.engineHints[HINT_ARENA] != "off",
-            )
+            fun of(options: SpeechEngineOptions): OrtSettings {
+                val threads = if (options.engineHints[HINT_THREADS] == "one") 1 else options.threads.coerceIn(1, 8)
+                return OrtSettings(
+                    threads = threads,
+                    arena = options.engineHints[HINT_ARENA] != "off",
+                    searchThreads = if (options.engineHints[HINT_SEARCH_THREADS] == "options") threads else 1,
+                    spin = options.engineHints[HINT_SPIN] != "off",
+                )
+            }
         }
     }
 
@@ -426,6 +456,12 @@ class OfflineTransducerEngine private constructor(
 
         /** `engineHints["arena"] = "off"`: without ONNX Runtime's CPU arena. */
         const val HINT_ARENA = "arena"
+
+        /** `engineHints["search"] = "options"`: the encoder's thread count for the decoder and joiner too. */
+        const val HINT_SEARCH_THREADS = "search"
+
+        /** `engineHints["spin"] = "off"`: ONNX Runtime's threads sleep at once when idle. */
+        const val HINT_SPIN = "spin"
 
         const val ENCODER = "encoder.onnx"
         const val DECODER = "decoder.onnx"

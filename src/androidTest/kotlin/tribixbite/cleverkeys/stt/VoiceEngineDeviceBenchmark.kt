@@ -69,7 +69,7 @@ class VoiceEngineDeviceBenchmark {
         assumeLogged(TAG, "opt-in: -e voiceBench 1", args.getString("voiceBench") == "1")
         val pack = args.getString("voicePack") ?: "voicepack-moonshine-v2-tiny-en.zip"
         // "arena=off,ep=xnnpack" → engine hints; the keyboard itself passes none. Each engine
-        // documents its own (the transducer engine: threads=one, arena=off) and ignores the
+        // documents its own (the transducer engine: threads=one, arena=off, search=options, spin=off) and ignores the
         // rest without a word: check the settings in the VOICE_BENCH line, not the hints.
         val hints = args.getString("voiceBenchHints").orEmpty().split(',').filter { '=' in it }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }

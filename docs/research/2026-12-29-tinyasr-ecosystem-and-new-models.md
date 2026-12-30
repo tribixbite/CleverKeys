@@ -1263,10 +1263,46 @@ long dictation), then five more cycles of load, one clip, close, then 30 s of re
   that first default it costs 75 to 100 MB of peak memory and about half again as much CPU
   (0.77 against 0.52–0.55 CPU seconds per second of audio in the clip-by-clip round), and no
   pass takes a second any more.
-- Open: the decoder and joiner sessions get the same two threads as the encoder although
-  they are tiny graphs called once a token; the search's share of a pass rose from about 37
-  to about 46 ms with two threads. One thread for those two sessions, and ONNX Runtime's
-  thread spinning off, are the things to measure for battery.
+- The decoder and joiner sessions got the same two threads as the encoder although they are
+  tiny graphs called once a token; measured and changed in 14.7.
+
+### 14.7 Search threads, spinning, and the segment limit
+
+Same phone and clips, the settings of 14.6 as the base; each of the first three rows ran twice.
+
+| Setting | Pass median · 90th pct. | Passes over 1 s | CPU s per audio s | Encoder · search time, all passes |
+|---|---|---|---|---|
+| Base: 2 threads for all three sessions | 284–296 · 489–513 ms | 0 | 0.771–0.776 | 30.8–31.3 s · 5.8 s |
+| One thread for decoder and joiner | 257–277 · 452–471 ms | 0 | 0.596 (both runs) | 30.0 s · 5.2 s (both) |
+| Spinning off | 528–536 · 834–838 ms | 1–2 | 0.741–0.756 | 42.8–43.7 s · 6.1–6.5 s |
+| Both | 536 · 833 ms | 1 | 0.749 | 44.8 s · 5.0 s |
+
+- **One thread for the decoder and joiner is now the default**: 23 % less CPU (0.596 against
+  0.771–0.776), a pass no slower, the same error counts (9 of 353 clip by clip, 12 in the joined
+  dictation, in the two base runs and the two with one thread). The second thread of those two sessions only spun.
+- **Spinning stays on.** With it off the encoder's time rises from 31 to 43–45 s although the
+  engine makes fewer passes (97–99 against 126), a pass takes nearly twice as long, and the
+  CPU time is about the same.
+
+**The segment limit** (the pack's `maxSegmentSeconds`; base settings; joined dictation with
+no gap between the clips unless said):
+
+| Limit | Segments (forced) | Word errors | Interim pass median · 90th pct. · max | Closing step median · max | CPU s per audio s |
+|---|---|---|---|---|---|
+| 10 s (two runs) | 14 (13) | 12 | 367–381 · 546–557 · 604–613 ms | 825–862 · 930–955 ms | 0.753–0.760 |
+| 15 s | 9 (8) | 10 | 479 · 823 · 948 ms | 1,187 · 1,282 ms | 0.890 |
+| 20 s | 7 (6) | 12 | 553 · 1,131 · 1,313 ms | 1,550 · 1,612 ms | 1.010 |
+| 20 s, 1 s gap between clips | 18 (0) | 8 | 348 · 549 · 851 ms | 491 · 780 ms | 0.769 |
+| 10 s, 1 s gap (14.5, earlier settings) | 19 (3) | 9 | | | |
+
+- A longer limit means fewer forced cuts but did not mean fewer errors (12, 10, 12), and it
+  makes every pass on a long sentence slower: at 20 s one interim pass in ten is over 1.1 s
+  and the closing step takes 1.5 s. With pauses in the speech the limit hardly matters (no
+  forced cut at 20 s, three at 10 s, 8 against 9 errors).
+- Not changed: the limit stays 10 s. 15 s is a candidate for a pack on fast phones only; the
+  Sagas' slower cores and a person speaking would have to be measured first.
+- One sample each for 15 s and 20 s, and the phone warmed from 22 to 29 °C over the series; the
+  repeated rows were run at both ends of it and agree.
 
 ## Sources
 

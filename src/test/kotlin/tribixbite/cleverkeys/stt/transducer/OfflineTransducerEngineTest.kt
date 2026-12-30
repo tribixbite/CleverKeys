@@ -96,6 +96,23 @@ class OfflineTransducerEngineTest {
         assertThat(hinted(OfflineTransducerEngine.HINT_ARENA, "off")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = false))
         assertThat(hinted(OfflineTransducerEngine.HINT_THREADS, "options")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
         assertThat(hinted(OfflineTransducerEngine.HINT_ARENA, "on")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
+        // The two measurement hints; without them the search has one thread and spinning is on.
+        assertThat(shipped.searchThreads).isEqualTo(1)
+        assertThat(shipped.spin).isTrue()
+        assertThat(hinted(OfflineTransducerEngine.HINT_SEARCH_THREADS, "options"))
+            .isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true, searchThreads = 3, spin = true))
+        assertThat(hinted(OfflineTransducerEngine.HINT_SEARCH_THREADS, "one").searchThreads).isEqualTo(1)
+        // "The encoder's count" follows the thread hint.
+        assertThat(
+            OfflineTransducerEngine.OrtSettings.of(
+                SpeechEngineOptions(
+                    threads = 3,
+                    engineHints = mapOf(OfflineTransducerEngine.HINT_THREADS to "one", OfflineTransducerEngine.HINT_SEARCH_THREADS to "options"),
+                )
+            )
+        ).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 1, arena = true, searchThreads = 1, spin = true))
+        assertThat(hinted(OfflineTransducerEngine.HINT_SPIN, "off"))
+            .isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true, searchThreads = 1, spin = false))
         val hinted = OfflineTransducerEngine.OrtSettings.of(
             SpeechEngineOptions(
                 threads = 3,

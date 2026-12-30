@@ -186,8 +186,10 @@ see NFR-1 and research §6.7.1).
    ├─ MicPermissionGate (pure) ── MicPermissionActivity (transparent, requests RECORD_AUDIO)
    ├─ VoicePackManager (pure JVM over files/voicepacks/) ── VoicePackManifest (pure)
    ├─ SpeechEngineRegistry (pure) ──► SpeechEngineFactory ──► SpeechEngine ──► SpeechSession
-   │                                    └─ stt/moonshine/MoonshineV2StreamingEngine (ONLY place
-   │                                       that knows Moonshine: five .ort graphs + tokenizer.bin)
+   │                                    ├─ stt/moonshine/MoonshineV2StreamingEngine (ONLY place
+   │                                    │  that knows Moonshine: five .ort graphs + tokenizer.bin)
+   │                                    └─ stt/transducer/OfflineTransducerEngine (research branch,
+   │                                       2026-12-30: three .onnx graphs + tokens.txt; no pack published)
    ├─ AudioCapture (AudioRecord, 16 kHz mono, VOICE_RECOGNITION) — only while listening
    ├─ VoiceSessionMachine (pure state machine)
    └─ VoiceTextPolicy (pure) ──► VoiceHost.apply (VoiceInputBridge): app InputConnection | inline field
@@ -200,6 +202,8 @@ see NFR-1 and research §6.7.1).
 - `stt/moonshine/` holds the only Moonshine code. `SttArchitectureDriftTest` fails when any file
   outside `stt/moonshine/` refers to `stt.moonshine` or `Moonshine`, except the one registration
   line in `stt/SpeechEngineRegistry.kt`.
+- `stt/transducer/` is held to the same rule on the research branch
+  (`theRegistryNamesTheTransducerEngineExactlyOnceInCode`).
 - A new engine: add `stt/<engine>/<Engine>.kt` implementing `SpeechEngineFactory`, add one entry
   to `SpeechEngineRegistry.DEFAULT_FACTORIES`, publish a pack whose manifest names the new
   `engine.id`. Old packs keep working while their factory is registered; a pack for an engine
@@ -296,6 +300,50 @@ the downloaded asset was re-hashed), marked experimental, tiny still the recomme
 - With tiny and small both installed, `activePack` takes the first by NAME, i.e. small
   ("English — Moonshine v2 small…" sorts before "…tiny"). There is no choice in Settings; the
   user removes one to switch (Open Questions 4; roadmap: plan doc §3.2).
+
+### Offline transducer engine (`stt/transducer/`, research branch 2026-12-30, no pack published)
+A second engine, id `zipformer-transducer-offline`, for icefall/k2 Zipformer transducer exports
+(built for Peel Listen 1: English, 46 MB, writes its own punctuation and capitals). Not in a
+release; registered on `agent/tinyasr-bench` only. Evidence and numbers:
+`docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` sections 11–14.
+
+Pack files: `encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`, `transducer.json`
+(`contextSize`, `vocabSize`, `inlineMarks`, `minSeconds`, `maxSegmentSeconds` 2–30 with 10 when
+omitted, optional `features`; every number bounded in `TransducerConfig`). The only pack so far is
+a local test pack (`scripts/research/stt/build_transducer_test_pack.py`, not for distribution).
+
+Runtime, all in the package: `KaldiFbank` (80-bin log-mel features, a port of kaldi-native-fbank
+with its framing) → encoder over the whole open segment → `TransducerGreedySearch` (decoder +
+joiner, one token at a time) → `InlineMarks` (the model's capital and punctuation marks into
+text). The model is not a streaming one, so live text comes from decoding the open segment again:
+a pass runs once a second of new audio has arrived, and then waits for twice the last pass's
+cost in new audio (at least 1 s, at most 4 s). Words two passes agree on are stable, as for
+Moonshine. Feature frames that more audio cannot change are kept between passes.
+
+ONNX Runtime settings: the CPU provider, `SpeechEngineOptions.threads` threads (two) for the
+encoder and one for the decoder and joiner, arena on, no fixed memory pattern. Measured on a
+Pixel 8 Pro: median pass 0.26–0.28 s over 4.5–11 s clips, none over a second, 0.60 CPU seconds
+per second of audio (Moonshine tiny: 0.37 s and 0.83), peak process memory 547–552 MB against
+Moonshine tiny's 638 MB, native heap back at its level before the load after every close.
+Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
+count for decoder and joiner), `spin=off`.
+
+Owed before this engine can ship: a published pack (`scripts/build_voice_pack.py`, hashes
+pinned), licence entries for the two ports, a row in `docs/RELEASE_RECORD.md` superseding the
+one that says only `stt/moonshine/` names an engine, a person speaking on the test phones, the
+Sagas (slower cores), and which pack wins when two are installed for one language
+(Open Question 4).
+
+### Forced cuts do not end a sentence (2026-12-30, research branch, both engines)
+A segment cut at `maxSegmentSeconds` while the speaker goes on is a cut in mid-sentence, but
+each segment is decoded alone, so both engines wrote a full stop there and a capital after it
+("…at least had. Been removed…"). `SpeechSegmenter` now reports whether the speaker went on
+(`SegmentEvent.End.midSpeech`: speech in the audio held back at the cut, or less than 0.26 s of
+quiet before it), and `VoiceInputController` drops the closing `.`, `!`, `?` or `…` of such a
+segment's last word (`withoutClosingSentenceMark`; a word with an inner dot such as "U.S." keeps
+it). The planner then lowers the next segment's first capital as it always did after text that
+does not end a sentence. Accepted costs: a real sentence end that coincides with such a cut loses
+its stop, and a proper noun right after it is lowered. A word split by the cut stays split.
 
 ### Data Structures
 ```kotlin
@@ -586,8 +634,9 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 3. Languages: de/es/ja/zh/ar/vi/tl streaming tiny models exist upstream; one pack each.
    A second engine is the alternative for languages Moonshine lacks: TinyASR, measured
    2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`); its ONNX exports and a new
-   English ONNX model are in `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md`;
-   no decision.
+   English ONNX model are in `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md`.
+   The English model has an engine on the research branch (section "Offline transducer
+   engine" above); whether it lands on `develop` is not decided.
 4. Two packs for one language (tiny + the optional small): today the first by name is used and
    the user removes one to switch (2026-11-05). Roadmap: a per-language pack choice for voice AND
    dictionary packs (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §3.2, target 2.1).
@@ -603,5 +652,5 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 ---
 
 **Created**: 2026-10-29
-**Last Updated**: 2026-12-29
+**Last Updated**: 2026-12-30
 **Owner**: CleverKeys maintainers
