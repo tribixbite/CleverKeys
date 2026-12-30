@@ -443,7 +443,7 @@
     <string name="appearance_split_title">Tastatură împărțită</string>
     <string name="appearance_split_desc">Pe un ecran lat (un telefon desfăcut sau o tabletă), tastatura apare în două jumătăți, câte una pentru fiecare deget mare. Nu se aplică atunci când este afișată tastatura numerică.</string>
     <string name="appearance_split_too_narrow">Acest ecran este prea îngust pentru o tastatură împărțită.</string>
-    <string name="appearance_split_repeat_title">Repetă literele din mijloc</string>
+    <string name="appearance_split_repeat_title">Repetă literele din mijloc pe tastatura împărțită</string>
     <string name="appearance_split_repeat_desc">Literele din mijloc (G și V pe QWERTY) apar pe ambele jumătăți.</string>
     <string name="appearance_scale_numpad_title">Scalează înălțimea tastaturii numerice</string>
     <string name="appearance_scale_numpad_desc">Întinde rândurile PIN și ale tastaturii numerice pe toată înălțimea tastaturii</string>

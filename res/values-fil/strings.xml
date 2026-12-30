@@ -428,7 +428,7 @@
     <string name="appearance_split_title">Hating keyboard</string>
     <string name="appearance_split_desc">Sa malapad na screen (nakabukas na foldable na telepono o tablet), lumalabas ang keyboard sa dalawang hati, isa para sa bawat hinlalaki. Hindi ito nalalapat habang ipinapakita ang numpad.</string>
     <string name="appearance_split_too_narrow">Masyadong makitid ang screen na ito para sa hating keyboard.</string>
-    <string name="appearance_split_repeat_title">Ulitin ang mga gitnang titik</string>
+    <string name="appearance_split_repeat_title">Ulitin ang mga gitnang titik kapag hati</string>
     <string name="appearance_split_repeat_desc">Lumalabas sa parehong hati ang mga titik sa gitna (G at V sa QWERTY).</string>
     <string name="appearance_scale_numpad_title">I-scale ang taas ng numpad</string>
     <string name="appearance_scale_numpad_desc">Ibanat ang mga hilera ng PIN at numpad sa buong taas ng keyboard</string>

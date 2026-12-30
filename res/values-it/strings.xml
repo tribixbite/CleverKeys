@@ -459,7 +459,7 @@
     <string name="appearance_split_title">Tastiera divisa</string>
     <string name="appearance_split_desc">Su uno schermo largo (un telefono aperto o un tablet) la tastiera appare in due metà, una per ogni pollice. Non vale quando è visibile il tastierino numerico.</string>
     <string name="appearance_split_too_narrow">Questo schermo è troppo stretto per una tastiera divisa.</string>
-    <string name="appearance_split_repeat_title">Ripeti le lettere centrali</string>
+    <string name="appearance_split_repeat_title">Ripeti le lettere centrali con la tastiera divisa</string>
     <string name="appearance_split_repeat_desc">Le lettere al centro (G e V su QWERTY) compaiono in entrambe le metà.</string>
     <string name="appearance_scale_numpad_title">Adatta altezza tastierino</string>
     <string name="appearance_scale_numpad_desc">Estende le righe di PIN e tastierino numerico a tutta l\'altezza della tastiera</string>

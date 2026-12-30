@@ -433,7 +433,7 @@
     <string name="appearance_split_title">Klawiatura dzielona</string>
     <string name="appearance_split_desc">Na szerokim ekranie (rozłożony telefon lub tablet) klawiatura jest wyświetlana w dwóch połowach, po jednej dla każdego kciuka. Nie działa, gdy widoczna jest klawiatura numeryczna.</string>
     <string name="appearance_split_too_narrow">Ten ekran jest za wąski na klawiaturę dzieloną.</string>
-    <string name="appearance_split_repeat_title">Powtarzaj środkowe litery</string>
+    <string name="appearance_split_repeat_title">Powtarzaj środkowe litery na klawiaturze dzielonej</string>
     <string name="appearance_split_repeat_desc">Litery ze środka (G i V w układzie QWERTY) są na obu połowach.</string>
     <string name="appearance_scale_numpad_title">Skaluj wysokość klawiatury numerycznej</string>
     <string name="appearance_scale_numpad_desc">Rozciągnij wiersze PIN i klawiatury numerycznej na pełną wysokość klawiatury</string>

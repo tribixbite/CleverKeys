@@ -434,7 +434,7 @@
     <string name="appearance_split_title">Розділена клавіатура</string>
     <string name="appearance_split_desc">На широкому екрані (розкритий складаний телефон або планшет) клавіатура показується двома половинами, по одній для кожного великого пальця. Не діє, доки показано цифрову клавіатуру.</string>
     <string name="appearance_split_too_narrow">Цей екран завузький для розділеної клавіатури.</string>
-    <string name="appearance_split_repeat_title">Повторювати середні літери</string>
+    <string name="appearance_split_repeat_title">Повторювати середні літери при розділенні</string>
     <string name="appearance_split_repeat_desc">Літери посередині (G і V у QWERTY) є на обох половинах.</string>
     <string name="appearance_scale_numpad_title">Масштабувати висоту цифрової клавіатури</string>
     <string name="appearance_scale_numpad_desc">Розтягувати ряди PIN та цифрової клавіатури на всю висоту клавіатури</string>

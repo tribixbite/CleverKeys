@@ -424,7 +424,7 @@
     <string name="appearance_split_title">Osztott billentyűzet</string>
     <string name="appearance_split_desc">Széles kijelzőn (kinyitott telefonon vagy táblagépen) a billentyűzet két félben jelenik meg, mindkét hüvelykujjnak egy. Nem érvényes, amíg a numerikus billentyűzet látható.</string>
     <string name="appearance_split_too_narrow">Ez a kijelző túl keskeny az osztott billentyűzethez.</string>
-    <string name="appearance_split_repeat_title">Középső betűk ismétlése</string>
+    <string name="appearance_split_repeat_title">Középső betűk ismétlése osztott billentyűzeten</string>
     <string name="appearance_split_repeat_desc">A középre eső betűk (QWERTY kiosztáson a G és a V) mindkét félen megjelennek.</string>
     <string name="appearance_scale_numpad_title">Számbillentyűzet magasságának nyújtása</string>
     <string name="appearance_scale_numpad_desc">A PIN- és numerikus sorok nyújtása a billentyűzet teljes magasságára</string>

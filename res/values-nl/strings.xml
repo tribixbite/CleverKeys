@@ -419,7 +419,7 @@
     <string name="appearance_split_title">Gesplitst toetsenbord</string>
     <string name="appearance_split_desc">Op een breed scherm (een opengevouwen telefoon of een tablet) verschijnt het toetsenbord in twee helften, één voor elke duim. Niet zolang het numerieke toetsenblok zichtbaar is.</string>
     <string name="appearance_split_too_narrow">Dit scherm is te smal voor een gesplitst toetsenbord.</string>
-    <string name="appearance_split_repeat_title">Middelste letters herhalen</string>
+    <string name="appearance_split_repeat_title">Middelste letters herhalen op gesplitst toetsenbord</string>
     <string name="appearance_split_repeat_desc">Letters in het midden (G en V op QWERTY) staan op beide helften.</string>
     <string name="appearance_scale_numpad_title">Numpad-hoogte schalen</string>
     <string name="appearance_scale_numpad_desc">PIN- en numpad-rijen uitrekken tot de volledige toetsenbordhoogte</string>

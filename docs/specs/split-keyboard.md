@@ -14,7 +14,7 @@ bottom row and the extra keys, and so are the symbol, Greek/Math, number and pho
   and a folded foldable, keep the whole keyboard. Folding and unfolding switch at once.
 - **Not** while the numpad is shown beside the letters (Settings → Input Behavior → Show Numpad): it
   already takes the extra width.
-- **Settings → Appearance.** *Split keyboard* and *Repeat middle letters*. Until the first is ever
+- **Settings → Appearance.** *Split keyboard* and *Repeat middle letters when split*. Until the first is ever
   touched it is on for a foldable and off for everything else, tablets included; Gboard and Samsung
   Keyboard start the same way on foldables, and Samsung's tablets start whole. Both are visible but
   disabled on a device whose screen can never be wide enough.
@@ -37,7 +37,7 @@ A key that lies across the cut:
 1. the space bar, or a key as wide as one, is stretched over the gap and stays one key: a thumb finds
    it anywhere, and sliding along it moves the cursor as usual;
 2. a letter with at least a quarter of its width on each side is on both halves while *Repeat middle
-   letters* is on (G and V on QWERTY, three letters on ЙЦУКЕН). The copy stands in the gap, one key
+   letters when split* is on (G and V on QWERTY, three letters on ЙЦУКЕН). The copy stands in the gap, one key
    left of its right-hand neighbour, so turning the setting on or off moves no other key. It is left
    out where it would not leave half a key of empty strip;
 3. anything else goes to the half it is more on, the left one when that is a tie.
