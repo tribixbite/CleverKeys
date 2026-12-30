@@ -101,6 +101,16 @@ python build_database.py \
     --output ../../assets/gifs.db
 ```
 
+## Repairing Published Packs (`repair_packs.py`)
+
+Rewrites only the metadata of built packs (sizes, durations, search words, categories, `gid:` link
+markers) from the pictures in them and the pipeline's own records; pictures stay byte for byte.
+
+```bash
+python repair_packs.py --packs published/ --output repaired/ \
+    --history download_history.json --discord discord_processed.jsonl
+```
+
 ## Pipeline Steps
 
 ### 1. Download (`download_tgif.py`)
