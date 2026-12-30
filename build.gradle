@@ -902,6 +902,10 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.SttArchitectureDriftTest',
     'tribixbite.cleverkeys.stt.moonshine.MoonshineTokenizerTest',
     'tribixbite.cleverkeys.stt.moonshine.MoonshineV2StreamingEngineTest',
+    // 2026-12-30: Kaldi filterbank features for the transducer engine, against kaldi-native-fbank.
+    'tribixbite.cleverkeys.stt.transducer.KaldiFbankTest',
+    'tribixbite.cleverkeys.stt.transducer.TransducerTextTest',
+    'tribixbite.cleverkeys.stt.transducer.TransducerGreedySearchTest',
     // RTL (fa): directional arrows must be Icons.AutoMirrored.*.
     'tribixbite.cleverkeys.RtlMirroringDriftTest',
     // ARC-112 (2026-09-02): the swipe key-registration filter's pure core. Pins the
