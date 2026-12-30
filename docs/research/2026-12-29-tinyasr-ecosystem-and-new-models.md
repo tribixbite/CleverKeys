@@ -1304,6 +1304,49 @@ no gap between the clips unless said):
 - One sample each for 15 s and 20 s, and the phone warmed from 22 to 29 °C over the series; the
   repeated rows were run at both ends of it and agree.
 
+### 14.8 A second phone: Saga (Snapdragon 8+ Gen 1, Android 14)
+
+The same APKs' successor (the defaults of 14.7), the same 18 clips, the Saga at `.202`, one
+process per row, no audio played. Its fastest core runs at 3.19 GHz, so this is a second fast
+phone and a second vendor, not a slow one. The phone warmed from 28 to 36 °C over the eight runs.
+
+| | Peel, default (three runs) | Peel, first default (1 thread, arena off) | Moonshine tiny as shipped (two runs) |
+|---|---|---|---|
+| Word errors, clip by clip · joined dictation | 9 · 12 | 9 · 12 | 14 · 17 |
+| Pass median · 90th pct. · max | 126–138 · 217–242 · 348–395 ms | 167 · 322 · 531 ms | 95–97 · 133–138 · 289–291 ms |
+| Final pass of a clip, median | 200–216 ms | 305 ms | 74–81 ms |
+| Joined dictation: interim pass median · max | 145–159 · 269–287 ms | 198 · 533 ms | 119–121 · 563–567 ms |
+| Joined dictation: closing step median · max | 324–356 · 342–380 ms | 463 · 502 ms | 776–783 · 1,139–1,154 ms |
+| CPU s per audio s, clip by clip | 0.292–0.326 | 0.217 | 0.222–0.226 |
+| Peak process memory | 427–430 MB | 741 MB | 559–561 MB |
+| Load | 528–542 ms | 516 ms | 161–163 ms |
+
+- **The text is the same as on the Pixel**: 9 and 12 errors for Peel, 14 and 17 for Moonshine
+  tiny, 13 forced cuts of which 13 in mid-speech, 44 marks and 24 capitals in the field.
+- **No pass is near a second on this phone** for either engine. Moonshine tiny is the faster
+  one per pass here (95–97 against 126–138 ms) and uses less CPU (0.22 against 0.29–0.33),
+  the reverse of the Pixel; Peel is the faster one where a 10 s segment closes (324–356
+  against 776–783 ms), as on the Pixel, and needs about 130 MB less memory.
+- **Memory with the default**: three rounds of the clips peak at 431 MB in every round; native
+  heap 11 MB after each of six closes and after 30 s rest (process 205 MB before the load, 301
+  MB after the rest, the same as after a Moonshine run).
+- **The first default is worse here too, and differently**: slower passes as on the Pixel, and
+  a peak of 741 MB with 534 MB still in the process after close, against 468–479 MB peak on
+  the Pixel with the arena off. One run; not explained (the two phones' system allocators
+  differ). It is no longer the default, so it was not followed up.
+- **Two search threads** made no measurable difference here: 0.340 CPU s per audio s against
+  0.292–0.341 for one thread across four runs, the same pass times. The 23 % of 14.7 is the
+  Pixel's.
+- **Feature time is a debug-build artefact of the Pixel**: 0.2 s for 130 passes here against
+  6.3 s for 126 on the Pixel, the same Kotlin code in the same debug APK. So the "features
+  10 % of a pass" of 14.5 does not carry to other phones, and what a release build does on
+  either was not measured.
+
+Still not measured: a phone with slow cores (a Note10+ from 2019 is on the bench; the debug
+keyboard is its default keyboard, so it was left alone), a release build, and a person speaking.
+The Saga was put back as found: test app removed, its earlier debug build reinstalled (same
+hash), install-verifier setting unset, default keyboard unchanged.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
