@@ -794,7 +794,8 @@ the fastest core and 2.6 s on the 2.37 GHz core (a 19.8 s sentence).
   second keeps up only while the open sentence is shorter than about 12 s on the fastest core
   or about 8 s on the slower one.
 - **Two unpinned threads were slower than one thread on the fastest core** (the scheduler used
-  slower cores). The app's default of two threads cannot be assumed to help.
+  slower cores). The app's default of two threads cannot be assumed to help. (That was the
+  simulation; in the app itself two threads were faster, sections 14.5 and 14.6.)
 - **The interval is a real knob.** Passes every 2 s halve the compute, lose nothing in accuracy
   and retract less, at the price of the first committed word arriving a second later. Passes
   every 0.5 s nearly double the compute for half a second.
@@ -1169,8 +1170,8 @@ found.)
 
 ### 14.4 What follows for the engine
 
-1. Done the same day (14.5): the time is the encoder's, and the arena and thread settings
-   decide it. Open: measure memory after close with the arena on, then choose the default.
+1. Done the same day (14.5, 14.6): the time is the encoder's, the arena and thread settings
+   decide it, the arena leaves nothing behind after close, and the default was changed.
 2. Done the same day (14.5), engine-neutral: no sentence end at a forced cut in mid-speech.
    Open: the cost at real sentence ends with a person speaking; a word split by a cut.
 3. Then the published pack (pinned upstream files, Apache-2.0 LICENSE and NOTICE), the spec,
@@ -1216,8 +1217,7 @@ speaker went on).
   against 8 (the pass schedule differs, so different words are committed early).
 - The run with the hints `threads=2` and `threads=4` changed nothing because the engine only
   understands `threads=options`; they are two more samples of the default.
-- Not decided here: the engine's default stays one thread with the arena off until the memory
-  left behind after close is measured with the arena on (the app's rule for Moonshine:
+- The default was changed after the memory run of 14.6 (the app's rule for Moonshine:
   `Debug.getNativeHeapAllocatedSize()` after close, not RSS).
 
 **The forced-cut rule.** In the joined dictation (13 forced cuts, all with the speaker going
@@ -1238,6 +1238,35 @@ computed one. Its smaller findings gave the still-speaking flag, the exemption f
 abbreviations ("U.S."), and a per-session reuse check in the engine test. A new segmenter
 test then showed the flag was false when the cut fell on a short dip between words; a cut on
 the newest audio now counts as mid-speech unless the quiet before it lasted 0.26 s.
+
+### 14.6 Memory with the arena on, and the default
+
+Same phone, same clips. Each run is one process: the 18 clips three times on one engine (a
+long dictation), then five more cycles of load, one clip, close, then 30 s of rest.
+
+| | Peel, 2 threads, arena on (two runs) | Peel, 2 threads, arena off | Moonshine tiny as shipped |
+|---|---|---|---|
+| Pass median, rounds 1 · 2 · 3 | 299–317 · 287–288 · 275–292 ms | 411 · 415 · 416 ms | 377 · 370 · 369 ms |
+| Passes over 1 s, per round | 0 | 4–5 | 0 |
+| Peak process memory, after round 1 · 3 | 543–548 · 555–556 MB | 468 · 479 MB | 628 · 638 MB |
+| Process memory after each close (six) | 321–378 MB | 330–371 MB | 340–423 MB |
+| Process memory after 30 s rest | 313–314 MB | 314 MB | 318 MB |
+| Native heap allocated after every close | 8 MB | 8 MB | 8 MB |
+| Process memory before the first load | 279 MB | 279 MB | 279 MB |
+
+- **The arena leaves nothing behind.** The native heap is at 8 MB after every one of the six
+  closes and after the rest, in all four runs, and the peak does not climb from round to
+  round beyond 12 MB. Process memory after close swings by tens of megabytes in every
+  configuration, Moonshine's included, which is why the app's rule is to read the native heap.
+- **The default is now two threads with the arena on** (`SpeechEngineOptions.threads`, as for
+  Moonshine); the hints `threads=one` and `arena=off` give the first default back. Against
+  that first default it costs 75 to 100 MB of peak memory and about half again as much CPU
+  (0.77 against 0.52–0.55 CPU seconds per second of audio in the clip-by-clip round), and no
+  pass takes a second any more.
+- Open: the decoder and joiner sessions get the same two threads as the encoder although
+  they are tiny graphs called once a token; the search's share of a pass rose from about 37
+  to about 46 ms with two threads. One thread for those two sessions, and ONNX Runtime's
+  thread spinning off, are the things to measure for battery.
 
 ## Sources
 

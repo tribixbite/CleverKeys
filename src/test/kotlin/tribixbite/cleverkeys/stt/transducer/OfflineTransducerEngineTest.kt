@@ -80,14 +80,29 @@ class OfflineTransducerEngineTest {
     @Test
     fun theDefaultSettingsNeedNoPack() {
         val shipped = OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions())
-        assertWithMessage("keyboard default").that(shipped).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 1, arena = false))
+        // Two threads with the arena on is what was measured on a phone (research note 14.6);
+        // a change of the app-wide thread default must be a decision for this engine too.
+        assertWithMessage("keyboard default").that(shipped).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 2, arena = true))
+        assertThat(OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(threads = 3)))
+            .isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
+        // A caller's thread count is bounded; the hints give the first default back.
+        assertThat(OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(threads = 64)).threads).isEqualTo(8)
+        // Zero would tell ONNX Runtime to use every core.
+        assertThat(OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(threads = 0)).threads).isEqualTo(1)
+        assertThat(OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(threads = -3)).threads).isEqualTo(1)
+        // Each hint alone, and the values of the first default's hints, which now mean nothing.
+        fun hinted(key: String, value: String) = OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(threads = 3, engineHints = mapOf(key to value)))
+        assertThat(hinted(OfflineTransducerEngine.HINT_THREADS, "one")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 1, arena = true))
+        assertThat(hinted(OfflineTransducerEngine.HINT_ARENA, "off")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = false))
+        assertThat(hinted(OfflineTransducerEngine.HINT_THREADS, "options")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
+        assertThat(hinted(OfflineTransducerEngine.HINT_ARENA, "on")).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
         val hinted = OfflineTransducerEngine.OrtSettings.of(
             SpeechEngineOptions(
                 threads = 3,
-                engineHints = mapOf(OfflineTransducerEngine.HINT_THREADS to "options", OfflineTransducerEngine.HINT_ARENA to "on"),
+                engineHints = mapOf(OfflineTransducerEngine.HINT_THREADS to "one", OfflineTransducerEngine.HINT_ARENA to "off"),
             )
         )
-        assertThat(hinted).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 3, arena = true))
+        assertThat(hinted).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 1, arena = false))
     }
 
     @Test

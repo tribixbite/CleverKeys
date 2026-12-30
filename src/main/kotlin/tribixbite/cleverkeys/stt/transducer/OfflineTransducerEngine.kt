@@ -42,10 +42,8 @@ import kotlin.math.min
  *
  * TODO: registered on the research branch only; no pack is published and the engine is not
  * in `docs/specs/voice-input.md`. Phone runs (that document, section 14: Pixel 8 Pro,
- * 2026-12-30): the encoder is 84 % of a pass; with one thread and the arena off (the default
- * here) a pass over a 4.5–11 s clip takes a median 0.5 s and one in eight over a second, with
- * the hints `threads=options` and `arena=on` 0.31 s and none, for 75 MB more peak memory.
- * Before changing the default, measure what the arena leaves allocated after [close]. A cut at
+ * 2026-12-30): the encoder is 84 % of a pass; with the settings of [OrtSettings] a pass over a
+ * 4.5–11 s clip takes a median 0.3 s. Open: a person speaking, other phones, and a cut at
  * `maxSegmentSeconds` can still split a word between two segments.
  */
 class OfflineTransducerEngine private constructor(
@@ -400,19 +398,22 @@ class OfflineTransducerEngine private constructor(
     }
 
     /**
-     * The ONNX Runtime settings. With no hints (what the keyboard passes): ONE thread whatever
-     * [SpeechEngineOptions.threads] says, and the CPU arena off.
+     * The ONNX Runtime settings. With no hints (what the keyboard passes):
+     * [SpeechEngineOptions.threads] threads and the CPU arena on, as the app runs its other
+     * voice engine.
      *
-     * One thread: on the Pixel 8 Pro two unpinned threads were slower than one on the fastest
-     * core (research note section 11.2). Arena off: the model's own published setting
-     * (`low-memory.cfg`), the one every desk measurement was made with. Both are unmeasured in
-     * the app, so both have a hint. Pure (`OfflineTransducerEngineTest`).
+     * Measured in the app on a Pixel 8 Pro (research note sections 14.5 and 14.6): against one
+     * thread with the arena off (the model's own `low-memory.cfg`, and this engine's first
+     * default) the median pass fell from 0.5 s to 0.3 s and no pass took over a second, for
+     * 75 to 100 MB more peak memory; after [close] the native heap was back at its level before
+     * the load in every one of six load–use–close cycles. The hints restore the old settings
+     * for a comparison. Pure (`OfflineTransducerEngineTest`).
      */
     internal data class OrtSettings(val threads: Int, val arena: Boolean) {
         companion object {
             fun of(options: SpeechEngineOptions) = OrtSettings(
-                threads = if (options.engineHints[HINT_THREADS] == "options") options.threads.coerceIn(1, 8) else 1,
-                arena = options.engineHints[HINT_ARENA] == "on",
+                threads = if (options.engineHints[HINT_THREADS] == "one") 1 else options.threads.coerceIn(1, 8),
+                arena = options.engineHints[HINT_ARENA] != "off",
             )
         }
     }
@@ -420,10 +421,10 @@ class OfflineTransducerEngine private constructor(
     companion object {
         const val ENGINE_ID = "zipformer-transducer-offline"
 
-        /** `engineHints["threads"] = "options"`: use [SpeechEngineOptions.threads] instead of one. */
+        /** `engineHints["threads"] = "one"`: one thread instead of [SpeechEngineOptions.threads]. */
         const val HINT_THREADS = "threads"
 
-        /** `engineHints["arena"] = "on"`: ONNX Runtime's CPU arena. */
+        /** `engineHints["arena"] = "off"`: without ONNX Runtime's CPU arena. */
         const val HINT_ARENA = "arena"
 
         const val ENCODER = "encoder.onnx"
