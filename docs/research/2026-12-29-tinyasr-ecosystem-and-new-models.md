@@ -18,6 +18,8 @@ A third round the same day is in section 10: four sets of ordinary speech (podca
 meetings, earnings calls) and all sets re-recorded through a Pixel 8 Pro's loudspeaker and
 microphone, for the shipped Moonshine engine, TinyASR (two runtimes) and Peel. Section 11 is a
 spike on live text from an offline model.
+Section 12 is a survey of other engines and of options for languages other than English; nothing
+in it was run.
 
 ## Summary
 
@@ -833,6 +835,69 @@ python3 scripts/research/stt/moonshine_stream_ort.py --model-dir <moonshine> --t
 #   --taskset 100 --threads 1 (or no --taskset with --threads 2) --kind peel --list prefixes.tsv
 ```
 
+## 12. Other engines, and languages other than English (survey, 2026-12-29)
+
+Question: is anything else worth measuring, and what are the options for other languages?
+Read, not run. Sizes are file sizes from the Hugging Face API on 2026-12-29; accuracy figures
+are the authors' own. "Fits" means the voice-pack limits (128 MiB per file, 256 MiB per pack)
+and a licence that can ship with a GPL-3.0 app.
+
+### 12.1 Languages other than English
+
+| Candidate | Languages | Licence | Size | Live text | Runs on what the app has | Notes |
+|---|---|---|---|---|---|---|
+| **Moonshine v2 tiny streaming** (`moonshine-ai/moonshine-voice-assets`, `quantized_26_11_07`) | ar, de, es, ja, tl, vi, zh (one model each) | MIT | 32.2–32.3 MB, largest file 19.7 MB | Yes, the shipped engine's own | **Yes**: the same eight files as the shipped English pack | Authors' scores, 400 clips each: es 6.2 %, vi 9.4 %, de 12.0 %, tl 14.9 %, ar 15.5 % WER; zh 16.1 %, ja 19.7 % character error. Their docs say scripts other than Latin need a token cap of 13 per second; the app's is a constant 6.5 (`MoonshineV2StreamingEngine.TOKENS_PER_SECOND`). No Korean or Ukrainian streaming model; the older ones for those are non-commercial. |
+| Moonshine v2 small streaming | de, es, ja | MIT | 121.6 MB, largest file 61.3 MB | Yes | Yes | es 4.9 %, de 7.5 % WER, ja 17.2 % character error by the authors. |
+| **TinyASR, sherpa-onnx INT8 exports** (`csukuangfj/sherpa-onnx-tiny-asr-*`) | 16 so far: en, es, it, pt, fr, de, zh (two scripts), ja, ko, th, lo, kk, ky, lt, lv | GPL-3.0 | encoder 63.8–67.3 MB | Only by re-decoding, as section 11 did for Peel | Graphs load in ORT 1.21.1 (English checked, section 10); would use the transducer engine proposed for Peel | The other 59 languages exist only as upstream packs for the Rust runtime. sherpa-onnx's `scripts/tiny_asr/export_onnx.py` is the exporter; not tried here. |
+| TinyASR, Rust runtime | 75 | GPL-3.0 | 30–38 MiB | Yes, its own | No: Rust library and JNI | First note; unchanged. |
+| Parakeet-EOU-120M (`soniqo/Parakeet-EOU-120M-ONNX-INT8`) | 25 European by its card | CC-BY-4.0 | about 132 + 16 + 6 MB by its card | Yes, cache-aware streaming in 320 ms steps | ONNX, but needs a 128-bin mel front end and a cache-carrying loop | The only true-streaming multi-language model found near the limits. The encoder is at the per-file limit. Its language list and stated base model (`nvidia/parakeet_realtime_eou_120m-v1`) were not verified. |
+| Kirinki-Global (`FeanorLabs`) | 12: en, es, fr, de, it, pt, pl, zh, ja, ko, ar, vi | Apache-2.0 | 138.55 MB in one file | No (5 s chunks) | No: own C++ runtime with a JNI library; no ONNX export | 5.39 % mean on FLEURS for the 12 languages and 6.27 % on the English leaderboard sets by its README. Over the per-file limit as published. A second native runtime, the same class of cost as TinyASR's. |
+| Vosk small streaming Zipformer (`alphacep`) | ru, bn, uz | Apache-2.0 | ru 26.2 MB INT8 encoder; bn, uz 91.0 MB FP32 | Yes, streaming transducer | ONNX; the streaming variant of the Peel engine's loop | Same family as the English streaming Zipformer measured in October. |
+| Kroko community streaming (`Banafo/Kroko-ASR`) | en, fr, de, es, pt, it, nl, he | "other" | 155.8 MB per language | Yes | — | Over the per-file limit; licence not read. |
+| Parakeet TDT 0.6B "redux" INT2 | 25 European | CC-BY-4.0 | 175.0 MB weights file | No | — | Over the per-file limit. |
+| GigaAM-v4 ru-en with punctuation (sherpa-onnx INT8) | ru, en | MIT upstream | 240.1 MB encoder | No | — | Over the limit. `ai-babai/gigaam-onnx` lists INT4 exports; sizes not checked. |
+| SenseVoice (zh, en, ja, ko, yue), Haas-ja v1.5 INT2, X-ASR zh-en | East Asian | mixed, some unstated | 237.1 / 233.4 / 161.7 MB | No | — | All over the per-file limit. |
+| Whisper tiny, base (multilingual) | 99 | MIT | 32–60 MB | By re-decoding | whisper.cpp only so far | Measured for English in November: the least accurate English model of that study, with a fixed 30 s encoder cost. |
+
+Against the keyboard's own languages: Moonshine covers es and de (plus ar, ja, zh, vi, tl).
+TinyASR's ONNX exports add fr, it and pt today. For sv, ru, uk, el, bg, he, fa and bn the
+choices are TinyASR (own export, or the Rust runtime), Parakeet-EOU for the European ones, or
+Vosk for ru and bn.
+
+### 12.2 English
+
+Nothing found that fits the pack limits and should displace Peel on published figures.
+Kirinki-Global claims 6.27 % on the leaderboard sets against Peel's 6.83 % (each by its own
+authors), at three times the size and in a runtime the app does not have. Parakeet-EOU-120M is
+the one new candidate with true streaming. Earlybird, miskal-en, Phonon Nano and VoxNexus stand
+as in section 4.
+
+### 12.3 Reading it
+
+- **The cheapest step for other languages needs no new engine**: Moonshine publishes streaming
+  tiny models for seven more languages under MIT, in the file layout the shipped engine already
+  loads. Cost: a pack per language and a per-pack token cap for non-Latin scripts.
+- **TinyASR is now the comparison, not the only option**, for es and de; for fr, it and pt it
+  remains the only one found that fits. Both can be measured on the same clips with the
+  harnesses in this directory.
+- **The transducer engine proposed for Peel also opens the TinyASR INT8 packs** (same three
+  graphs and loop), so building it serves other languages as well as English. Vosk's streaming
+  models would need the streaming form of the same loop.
+
+Suggested measurement, in order: (1) Moonshine tiny streaming against TinyASR INT8 for Spanish
+and German, on FLEURS or Common Voice clips, direct and through the Pixel's microphone, as in
+section 10; (2) the same for Japanese or Mandarin, scored by characters, to see what the token
+cap does; (3) a desk run of Parakeet-EOU-120M to check its language list and cost.
+
+### 12.4 What this survey did not do
+
+- Nothing was run. No non-English audio has been measured in any of these notes.
+- Licences were read from repository tags and READMEs only; Kroko's, VoxNexus's and the
+  unstated ones were not read.
+- Whether Moonshine's other-language models emit punctuation and capitals was not checked.
+- Omnilingual ASR, Cohere Transcribe 2 Nano, Rumble-2-Flash and the 0.6 B Parakeet and Nemotron
+  families were left out as too large without sizing each export.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
@@ -852,3 +917,7 @@ python3 scripts/research/stt/moonshine_stream_ort.py --model-dir <moonshine> --t
   4641, releases `nightly` and `v2.0.4`; Peel's `config.json`, `low-memory.cfg` and
   `peel_listen.py`.
 - `docs/research/2026-12-29-tinyasr-benchmark.md` for every figure marked "first note".
+- Section 12: Hugging Face API (file sizes and tags) for `moonshine-ai/moonshine-voice-assets`,
+  `csukuangfj` and `csukuangfj2` sherpa-onnx exports, `alphacep`, `Banafo/Kroko-ASR`; Moonshine's
+  `docs/models/available-models.md`; README of `Feanor-Labs/kirinki`; card of
+  `soniqo/Parakeet-EOU-120M-ONNX-INT8`.
