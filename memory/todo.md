@@ -49,10 +49,26 @@ The maintainer sets the repo description themself. The three throwaway branches 
 **GIF import and search, on `develop` 2026-12-28 (not pushed until the maintainer says so):** several packs at
 once, a question before a preview-only pack, sendable GIFs first in search, no more "0 GIFs". Checked on the Saga
 (four files at once, cancel, agree, already installed, panel search). The new string was not read by native speakers.
+**GIF packs move to [CleverKeys-Aux](https://github.com/tribixbite/CleverKeys-Aux)** (maintainer, 2026-12-29): all 27 files as
+pre-release `gif-packs`, copied byte for byte. The app link on `develop` points there. Next, each with its own yes: replace
+the text of the old `CleverKeys-GIF` page with a pointer and delete its files. Keep that page and tag: 2.0.0 and older open it.
+Not before the next release (maintainer, 2026-12-29). The maintainer connected the SSD with the original GIF files that day, to
+rebuild the packs with proper metadata. **Rebuilt 2026-12-30** from a USB drive with the pipeline's own records: all 26 packs, pictures
+byte for byte the same, by `tools/gif_pipeline/repair_packs.py`. Real sizes (all were 200x200), durations for the Discord packs, search
+words without the dead IDs, categories by whole words (no match = no category; most were "Funny" by default), and the original-case Giphy
+ID of all 130,010 thumbnails, so they can be sent as links (#149). Manifest version 2, same pack ids: an installed pack is updated by
+importing it again and choosing to replace it. NOT uploaded: that needs a yes. Sources and records: `~/.cache/cleverkeys-gifsrc/` (never commit).
+`gifs_v2.db.gz` was not rebuilt.
+**Swipe fails when the layout's language is only the SECONDARY one** (#31 and discussion #9, 2026-12-30). Published 2.0.0, Saga
+.83, Russian pack imported, ЙЦУКЕН layout set to "Follow Multi-Language settings": with Russian as secondary, typing predicts Russian but
+every swipe says "No word found for that swipe"; with Russian as primary, or the layout's own language set to Russian, 6 of 6
+words were right. Swipe reads only the dictionary's current (primary) language. Importing a pack changes no language setting
+either. Fixed on `develop` (2026-12-30, `SwipeLanguageChoice`): on a layout the primary is not written in, swipes decode in the secondary.
+Not on a phone yet. Left: a swiped word's correction offer and dictionary add are filed under the primary, as for tapped secondary words.
 **Decision for the maintainer: the hosted GIF packs.** No licence was found for the GIFs in them:
 [`2026-12-28-gif-sources.md`](../docs/research/2026-12-28-gif-sources.md). Proposed: a Noto animated emoji pack and
 importing one's own GIFs next, then take the current packs down; limit `make_pack.py` to local files. The original
-collection is not on the Legion laptop or its SSD (three sessions looked), so #149 cannot be rebuilt from it.
+collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).

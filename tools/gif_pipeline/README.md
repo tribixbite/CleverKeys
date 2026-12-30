@@ -61,7 +61,7 @@ python make_pack.py --source local --input ~/my-gifs/ --name "my-collection"
 ## Pre-Built Packs (Download)
 
 Ready-made packs are available on the
-[CleverKeys-GIF release](https://github.com/tribixbite/CleverKeys/releases/tag/CleverKeys-GIF):
+[CleverKeys-Aux gif-packs release](https://github.com/tribixbite/CleverKeys-Aux/releases/tag/gif-packs):
 
 - **6 Discord Community packs** — 5,232 full animated GIFs (575 MB)
 - **11 Category thumbnail packs** — organized by emotion (130K GIFs), plus thumbs-popular (top 20K)
@@ -99,6 +99,16 @@ python build_database.py \
     --processed ./processed \
     --metadata ./raw_data/metadata \
     --output ../../assets/gifs.db
+```
+
+## Repairing Published Packs (`repair_packs.py`)
+
+Rewrites only the metadata of built packs (sizes, durations, search words, categories, `gid:` link
+markers) from the pictures in them and the pipeline's own records; pictures stay byte for byte.
+
+```bash
+python repair_packs.py --packs published/ --output repaired/ \
+    --history download_history.json --discord discord_processed.jsonl
 ```
 
 ## Pipeline Steps

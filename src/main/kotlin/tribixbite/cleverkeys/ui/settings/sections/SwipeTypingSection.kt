@@ -174,6 +174,9 @@ internal fun SettingsActivity.SwipeTypingSection() {
                         primaryLanguage = primaryLanguage,
                         boards = boards,
                         unnamedName = unnamedLayout,
+                        secondaryLanguage = if (multiLangEnabled) {
+                            MultiLanguagePair.chosenSecondary(primaryLanguage, secondaryLanguage, availableSecondaryLanguages)
+                        } else null,
                     )
                     val servedForDisplay = (ctcSurface?.servedCodes ?: CtcLanguageSupport.SUPPORTED.keys.toList())
                         .distinct()

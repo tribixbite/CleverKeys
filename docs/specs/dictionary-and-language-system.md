@@ -218,6 +218,13 @@ None of `DictionaryWord`, `WordSource` or `LanguageState` exist. The types in pl
 - `WordPredictor.WordCandidate(word, score, fuzzyPrefixScore, fromSecondary, prefixScoreOverride)` — the merged
   candidate; `fromSecondary` is the only provenance bit for the secondary dictionary.
 - `LanguageDetector.DetectionResult(language, confidence)`.
+- `SwipeLanguageChoice.choose(layoutScript, primary, secondary)` (`swipe/SwipeLanguageChoice.kt`,
+  2026-12-30, #31): the ONE language a swipe is decoded in. The active secondary when the layout's
+  `script` is not one the primary is written in but is one the secondary is written in; otherwise the
+  primary, as before (unknown scripts and languages included). Read by both dispatchers and the
+  prewarm (`InputCoordinator.swipeLanguageOn`) and by the engine card (`SwipeEngineFallback`). Such a
+  slate carries per-word language labels, so English possessives are not offered for it. A language
+  with a new pack must be added to its script table (`SwipeLanguageChoiceTest`).
 - `Config.active_secondary_language: String?` (the loaded secondary),
   `Config.layout_bound_language: String?` (per-layout binding), `Config.auto_detect_language`,
   `Config.language_detection_sensitivity`, `Config.secondary_prediction_weight`.

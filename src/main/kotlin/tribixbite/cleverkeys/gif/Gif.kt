@@ -97,10 +97,10 @@ data class Gif(
      * compound tokens after it (the reporter's dead URL carried the compound
      * "cute"+ID, not even the ID). The pipeline now appends the ID case-preserved as
      * a "gid:"-marked token; anything unmarked yields null so a dead URL can never
-     * be built from ordinary keywords. Legacy imported packs have no marked token —
-     * their original-case IDs are unrecoverable (the DB stores only lowercased
-     * keywords and media files are named by local numeric id), so they intentionally
-     * return null here; taps still work via the locally-stored media.
+     * be built from ordinary keywords. Packs built before the marker have no marked token
+     * and hold only the lowercased ID, so they return null here; taps still work via the
+     * locally-stored media. Their IDs come from the pipeline's own download history
+     * (tools/gif_pipeline/repair_packs.py), never from the pack.
      */
     fun getGiphyId(): String? {
         return searchText.split(" ")

@@ -10,6 +10,7 @@ import tribixbite.cleverkeys.ml.SwipeMLData
 import tribixbite.cleverkeys.swipe.CtcEngineAdapter
 import tribixbite.cleverkeys.swipe.GeometricEngineAdapter
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
+import tribixbite.cleverkeys.swipe.SwipeLanguageChoice
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -726,8 +727,7 @@ class InputCoordinator(
         // A one-key letter segment is an observed explicit choice, not a failed-decode guess.
         // English I/a are valid words even though their path cannot satisfy model length gates.
         // The language is the one the engines below decode, which a layout may bind.
-        val swipeLanguage = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
-            ?: config.primary_language
+        val swipeLanguage = swipeLanguageOn(keyboardView.getKeyboard()).language
         if (control != null && swipeLanguage == "en" && swipedKeys.distinct().size == 1) {
             val char = swipedKeys.first().keys[0]?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
             if (char == 'i' || char == 'a') {
@@ -964,8 +964,8 @@ class InputCoordinator(
         // so ML exports stay separable from QWERTY/CTC traces (audit n-2).
         val capture = beginSwipeCapture(swipedKeys, swipePath, timestamps, resources, SwipeMLData.ENGINE_GEOMETRIC, rawTrace)
 
-        val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
-            ?: config.primary_language
+        val languageChoice = swipeLanguageOn(keyboard)
+        val language = languageChoice.language
         val decodeStarted = System.nanoTime()
         geometricAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH, swipePath, timestamps, language
@@ -986,6 +986,7 @@ class InputCoordinator(
                     // origin literal, so the engine→origin mapping has exactly ONE
                     // implementation — the one SuggestionProvenanceTest pins for totality.
                     SuggestionOrigin.forRoutedEngine(SwipeEngineRouter.Engine.GEOMETRIC),
+                    languages = languageChoice.labels(result.words.size),
                     commitGuard = control?.commitGuard
                 )
             }
@@ -993,6 +994,22 @@ class InputCoordinator(
     }
 
     // ── G5: CTC engine path (QWERTY-Latin layouts under ctc mode) ───────────────────────
+
+    /**
+     * The language a swipe on [keyboard] is decoded in: the dictionary's current one (the primary,
+     * or the layout's own binding), or the active secondary on a board the primary is not written
+     * in ([SwipeLanguageChoice], #31). The dispatchers and the prewarm all ask here.
+     *
+     * TODO: a swiped word's correction offer and dictionary add are still filed under the
+     * primary ([SuggestionHandler.activeLanguageCode]), as a tapped secondary word's are.
+     */
+    private fun swipeLanguageOn(keyboard: KeyboardData?): SwipeLanguageChoice.Choice =
+        SwipeLanguageChoice.choose(
+            layoutScript = keyboard?.script,
+            primary = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+                ?: config.primary_language,
+            secondary = config.active_secondary_language,
+        )
 
     private var ctcAdapter: CtcEngineAdapter? = null
 
@@ -1039,11 +1056,12 @@ class InputCoordinator(
         // This swipe's place in [commitOrder], claimed in handleSwipeTyping (F11).
         sequence: Long,
     ) {
-        val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
-            ?: config.primary_language
+        val languageChoice = swipeLanguageOn(keyboardView.getKeyboard())
+        val language = languageChoice.language
         // GH #186/#61: the ACTIVE secondary (null on a layout with a language binding), so a
-        // bound layout's swipes never merge in another language's lexicon.
-        val secondaryLanguage = config.active_secondary_language
+        // bound layout's swipes never merge in another language's lexicon. Null too when the
+        // secondary is itself the decode language ([SwipeLanguageChoice]).
+        val secondaryLanguage = languageChoice.secondary
             ?.takeIf { it != language && CtcEngineAdapter.supportsLanguage(it) }
         if (!CtcEngineAdapter.supportsLanguage(language)) {
             // M1: CTC serves only the languages CtcLanguageSupport reports (en/fr/de/es, the
@@ -1155,8 +1173,9 @@ class InputCoordinator(
                     // M2: this dispatch IS the CTC adapter, so the tag is exact.
                     // ARC-097: same single-implementation rule as the geometric callback.
                     SuggestionOrigin.forRoutedEngine(SwipeEngineRouter.Engine.CTC),
-                    // CK-150-024: non-null only for a dual-language merged slate.
-                    result.languages, control?.commitGuard
+                    // CK-150-024: non-null only for a dual-language merged slate, or for one
+                    // decoded in the secondary because the board cannot write the primary.
+                    result.languages ?: languageChoice.labels(result.words.size), control?.commitGuard
                 )
             }
         }
@@ -1187,8 +1206,9 @@ class InputCoordinator(
             val frameW = keyboardView.width.toFloat()
             val frameH = keyboardView.height.toFloat()
             if (frameW <= 0f || frameH <= 0f) return@post
-            val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
-                ?: config.primary_language
+            // The dispatcher's own choice, so the engine warmed is the one the next swipe uses.
+            val languageChoice = swipeLanguageOn(keyboard)
+            val language = languageChoice.language
             when (SwipeEngineRouter.route(keyboard, mode)) {
                 SwipeEngineRouter.Engine.GEOMETRIC ->
                     geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language, supersedeSameKey = rewarm)
@@ -1214,7 +1234,7 @@ class InputCoordinator(
                             // One left over from the previous layout: nobody waits for it (M-20).
                             geometricAdapter?.cancelWarmUp()
                             // Same ACTIVE secondary the dispatcher merges (GH #186/#61).
-                            val secondary = config.active_secondary_language
+                            val secondary = languageChoice.secondary
                             ctc.warmUpAsync(
                                 keyboard, params, frameW, frameH, language, secondary,
                                 supersedeSameLanguages = rewarm,

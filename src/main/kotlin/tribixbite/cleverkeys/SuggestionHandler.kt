@@ -3915,8 +3915,13 @@ class SuggestionHandler(
             !before.last().isLetterOrDigit()
     }
 
-    /** Whether [ic] hands out its extracted text, so that an empty read from it means "no text there". */
+    /**
+     * Whether [ic] shows its text at all, so that an empty read before the caret means "no text there":
+     * text after the caret proves it; an editor may have that but no extracted text (API 31+ paths).
+     */
     private fun editorShowsItsText(ic: InputConnection): Boolean = runCatching {
+        !ic.getTextAfterCursor(1, 0).isNullOrEmpty()
+    }.getOrDefault(false) || runCatching {
         ic.getExtractedText(EditorSelectionReader.newExtractedTextRequest().apply { hintMaxChars = 1 }, 0)?.text
     }.getOrNull() != null
 

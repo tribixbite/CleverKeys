@@ -173,6 +173,9 @@ class ClipboardSoftWrapEditTest {
         }
         settle()  // the view's own load replaces the rows on attach; show the test rows after it
         instrumentation.runOnMainSync {
+            // On a slow emulator that load can outlast settle() and replace the rows below, and
+            // the edit then has no field (API 35, scheduled run 52510595889, 2026-12-29).
+            getField<kotlinx.coroutines.Job>(chv, "loadJob")?.cancel()
             setField(chv, "paginatedHistory", entries)
             getField<BaseAdapter>(chv, "clipboardAdapter")!!.notifyDataSetChanged()
         }
