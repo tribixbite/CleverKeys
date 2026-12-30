@@ -71,10 +71,16 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
-**New Discord packs 07-12 built, not published** (2026-12-30): 5,067 GIFs, 558 MB, in `~/.cache/cleverkeys-gifsrc/new/packs/`. Left out: 1,017
-near-identical copies of published or other new GIFs, the maintainer's own 33 uploads (screen recordings), adult names, 14 private-looking
-pictures. 1,383 have no search words (uploads named `image0.gif`). Owed: an import on the rooted Saga (offline that day), then the maintainer's
-yes to upload. After publishing, append `discord_processed-07-12.jsonl` to the `--published` records.
+**New Discord packs 07-12 built, not published** (2026-12-30): 5,011 GIFs, 535 MB, in `~/.cache/cleverkeys-gifsrc/new/packs/`. Left out: 1,017
+near-identical copies of published or other new GIFs, 67 the maintainer posted (33 uploads, 34 links outside Tenor/Giphy/Klipy; screen
+recordings among them, two showed a chat), adult names, 36 private-looking pictures. Every GIF has search words: the maintainer's local vision model wrote them
+for the 1,331 without any (`tag_gifs.py`), and for 80 in the published packs 01 and 06 (`repaired-tagged/`, version 3, pictures unchanged; one
+is a "No image" placeholder and stays without). Owed: an import on the rooted Saga (offline that day), then the maintainer's yes to
+upload 07-12 and to replace 01 and 06; then append `discord_processed-07-12.jsonl` to `discord_processed.jsonl` and update the page text and README counts.
+
+**GIF search finds nothing when a common word is typed** (found 2026-12-30): `GifDatabase.sanitizeFtsQuery` asks for every
+typed word, but the packs' search words leave out "this", "is", "you", "no" and so on, so "thank you" or "this is fine" match almost nothing.
+Packs 07-12, 01 and 06 now keep those words; all other published packs need the app to ignore them (agent, `develop`).
 
 **Status 2026-12-27: v2.0.0 PUBLISHED** (tag on `80238f967`, release run 52209454020, approved by the maintainer).
 Checked: three APKs carry the release certificate and versionCodes 200001-200003, their contents equal the dry run's,
