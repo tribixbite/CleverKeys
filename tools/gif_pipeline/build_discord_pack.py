@@ -35,6 +35,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -56,7 +57,8 @@ from tqdm import tqdm
 
 # Import shared utilities from existing pipeline
 sys.path.insert(0, str(Path(__file__).parent))
-from build_database import CATEGORIES, STOP_WORDS, classify_gif
+from build_database import CATEGORIES, STOP_WORDS
+from repair_packs import categories_of, search_words, tokens, webp_info
 
 # ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -86,7 +88,7 @@ TARGET_PACK_MB = 100
 TARGET_PACK_GIFS = 5000
 
 # Animated file extensions we can process
-ANIMATED_EXTS = {".gif", ".webp", ".gifv"}
+ANIMATED_EXTS = {".gif", ".webp", ".gifv", ".mp4", ".webm"}
 
 # Static files we'll skip for the animated pipeline but could thumbnail
 STATIC_EXTS = {".jpg", ".jpeg", ".png"}
@@ -158,6 +160,49 @@ def parse_giphy_url(url: str) -> Dict:
     return result
 
 
+# Names that cameras, apps and sites give files: they say nothing about the picture.
+_GENERIC_FILE_WORDS = {"attachment", "image", "img", "imgur", "video", "vid", "download", "unknown", "untitled", "giphy", "tenor",
+                       "ezgif", "gif", "animation", "output", "screenrecording", "screen", "recording", "redditsave", "com"}
+
+
+def file_name_words(stem: str) -> List[str]:
+    """The words of an uploaded file's name, without generic names, counters and random ids."""
+    words = []
+    for w in tokens(stem):
+        letters = w.rstrip("0123456789")
+        # Digits in the middle ("3zds70i"), or a long run without a vowel, are ids.
+        if not letters.isalpha() or letters in _GENERIC_FILE_WORDS or len(letters) < 3 or len(letters) > 20:
+            continue
+        if letters.isascii() and not re.search(r"[aeiouy]", letters):
+            continue
+        words.append(letters)
+    return words
+
+
+def parse_klipy_url(url: str) -> Dict:
+    """Extract keywords from a Klipy URL: /gifs/SLUG, where a repeated slug ends in -NUMBER."""
+    slug = unquote(urlparse(url).path.rstrip("/").split("/")[-1])
+    words = [w for w in re.sub(r"-\d+$", "", slug).lower().split("-") if w not in STOP_WORDS and len(w) > 1]
+    return {"slug": slug, "keywords": words}
+
+
+def gif_key(url: str) -> str:
+    """One key per GIF under different links; the same rules as gifKey in stoatcord-bot's gif-extract.ts."""
+    u = urlparse(re.sub(r"[|*,.!?;:~`\\]+$", "", url))
+    host = re.sub(r"^www\.", "", (u.hostname or ""))
+    if host in ("cdn.discordapp.com", "media.discordapp.net"):
+        return "discord:" + u.path
+    if host == "tenor.com":
+        m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?view/.*?(\d+)/?$", u.path, re.I)
+        if m:
+            return "tenor:" + m[1]
+    if host.endswith("giphy.com"):
+        m = re.search(r"/media/(?:v1\.[^/]+/)?([A-Za-z0-9]+)/", u.path) or re.match(r"^/gifs/(?:.*-)?([A-Za-z0-9]+)/?$", u.path)
+        if m:
+            return "giphy:" + m[1]
+    return host + u.path.rstrip("/") + ("?" + u.query if u.query else "")
+
+
 def parse_imgur_url(url: str) -> Dict:
     """Extract minimal metadata from an Imgur URL."""
     result = {"source": "imgur", "imgur_id": "", "keywords": []}
@@ -217,6 +262,13 @@ def extract_metadata(url: str, info: Dict) -> Dict:
         meta["keywords"] = parsed["keywords"]
         meta["description"] = " ".join(parsed["keywords"]).title() if parsed["keywords"] else ""
 
+    elif "klipy.com" in url:
+        parsed = parse_klipy_url(url)
+        meta["source"] = "klipy"
+        meta["slug"] = parsed["slug"]
+        meta["keywords"] = parsed["keywords"]
+        meta["description"] = " ".join(parsed["keywords"]).title()
+
     elif "imgur.com" in url:
         parsed = parse_imgur_url(url)
         meta["source"] = "imgur"
@@ -240,8 +292,7 @@ def extract_metadata(url: str, info: Dict) -> Dict:
             fname = path.split("/")[-1].split("?")[0]
             if fname and not fname.startswith("http"):
                 stem = fname.rsplit(".", 1)[0] if "." in fname else fname
-                words = re.sub(r"[^a-z0-9]", " ", stem.lower()).split()
-                meta["keywords"] = [w for w in words if len(w) > 2 and w not in STOP_WORDS]
+                meta["keywords"] = file_name_words(stem)
     else:
         meta["source"] = "other"
 
@@ -254,7 +305,8 @@ def extract_metadata(url: str, info: Dict) -> Dict:
 def load_usage_frequency(ndjson_path: Path, dl_index: Dict) -> Dict[str, int]:
     """Count how many times each GIF file was used in Discord.
 
-    Maps filename → usage count by resolving URL → filename through dl_index.
+    Maps filename → usage count. Posts are counted per GIF (gif_key), not per link: the same
+    Discord file has a differently signed link in every scan.
     """
     url_counts: Counter = Counter()
     with open(ndjson_path) as f:
@@ -264,17 +316,14 @@ def load_usage_frequency(ndjson_path: Path, dl_index: Dict) -> Dict[str, int]:
                 continue
             try:
                 entry = json.loads(line)
-                url_counts[entry.get("url", "")] += 1
+                url_counts[gif_key(entry.get("url", ""))] += 1
             except (json.JSONDecodeError, KeyError):
                 pass
 
-    # Map URL usage counts to filenames
     file_usage: Dict[str, int] = {}
-    for url, count in url_counts.items():
-        if url in dl_index:
-            fn = dl_index[url].get("filename", "")
-            if fn:
-                file_usage[fn] = file_usage.get(fn, 0) + count
+    for url, info in dl_index.items():
+        if info.get("filename"):
+            file_usage[info["filename"]] = max(1, url_counts[gif_key(url)])
 
     return file_usage
 
@@ -317,7 +366,7 @@ def is_animated(gif_path: Path) -> bool:
 def convert_to_animated_webp(
     input_path: Path, output_path: Path, config: Dict
 ) -> bool:
-    """Convert GIF/WebP to optimized animated WebP using ffmpeg."""
+    """Convert a GIF, WebP or video to animated WebP (libwebp_anim stores only what changes between frames)."""
     try:
         info = get_gif_info(input_path)
         if not info or info["width"] == 0:
@@ -342,7 +391,7 @@ def convert_to_animated_webp(
 
         cmd = [
             "ffmpeg", "-y", "-i", str(input_path),
-            "-c:v", "libwebp",
+            "-an", "-c:v", "libwebp_anim",
             "-lossless", "0",
             "-q:v", str(config["quality"]),
             "-vf", f"fps={config['fps']},scale={w}:{h}:flags=lanczos",
@@ -351,6 +400,34 @@ def convert_to_animated_webp(
         ]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         return result.returncode == 0 and output_path.exists() and output_path.stat().st_size > 100
+    except Exception:
+        return False
+
+
+def convert_webp_animation(input_path: Path, output_path: Path, config: Dict) -> bool:
+    """The same conversion for an animated WebP, which ffmpeg's decoder does not read."""
+    step = 1000 / config["fps"]
+    frames, due, clock = [], 0.0, 0.0
+    try:
+        with Image.open(input_path) as img:
+            for index in range(getattr(img, "n_frames", 1)):
+                img.seek(index)
+                img.load()  # sets this frame's own duration
+                clock += img.info.get("duration") or 100
+                if clock <= due:
+                    continue  # shorter than one output frame
+                frame = img.convert("RGBA")
+                frame.thumbnail((config["max_width"], config["max_height"]), Image.Resampling.LANCZOS)
+                count = max(1, round((clock - due) / step))
+                frames.append((frame, round(count * step)))
+                due += count * step
+        if len(frames) < 2:
+            return False
+        frames[0][0].save(
+            output_path, "WEBP", save_all=True, append_images=[f for f, _ in frames[1:]],
+            duration=[d for _, d in frames], loop=0, quality=config["quality"], method=4,
+        )
+        return output_path.stat().st_size > 100
     except Exception:
         return False
 
@@ -382,99 +459,23 @@ def process_single(args: Tuple) -> Dict:
         result["original_height"] = info["height"]
         result["duration_ms"] = int(info["duration"] * 1000)
 
-    if convert_to_animated_webp(input_path, full_output, full_config):
+    with open(input_path, "rb") as f:
+        head = f.read(12)
+    is_webp = head[:4] == b"RIFF" and head[8:] == b"WEBP"
+    convert = convert_webp_animation if is_webp else convert_to_animated_webp
+    if convert(input_path, full_output, full_config):
         result["full_size"] = full_output.stat().st_size
-        pinfo = get_gif_info(full_output)
-        if pinfo:
-            result["width"] = pinfo["width"]
-            result["height"] = pinfo["height"]
+        # ffprobe reports no size for an animated WebP; that is how 5,232 GIFs came to be "200x200".
+        picture = webp_info(full_output.read_bytes())
+        if picture:
+            result["width"], result["height"], result["duration_ms"] = picture.width, picture.height, picture.duration_ms
 
-    if generate_thumbnail(input_path, thumb_output, thumb_config):
+    # From the converted file: Pillow cannot open videos.
+    if result["full_size"] and generate_thumbnail(full_output, thumb_output, thumb_config):
         result["thumb_size"] = thumb_output.stat().st_size
         result["success"] = result["full_size"] > 0  # Need both full + thumb
 
     return result
-
-
-# ─── Keyword extraction (matching build_database.py) ─────────────────────────
-
-
-def extract_keywords(text: str) -> List[str]:
-    """Extract and deduplicate keywords, with compound word generation."""
-    if not text:
-        return []
-    text = re.sub(r"[^a-z0-9\s]", " ", text.lower())
-    words = text.split()
-    seen: Set[str] = set()
-    keywords: List[str] = []
-    for w in words:
-        if w not in STOP_WORDS and len(w) > 1 and w not in seen:
-            seen.add(w)
-            keywords.append(w)
-
-    # Compound word forms for adjacent pairs
-    compounds = []
-    for i in range(len(keywords) - 1):
-        a, b = keywords[i], keywords[i + 1]
-        if len(a) >= 3 and len(b) >= 3:
-            compound = a + b
-            if compound not in seen:
-                compounds.append(compound)
-                seen.add(compound)
-    keywords.extend(compounds)
-    return keywords[:25]
-
-
-# ─── Emotion classification ──────────────────────────────────────────────────
-
-# Extended keyword map including internet/meme culture terms common in Discord
-DISCORD_EMOTION_KEYWORDS = {
-    1: ["laugh", "funny", "lol", "haha", "hilarious", "meme", "rofl", "lmao",
-        "wheeze", "bruh", "shitpost", "comedy", "joke", "humor", "giggle", "cackling"],
-    2: ["angry", "mad", "rage", "furious", "pissed", "hate", "anger", "triggered",
-        "frustrated", "annoyed", "irritated"],
-    3: ["smug", "smirk", "sarcastic", "whatever", "eyeroll", "superior", "smuganimegirl",
-        "dismissive", "condescending", "unimpressed"],
-    5: ["disgusted", "gross", "ew", "yuck", "nasty", "cringe", "eww", "vomit"],
-    6: ["awkward", "embarrassed", "oops", "nervous", "facepalm", "uncomfortable",
-        "shy", "blush", "cringe"],
-    7: ["excited", "yay", "hype", "pumped", "hyped", "lets go", "woohoo", "stoked",
-        "poggers", "pog", "celebration", "celebrate", "party"],
-    8: ["scared", "terrified", "fear", "horror", "panic", "spooky", "nightmare",
-        "creepy", "jump scare", "nope"],
-    9: ["sorry", "apologize", "guilt", "regret", "forgive", "oops", "mybad"],
-    10: ["happy", "smile", "joy", "cheerful", "pleased", "glad", "wholesome", "cute",
-         "uwu", "delighted", "grin", "beam"],
-    11: ["love", "heart", "kiss", "romantic", "crush", "hug", "cuddle", "affection",
-         "adore", "sweet", "kawaii", "aww"],
-    12: ["proud", "victory", "winning", "flex", "champion", "boss", "nailed",
-         "based", "chad", "sigma", "gigachad", "alpha"],
-    13: ["relieved", "phew", "finally", "safe", "exhale", "close call"],
-    14: ["sad", "cry", "crying", "tears", "depressed", "heartbroken", "pain",
-         "sobbing", "devastated", "rip", "dead"],
-    15: ["ashamed", "shame", "fail", "failure", "embarrassing", "mortified",
-         "disappointed", "humiliated"],
-    16: ["surprised", "shocked", "omg", "wow", "what", "shook", "mindblown",
-         "stunned", "amazed", "gasp", "wtf"],
-    17: ["yes", "agree", "approve", "ok", "good", "nice", "thumbsup", "correct",
-         "exactly", "perfect", "great", "based", "W", "dub"],
-}
-
-
-def classify_discord_gif(keywords: List[str], description: str) -> List[int]:
-    """Classify a Discord GIF using expanded keyword matching."""
-    text = " ".join(keywords).lower() + " " + description.lower()
-    matched = []
-    for cat_id, kw_list in DISCORD_EMOTION_KEYWORDS.items():
-        for kw in kw_list:
-            if kw in text:
-                matched.append(cat_id)
-                break
-
-    if not matched:
-        # Default: Funny (most Discord GIFs are humorous)
-        matched = [1]
-    return matched[:3]
 
 
 # ─── Pack building ────────────────────────────────────────────────────────────
@@ -537,7 +538,7 @@ def build_discord_pack_db(
         gif_id = entry["gif_id"]
         keywords = entry.get("search_keywords", [])
         search_text = " ".join(keywords)
-        categories = entry.get("categories", [1])
+        categories = entry.get("categories", [])
 
         try:
             cur.execute(
@@ -659,6 +660,10 @@ def main():
                         help="Only include thumbnails (no full animated WebPs)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Analyze and plan without processing/building")
+    parser.add_argument("--published", type=Path,
+                        help="Records of the published GIFs, one JSON object per line: leave them out and number on")
+    parser.add_argument("--first-pack", type=int, default=1,
+                        help="Number of the first new pack (default: 1)")
     parser.add_argument("--limit", type=int, default=None,
                         help="Limit number of GIFs to process (for testing)")
 
@@ -711,11 +716,30 @@ def main():
         usage_freq = load_usage_frequency(ndjson_path, dl_index)
         print(f"  {len(usage_freq)} files with usage data")
 
+    # What is already in published packs keeps its ID and stays out of the new ones.
+    published: Set[str] = set()
+    first_id = DISCORD_ID_OFFSET
+    if args.published:
+        with open(args.published) as f:
+            for line in f:
+                rec = json.loads(line)
+                published.add(gif_key(rec["url"]))
+                first_id = max(first_id, int(rec["id"]) + 1)
+        print(f"  {len(published)} published GIFs, new IDs start at {first_id}")
+    published_files = {
+        hashlib.sha256((gifs_dir / info["filename"]).read_bytes()).hexdigest()
+        for url, info in dl_index.items()
+        if gif_key(url) in published and (gifs_dir / info["filename"]).exists()
+    }
+
     # Build metadata for each indexed file
     entries: List[Dict] = []
     skipped_static = 0
     skipped_missing = 0
     skipped_tiny = 0
+    skipped_published = 0
+    skipped_same = 0
+    seen_files: Set[str] = set()
 
     for url, info in dl_index.items():
         filename = info.get("filename", "")
@@ -731,8 +755,8 @@ def main():
         if ext in STATIC_EXTS:
             skipped_static += 1
             continue
-        if ext == ".mp4":
-            skipped_static += 1
+        if gif_key(url) in published:
+            skipped_published += 1
             continue
 
         # Check file size — skip corrupt/tiny files
@@ -740,6 +764,12 @@ def main():
         if fsize < 500:
             skipped_tiny += 1
             continue
+
+        digest = hashlib.sha256(filepath.read_bytes()).hexdigest()
+        if digest in published_files or digest in seen_files:
+            skipped_same += 1
+            continue
+        seen_files.add(digest)
 
         meta = extract_metadata(url, info)
         meta["filepath"] = str(filepath)
@@ -751,9 +781,11 @@ def main():
 
     print(f"  Total indexed: {len(dl_index)}")
     print(f"  Processable animated files: {len(entries)}")
-    print(f"  Skipped static (JPG/PNG/MP4): {skipped_static}")
+    print(f"  Skipped static (JPG/PNG): {skipped_static}")
     print(f"  Skipped missing on disk: {skipped_missing}")
     print(f"  Skipped tiny (<500 bytes): {skipped_tiny}")
+    print(f"  Skipped, already published: {skipped_published}")
+    print(f"  Skipped, same file as another: {skipped_same}")
 
     # Apply limit if set
     if args.limit:
@@ -779,27 +811,20 @@ def main():
     entries.sort(key=lambda e: (-e["usage_count"], -e["disk_size"]))
 
     for i, entry in enumerate(entries):
-        gif_id = DISCORD_ID_OFFSET + i
+        gif_id = first_id + i
         entry["gif_id"] = gif_id
 
-        # Extract keywords from all available text
-        text_parts = []
-        if entry["keywords"]:
-            text_parts.append(" ".join(entry["keywords"]))
-        if entry["description"]:
-            text_parts.append(entry["description"])
-        combined_text = " ".join(text_parts)
-
-        search_keywords = extract_keywords(combined_text)
+        words = tokens(re.sub(r"-gif(-\d+)?$", "", entry["slug"])) + tokens(entry["description"])
+        if not words:
+            words = entry["keywords"]
+        search_keywords = search_words(words)
         entry["search_keywords"] = search_keywords
-
-        categories = classify_discord_gif(search_keywords, combined_text)
-        entry["categories"] = categories
+        entry["categories"] = categories_of(words)
 
         # Score: usage dominates, keywords add bonus
         entry["score"] = entry["usage_count"] * 1000 + len(search_keywords) * 10
 
-    print(f"  Assigned IDs {DISCORD_ID_OFFSET} - {DISCORD_ID_OFFSET + len(entries) - 1}")
+    print(f"  Assigned IDs {first_id} - {first_id + len(entries) - 1}")
     print(f"  GIFs with keywords: {sum(1 for e in entries if e['search_keywords'])}")
     print(f"  GIFs without keywords: {sum(1 for e in entries if not e['search_keywords'])}")
 
@@ -877,6 +902,9 @@ def main():
                 # Update sizes from existing files
                 entry["opt_size"] = full_output.stat().st_size
                 entry["thumb_size"] = thumb_output.stat().st_size
+                picture = webp_info(full_output.read_bytes())
+                if picture:
+                    entry["width"], entry["height"], entry["duration_ms"] = picture[:3]
                 continue
 
             process_args.append((
@@ -930,10 +958,18 @@ def main():
             thumb_file = thumb_out / f"{gif_id}.webp"
             entry["opt_size"] = full_file.stat().st_size if full_file.exists() else 0
             entry["thumb_size"] = thumb_file.stat().st_size if thumb_file.exists() else 0
+            picture = webp_info(full_file.read_bytes()) if full_file.exists() else None
+            if picture:
+                entry["width"], entry["height"], entry["duration_ms"] = picture[:3]
 
     # Filter out entries that failed conversion
     before = len(entries)
     entries = [e for e in entries if e.get("opt_size", 0) > 0 and e.get("thumb_size", 0) > 0]
+    moving = [e for e in entries if e["duration_ms"] > 0]
+    if len(moving) < len(entries):
+        print(f"  Dropped {len(entries) - len(moving)} pictures with a single frame")
+    before -= len(entries) - len(moving)
+    entries = moving
     dropped = before - len(entries)
     if dropped:
         print(f"  Dropped {dropped} entries that failed conversion")
@@ -958,7 +994,6 @@ def main():
             "url": entry.get("url", ""),
             "media_url": entry.get("media_url", ""),
             "usage_count": entry.get("usage_count", 1),
-            "rating": "g",
         }
         meta_path = meta_out / f"{gif_id}.json"
         with open(meta_path, "w") as f:
@@ -991,8 +1026,7 @@ def main():
 
         # Start new pack if adding this entry would exceed target
         if current_chunk and current_bytes + entry_bytes > target_bytes:
-            pack_num = len(packs) + 1
-            pack_name = f"discord-community-{pack_num:02d}"
+            pack_name = f"discord-community-{args.first_pack + len(packs):02d}"
             packs.append((pack_name, current_chunk))
             current_chunk = []
             current_bytes = 0
@@ -1002,11 +1036,10 @@ def main():
 
     # Final chunk
     if current_chunk:
-        pack_num = len(packs) + 1
-        if not packs:
+        if not packs and args.first_pack == 1:
             pack_name = "discord-community"
         else:
-            pack_name = f"discord-community-{pack_num:02d}"
+            pack_name = f"discord-community-{args.first_pack + len(packs):02d}"
         packs.append((pack_name, current_chunk))
 
     # Print pack plan

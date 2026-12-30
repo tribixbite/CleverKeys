@@ -111,6 +111,18 @@ python repair_packs.py --packs published/ --output repaired/ \
     --history download_history.json --discord discord_processed.jsonl
 ```
 
+## New Discord Packs (`build_discord_pack.py`)
+
+Converts what stoatcord-bot downloaded (GIF, WebP, MP4, WebM) and packs it. `--published` names the
+records of the GIFs already in packs, one JSON object per line: those are left out, also when the same
+file was posted under another link, and new ids continue after them, so an installed pack never
+clashes with a new one. `--first-pack` is the number of the first new pack.
+
+```bash
+python build_discord_pack.py --published discord_processed.jsonl --first-pack 7 \
+    --output processed/ --packs-dir packs/
+```
+
 ## Pipeline Steps
 
 ### 1. Download (`download_tgif.py`)
