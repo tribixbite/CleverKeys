@@ -73,17 +73,16 @@ F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last to
 
 **Discord packs 07-12 TAKEN DOWN** (2026-12-31, maintainer's yes): screenshots and at least one private-looking video were in them. Only 1,331 of
 the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or
-one the model surely calls something people send; no still pictures. Classification of the 1,551 others (all 12 packs) plus 200 library ones:
-`~/.cache/cleverkeys-gifsrc/kinds/`. Done: 828 of the 1,551 kept; filtered packs 07-10 (4,352 GIFs, 396 MB, ids unchanged) in
-`~/.cache/cleverkeys-gifsrc/new/packs-filtered/`, contents checked, not imported on a phone, NOT uploaded: ask first. 67 GIFs in the published 01 (7), 05 (1) and 06 (59) fail the
-rule too (`kinds/leave-out-old.txt`: charts, app demos, stills); the maintainer said yes to removing them (2026-12-31); `repair_packs.py --exclude` does it, tried in
-`kinds/cut-trial/`. The maintainer looks through the 209 the model was unsure of in `Download/gif-review-209/` on the S25U and deletes the bad ones (all names:
-`kinds/review-209.txt`; 7 of them are from 01/06). Then: final build of 01, 05, 06 and the new packs, import test on the Saga, ask before uploading. On hold too: page text, checksums in CleverKeys-Aux. History:
+one the model surely calls something people send, or that the maintainer looked at; no still pictures. The maintainer reviewed the 209 unsure ones
+2026-12-31 and kept all. Final: 07-11 (4,554 GIFs, ids unchanged) and cleaned 01, 05, 06 (60 GIFs out: charts, app demos, stills); 9,726 in 11 packs, 990 MB.
+Imported into the published 2.0.0 on the rooted Saga: 01 and 06 over their old versions (removed pictures deleted from the phone), 05, 07-11; 7,039 GIFs, two files
+each, data restored after. Files and page text: `~/.cache/cleverkeys-gifsrc/upload-final/`. NOT uploaded: ask first. With the upload: page text, push of the checksums
+in CleverKeys-Aux (2 commits), pack count in `tools/gif_pipeline/README.md`. Records: `discord_processed.jsonl` (the 9,726), `discord_processed-10243.jsonl` (all). History:
 
 **Discord packs 07-12 published** (2026-12-30, maintainer's yes): 5,011 GIFs, 535 MB, on CleverKeys-Aux; 01 and 06 replaced by version 3 with
 search words for 79 more GIFs, pictures unchanged. Each file downloaded again and compared. Checked before that in the published 2.0.0 on the rooted Saga: 01 replaced
 over the old one, 06-12 imported, panel, search and sending. Left out: near-identical copies, what the maintainer posted from outside Tenor/Giphy/Klipy, private-looking and
-adult ones. Records: `~/.cache/cleverkeys-gifsrc/discord_processed.jsonl` (all 10,243; `--published`). Owed (maintainer): the page text (table rows 07-12, totals) and
+adult ones. Records: `~/.cache/cleverkeys-gifsrc/discord_processed-10243.jsonl`. Owed (maintainer): the page text (table rows 07-12, totals) and
 the push of the checksums in CleverKeys-Aux. Known: a few still pictures (charts, a journal cover) in 01/06 carry mood words that do not fit.
 
 **GIF search with common words fixed on `develop`** (2026-12-30): "this is fine", "thank you". See `docs/specs/gif-panel-spec.md`.
