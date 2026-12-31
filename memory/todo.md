@@ -74,7 +74,9 @@ F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last to
 **Discord packs 07-12 TAKEN DOWN** (2026-12-31, maintainer's yes): screenshots and at least one private-looking video were in them. Only 1,331 of
 the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or
 one the model surely calls something people send; no still pictures. Classification of the 1,551 others (all 12 packs) plus 200 library ones:
-`~/.cache/cleverkeys-gifsrc/kinds/`. Then: look through it, rebuild, ask before any upload. On hold too: page text, checksums in CleverKeys-Aux. History:
+`~/.cache/cleverkeys-gifsrc/kinds/`. Done: 828 of the 1,551 kept; filtered packs 07-10 (4,352 GIFs, 396 MB, ids unchanged) in
+`~/.cache/cleverkeys-gifsrc/new/packs-filtered/`, contents checked, not imported on a phone, NOT uploaded: ask first. 67 GIFs in the published 01 (7), 05 (1) and 06 (59) fail the
+rule too (`kinds/leave-out-old.txt`: charts, app demos, stills); removing them needs an exclude option in `repair_packs.py` and a yes. On hold too: page text, checksums in CleverKeys-Aux. History:
 
 **Discord packs 07-12 published** (2026-12-30, maintainer's yes): 5,011 GIFs, 535 MB, on CleverKeys-Aux; 01 and 06 replaced by version 3 with
 search words for 79 more GIFs, pictures unchanged. Each file downloaded again and compared. Checked before that in the published 2.0.0 on the rooted Saga: 01 replaced
