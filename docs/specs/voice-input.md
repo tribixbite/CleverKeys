@@ -330,8 +330,9 @@ count for decoder and joiner), `spin=off`.
 
 Owed before this engine can ship: a published pack (`scripts/build_voice_pack.py`, hashes
 pinned), licence entries for the two ports, a row in `docs/RELEASE_RECORD.md` superseding the
-one that says only `stt/moonshine/` names an engine, a person speaking on the test phones, the
-Sagas (slower cores), and which pack wins when two are installed for one language
+one that says only `stt/moonshine/` names an engine, a person speaking on the test phones, a
+release build on a slow phone (debug build on a Galaxy S8+: research note 14.9, a pass 471–649 ms,
+about one core per second of audio), and which pack wins when two are installed for one language
 (Open Question 4).
 
 ### Forced cuts do not end a sentence (2026-12-30, research branch, both engines)

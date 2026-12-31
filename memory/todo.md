@@ -1009,7 +1009,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     decoder and joiner saves 23 % CPU and is the default too, spinning off and a 15/20 s
     segment limit were measured and not adopted (§14.7). Spec section written. Saga `.202`
     (§14.8): same text, Peel pass 126–138 ms, peak 430 MB, native heap flat; Moonshine tiny is
-    faster per pass there. Next: a slow-core phone (Note10+), a release build, a person
+    faster per pass there. Galaxy S8+ `.152` (§14.9, Snapdragon 835): both engines run at about
+    one core per second of audio, peak 380 MB, Peel pass 471–649 ms and segment close 1.5–2.0 s
+    against Moonshine tiny's 539–578 ms and 4.0–4.2 s. Next: a release build, a person
     speaking; then the published pack
     (`build_voice_pack.py`), licence list entries,
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the

@@ -1342,10 +1342,70 @@ phone and a second vendor, not a slow one. The phone warmed from 28 to 36 °C ov
   10 % of a pass" of 14.5 does not carry to other phones, and what a release build does on
   either was not measured.
 
-Still not measured: a phone with slow cores (a Note10+ from 2019 is on the bench; the debug
-keyboard is its default keyboard, so it was left alone), a release build, and a person speaking.
+Not measured in this run: a phone with slow cores (14.9), a release build, and a person speaking.
 The Saga was put back as found: test app removed, its earlier debug build reinstalled (same
 hash), install-verifier setting unset, default keyboard unchanged.
+
+### 14.9 A slow phone: Galaxy S8+ (Snapdragon 835, Android 9, 3.4 GB)
+
+The same APKs as 14.8, the same 18 clips, an SM-G955U from 2017 at `.152`, one process per row,
+no audio played. Its fast cores run at 2.36 GHz and its slow ones at 1.90 GHz. 1.7 GB was
+available before each run, with 1.3 GB already in swap. The phone warmed from 27.7 to 34.3 °C
+over the eight runs, and the last Peel run was slower than the first (below).
+
+| | Peel, default (four runs) | Peel, first default (1 thread, arena off) | Moonshine tiny as shipped (two runs) |
+|---|---|---|---|
+| Word errors, clip by clip · joined dictation | 8 · 12 | 7 · 12 | 14 · 17 |
+| Pass median · 90th pct. · max | 471–649 · 927–1,129 · 1,662–2,107 ms | 636 · 2,036 · 3,263 ms | 539–578 · 717–768 · 1,387–1,504 ms |
+| Passes over 1 s | 4, 4, 19, 24 of 80–86 | 18 of 65 | 5, 4 of 112 |
+| Final pass of a clip, median | 1,001–1,134 ms | 1,524 ms | 450–496 ms |
+| Joined dictation: interim pass median · 90th pct. · max | 647–774 · 1,082–1,444 · 1,220–1,552 ms | 837 · 1,726 · 1,899 ms | 653–687 · 1,125–1,179 · 2,483–2,625 ms |
+| Joined dictation: closing step median · max | 1,506–2,039 · 1,648–2,240 ms | 2,438 · 2,499 ms | 3,956–4,192 · 4,817–5,270 ms |
+| CPU s per audio s, clip by clip · joined | 0.974–1.148 · 1.044–1.234 | 0.748 · 0.714 | 1.237–1.316 · 1.767–1.816 |
+| Peak process memory | 373–380 MB | 348 MB | 374–380 MB |
+| Load | 1,422–1,952 ms | 1,633 ms | 564–764 ms |
+
+- **Both engines run, and neither was killed.** Every run finished; the process peaked at
+  348–380 MB, below the other two phones' figures for the same engines.
+- **Both engines cost about a whole core here.** Peel 0.97–1.15 CPU s per second of audio clip
+  by clip, Moonshine tiny 1.24–1.32, and 1.77–1.82 in the joined dictation against Peel's
+  1.04–1.23. On the Saga both were at 0.22–0.33.
+- **Pass times are level; the segment close is not.** Clip by clip the medians overlap
+  (471–649 against 539–578 ms) and Moonshine's 90th percentile is lower (717–768 against
+  927–1,129 ms). Closing a 10 s segment takes Peel 1.5–2.0 s and Moonshine tiny 4.0–4.2 s, and
+  Moonshine's slowest interim pass is 2.5–2.6 s against Peel's 1.2–1.6 s.
+- **The text**: Moonshine tiny 14 and 17 errors, as on both other phones. Peel 12 in the joined
+  dictation, as on both, and 8 clip by clip in all six rounds of the default (7 with the first
+  default) where the other phones gave 9; one-shot decoding of the same clips gives 7. With
+  fewer, slower passes the live text commits later, so the live result moves towards the
+  one-shot one. With 1 s gaps: 9 errors, 3 forced cuts, closing median 1,188 ms.
+- **Memory with the default**: three rounds peak at 379–380 MB; native heap 11 MB after each of
+  six closes and after 30 s rest (process 171 MB before the load, 344 MB after the rest).
+- **The first default is the slower one here as well**: a 90th percentile of 2.0 s and a 3.3 s
+  maximum with one encoder thread. It used less CPU (0.75) and 25–32 MB less memory at the
+  peak, and left 258 MB in the process after close against 372–383 MB. The 741 MB peak of 14.8
+  did not recur.
+- **Two search threads**: search time 4,953 ms for 104 passes against 6,192–6,651 ms for
+  101–102 with one, pass median 472 against 471–493 ms, CPU 1.081 against 0.974–0.998 in the two
+  cool runs of the default. One run; the saving of one thread is of the Pixel's size in CPU and
+  costs no pass time here either.
+- **Features are 1 % of a pass** (536 ms of 60.8 s over 102 passes), as on the Saga.
+- **Heat or background load moved the Peel figures between runs**: 471 ms median and 4 passes
+  over a second in the first run (27.7 °C), 649 ms and 24 in the last (34.3 °C); the memory
+  run's three rounds between them gave 626, 566 and 514 ms. Moonshine's two runs (30.6 and
+  33.5 °C) do not show it: 578 then 539 ms. The cause was not isolated.
+
+What this says about the pacing rule (a pass waits twice the last pass's cost, 1–4 s): the
+rule thinned Peel's live text here. The 18 clips (119.5 s) got 80–86 passes with the default and
+65 with one encoder thread, against 112 on the Saga in every configuration; Moonshine tiny got
+112 on both phones.
+
+Still not measured: a release build, a person speaking, and a phone of this class under memory
+pressure from other apps. The S8+ was put back as found: both test packages removed (it had no
+debug build before), the release keyboard still the default keyboard, no setting changed.
+The per-run log streams of this run did not stop with their runs, so each file under
+`results/s8_transducer` also holds later runs' lines; the figures above come from the one
+complete stream split by each run's start time (one process id per window, checked).
 
 ## Sources
 
