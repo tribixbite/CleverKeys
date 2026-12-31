@@ -147,7 +147,8 @@ python tag_gifs.py --packs packs/*.zip --metadata processed/metadata \
     --endpoint http://HOST:PORT/v1 --model MODEL --output tags.ndjson
 ```
 
-`repair_packs.py --discord … --tags tags.ndjson` adds the words to packs that are already published.
+`repair_packs.py --discord … --tags tags.ndjson` adds the words to packs that are already published, and
+`--exclude links.txt` takes GIFs out of them.
 
 ## Pipeline Steps
 

@@ -58,7 +58,7 @@ from tqdm import tqdm
 # Import shared utilities from existing pipeline
 sys.path.insert(0, str(Path(__file__).parent))
 from build_database import CATEGORIES, STOP_WORDS
-from repair_packs import categories_of, load_tags, phrase_search_words, search_words, tokens, webp_info, with_common_words
+from repair_packs import categories_of, gif_key, load_tags, phrase_search_words, search_words, tokens, webp_info, with_common_words
 
 # ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -184,23 +184,6 @@ def parse_klipy_url(url: str) -> Dict:
     slug = unquote(urlparse(url).path.rstrip("/").split("/")[-1])
     words = [w for w in re.sub(r"-\d+$", "", slug).lower().split("-") if w not in STOP_WORDS and len(w) > 1]
     return {"slug": slug, "keywords": words}
-
-
-def gif_key(url: str) -> str:
-    """One key per GIF under different links; the same rules as gifKey in stoatcord-bot's gif-extract.ts."""
-    u = urlparse(re.sub(r"[|*,.!?;:~`\\]+$", "", url))
-    host = re.sub(r"^www\.", "", (u.hostname or ""))
-    if host in ("cdn.discordapp.com", "media.discordapp.net"):
-        return "discord:" + u.path
-    if host == "tenor.com":
-        m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?view/.*?(\d+)/?$", u.path, re.I)
-        if m:
-            return "tenor:" + m[1]
-    if host.endswith("giphy.com"):
-        m = re.search(r"/media/(?:v1\.[^/]+/)?([A-Za-z0-9]+)/", u.path) or re.match(r"^/gifs/(?:.*-)?([A-Za-z0-9]+)/?$", u.path)
-        if m:
-            return "giphy:" + m[1]
-    return host + u.path.rstrip("/") + ("?" + u.query if u.query else "")
 
 
 def parse_imgur_url(url: str) -> Dict:

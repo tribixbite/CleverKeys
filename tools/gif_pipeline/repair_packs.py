@@ -9,7 +9,7 @@ words ("ok" in "pokemon" = Approve) with "Funny" for everything unmatched.
 
 For each pack this reads the pictures in the ZIP and the pipeline's own records, builds a new
 pack.db and writes a ZIP with the same pack_id, the same pictures byte for byte, and a higher
-manifest version. Nothing is downloaded.
+manifest version. Nothing is downloaded. --exclude takes GIFs out: their rows and their pictures.
 
 Records (from the machine that ran the pipeline):
   --history  download_history.json        original-case Giphy ids, and the searched emotion
@@ -31,7 +31,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 from typing import Callable, Dict, Hashable, List, NamedTuple, Optional, Set
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).parent))
 from build_database import CATEGORIES, STOP_WORDS
@@ -225,8 +225,37 @@ class Records:
         return text, categories_of(words, self.searched.get(gid))
 
 
-def repair(src: Path, dst: Path, records: Records) -> Counter:
-    """Writes [src] with a rebuilt pack.db to [dst]."""
+def gif_key(url: str) -> str:
+    """One key per GIF under different links; the same rules as gifKey in stoatcord-bot's gif-extract.ts."""
+    u = urlparse(re.sub(r"[|*,.!?;:~`\\]+$", "", url))
+    host = re.sub(r"^www\.", "", (u.hostname or ""))
+    if host in ("cdn.discordapp.com", "media.discordapp.net"):
+        return "discord:" + u.path
+    if host == "tenor.com":
+        m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?view/.*?(\d+)/?$", u.path, re.I)
+        if m:
+            return "tenor:" + m[1]
+    if host.endswith("giphy.com"):
+        m = re.search(r"/media/(?:v1\.[^/]+/)?([A-Za-z0-9]+)/", u.path) or re.match(r"^/gifs/(?:.*-)?([A-Za-z0-9]+)/?$", u.path)
+        if m:
+            return "giphy:" + m[1]
+    return host + u.path.rstrip("/") + ("?" + u.query if u.query else "")
+
+
+def excluded_ids(records: Records, lists: List[Path]) -> Set[int]:
+    """Ids of the Discord GIFs whose links stand in [lists]; stops at a link no record has."""
+    by_key: Dict[str, Set[int]] = {}
+    for gif_id, rec in records.discord.items():
+        by_key.setdefault(gif_key(rec["url"]), set()).add(gif_id)
+    urls = [url for path in lists for url in path.read_text().split()]
+    unknown = [url for url in urls if gif_key(url) not in by_key]
+    if unknown:
+        raise SystemExit(f"--exclude: {len(unknown)} links are not in --discord, the first is {unknown[0]}")
+    return {gif_id for url in urls for gif_id in by_key[gif_key(url)]}
+
+
+def repair(src: Path, dst: Path, records: Records, excluded: Set[int] = frozenset()) -> Counter:
+    """Writes [src] with a rebuilt pack.db and without the [excluded] GIFs to [dst]."""
     stats: Counter = Counter()
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(src) as zin:
         db_path = Path(tmp) / "pack.db"
@@ -243,6 +272,10 @@ def repair(src: Path, dst: Path, records: Records) -> Counter:
         rows = db.execute("SELECT gif_id, search_text FROM gifs").fetchall()
         db.execute("DELETE FROM gif_category_map")
         for gif_id, old in rows:
+            if gif_id in excluded:
+                db.execute("DELETE FROM gifs WHERE gif_id=?", (gif_id,))
+                stats["left out"] += 1
+                continue
             text, cats = records.describe(gif_id, old)
             pic = pictures.get(gif_id)
             stats["gifs"] += 1
@@ -260,11 +293,14 @@ def repair(src: Path, dst: Path, records: Records) -> Counter:
             raise SystemExit(f"{src.name}: the rebuilt database is damaged")
         db.close()
         manifest["version"] = int(manifest.get("version", 1)) + 1
+        manifest["gif_count"] = stats["gifs"]
         with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_STORED) as zout:
             zout.writestr("manifest.json", json.dumps(manifest, separators=(",", ":")))
             zout.write(db_path, "pack.db")
             for item in zin.infolist():
-                if item.filename not in ("manifest.json", "pack.db"):
+                if item.filename in ("manifest.json", "pack.db"):
+                    continue
+                if not (item.filename.endswith(".webp") and int(Path(item.filename).stem) in excluded):
                     zout.writestr(item, zin.read(item))
     return stats
 
@@ -276,14 +312,17 @@ def main() -> None:
     parser.add_argument("--history", type=Path, help="download_history.json of the Giphy pipeline")
     parser.add_argument("--discord", type=Path, help="Discord records, one JSON object per line")
     parser.add_argument("--tags", type=Path, help="Words for Discord GIFs that have none (tag_gifs.py writes them)")
+    parser.add_argument("--exclude", type=Path, nargs="*", default=[],
+                        help="Files with the links of Discord GIFs to take out, one per line (needs --discord)")
     parser.add_argument("--only", default="*.zip", help="Glob of pack files (default: all)")
     args = parser.parse_args()
     if args.output.resolve() == args.packs.resolve():
         raise SystemExit("--output must be another folder than --packs")
     args.output.mkdir(parents=True, exist_ok=True)
     records = Records(args.history, args.discord, args.tags)
+    excluded = excluded_ids(records, args.exclude)
     for src in sorted(args.packs.glob(args.only)):
-        print(src.name, dict(repair(src, args.output / src.name, records)), flush=True)
+        print(src.name, dict(repair(src, args.output / src.name, records, excluded)), flush=True)
 
 
 if __name__ == "__main__":

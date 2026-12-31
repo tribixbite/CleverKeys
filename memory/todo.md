@@ -76,7 +76,9 @@ the 5,011 GIFs had been seen by the vision model, and it was not asked about scr
 one the model surely calls something people send; no still pictures. Classification of the 1,551 others (all 12 packs) plus 200 library ones:
 `~/.cache/cleverkeys-gifsrc/kinds/`. Done: 828 of the 1,551 kept; filtered packs 07-10 (4,352 GIFs, 396 MB, ids unchanged) in
 `~/.cache/cleverkeys-gifsrc/new/packs-filtered/`, contents checked, not imported on a phone, NOT uploaded: ask first. 67 GIFs in the published 01 (7), 05 (1) and 06 (59) fail the
-rule too (`kinds/leave-out-old.txt`: charts, app demos, stills); removing them needs an exclude option in `repair_packs.py` and a yes. On hold too: page text, checksums in CleverKeys-Aux. History:
+rule too (`kinds/leave-out-old.txt`: charts, app demos, stills); the maintainer said yes to removing them (2026-12-31); `repair_packs.py --exclude` does it, tried in
+`kinds/cut-trial/`. The maintainer looks through the 209 the model was unsure of in `Download/gif-review-209/` on the S25U and deletes the bad ones (all names:
+`kinds/review-209.txt`; 7 of them are from 01/06). Then: final build of 01, 05, 06 and the new packs, import test on the Saga, ask before uploading. On hold too: page text, checksums in CleverKeys-Aux. History:
 
 **Discord packs 07-12 published** (2026-12-30, maintainer's yes): 5,011 GIFs, 535 MB, on CleverKeys-Aux; 01 and 06 replaced by version 3 with
 search words for 79 more GIFs, pictures unchanged. Each file downloaded again and compared. Checked before that in the published 2.0.0 on the rooted Saga: 01 replaced
