@@ -978,6 +978,13 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
+Addresses on 2026-12-30 (these win over the older lists below): rooted Saga `192.168.1.243:5555` (was `192.168.0.83`), second Saga
+`192.168.0.202`, Pixel 8 Pro `192.168.0.77`, Galaxy Note10+ `192.168.0.55`, S6 Lite `192.168.0.28` (user 0 only).
+
+**Emulator hang to watch (2026-12-30):** `ThemeCreatorBarArrangementComposeTest` stopped after its screen opened and held shard 0
+until the 75 min limit (run 52886715678, attempt 1, `3e5f00a8c`; no crash or ANR in the logcat, cause unknown). The rerun on the same
+commit passed (485 tests). If it hangs again, get a thread dump of the test process before the job ends.
+
 Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
 `.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
 
