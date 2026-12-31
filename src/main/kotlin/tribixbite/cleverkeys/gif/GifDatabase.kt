@@ -50,7 +50,7 @@ class GifDatabase private constructor(private val appContext: Context) {
 
         val db = dbHelper.readableDatabase
         val sanitizedQuery = sanitizeFtsQuery(query)
-        var results = executeFtsSearch(db, sanitizedQuery, limit, offset)
+        var results = executeFtsSearch(db, sanitizedQuery, limit, offset, typedWords(query))
 
         // Compound word fallback: if single word > 4 chars with no FTS results,
         // try splitting into two subwords. Handles "eyeroll" → "eye* roll*".
@@ -109,14 +109,20 @@ class GifDatabase private constructor(private val appContext: Context) {
      * Execute a single FTS4 MATCH query and return raw Gif results.
      *
      * Order: GIFs that can be sent (an animation or a `gid:` link; a thumbnail pack has neither)
-     * before preview-only ones, then those holding more of the typed words whole ("cat" before
-     * "category"), then the most used, then by id so pages never overlap.
+     * before preview-only ones, then those holding more of [words] whole ("cat" before
+     * "category"), then the most used, then by id so pages never overlap. [words] are all the typed
+     * ones, the common words the MATCH leaves out included: "oh no" puts "oh no" before "oh yeah".
      */
-    private fun executeFtsSearch(db: SQLiteDatabase, ftsQuery: String, limit: Int, offset: Int = 0): List<Gif> {
+    private fun executeFtsSearch(
+        db: SQLiteDatabase,
+        ftsQuery: String,
+        limit: Int,
+        offset: Int = 0,
+        words: List<String> = ftsQuery.split(" ").map { it.removeSuffix("*") }.filter { it.isNotEmpty() }
+    ): List<Gif> {
         val results = mutableListOf<Gif>()
-        val words = ftsQuery.split(" ").map { it.removeSuffix("*") }.filter { it.isNotEmpty() }
-        if (words.isEmpty()) return results
-        // Bound, not spliced: sanitizeFtsQuery leaves a-z0-9 only, so no LIKE wildcard either.
+        if (ftsQuery.isEmpty() || words.isEmpty()) return results
+        // Bound, not spliced: typedWords leaves a-z0-9 only, so no LIKE wildcard either.
         val wholeWords = words.joinToString(" + ") { "((' ' || g.search_text || ' ') LIKE ?)" }
         try {
             val cursor = db.rawQuery(
@@ -796,19 +802,44 @@ class GifDatabase private constructor(private val appContext: Context) {
          * reported zero results. Also drops a bare `gid` token: the #149 marker indexes the
          * constant `gid` on every new-pack row, so prefix-starring it matched the whole pack.
          *
+         * MATCH asks for every token, and the packs' search words leave [COMMON_WORDS] out, so
+         * "this is fine" found nothing. They are dropped here while another word remains; a query of
+         * common words only keeps them all.
+         *
          * Stateless, in the companion (and internal) so it is pin-testable in runPureTests
          * ([GifFtsSanitizerTest]) without an Android SQLite instance.
          */
         @androidx.annotation.VisibleForTesting
         internal fun sanitizeFtsQuery(query: String): String {
-            val sanitized = query
-                .lowercase()
-                .replace(Regex("[^a-z0-9 ]"), " ")
-                .trim()
-            return sanitized.split(" ")
-                .filter { it.isNotBlank() && it != "gid" }
-                .joinToString(" ") { "$it*" }
+            val words = typedWords(query)
+            return words.filter { it !in COMMON_WORDS }.ifEmpty { words }.joinToString(" ") { "$it*" }
         }
+
+        /**
+         * The typed words in the index's alphabet, without `gid` and without what follows an
+         * apostrophe ("don't" is indexed as "don").
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun typedWords(query: String): List<String> = query
+            .lowercase()
+            .replace(Regex("(?<=[a-z])['\u2019](t|s|re|m|ve|ll|d)(?![a-z0-9])"), " ")
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .split(" ")
+            .filter { it.isNotEmpty() && it != "gid" }
+
+        /**
+         * Words the pack tools leave out of `search_text`: `STOP_WORDS` in
+         * `tools/gif_pipeline/build_database.py`, kept equal by [GifFtsSanitizerTest].
+         */
+        @androidx.annotation.VisibleForTesting
+        internal val COMMON_WORDS: Set<String> = (
+            "a an the is are was were be been being have has had do does did will would could " +
+            "should may might must shall can need dare to of in for on with at by from as into " +
+            "through during before after above below between under again further then once here " +
+            "there when where why how all each few more most other some such no nor not only own " +
+            "same so than too very just and but if or because until while this that these those " +
+            "it its he she they them his her their i me my we us our you your gif image"
+            ).split(" ").toSet()
 
         @Volatile
         private var instance: GifDatabase? = null

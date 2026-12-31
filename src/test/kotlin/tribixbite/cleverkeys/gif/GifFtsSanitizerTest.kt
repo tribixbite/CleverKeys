@@ -3,6 +3,7 @@ package tribixbite.cleverkeys.gif
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
+import java.io.File
 
 /**
  * Audit E-7 (2026-09-06) — `sanitizeFtsQuery` must not let FTS4 syntax through.
@@ -30,7 +31,7 @@ class GifFtsSanitizerTest {
     fun ftsSyntaxCharactersAreAllNeutralized() {
         // NEAR/parens/caret/quote/star/minus/colon — everything outside [a-z0-9 ] goes.
         assertThat(GifDatabase.sanitizeFtsQuery("""cat AND (dog:^"fish" NEAR/2 -bird*)"""))
-            .isEqualTo("cat* and* dog* fish* near* 2* bird*")
+            .isEqualTo("cat* dog* fish* near* 2* bird*")
     }
 
     @Test
@@ -49,5 +50,41 @@ class GifFtsSanitizerTest {
     fun plainQueriesStillStarPerToken() {
         assertThat(GifDatabase.sanitizeFtsQuery("cute cat")).isEqualTo("cute* cat*")
         assertThat(GifDatabase.sanitizeFtsQuery("")).isEmpty()
+    }
+
+    /** The packs leave common words out of the index, so asking for them found nothing. */
+    @Test
+    fun commonWordsAreNotAskedForNextToOthers() {
+        assertThat(GifDatabase.sanitizeFtsQuery("This is fine")).isEqualTo("fine*")
+        assertThat(GifDatabase.sanitizeFtsQuery("thank you")).isEqualTo("thank*")
+        assertThat(GifDatabase.sanitizeFtsQuery("oh no")).isEqualTo("oh*")
+    }
+
+    @Test
+    fun aQueryOfCommonWordsOnlyKeepsThem() {
+        assertThat(GifDatabase.sanitizeFtsQuery("no")).isEqualTo("no*")
+        assertThat(GifDatabase.sanitizeFtsQuery("how are you")).isEqualTo("how* are* you*")
+    }
+
+    @Test
+    fun theEndOfAContractionIsNotAWord() {
+        assertThat(GifDatabase.sanitizeFtsQuery("don't worry")).isEqualTo("don* worry*")
+        assertThat(GifDatabase.sanitizeFtsQuery("let\u2019s go")).isEqualTo("let* go*")
+        assertWithMessage("a letter typed on its own stays").that(GifDatabase.sanitizeFtsQuery("cat s"))
+            .isEqualTo("cat* s*")
+    }
+
+    /** The order of the results still counts every typed word: "oh no" before "oh yeah". */
+    @Test
+    fun theTypedWordsKeepTheCommonOnes() {
+        assertThat(GifDatabase.typedWords("Oh, no!")).containsExactly("oh", "no").inOrder()
+    }
+
+    @Test
+    fun theCommonWordsAreTheOnesThePackToolsLeaveOut() {
+        val tool = File("tools/gif_pipeline/build_database.py").readText()
+            .substringAfter("STOP_WORDS: frozenset = frozenset({").substringBefore("})")
+        val left = Regex("\"([a-z]+)\"").findAll(tool).map { it.groupValues[1] }.toSet()
+        assertThat(GifDatabase.COMMON_WORDS).isEqualTo(left)
     }
 }

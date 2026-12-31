@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "No word found for that swipe". The other way round (English on QWERTY under Russian) works too.
 - Large GIF packs import again (#152). 2.0.0 refused every pack with more than 20,000 files, ten of
   the published ones, `thumbs-all-130k` and `thumbs-popular-25k` among them; the limit is 200,000 now.
+- GIF search finds phrases with common words: "this is fine" or "thank you" found (almost) nothing,
+  because the packs' search words leave out "this", "is", "you" and the like.
 - A GIF pack whose GIFs were all installed already no longer reports "0 GIFs": the message gives the
   number the pack holds.
 - Backspace with text selected deletes the selection. After a swipe or an autocorrection it took the

@@ -25,6 +25,7 @@ import org.objenesis.ObjenesisStd
 class GifDatabasePageOrderTest {
 
     private val queries = mutableListOf<String>()
+    private val arguments = mutableListOf<List<String>>()
     private lateinit var database: GifDatabase
 
     @Before
@@ -34,6 +35,7 @@ class GifDatabasePageOrderTest {
         val db = mockk<SQLiteDatabase>()
         every { db.rawQuery(any(), any()) } answers {
             queries += firstArg<String>()
+            arguments += secondArg<Array<String>?>().orEmpty().toList()
             mockk<Cursor>(relaxed = true) // no rows
         }
         database = ObjenesisStd().newInstance(GifDatabase::class.java)
@@ -58,5 +60,13 @@ class GifDatabasePageOrderTest {
             val order = sql.substringAfter("ORDER BY", "").substringBefore("LIMIT").trim()
             assertWithMessage("the order of: $sql").that(order).endsWith("g.gif_id")
         }
+    }
+
+    /** MATCH leaves common words out ([GifFtsSanitizerTest]); the order still prefers GIFs that hold them. */
+    @Test
+    fun commonWordsCountForTheOrderOfASearchOnly() {
+        runBlocking { database.searchGifs("oh no", 100, 0) }
+        assertWithMessage("search arguments").that(arguments)
+            .containsExactly(listOf("oh*", "% oh %", "% no %", "100", "0"))
     }
 }

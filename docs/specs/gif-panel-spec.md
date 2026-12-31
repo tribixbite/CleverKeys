@@ -50,6 +50,11 @@ differs from the plan in three ways:
 - **Search order** (2026-12-28, `GifDatabase.executeFtsSearch`): sendable GIFs, then whole-word
   matches, then use count, then id. It ranks every match, so it costs more than the old id order: on the
   130,010-GIF set (SQLite on the dev phone, under load) "cat" 17 → 32 ms, a single letter 146 → 269 ms.
+- **Common words** (2026-12-30, `GifDatabase.sanitizeFtsQuery`): MATCH asks for every token, and the packs' `search_text`
+  leaves out the pack tools' `STOP_WORDS`. The app drops the same words (`COMMON_WORDS`, pinned to the Python list by
+  `GifFtsSanitizerTest`) and the end of a contraction from the MATCH while another word remains; they still count in the
+  order, so "oh no" comes before "oh yeah". On the published packs 02-05 and the 130k thumbnails: "this is fine" 0 → 259,
+  "thank you" 32 → 1,461. A query of common words only ("how are you") still asks for all of them.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
   connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load from files through
