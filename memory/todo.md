@@ -71,6 +71,11 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
+**Discord packs 07-12 TAKEN DOWN** (2026-12-31, maintainer's yes): screenshots and at least one private-looking video were in them. Only 1,331 of
+the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or
+one the model surely calls something people send; no still pictures. Classification of the 1,551 others (all 12 packs) plus 200 library ones:
+`~/.cache/cleverkeys-gifsrc/kinds/`. Then: look through it, rebuild, ask before any upload. On hold too: page text, checksums in CleverKeys-Aux. History:
+
 **Discord packs 07-12 published** (2026-12-30, maintainer's yes): 5,011 GIFs, 535 MB, on CleverKeys-Aux; 01 and 06 replaced by version 3 with
 search words for 79 more GIFs, pictures unchanged. Each file downloaded again and compared. Checked before that in the published 2.0.0 on the rooted Saga: 01 replaced
 over the old one, 06-12 imported, panel, search and sending. Left out: near-identical copies, what the maintainer posted from outside Tenor/Giphy/Klipy, private-looking and

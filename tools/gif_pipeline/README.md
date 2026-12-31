@@ -63,7 +63,7 @@ python make_pack.py --source local --input ~/my-gifs/ --name "my-collection"
 Ready-made packs are available on the
 [CleverKeys-Aux gif-packs release](https://github.com/tribixbite/CleverKeys-Aux/releases/tag/gif-packs):
 
-- **12 Discord Community packs** — 10,243 full animated GIFs (1.1 GB)
+- **6 Discord Community packs** — 5,232 full animated GIFs (575 MB)
 - **11 Category thumbnail packs** — organized by emotion (130K GIFs), plus thumbs-popular (top 20K)
 - **7 numbered thumbnail packs** — thumbs-part-1-of-7 to 7-of-7, the same 130K GIFs
 - **1 All-in-one thumbnail pack** — thumbs-all-130k.zip (187 MB); CleverKeys 2.0.0 refuses it
