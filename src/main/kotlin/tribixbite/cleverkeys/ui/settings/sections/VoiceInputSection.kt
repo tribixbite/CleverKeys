@@ -262,13 +262,15 @@ private fun SettingsActivity.VoicePackRow(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (usage?.canChoose == true) {
-                // Off while an import or a removal runs, like Remove: the list is about to change.
-                TextButton(onClick = { chooseVoicePack(this@VoicePackRow, m.id) }, enabled = !voiceImportInProgress) {
-                    Text(stringResource(R.string.voice_pack_use))
-                }
+        if (usage?.canChoose == true) {
+            // On a line of its own: three buttons in the row below do not fit a narrow screen in
+            // the longer languages. Off while an import or a removal runs, like Remove: the list
+            // is about to change.
+            OutlinedButton(onClick = { chooseVoicePack(this@VoicePackRow, m.id) }, enabled = !voiceImportInProgress) {
+                Text(stringResource(R.string.voice_pack_use))
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onNotice) { Text(stringResource(R.string.voice_pack_notice)) }
             TextButton(onClick = { showVoiceRemovePackDialog = PendingVoicePackRemoval(m.id, m.name) }, enabled = !voiceImportInProgress) {
                 Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error)
