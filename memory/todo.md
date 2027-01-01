@@ -71,13 +71,12 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
-**Keyboard bench on the published 2.0.0, running** (2027-01-01, maintainer: remove the README's "SwiftKey on two of them" and similar caveats).
-The Note10+'s SwiftKey is the maintainer's own personalised copy, which is why it was left out; that phone allows one user only, so a fresh copy there
-needs a yes to wiping it. Fixed before any result: Note10+, Saga, Pixel 8 Pro run CleverKeys 2.0.0 on every set and all five keyboards on
-the slang list CleverKeys never saw (`jargon2`, replaces the README row with the asterisk); the rooted Saga `192.168.1.243` runs every README set on five
-fresh keyboards. Plans, results: `docs/eval/2027-01-01-keyboard-bench-v200-data/`; runner `scripts/kb-bench/run_plan.sh` (rerun it to continue a stopped run).
-Then: CleverKeys German, French, Colemak on 2.0.0 (README caveats are from an older build), score, README. Owed on the rooted Saga afterwards: uninstall
-SwiftKey, FUTO, HeliBoard; restore CleverKeys and Gboard data from `/data/local/tmp/ck-bench-bak/`; rotation 1, screen timeout 60000. Pixel 8 Pro is `192.168.0.253` now.
+**Keyboard bench on the published 2.0.0, done** (2027-01-01; [doc](../docs/eval/2027-01-01-keyboard-bench-v200.md)). README table now from two
+Sagas and the Pixel 8 Pro, no SwiftKey caveat, no asterisk. In December Gboard, SwiftKey and FUTO had learned the first slang list; the
+README uses the unseen second one. All phones restored; the rooted Saga's extra keyboards removed. Pixel 8 Pro is `192.168.0.253` now.
+Open from it (agent): (1) contractions: behind all four others, tapped (88 %) and swiped (80 %); (2) CleverKeys does not pick up a new word after it
+was typed, three others do; (3) everyday sentences swiped at an even speed fell by 5 of 90 between `fb04cfda1` and 2.0.0, cause unknown;
+(4) French `près`, `J'aime`, `clé` still wrong when tapped without accents; (5) Colemak `the → tn` (9 of 13 missed sentences).
 
 **Discord packs: final 01-11 published 2027-01-01.** The first 07-12 were taken down 2026-12-31: screenshots and at least one private-looking video were in them. Only 1,331 of
 the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or

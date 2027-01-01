@@ -175,6 +175,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-12-22-context-autocorrect.md` | The previous word in tap autocorrect (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 | `2026-12-22-keyboard-bench-languages.md` | Keyboard bench: German QWERTZ, French AZERTY, English Colemak (2026-12-22/23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 | `2026-12-22-swipe-context-and-tolerance.md` | Sentence context, sloppy endpoints and modern words for swipes (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2027-01-01-keyboard-bench-v200.md` | Keyboard bench of the published 2.0.0: five keyboards on two Sagas and the Pixel 8 Pro, and what the others had learned | 📖 Reference; source of the README table |
 | `2026-12-23-accentless-typing.md` | Accented words typed without their accents (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 | `2026-12-23-german-swipe-context.md` | German swipes: sentence context (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 
