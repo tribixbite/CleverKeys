@@ -1,0 +1,5 @@
+gboard synth jargon
+swiftkey synth jargon
+futo synth jargon
+heliboard synth jargon
+cleverkeys synth jargon

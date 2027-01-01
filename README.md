@@ -119,18 +119,18 @@ They all have clipboard history, themes and more than one layout, so those rows 
 
 ### Measured on real phones
 
-The same typos, sentences and swipes, replayed on the same three phones (SwiftKey on two of them). Best in bold.
+The same typos, sentences and swipes, replayed on the same three phones. Best in bold.
 
 | | CleverKeys | Gboard | SwiftKey | FUTO | HeliBoard |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **Typos corrected** | **85%** | 48% | 65% | 52% | 80% |
-| **Slang and tech sentences, tapped** | **100%**\* | 97% | 93% | 93% | 87% |
-| **Slang and tech sentences, swiped** | 66%\* | 89% | **90%** | 60% | 30% |
-| **Everyday sentences, swiped** | 78% | 74% | 67% | **79%** | 69% |
-| **The same, swiped at half speed** | **79%** | 34% | 42% | 54% | 47% |
-| **Keyboard opens (cold start)** | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
+| **Typos corrected** | **85%** | 48% | 67% | 53% | 80% |
+| **Slang and tech sentences, tapped** | **100%** | 91% | 92% | 94% | 93% |
+| **Slang and tech sentences, swiped** | **83%** | 67% | 60% | 61% | 60% |
+| **Everyday sentences, swiped** | **78%** | 73% | 63% | **78%** | 60% |
+| **The same, swiped at half speed** | **79%** | 39% | 33% | 58% | 39% |
+| **Keyboard opens (cold start)** | **102 ms** | 161 ms | 194 ms | 149 ms | 173 ms |
 
-<sub>Sentences count only if every word is right. \* After we added words this test showed were missing; on a second list we had not seen, tapping got 89 of 90. Gboard, SwiftKey and HeliBoard are ahead on swiped contractions, all four on Colemak swiping, all four on French tapping, and Gboard on German ([languages](docs/eval/2026-12-22-keyboard-bench-languages.md)). Small samples: a few points mean little. [Method and every result](docs/eval/2026-12-21-keyboard-bench.md) · [CleverKeys rerun](docs/eval/2026-12-22-ck-rerun.md)</sub>
+<sub>CleverKeys 2.0.0. Sentences count only if every word is right. We did not tune CleverKeys for these slang sentences. The other four are ahead on contractions like "don't", on French tapping, on Colemak swiping and on single German and French words swiped; Gboard also on slang swiped at a perfectly even speed. Small samples: a few points mean little. [Every result](docs/eval/2027-01-01-keyboard-bench-v200.md) · [Method](docs/eval/2026-12-21-keyboard-bench.md) · [Languages](docs/eval/2026-12-22-keyboard-bench-languages.md)</sub>
 
 **Swipe accuracy at scale.** 2,400 swipes by real people, kept out of training, run directly through each engine:
 
@@ -150,7 +150,7 @@ The same typos, sentences and swipes, replayed on the same three phones (SwiftKe
 | **CleverKeys, tiny pack** (45 MB) | your phone | 3.1% | 10.9% |
 | FUTO | your phone | 3.7% | 19.2% |
 | Gboard | Google decides | 4.0% | 40.1% |
-| SwiftKey | Google's servers | 28.9% | 52.8% (two phones) |
+| SwiftKey | Google's servers | 28.9% | 41.6% |
 
 <sub>18 English clips played through each phone's own speaker, which is hard on every keyboard. HeliBoard has no dictation.</sub>
 
