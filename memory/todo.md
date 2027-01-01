@@ -77,7 +77,7 @@ needs a yes to wiping it. Fixed before any result: Note10+, Saga, Pixel 8 Pro ru
 the slang list CleverKeys never saw (`jargon2`, replaces the README row with the asterisk); the rooted Saga `192.168.1.243` runs every README set on five
 fresh keyboards. Plans, results: `docs/eval/2027-01-01-keyboard-bench-v200-data/`; runner `scripts/kb-bench/run_plan.sh` (rerun it to continue a stopped run).
 Then: CleverKeys German, French, Colemak on 2.0.0 (README caveats are from an older build), score, README. Owed on the rooted Saga afterwards: uninstall
-SwiftKey, FUTO, HeliBoard; restore CleverKeys and Gboard data from `/data/local/tmp/ck-bench-bak/`; rotation 1, screen timeout 60000. Pixel 8 Pro is `192.168.0.164` now.
+SwiftKey, FUTO, HeliBoard; restore CleverKeys and Gboard data from `/data/local/tmp/ck-bench-bak/`; rotation 1, screen timeout 60000. Pixel 8 Pro is `192.168.0.253` now.
 
 **Discord packs: final 01-11 published 2027-01-01.** The first 07-12 were taken down 2026-12-31: screenshots and at least one private-looking video were in them. Only 1,331 of
 the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or
