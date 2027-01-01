@@ -71,13 +71,13 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
-**Discord packs 07-12 TAKEN DOWN** (2026-12-31, maintainer's yes): screenshots and at least one private-looking video were in them. Only 1,331 of
+**Discord packs: final 01-11 published 2027-01-01.** The first 07-12 were taken down 2026-12-31: screenshots and at least one private-looking video were in them. Only 1,331 of
 the 5,011 GIFs had been seen by the vision model, and it was not asked about screenshots. New rule: keep a GIF from Klipy, Tenor or Giphy, or
 one the model surely calls something people send, or that the maintainer looked at; no still pictures. The maintainer reviewed the 209 unsure ones
 2026-12-31 and kept all. Final: 07-11 (4,554 GIFs, ids unchanged) and cleaned 01, 05, 06 (60 GIFs out: charts, app demos, stills); 9,726 in 11 packs, 990 MB.
 Imported into the published 2.0.0 on the rooted Saga: 01 and 06 over their old versions (removed pictures deleted from the phone), 05, 07-11; 7,039 GIFs, two files
-each, data restored after. Files and page text: `~/.cache/cleverkeys-gifsrc/upload-final/`. NOT uploaded: ask first. With the upload: page text, push of the checksums
-in CleverKeys-Aux (2 commits), pack count in `tools/gif_pipeline/README.md`. Records: `discord_processed.jsonl` (the 9,726), `discord_processed-10243.jsonl` (all). History:
+each, data restored after. Files and page text: `~/.cache/cleverkeys-gifsrc/upload-final/`. Uploaded to CleverKeys-Aux with the maintainer's yes 2027-01-01
+(01, 05, 06 replaced, 07-11 added), with the page text and checksums. The GIF panel was not opened with these files. Records: `discord_processed.jsonl` (the 9,726), `discord_processed-10243.jsonl` (all). History:
 
 **Discord packs 07-12 published** (2026-12-30, maintainer's yes): 5,011 GIFs, 535 MB, on CleverKeys-Aux; 01 and 06 replaced by version 3 with
 search words for 79 more GIFs, pictures unchanged. Each file downloaded again and compared. Checked before that in the published 2.0.0 on the rooted Saga: 01 replaced
