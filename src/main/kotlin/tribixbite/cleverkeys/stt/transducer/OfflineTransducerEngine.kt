@@ -40,8 +40,9 @@ import kotlin.math.min
  *
  * Nothing outside this package and `SpeechEngineRegistry` names it.
  *
- * TODO: registered on the research branch only; no pack is published and the engine is not
- * in `docs/specs/voice-input.md`. Phone runs (that document, section 14: Pixel 8 Pro,
+ * TODO: registered on the research branch only; its pack builds
+ * (`scripts/build_voice_pack.py --variant peel-listen-1`) and is not published. Spec:
+ * `docs/specs/voice-input.md` "Offline transducer engine". Phone runs (that document, section 14: Pixel 8 Pro,
  * 2026-12-30): the encoder is 84 % of a pass; with the settings of [OrtSettings] a pass over a
  * 4.5–11 s clip takes a median 0.3 s. Open: a person speaking, other phones, and a cut at
  * `maxSegmentSeconds` can still split a word between two segments.

@@ -7,7 +7,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import tribixbite.cleverkeys.stt.SpeechEngineException
 import tribixbite.cleverkeys.stt.SpeechEngineOptions
+import tribixbite.cleverkeys.stt.SpeechEngineRegistry
 import tribixbite.cleverkeys.stt.SpeechHypothesis
+import tribixbite.cleverkeys.stt.VoicePackManager
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -21,6 +23,9 @@ import java.nio.ByteOrder
  * `~/.cache/cleverkeys-test/transducer-pack/`, holds `encoder.onnx`, `decoder.onnx`,
  * `joiner.onnx`, `tokens.txt` and `transducer.json` (for Peel Listen 1 at 46 MB:
  * `{"contextSize": 3, "vocabSize": 500, "inlineMarks": true, "minSeconds": 1.0}`).
+ * The published pack, `-PtransducerPackZip=<zip>` or
+ * `build/voicepacks/voicepack-peel-listen-1-en.zip` (`scripts/build_voice_pack.py --variant
+ * peel-listen-1`), goes through the app's importer in its own test.
  * Audio: the LibriSpeech clips in `-PvoiceSamples=<dir>` or
  * `~/.cache/cleverkeys-test/voice-samples/` when present, else the tracked
  * `src/androidTestModels/assets/voicepack/sample.wav` (CC BY 4.0).
@@ -29,6 +34,9 @@ class OfflineTransducerEngineTest {
 
     private val pack = File(
         System.getProperty("transducerPack") ?: "${System.getProperty("user.home")}/.cache/cleverkeys-test/transducer-pack"
+    )
+    private val publishedPack = File(
+        System.getProperty("transducerPackZip") ?: "build/voicepacks/voicepack-peel-listen-1-en.zip"
     )
     private val samples = File(
         System.getProperty("voiceSamples") ?: "${System.getProperty("user.home")}/.cache/cleverkeys-test/voice-samples"
@@ -257,6 +265,48 @@ class OfflineTransducerEngineTest {
             }
         }
         assertWithMessage("clips with an expectation").that(compared).isGreaterThan(0)
+    }
+
+    /**
+     * The pack `scripts/build_voice_pack.py --variant peel-listen-1` writes, taken the way a
+     * user's copy is: through the importer (manifest, hashes, caps), found by language, resolved
+     * to this engine by the registry and loaded from the installed directory.
+     */
+    @Test
+    fun thePublishedPackImportsResolvesToThisEngineAndTranscribes() {
+        assumeTrue("voice pack not built ($publishedPack)", publishedPack.isFile)
+        val scratch = kotlin.io.path.createTempDirectory("ck-transducer-pack").toFile()
+        try {
+            val manager = VoicePackManager(File(scratch, "voicepacks"), File(scratch, "cache").apply { mkdirs() }, Int.MAX_VALUE)
+            val imported = publishedPack.inputStream().use { manager.import(it) }
+            assertWithMessage("import: $imported").that(imported).isInstanceOf(VoicePackManager.ImportResult.Success::class.java)
+            val installed = manager.activePack("en")!!
+            assertThat(installed.manifest.engineId).isEqualTo(OfflineTransducerEngine.ENGINE_ID)
+            // activePack falls back to the only pack whatever its language, so say it is English.
+            assertThat(installed.manifest.languages).containsExactly("en")
+            // What a redistribution under the Apache License owes: the licence text and a
+            // statement of what was changed, both readable from the installed pack.
+            assertThat(installed.manifest.license).isEqualTo("Apache-2.0")
+            assertThat(manager.readLicense(installed.manifest.id)).contains("Apache License")
+            val notice = manager.readNotice(installed.manifest.id)
+            assertThat(notice).contains("encoder.int8.onnx  ->  encoder.onnx")
+            assertThat(notice).contains("${OfflineTransducerEngine.CONFIG_FILE} is not an upstream file")
+            val resolution = SpeechEngineRegistry.DEFAULT.resolve(installed.manifest)
+            assertWithMessage("resolution: $resolution").that(resolution).isInstanceOf(SpeechEngineRegistry.Resolution.Supported::class.java)
+            (resolution as SpeechEngineRegistry.Resolution.Supported).factory.load(installed.dir, SpeechEngineOptions()).use { engine ->
+                val reference = File(tracked.path.removeSuffix(".wav") + ".txt").readText().trim()
+                val final = engine.newSession().use { session ->
+                    session.accept(readWav(tracked))
+                    session.finish()
+                }
+                println("published pack ${installed.manifest.id}: ${final.text}")
+                assertWithMessage(final.text).that(wordErrors(reference, final.text) * 10).isAtMost(norm(reference).size)
+                // The pack's transducer.json says the model writes marks: a capital and a comma.
+                assertThat(final.text).startsWith("She taught her daughter,")
+            }
+        } finally {
+            scratch.deleteRecursively()
+        }
     }
 
     @Test

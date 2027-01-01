@@ -189,7 +189,7 @@ see NFR-1 and research §6.7.1).
    │                                    ├─ stt/moonshine/MoonshineV2StreamingEngine (ONLY place
    │                                    │  that knows Moonshine: five .ort graphs + tokenizer.bin)
    │                                    └─ stt/transducer/OfflineTransducerEngine (research branch,
-   │                                       2026-12-30: three .onnx graphs + tokens.txt; no pack published)
+   │                                       2026-12-30: three .onnx graphs + tokens.txt; pack built, not published)
    ├─ AudioCapture (AudioRecord, 16 kHz mono, VOICE_RECOGNITION) — only while listening
    ├─ VoiceSessionMachine (pure state machine)
    └─ VoiceTextPolicy (pure) ──► VoiceHost.apply (VoiceInputBridge): app InputConnection | inline field
@@ -309,8 +309,19 @@ release; registered on `agent/tinyasr-bench` only. Evidence and numbers:
 
 Pack files: `encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`, `transducer.json`
 (`contextSize`, `vocabSize`, `inlineMarks`, `minSeconds`, `maxSegmentSeconds` 2–30 with 10 when
-omitted, optional `features`; every number bounded in `TransducerConfig`). The only pack so far is
-a local test pack (`scripts/research/stt/build_transducer_test_pack.py`, not for distribution).
+omitted, optional `features`; every number bounded in `TransducerConfig`).
+
+Pack builder (2027-01-01): `scripts/build_voice_pack.py --variant peel-listen-1` writes
+`voicepack-peel-listen-1-en.zip` (id `en-peel-listen-1`, 45,979,902 B, sha256 `bbf92eb6…`) from
+`BananaPeelLabs/peel-listen-1` directory `46mb` at revision `e0b0d515…`, every file pinned by size
+and sha256, with the upstream Apache-2.0 `LICENSE` and a `NOTICE.txt` that states the changes
+(three graphs renamed, `transducer.json` added, nothing modified). The build is reproducible;
+its five engine files are byte for byte those of the local test pack every measurement used
+(`scripts/research/stt/build_transducer_test_pack.py`).
+`OfflineTransducerEngineTest.thePublishedPackImportsResolvesToThisEngineAndTranscribes` takes
+it through the importer and the registry when the zip is in `build/voicepacks/`. The pack is
+built, not published: it is on no release or branch, and no released app can load it. With a
+Moonshine pack also installed, `activePack` picks Moonshine (its name sorts first).
 
 Runtime, all in the package: `KaldiFbank` (80-bin log-mel features, a port of kaldi-native-fbank
 with its framing) → encoder over the whole open segment → `TransducerGreedySearch` (decoder +
@@ -328,8 +339,9 @@ Moonshine tiny's 638 MB, native heap back at its level before the load after eve
 Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
 count for decoder and joiner), `spin=off`.
 
-Owed before this engine can ship: a published pack (`scripts/build_voice_pack.py`, hashes
-pinned), licence entries for the two ports, a row in `docs/RELEASE_RECORD.md` superseding the
+Owed before this engine can ship: publishing the pack (the builder and pins exist), licence
+entries for the three ports (kaldi-native-fbank, sherpa-onnx's greedy search, `_tidy` of
+`peel_listen.py`; all Apache-2.0), a row in `docs/RELEASE_RECORD.md` superseding the
 one that says only `stt/moonshine/` names an engine, a person speaking on the test phones, a
 minified release build (a Galaxy S8+ with and without the debuggable flag: research note 14.9
 and 14.10, a pass 468–649 ms, about one core per second of audio), and which pack wins when two are installed for one language

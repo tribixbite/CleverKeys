@@ -13,8 +13,9 @@ engine `zipformer-transducer-offline` version 1, for `VoiceEngineDeviceBenchmark
 on a test phone. It is NOT a publishable pack: it carries no upstream LICENSE, pins no upstream
 revision and its NOTICE says so. The published packs come from `scripts/build_voice_pack.py`.
 
-TODO: a publishable Peel pack (pinned upstream revision and hashes, Apache-2.0 LICENSE and
-NOTICE) belongs in scripts/build_voice_pack.py once the engine is specified.
+The publishable Peel pack (pinned upstream revision and hashes, Apache-2.0 LICENSE and NOTICE)
+is `scripts/build_voice_pack.py --variant peel-listen-1`; its five engine files are byte for
+byte the ones this script packs from `~/.cache/cleverkeys-test/transducer-pack/`.
 """
 from __future__ import annotations
 

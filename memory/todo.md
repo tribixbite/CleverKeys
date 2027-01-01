@@ -1013,8 +1013,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     one core per second of audio, peak 380 MB, Peel pass 471–649 ms and segment close 1.5–2.0 s
     against Moonshine tiny's 539–578 ms and 4.0–4.2 s; the same without the debuggable flag
     (§14.10). Peel and its base model are Apache-2.0 (§14.10), so a pack may ship. Next: a
-    person speaking; then the published pack
-    (`build_voice_pack.py`), licence list entries,
+    person speaking. The pack builds (2027-01-01: `build_voice_pack.py --variant peel-listen-1`,
+    pinned, reproducible, Apache LICENSE + change notice; not published); then publishing it,
+    licence list entries for the three ports,
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the
     spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).

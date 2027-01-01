@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Build a CleverKeys voice pack for Moonshine v2 streaming English (tiny, or the optional small).
+"""Build a CleverKeys voice pack: Moonshine v2 streaming English (tiny, or the optional small),
+or Peel Listen 1 English for the offline transducer engine.
 
-Output (never committed): build/voicepacks/voicepack-moonshine-v2-{tiny,small}-en.zip and .sha256.
+Output (never committed): build/voicepacks/voicepack-moonshine-v2-{tiny,small}-en.zip or
+voicepack-peel-listen-1-en.zip, each with a .sha256.
 Spec: docs/specs/voice-input.md ("Voice pack format", manifest format 1).
+
+The text below describes the Moonshine packs; "Peel Listen 1" further down says what differs.
 
 What it does
 ------------
@@ -22,13 +26,26 @@ The files are redistributed unmodified. The weights and the runtime they come fr
 (LICENSE section 1: "all streaming speech-to-text models ... are MIT"); CleverKeys' Kotlin
 runtime (stt/moonshine/) is a port of the MIT runtime core/moonshine-streaming-model.cpp.
 
+Peel Listen 1 (--variant peel-listen-1)
+---------------------------------------
+For the engine `zipformer-transducer-offline` (stt/transducer/), which is on a research branch and
+in no release: no app that users have can load this pack yet. The three graphs and tokens.txt come
+from the Hugging Face repository BananaPeelLabs/peel-listen-1 (directory 46mb) at a pinned
+revision, with the repository's LICENSE (Apache License 2.0; it has no NOTICE file). Their bytes
+are unchanged; the graphs are renamed (`encoder.int8.onnx` becomes `encoder.onnx`, and so on)
+because the engine loads fixed names. `transducer.json` is written here: it is CleverKeys' own
+description of the graphs, not an upstream file. NOTICE.txt states all of this, which is what
+section 4 of the Apache License asks of a redistribution.
+
 Usage
 -----
     python3 scripts/build_voice_pack.py            # download (if needed), verify, build (tiny)
     python3 scripts/build_voice_pack.py --variant small   # the optional, more accurate pack
+    python3 scripts/build_voice_pack.py --variant peel-listen-1   # the transducer engine's pack
     python3 scripts/build_voice_pack.py --offline  # cache only; fail if a file is missing
     python3 scripts/build_voice_pack.py --from-dir <dir>  # take the files from a local dir
-                                                   # (still verified against the pins)
+                                                   # (still verified against the pins; Peel's
+                                                   # graphs under either name)
 """
 from __future__ import annotations
 
@@ -40,7 +57,7 @@ import sys
 import time
 import urllib.request
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -149,6 +166,70 @@ VARIANTS: dict[str, Variant] = {
 
 PACK_VERSION = 1
 
+# --- Peel Listen 1: upstream pins (verified 2027-01-01 against the Hub's tree API) ---------------
+PEEL_HF_REPO = "BananaPeelLabs/peel-listen-1"
+PEEL_HF_REVISION = "e0b0d515b74bdc63f7ca8dd63a95493038d35392"  # main @ 2026-12-28T19:17:16Z
+PEEL_SUBDIR = "46mb"  # the smaller of the two published sizes (4-bit weights)
+PEEL_TREE_URL = f"https://huggingface.co/{PEEL_HF_REPO}/tree/{PEEL_HF_REVISION}/{PEEL_SUBDIR}"
+PEEL_RESOLVE_BASE = f"https://huggingface.co/{PEEL_HF_REPO}/resolve/{PEEL_HF_REVISION}"
+PEEL_LICENSE_URL = f"{PEEL_RESOLVE_BASE}/LICENSE"
+# The repository's LICENSE is the Apache License 2.0 text with nothing added or removed.
+PEEL_LICENSE_SIZE = 11_358
+PEEL_LICENSE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+# The model this one was made from, as the Hub's base_model tag names it (also Apache-2.0 there).
+PEEL_BASE_MODEL = "SpeedAudio261119/SpeedASR-v1-65M"
+
+PEEL_ENGINE_ID = "zipformer-transducer-offline"
+PEEL_ENGINE_VERSION = 1
+PEEL_PACK_ID = "en-peel-listen-1"
+PEEL_PACK_NAME = "English — Peel Listen 1 (offline)"
+PEEL_OUT_NAME = "voicepack-peel-listen-1-en.zip"
+PEEL_ZIP_TIME = (2027, 1, 1, 0, 0, 0)
+
+# Name in the pack -> (name upstream under PEEL_SUBDIR, size, sha256). The graphs' sha256 equal
+# the Hub's LFS oid; tokens.txt is not an LFS file and was hashed from the download. The order is
+# the engine's (OfflineTransducerEngine: encoder, decoder, joiner, tokens).
+PEEL_FILES: dict[str, tuple[str, int, str]] = {
+    "encoder.onnx": ("encoder.int8.onnx", 44_590_377, "94665f39ec3bd5b4d25e01e2054250539d0ec85cf265872dc2a5ae8f68b8c9cd"),
+    "decoder.onnx": ("decoder.int8.onnx", 1_217_088, "f53683efaa6e639af378234700859c0d3066d7ed769ca6fab170282b6ed5215d"),
+    "joiner.onnx": ("joiner.int8.onnx", 162_913, "da05c1ba57f9959ff00f2460be7afda188c166d40380ffa6e7901536310c46ae"),
+    "tokens.txt": ("tokens.txt", 5_180, "a238b7a0fa67aa6be998ca13dd129d69c50639970583e32232dd149e5448210a"),
+}
+PEEL_TOKENS_FILE = "tokens.txt"
+PEEL_CONFIG_FILE = "transducer.json"
+# What the engine must know about the graphs (stt/transducer/TransducerConfig.kt). These are the
+# values of the pack every measurement in docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md
+# sections 11-14 ran with. The engine checks contextSize and vocabSize against the graphs' own
+# shapes when it loads; inlineMarks says the model writes its capitals and punctuation as marks.
+PEEL_CONFIG: dict[str, int | float | bool] = {
+    "contextSize": 3,
+    "vocabSize": 500,
+    "inlineMarks": True,
+    "minSeconds": 1.0,
+}
+
+
+@dataclass(frozen=True)
+class PackPlan:
+    """Everything `build` needs for one pack, whichever engine it is for."""
+
+    label: str  # printed first
+    cache: Path  # verified copies of this pack's upstream files, under their names in the pack
+    from_dir: Path | None  # a local directory to take upstream files from (still verified)
+    upstream: dict[str, tuple[int, str, str]]  # name in the pack -> (size, sha256, url)
+    license_cache: Path  # directory the upstream LICENSE is cached in
+    license_pin: tuple[int, str, str]  # (size, sha256, url)
+    license_phrase: str  # words the licence text must contain, on top of the hash pin
+    license_phrase_error: str
+    manifest: dict
+    notice: str
+    out_name: str
+    zip_time: tuple[int, int, int, int, int, int]
+    # Members this script writes itself (name -> bytes); they are listed in the manifest too.
+    generated: dict[str, bytes] = field(default_factory=dict)
+    # name in the pack -> its other name upstream, also looked for in from_dir
+    upstream_names: dict[str, str] = field(default_factory=dict)
+
 # Mirrors of the importer's caps (src/main/kotlin/tribixbite/cleverkeys/stt/VoicePackManifest.kt,
 # VoicePackManager.kt). Checked here so a pack the app would refuse is never written.
 MAX_ENTRIES = 48
@@ -179,14 +260,22 @@ def fetch(url: str, dest: Path) -> None:
     print(f"  fetched {dest.name}: {dest.stat().st_size:,} B in {time.time() - t0:.1f}s")
 
 
-def obtain(name: str, size: int, sha: str, url: str, cache: Path, from_dir: Path | None, offline: bool) -> Path:
-    """Return a verified local copy of one upstream file."""
+def obtain(name: str, size: int, sha: str, url: str, cache: Path, from_dir: Path | None, offline: bool,
+           upstream_name: str | None = None) -> Path:
+    """Return a verified local copy of one upstream file.
+
+    `from_dir` may hold it under its name in the pack or under `upstream_name`, the name it has
+    upstream when that differs (a plain download of the upstream repository).
+    """
     dest = cache / name
     if from_dir is not None and not dest.exists():
-        src = from_dir / name
-        if src.exists():
+        candidates = [from_dir / n for n in (name, upstream_name) if n is not None]
+        src = next((c for c in candidates if c.exists()), None)
+        if src is not None:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(src.read_bytes())
+        else:
+            print(f"  {' or '.join(c.name for c in candidates)} is not in {from_dir}")
     if dest.exists() and (dest.stat().st_size != size or sha256_of(dest) != sha):
         print(f"  cached {name} does not match the pin; re-fetching")
         dest.unlink()
@@ -282,8 +371,8 @@ def write_zip(out: Path, members: list[tuple[str, bytes | Path]], zip_time: tupl
         for name, content in members:
             info = zipfile.ZipInfo(name, date_time=zip_time)
             info.external_attr = 0o644 << 16
-            # The .ort graphs are already dense; deflate costs time for ~5 %. Text deflates well.
-            info.compress_type = zipfile.ZIP_STORED if name.endswith(".ort") else zipfile.ZIP_DEFLATED
+            # The graphs are already dense; deflate costs time for ~5 %. Text deflates well.
+            info.compress_type = zipfile.ZIP_STORED if name.endswith((".ort", ".onnx")) else zipfile.ZIP_DEFLATED
             data = content.read_bytes() if isinstance(content, Path) else content
             z.writestr(info, data)
     os.replace(tmp, out)
@@ -307,44 +396,184 @@ def verify_zip(out: Path) -> None:
         assert sum(f["size"] for f in m["files"]) <= MAX_TOTAL_BYTES, "the files exceed the total cap"
 
 
+def peel_config_bytes() -> bytes:
+    return (json.dumps(PEEL_CONFIG) + "\n").encode("utf-8")
+
+
+def peel_manifest() -> dict:
+    config = peel_config_bytes()
+    files = [{"path": n, "sha256": sha, "size": size} for n, (_, size, sha) in PEEL_FILES.items()]
+    files.append({"path": PEEL_CONFIG_FILE, "sha256": hashlib.sha256(config).hexdigest(), "size": len(config)})
+    return {
+        "kind": "voice",
+        "format": 1,
+        "id": PEEL_PACK_ID,
+        "name": PEEL_PACK_NAME,
+        "version": PACK_VERSION,
+        "engine": {"id": PEEL_ENGINE_ID, "version": PEEL_ENGINE_VERSION},
+        "languages": ["en"],
+        "sampleRate": 16000,
+        "minAppVersionCode": 0,
+        "files": files,
+        "license": "Apache-2.0",
+        "attribution": (
+            f"Peel Listen 1 ({PEEL_SUBDIR}) from the Hugging Face repository {PEEL_HF_REPO}, Apache License 2.0. "
+            "Model graphs and token list unchanged, graphs renamed; transducer.json added by CleverKeys; "
+            "see NOTICE.txt."
+        ),
+        "source": PEEL_TREE_URL,
+    }
+
+
+def peel_notice() -> str:
+    config = peel_config_bytes()
+    lines = [
+        "CleverKeys voice pack: English, Peel Listen 1 (offline)",
+        "",
+        "This pack contains the speech-to-text model Peel Listen 1 (the 46 MB size), redistributed",
+        "under the Apache License, Version 2.0. The full licence text is the file LICENSE in this",
+        "pack. The upstream repository has no NOTICE file.",
+        "",
+        "Source",
+        f"  {PEEL_TREE_URL}",
+        f"  Hugging Face repository {PEEL_HF_REPO}, revision {PEEL_HF_REVISION}",
+        f"  LICENSE: {PEEL_LICENSE_URL} (sha256 {PEEL_LICENSE_SHA256})",
+        f"  The repository names {PEEL_BASE_MODEL} as its base model (also Apache-2.0).",
+        "",
+        "Changes made for this pack (Apache License 2.0, section 4)",
+        "  No upstream file's contents were changed. Three files were renamed, because the",
+        "  CleverKeys engine loads fixed names:",
+    ]
+    for name, (upstream, _, _) in PEEL_FILES.items():
+        if name != upstream:
+            lines.append(f"    {PEEL_SUBDIR}/{upstream}  ->  {name}")
+    lines += [
+        f"  {PEEL_CONFIG_FILE} is not an upstream file. CleverKeys' pack builder",
+        "  (scripts/build_voice_pack.py) wrote it to tell the engine the decoder's context size,",
+        "  the vocabulary size, that the model writes capitals and punctuation as marks, and the",
+        "  shortest audio it is given.",
+        "  manifest.json and this NOTICE.txt are also written by the pack builder.",
+        "  Nothing else from the upstream repository is in the pack (left out are, among others,",
+        "  its other model size, its voice-activity model, its Python code and its samples).",
+        "",
+        "Files (size in bytes, sha256)",
+    ]
+    for name, (_, size, sha) in PEEL_FILES.items():
+        lines.append(f"  {name}  {size}  {sha}")
+    lines.append(f"  {PEEL_CONFIG_FILE}  {len(config)}  {hashlib.sha256(config).hexdigest()}")
+    lines += [
+        "",
+        "How CleverKeys uses it",
+        "  The keyboard runs these graphs on the ONNX Runtime it already ships, entirely on the",
+        "  device. Audio is recorded only while voice input is listening, is never stored and",
+        "  never leaves the device (CleverKeys has no network permission). The runtime code in",
+        "  CleverKeys (stt/transducer/) is Kotlin: its audio features are a port of part of",
+        "  kaldi-native-fbank, its search a port of sherpa-onnx's offline transducer greedy search",
+        f"  and its handling of the model's marks a port of `_tidy` in {PEEL_HF_REPO}'s",
+        "  peel_listen.py (all three Apache-2.0).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def plan_moonshine(v: Variant, cache_root: Path | None, from_dir: Path | None) -> PackPlan:
+    root = cache_root if cache_root is not None else Path.home() / ".cache" / "cleverkeys-voice" / HF_REVISION
+    return PackPlan(
+        label=f"{v.model_label} @ {HF_REPO}@{HF_REVISION[:12]}",
+        cache=root / f"{v.size}-streaming-en",
+        # Before 2026-11-05 the builder knew only tiny and cached its files flat in <cache>; reuse
+        # them (still verified against the pins) rather than downloading them again.
+        from_dir=from_dir if from_dir is not None else (root if v.size == "tiny" else None),
+        upstream={n: (size, sha, f"{HF_RESOLVE_BASE}/{v.subdir}/{n}") for n, (size, sha) in v.files.items()},
+        license_cache=root,
+        license_pin=(LICENSE_SIZE, LICENSE_SHA256, LICENSE_URL),
+        license_phrase="all streaming speech-to-text models",
+        license_phrase_error="the upstream LICENSE no longer states that streaming models are MIT; review before shipping",
+        manifest=manifest(v),
+        notice=notice_text(v, LICENSE_SHA256),
+        out_name=v.out_name,
+        zip_time=v.zip_time,
+    )
+
+
+def plan_peel(cache_root: Path | None, from_dir: Path | None) -> PackPlan:
+    # Its own directory under a given --cache as well: Moonshine keeps its LICENSE at the top of
+    # that cache, and two licences under one name would each delete the other as "not the pin".
+    base = cache_root if cache_root is not None else Path.home() / ".cache" / "cleverkeys-voice"
+    root = base / f"peel-listen-1-{PEEL_HF_REVISION}"
+    return PackPlan(
+        label=f"Peel Listen 1 ({PEEL_SUBDIR}) English @ {PEEL_HF_REPO}@{PEEL_HF_REVISION[:12]}",
+        cache=root,
+        from_dir=from_dir,
+        upstream={
+            n: (size, sha, f"{PEEL_RESOLVE_BASE}/{PEEL_SUBDIR}/{upstream}")
+            for n, (upstream, size, sha) in PEEL_FILES.items()
+        },
+        license_cache=root,
+        license_pin=(PEEL_LICENSE_SIZE, PEEL_LICENSE_SHA256, PEEL_LICENSE_URL),
+        license_phrase="Apache License Version 2.0, January 2004",
+        license_phrase_error="the upstream LICENSE is not the Apache License 2.0 text; review before shipping",
+        manifest=peel_manifest(),
+        notice=peel_notice(),
+        out_name=PEEL_OUT_NAME,
+        zip_time=PEEL_ZIP_TIME,
+        generated={PEEL_CONFIG_FILE: peel_config_bytes()},
+        upstream_names={n: upstream for n, (upstream, _, _) in PEEL_FILES.items() if n != upstream},
+    )
+
+
+def check_peel_tokens(tokens: Path) -> None:
+    """The engine refuses a pack whose token list and transducer.json disagree; refuse it here."""
+    count = sum(1 for line in tokens.read_text(encoding="utf-8").splitlines() if line.strip())
+    if count != PEEL_CONFIG["vocabSize"]:
+        sys.exit(f"error: {tokens.name} has {count} tokens, {PEEL_CONFIG_FILE} says {PEEL_CONFIG['vocabSize']}")
+
+
+PEEL_VARIANT = "peel-listen-1"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--variant", choices=sorted(VARIANTS), default="tiny", help="model size (default tiny, the shipped pack)")
-    ap.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "cleverkeys-voice" / HF_REVISION,
-                    help="download cache; a variant's files go in <cache>/<size>-streaming-en/")
+    ap.add_argument("--variant", choices=sorted([*VARIANTS, PEEL_VARIANT]), default="tiny",
+                    help="tiny (default, the shipped pack) or small: Moonshine v2; peel-listen-1: the transducer engine's pack")
+    ap.add_argument("--cache", type=Path,
+                    help="download cache. Moonshine: default ~/.cache/cleverkeys-voice/<upstream revision>, a "
+                         "variant's files in <cache>/<size>-streaming-en/. Peel: default ~/.cache/cleverkeys-voice, "
+                         "its files in <cache>/peel-listen-1-<upstream revision>/")
     ap.add_argument("--out-dir", type=Path, default=REPO_ROOT / "build" / "voicepacks")
     ap.add_argument("--from-dir", type=Path, help="take upstream files from this directory (verified)")
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
-    v = VARIANTS[args.variant]
+    if args.variant == PEEL_VARIANT:
+        plan = plan_peel(args.cache, args.from_dir)
+    else:
+        plan = plan_moonshine(VARIANTS[args.variant], args.cache, args.from_dir)
 
-    print(f"{v.model_label} @ {HF_REPO}@{HF_REVISION[:12]}")
-    cache = args.cache / f"{v.size}-streaming-en"
-    # Before 2026-11-05 the builder knew only tiny and cached its files flat in <cache>; reuse them
-    # (still verified against the pins) rather than downloading them again.
-    from_dir = args.from_dir if args.from_dir is not None else (args.cache if v.size == "tiny" else None)
+    print(plan.label)
     paths = {
-        name: obtain(name, size, sha, f"{HF_RESOLVE_BASE}/{v.subdir}/{name}", cache, from_dir, args.offline)
-        for name, (size, sha) in v.files.items()
+        name: obtain(name, size, sha, url, plan.cache, plan.from_dir, args.offline, plan.upstream_names.get(name))
+        for name, (size, sha, url) in plan.upstream.items()
     }
-    lic = obtain("LICENSE", LICENSE_SIZE, LICENSE_SHA256, LICENSE_URL, args.cache, None, args.offline)
+    if args.variant == PEEL_VARIANT:
+        check_peel_tokens(paths[PEEL_TOKENS_FILE])
+    lic_size, lic_sha, lic_url = plan.license_pin
+    lic = obtain("LICENSE", lic_size, lic_sha, lic_url, plan.license_cache, None, args.offline)
     lic_text = lic.read_text(encoding="utf-8")
     # Belt and braces on top of the hash pin: the licence grant this pack relies on.
-    if "all streaming speech-to-text models" not in " ".join(lic_text.split()):
-        sys.exit("error: the upstream LICENSE no longer states that streaming models are MIT; review before shipping")
-    lic_sha = LICENSE_SHA256
+    if plan.license_phrase not in " ".join(lic_text.split()):
+        sys.exit(f"error: {plan.license_phrase_error}")
 
-    out = args.out_dir / v.out_name
+    out = args.out_dir / plan.out_name
     members: list[tuple[str, bytes | Path]] = [
-        ("manifest.json", (json.dumps(manifest(v), indent=2, ensure_ascii=False) + "\n").encode("utf-8")),
+        ("manifest.json", (json.dumps(plan.manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")),
         ("LICENSE", lic.read_bytes()),
-        ("NOTICE.txt", notice_text(v, lic_sha).encode("utf-8")),
-    ] + [(name, paths[name]) for name in v.files]
-    write_zip(out, members, v.zip_time)
+        ("NOTICE.txt", plan.notice.encode("utf-8")),
+    ] + [(name, paths[name]) for name in plan.upstream] + list(plan.generated.items())
+    write_zip(out, members, plan.zip_time)
     verify_zip(out)
     digest = sha256_of(out)
     (out.parent / (out.name + ".sha256")).write_text(f"{digest}  {out.name}\n")
-    total = sum(s for s, _ in v.files.values())
+    total = sum(f["size"] for f in plan.manifest["files"])
     print(f"wrote {out} ({out.stat().st_size:,} B zip, {total:,} B of model files)")
     print(f"sha256 {digest}")
     print(f"LICENSE sha256 {lic_sha}")
