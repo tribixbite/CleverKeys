@@ -60,8 +60,15 @@ after the list had been typed by tap:
 | after typing it once by tap | 19/30 | 19/30 | 26/30 | 15/30 | 8/30 |
 
 So Gboard, SwiftKey and FUTO had learned the words from earlier runs of the same sentences. Learning is a real advantage in daily use, but
-the table compared keyboards that had seen the list with one that does not learn it. CleverKeys' own 20 is not blind either: the list
+the table compared keyboards that had seen the list with one that did not pick it up from typing alone. CleverKeys' own 20 is not blind either: the list
 prompted some of its added words. The README now uses the second list: no dictionary change used it, and the other four had not typed it before.
+
+CleverKeys in this check: **Learn From My Typing** was on (the phone upgraded from 1.x; new installs have it off). Nobody tapped any bar offer, in any
+app. "Add to dictionary?" could not have helped here: every word of this list is already in CleverKeys' dictionary. It missed
+words it knows (`repo → rep`, `tbh → The`, `yeet → Yet`). Not tested: picking the right word in the bar after a wrong swipe and
+accepting "Prefer … when swiping?", which is how CleverKeys takes a correction. In the second list only `venusaur` and `venmoed` are not in the dictionary;
+they were swiped before they were ever tapped, so no offer to add them had come up on the rooted Saga. All keyboards got the
+same treatment. On the Saga and the Pixel, CleverKeys ran with the owner's own settings, not reset to defaults.
 
 What this leaves open: the other sets also repeat their sentences, so the December results of the learning keyboards may be somewhat
 high. On everyday sentences the fresh SwiftKey and HeliBoard did worse than in December (17 against 20, 12 against 21 of 30), Gboard and

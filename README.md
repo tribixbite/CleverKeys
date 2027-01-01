@@ -130,7 +130,7 @@ The same typos, sentences and swipes, replayed on the same three phones. Best in
 | **The same, swiped at half speed** | **79%** | 39% | 33% | 58% | 39% |
 | **Keyboard opens (cold start)** | **102 ms** | 161 ms | 194 ms | 149 ms | 173 ms |
 
-<sub>CleverKeys 2.0.0. Sentences count only if every word is right, and the slang ones are new to every keyboard: Gboard, SwiftKey and FUTO did much better once such words had been typed, CleverKeys did not. The other four are ahead on contractions like "don't", on French tapping, on Colemak swiping and on single German and French words swiped; Gboard also on slang swiped at a perfectly even speed. Small samples: a few points mean little. [Every result](docs/eval/2027-01-01-keyboard-bench-v200.md) · [Method](docs/eval/2026-12-21-keyboard-bench.md) · [Languages](docs/eval/2026-12-22-keyboard-bench-languages.md)</sub>
+<sub>CleverKeys 2.0.0. Sentences count only if every word is right. We did not tune CleverKeys for these slang sentences. The other four are ahead on contractions like "don't", on French tapping, on Colemak swiping and on single German and French words swiped; Gboard also on slang swiped at a perfectly even speed. Small samples: a few points mean little. [Every result](docs/eval/2027-01-01-keyboard-bench-v200.md) · [Method](docs/eval/2026-12-21-keyboard-bench.md) · [Languages](docs/eval/2026-12-22-keyboard-bench-languages.md)</sub>
 
 **Swipe accuracy at scale.** 2,400 swipes by real people, kept out of training, run directly through each engine:
 

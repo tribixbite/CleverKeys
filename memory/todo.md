@@ -74,8 +74,8 @@ F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last to
 **Keyboard bench on the published 2.0.0, done** (2027-01-01; [doc](../docs/eval/2027-01-01-keyboard-bench-v200.md)). README table now from two
 Sagas and the Pixel 8 Pro, no SwiftKey caveat, no asterisk. In December Gboard, SwiftKey and FUTO had learned the first slang list; the
 README uses the unseen second one. All phones restored; the rooted Saga's extra keyboards removed. Pixel 8 Pro is `192.168.0.253` now.
-Open from it (agent): (1) contractions: behind all four others, tapped (88 %) and swiped (80 %); (2) CleverKeys does not pick up a new word after it
-was typed, three others do; (3) everyday sentences swiped at an even speed fell by 5 of 90 between `fb04cfda1` and 2.0.0, cause unknown;
+Open from it (agent): (1) contractions: behind all four others, tapped (88 %) and swiped (80 %); (2) typing a word it knows, with learning on, did not
+make CleverKeys swipe it better; three others gained (untested: accepting "Prefer … when swiping?"); (3) everyday sentences swiped at an even speed fell by 5 of 90 between `fb04cfda1` and 2.0.0, cause unknown;
 (4) French `près`, `J'aime`, `clé` still wrong when tapped without accents; (5) Colemak `the → tn` (9 of 13 missed sentences).
 
 **Discord packs: final 01-11 published 2027-01-01.** The first 07-12 were taken down 2026-12-31: screenshots and at least one private-looking video were in them. Only 1,331 of
