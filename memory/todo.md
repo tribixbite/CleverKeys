@@ -1019,6 +1019,13 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the
     spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).
+    TinyASR in the same engine (2027-01-01, §16): a second search loop (`TinyAsrGreedySearch`,
+    engine version 2) and `build_voice_pack.py --variant tinyasr-<language>` for en es it pt de fr
+    ko lt lv kk ky; each gives the reference text on its export's test clip on the JVM. Owed: a
+    phone run (the encoder takes about 5 s to load on the dev phone, cause not found), accuracy for
+    anything but en/es/de, a word split for scripts without spaces before ja/zh/th/lo get packs
+    (`HypothesisStabilizer` loses text there), German nouns lowered at a segment start in
+    mid-sentence (`VoiceTextPlanner.caseFirstWord`), publishing.
 
 ### Test phones
 

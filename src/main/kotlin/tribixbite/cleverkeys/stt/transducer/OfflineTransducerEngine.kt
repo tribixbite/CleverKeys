@@ -338,7 +338,7 @@ class OfflineTransducerEngine private constructor(
         /**
          * 1: graphs for [TransducerGreedySearch]. 2 (2027-01-01): graphs that need
          * [TinyAsrGreedySearch]. A build with only version 1 ignores the config's `search` field
-         * and would type nonsense from such a pack, so those packs declare 2 and it refuses them at
+         * and would decode such a pack with the wrong loop, so those packs declare 2 and it refuses them at
          * import ("needs a newer CleverKeys").
          */
         override val versions: IntRange = 1..2

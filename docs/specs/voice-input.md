@@ -303,15 +303,76 @@ the downloaded asset was re-hashed), marked experimental, tiny still the recomme
 
 ### Offline transducer engine (`stt/transducer/`, research branch 2026-12-30, no pack published)
 A second engine, id `zipformer-transducer-offline`, for icefall/k2 Zipformer transducer exports
-(built for Peel Listen 1: English, 46 MB, writes its own punctuation and capitals). Not in a
+(built for Peel Listen 1: English, 46 MB, writes its own punctuation and capitals; since
+2027-01-01 also for sherpa-onnx's exports of TinyASR, one language a pack). Not in a
 release; registered on `agent/tinyasr-bench` only. Evidence and numbers:
-`docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` sections 11–14.
+`docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` sections 11–14 and 16.
 
 Pack files: `encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`, `transducer.json`
 (`contextSize`, `vocabSize`, `inlineMarks`, `minSeconds`, `maxSegmentSeconds` 2–30 with 10 when
-omitted, optional `features`; every number bounded in `TransducerConfig`).
+omitted, optional `features`; every number bounded in `TransducerConfig`). Three more fields, all
+optional, choose the search loop; a file without them (Peel's) means what it always did:
 
-Pack builder (2027-01-01): `scripts/build_voice_pack.py --variant peel-listen-1` writes
+| Field | Default | Meaning |
+|---|---|---|
+| `search` | `stateless` | `stateless`: `TransducerGreedySearch`. `tinyasr`: `TinyAsrGreedySearch`. Anything else is refused |
+| `numDurations` | 0 | Duration logits the joiner returns after the `vocabSize` token logits: 0 or 2–32, only with `tinyasr` |
+| `recurrentDecoder` | false | The decoder takes `state` and returns `next_state`; only with `tinyasr` |
+
+The load holds the file to the graphs: context size, `vocabSize + numDurations` exactly, and whether
+the decoder has a state input (read from the graph; a disagreement either way refuses the pack). The
+state's shape is the graph's, at most 16 layers of 4,096.
+
+**Two search loops.** `TransducerGreedySearch` (Peel): history starts `[-1, …, -1, 0]`, at most one
+token a frame, `<unk>` skipped. `TinyAsrGreedySearch`, a port of `greedy_search` in sherpa-onnx's
+`scripts/tiny_asr/test_onnx.py`: history starts all blank; without durations (RNN-T) a token stays on
+its frame and a blank advances one; with them (TDT) a token advances `argmax(durations)` frames and a
+blank `1 + argmax(durations[1:])`; the third (RNN-T) or fifth (TDT) emission in a row that does not
+advance moves one frame on, which also bounds the loop whatever the graphs return; `<unk>` is kept.
+
+**Engine version.** The factory accepts versions 1 and 2. A pack for the `tinyasr` loop declares 2:
+a build with version 1 ignores `search` and would decode the stateless exports with the wrong loop,
+so it must refuse them, which the registry does at import ("needs a newer CleverKeys").
+
+**TinyASR packs** (2027-01-01): `scripts/build_voice_pack.py --variant tinyasr-<language>` writes
+`voicepack-tinyasr-<language>.zip` (id `<language>-tinyasr-int8`, 69–79 MB) from
+`csukuangfj/sherpa-onnx-tiny-asr-{zipformer,zapformer}-<language>-int8`; revision, size and sha256 of
+every file are in `scripts/tinyasr_pins.json`. The build is reproducible. `minSeconds` is 0.5.
+
+| Languages | Joiner | Decoder | Status |
+|---|---|---|---|
+| en, es, it, pt | RNN-T, 4,128 tokens | stateless, 2 tokens | builds |
+| de, fr | TDT (5 durations), 2,080 tokens | recurrent (FP32), 2 tokens | builds |
+| ko, kk, ky | TDT, 3,104 tokens | stateless, 6 tokens | builds |
+| lt, lv | TDT, 2,080 tokens | stateless, 6 tokens | builds |
+| ja | TDT, 4,128 tokens | stateless, 6 tokens | engine runs it, no pack (below) |
+| zh-hans, zh-hant, th, lo | not read | not read | pinned only, never run here |
+
+"Builds" means: imported and transcribed in the app's engine on the JVM, with the reference decode's
+text for that export's own test clip (one clip a language, `OfflineTransducerEngineTest`; Latvian
+again without the stray closing quotation mark, a near tie). Accuracy
+was measured outside the app and for three languages: Spanish and German (research note section 13),
+English (sections 5, 9 and 10). No TinyASR
+pack has run on a phone in this engine.
+
+Licence: each export repository declares GPL-3.0 and carries that text, so the pack does too; the
+graphs' metadata and upstream TinyASR (since 2026-12-29) say Apache-2.0. `NOTICE.txt` states both.
+
+**Scripts without spaces have no pack.** `HypothesisStabilizer` and `VoiceTextPlanner` count words
+between spaces. A Japanese segment is one word: partials are shown but nothing is committed while it
+grows, and once two passes agree, all later text of that segment is dropped, the final included
+(seen with the Japanese clip played twice with 4 s of silence between: the second copy was lost;
+`HypothesisStabilizerTest.textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost`). The planner
+also puts a space between segments and does not know `。` as a sentence end. TODO: a word split
+for ja, zh, th and lo, then their packs (a Chinese pack would declare `zh`, which is what
+`activePack` looks up; two would be told apart by id and name only).
+
+Open for these packs: load time (about 5 s on the dev phone under load, Peel about 1 s: the INT8
+encoder is slow to open even with graph optimisation off; cause not found); memory on a phone;
+German nouns (`caseFirstWord` lowers a segment's first word in mid-sentence, which is wrong for a
+noun).
+
+Peel pack builder (2027-01-01): `scripts/build_voice_pack.py --variant peel-listen-1` writes
 `voicepack-peel-listen-1-en.zip` (id `en-peel-listen-1`, 45,979,902 B, sha256 `bbf92eb6…`) from
 `BananaPeelLabs/peel-listen-1` directory `46mb` at revision `e0b0d515…`, every file pinned by size
 and sha256, with the upstream Apache-2.0 `LICENSE` and a `NOTICE.txt` that states the changes
@@ -324,9 +385,9 @@ built, not published: it is on no release or branch, and no released app can loa
 Moonshine pack also installed, `activePack` picks Moonshine (its name sorts first).
 
 Runtime, all in the package: `KaldiFbank` (80-bin log-mel features, a port of kaldi-native-fbank
-with its framing) → encoder over the whole open segment → `TransducerGreedySearch` (decoder +
-joiner, one token at a time) → `InlineMarks` (the model's capital and punctuation marks into
-text). The model is not a streaming one, so live text comes from decoding the open segment again:
+with its framing) → encoder over the whole open segment → the search loop (decoder + joiner, one
+token at a time) → for Peel `InlineMarks` (the model's capital and punctuation marks into text).
+ The model is not a streaming one, so live text comes from decoding the open segment again:
 a pass runs once a second of new audio has arrived, and then waits for twice the last pass's
 cost in new audio (at least 1 s, at most 4 s). Words two passes agree on are stable, as for
 Moonshine. Feature frames that more audio cannot change are kept between passes.
@@ -340,8 +401,8 @@ Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the en
 count for decoder and joiner), `spin=off`.
 
 Owed before this engine can ship: publishing the pack (the builder and pins exist), licence
-entries for the three ports (kaldi-native-fbank, sherpa-onnx's greedy search, `_tidy` of
-`peel_listen.py`; all Apache-2.0), a row in `docs/RELEASE_RECORD.md` superseding the
+entries for the four ports (kaldi-native-fbank, sherpa-onnx's greedy search and its TinyASR
+`greedy_search`, `_tidy` of `peel_listen.py`; all Apache-2.0), a row in `docs/RELEASE_RECORD.md` superseding the
 one that says only `stt/moonshine/` names an engine, a person speaking on the test phones, a
 minified release build (a Galaxy S8+ with and without the debuggable flag: research note 14.9
 and 14.10, a pass 468–649 ms, about one core per second of audio), and which pack wins when two are installed for one language
@@ -649,7 +710,8 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
    2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`); its ONNX exports and a new
    English ONNX model are in `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md`.
    The English model has an engine on the research branch (section "Offline transducer
-   engine" above); whether it lands on `develop` is not decided.
+   engine" above), and since 2027-01-01 that engine also runs TinyASR packs for eleven
+   languages; whether it lands on `develop` is not decided.
 4. Two packs for one language (tiny + the optional small): today the first by name is used and
    the user removes one to switch (2026-11-05). Roadmap: a per-language pack choice for voice AND
    dictionary packs (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §3.2, target 2.1).
@@ -665,5 +727,5 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 ---
 
 **Created**: 2026-10-29
-**Last Updated**: 2026-12-30
+**Last Updated**: 2027-01-01
 **Owner**: CleverKeys maintainers

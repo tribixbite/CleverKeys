@@ -1491,6 +1491,43 @@ slow-device defect is fixed upstream (unverified here). What still stands agains
 English is accuracy (sections 9.4, 9.5, 10.4) and a second native library next to ONNX Runtime.
 What still stands for it is every language other than English (section 12).
 
+## 16. TinyASR in the app's transducer engine, 2027-01-01
+
+Built: the second search loop (`TinyAsrGreedySearch`), three `transducer.json` fields, engine
+version 2 and `build_voice_pack.py --variant tinyasr-<language>`. Design and language table:
+`docs/specs/voice-input.md`, "Offline transducer engine". Everything below ran on the dev phone
+(load average 12 to 18, so the times are upper bounds), nothing on a test phone.
+
+**Same text as the reference.** The eleven packs (en es it pt de fr ko lt lv kk ky) were imported
+through `VoicePackManager` and each transcribed its export's own test clip in one pass. Ten gave the
+text of `scripts/research/stt/tinyasr_onnx_ref.py` exactly; Latvian lacked a stray closing quotation
+mark the reference prints. Japanese, run from the download without a pack, wrote 弁当性 where the
+reference writes 弁当せい. Both are near ties: 1e-4 of noise on the reference's features gives the
+engine's text too. One clip a language shows the port is right, not how accurate a language is.
+
+**Live text.** The clips in 320 ms pieces: Spanish 10 partial results, 0 errors in 29 words; German
+14 partial results, 0 errors in 18 words, both against the whole-clip text.
+
+**The reference's features were 5 ms early.** `sherpa_zipformer_ort.py`'s numpy filterbank starts
+frame `f` at `f·160 − 200` samples, Kaldi at `f·160 − 120`. Against kaldi-native-fbank's own output
+(the `KaldiFbankTest` fixture) it was off by up to 7.4; with Kaldi's framing by 0.00044. The early
+framing changed the text of one clip in three of the twelve languages (German "Koblum" for "Kovlum", Japanese,
+Latvian). The app's Kotlin features were right. The script has a switch for the right framing and the
+TinyASR reference uses it; the 20M-Zipformer baseline runs of this directory used the early one.
+
+**Cost, whole clip, two threads** (features + encoder + search): Spanish 12.84 s of audio
+34 + 520 + 92 ms; German 17.94 s 48 + 713 + 39 ms; French 10.2 s 23 + 358 + 31 ms. **Loading** took
+4.9 to 5.5 s a pack. The encoder is the cause: opened alone in Python (ONNX Runtime 1.26, load
+average 18) the Spanish one took 7.8 s with every graph optimisation off and 8.8 s with all on,
+Peel's 1.3 and 1.9 s. Why is not known; it decides how long the first dictation waits.
+
+**Scripts without spaces.** The Japanese clip live: no partial result had a stable word. The clip,
+4 s of silence and the clip again in one segment: the second copy was missing from the final text.
+So ja, zh-hans, zh-hant, th and lo get no pack until the app can split them into words.
+
+Not done: a phone, a person speaking, memory, the Chinese, Thai and Lao exports (never run),
+accuracy beyond sections 5, 9, 10 and 13.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
@@ -1512,6 +1549,9 @@ What still stands for it is every language other than English (section 12).
 - Section 15: Hugging Face API (model info, commit list, file tree, `LICENSE` at two revisions,
   `INTEGRATION.md`, `models.json`) for `TelegramMessenger/TinyASR` and `BananaPeelLabs/peel-listen-1`;
   GitHub API for `dkaraush/tinyasr` (licence, commits, issue 72, pull request 171), 2027-01-01.
+- Section 16: `k2-fsa/sherpa-onnx` `scripts/tiny_asr/test_onnx.py` at commit
+  `97df3ce0e78f33b742f9b309a669c6973e581484`; the export repositories and revisions in
+  `scripts/tinyasr_pins.json`, 2027-01-01.
 - Section 14.10: Hugging Face API for `BananaPeelLabs/peel-listen-1` and
   `SpeedAudio261119/SpeedASR-v1-65M` (licence tags, file lists), Peel's card and `LICENSE`,
   2026-12-30.
