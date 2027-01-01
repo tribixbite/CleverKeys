@@ -4,6 +4,9 @@
 # Lines of one keyboard belong together: the key positions are verified (a-z must type exactly)
 # when the keyboard changes, and calibrated first if DATA_DIR/PHONE has no geometry file for it.
 # A line whose results file already exists is skipped, so a stopped run continues where it ended.
+# A phone that drops off the network is waited for, and the line that was running is run again.
+# DATA_DIR/PHONE/unrestored names the snapshot while the phone still has the bench's settings: a
+# run that finds it goes back to THAT snapshot, never to a new one taken of the bench's own state.
 # Checks the phone out and in (/sdcard/agent-sharing.md), restores and reads back its settings,
 # and removes the host app.
 set -uo pipefail
@@ -16,6 +19,17 @@ SERIAL=$(sed -nE "s/^    \"$PHONE\": \"([0-9.:]+)\".*/\1/p" "$D/kbbench.py" | he
 A=(adb -P 5038 -s "$SERIAL")
 SHARE=/sdcard/agent-sharing.md
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+is_online() { [ "$(timeout 10 "${A[@]}" get-state 2>/dev/null </dev/null)" = device ]; }
+online() {  # wait until the phone answers adb
+  is_online && return 0
+  say "offline, waiting for $SERIAL"
+  until is_online; do
+    timeout 10 adb -P 5038 disconnect "$SERIAL" </dev/null >/dev/null 2>&1
+    timeout 20 adb -P 5038 connect "$SERIAL" </dev/null >/dev/null 2>&1
+    sleep 20
+  done
+  say "online again"
+}
 share() {  # OUT|IN text
   local st=FREE; [ "$1" = OUT ] && st="OUT cleverkeys-opus (kb-bench)"
   "${A[@]}" shell "sed -i 's/^STATUS: .*/STATUS: $st/' $SHARE; echo '- $(date -u +%FT%TZ) $1 cleverkeys-opus (kb-bench): $2' >> $SHARE" </dev/null
@@ -37,12 +51,26 @@ wait_slot() {
     sleep 5
   done
 }
+online
 "${K[@]}" wait-idle >>"$LOG" 2>&1 || { say "phone not usable"; exit 1; }
-snap=$("${K[@]}" snapshot | tail -1) || exit 1
-FRONT=$("${A[@]}" shell "dumpsys window | grep -m1 mCurrentFocus" </dev/null | sed -nE 's/.* u0 ([^ }]+).*/\1/p')
+MARK="$P/unrestored"  # line 1: snapshot file, line 2: activity that was in front
+if [ -s "$MARK" ]; then
+  { read -r snap; read -r FRONT; } <"$MARK"
+  [ -s "$snap" ] || { say "$MARK names a missing snapshot: $snap"; exit 1; }
+  say "continuing with the settings of $(basename "$snap")"
+else
+  snap=$("${K[@]}" snapshot | tail -1); [ -s "$snap" ] || { say "snapshot failed"; exit 1; }
+  FRONT=$("${A[@]}" shell "dumpsys window | grep mCurrentFocus | head -1" </dev/null | sed -nE 's/.* u0 ([^ }]+).*/\1/p')
+  printf '%s\n%s\n' "$snap" "$FRONT" >"$MARK"
+fi
 share OUT "$NOTE. Host app installed, portrait, default IME switched; restored after"
 finish() {
-  "${K[@]}" restore "$snap" 2>&1 | tee -a "$LOG"
+  online
+  "${K[@]}" restore "$snap" 2>&1 | tee -a "$LOG" | tee "$P/restore.txt"
+  if ! rg -q 'read-back: all identical' "$P/restore.txt"; then
+    say "RESTORE FAILED, $MARK kept, phone not checked in"; return
+  fi
+  rm -f "$MARK"
   "${A[@]}" uninstall org.kbbench.host </dev/null >>"$LOG" 2>&1
   "${A[@]}" shell 'rm -f /data/local/tmp/kbb-*' </dev/null
   "${A[@]}" shell am start -n "$FRONT" </dev/null >>"$LOG" 2>&1
@@ -53,10 +81,19 @@ finish() {
   say "checked in"
 }
 trap finish EXIT
+trap 'exit 130' INT TERM
 "${A[@]}" install -r "$D/out/kbbench-host.apk" </dev/null >>"$LOG" 2>&1 || { say "host install failed"; exit 1; }
 "${A[@]}" shell 'settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put system screen_off_timeout 600000' </dev/null
 "${K[@]}" builds >>"$LOG" 2>&1
-one() {  # kb mode set
+one() {  # kb mode set; again from the start if the network dropped during it
+  local rc
+  while :; do
+    online; attempt "$@"; rc=$?
+    [ $rc -ne 0 ] && ! is_online && continue
+    return $rc
+  done
+}
+attempt() {
   wait_slot "$(estimate "$2" "$3")"
   "${K[@]}" setup "$1" >>"$LOG" 2>&1 || { say "$1 $2 $3: setup failed"; return 1; }
   if [ "$2" = load ]; then "${K[@]}" load "$1" --reps "$3" >"$P/last.txt" 2>&1
@@ -70,10 +107,13 @@ while read -r kb mode set_ <&3; do
   f="$P/results-$kb-$mode-$set_.jsonl"; [ "$mode" = load ] && f="$P/load-$kb.jsonl"
   [ -s "$f" ] && continue
   if [ "$kb" != "$cur" ]; then
-    cur=$kb ok=0; wait_slot 150
+    cur=$kb ok=0; online; wait_slot 150
     if "${K[@]}" setup "$kb" >>"$LOG" 2>&1; then
       [ -f "$P/geometry-$kb.json" ] || "${K[@]}" calibrate "$kb" >>"$LOG" 2>&1
       "${K[@]}" verify "$kb" 2>&1 | tee -a "$LOG" | rg -q ': OK ' && ok=1
+    fi
+    if [ $ok = 0 ] && ! is_online; then online; wait_slot 150
+      "${K[@]}" setup "$kb" >>"$LOG" 2>&1 && "${K[@]}" verify "$kb" 2>&1 | tee -a "$LOG" | rg -q ': OK ' && ok=1
     fi
     [ $ok = 1 ] && say "== $kb verified" || say "== $kb: setup or verify FAILED, its lines are skipped"
   fi
