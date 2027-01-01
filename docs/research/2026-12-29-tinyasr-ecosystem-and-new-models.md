@@ -1478,7 +1478,7 @@ Read from the Hugging Face API and the GitHub API on 2027-01-01. Nothing was run
 - **Training code.** One change, to the Zipformer trainer (`lang_dec` load, train and export).
 - **Runtime.** `dkaraush/tinyasr` merged a batch of live-session fixes on 2027-01-01 (a dropped
   first word, a cut sentence, a silent open region, chunked file onsets). Issue 72, the one
-  section 1 flagged for a keyboard (the open sentence growing without limit on a slow device),
+  the Summary and section 6 flagged for a keyboard (the open sentence growing without limit on a slow device),
   was closed the same day by pull request 171. There is no tagged release. Not re-measured.
 
 **Peel Listen 1 (`BananaPeelLabs/peel-listen-1`).** Still at revision `e0b0d515…` of 2026-12-28,
