@@ -1407,6 +1407,52 @@ The per-run log streams of this run did not stop with their runs, so each file u
 `results/s8_transducer` also holds later runs' lines; the figures above come from the one
 complete stream split by each run's start time (one process id per window, checked).
 
+### 14.10 The same phone without the debuggable flag, and Peel's licence
+
+**Non-debuggable build.** The benchmark is an instrumented test and runs against the debug
+variant, so a release APK cannot carry it. For this run the debug variant was built with
+`debuggable false` (a local edit, not committed; still not minified, so not the release binary)
+and the package flags on the phone did not list `DEBUGGABLE`. Galaxy S8+ as in 14.9, 26.9 °C at
+the start, the two engines alternating, two runs each.
+
+| | Peel, default | Moonshine tiny as shipped |
+|---|---|---|
+| Word errors, clip by clip · joined dictation | 8 · 12 | 14 · 17 |
+| Pass median · 90th pct. · max | 468–473 · 883–928 · 1,584–1,656 ms | 563–599 · 747–786 · 1,416–1,504 ms |
+| Passes over 1 s | 5, 5 of 89 | 5, 5 of 112 |
+| Final pass of a clip, median | 907–946 ms | 493–531 ms |
+| Joined dictation: interim pass median · 90th pct. · max | 643–682 · 1,093–1,141 · 1,240–1,382 ms | 624–628 · 1,081–1,105 · 2,443–2,597 ms |
+| Joined dictation: closing step median · max | 1,485–1,652 · 1,671–1,799 ms | 3,817–3,878 · 4,736–4,749 ms |
+| CPU s per audio s, clip by clip · joined | 0.971–0.989 · 1.057–1.097 | 1.291–1.375 · 1.701–1.721 |
+| Peak process memory | 342–345 MB | 349–351 MB |
+| Load | 1,423–1,448 ms | 495–561 ms |
+
+- **The flag changes nothing that matters.** Peel's pass median is 468–473 ms here against 471
+  and 493 ms in the two cool debuggable runs of 14.9, Moonshine's 563–599 against 539–578 ms,
+  and the texts and error counts are the same.
+- **Only the Kotlin part moved**: Peel's search took 5,279–5,424 ms for 104 passes against
+  6,192–6,651 ms for 101–102, and the features 460–480 against 523–536 ms. The encoder, which
+  is native code, took 54.5–55.5 s against 54.1–55.3 s.
+- **The process is about 30 MB smaller**: 145–146 MB before the load against 168–169 MB, and a
+  peak of 342–351 MB against 373–380 MB, for both engines.
+- **The slowdown of 14.9 did not recur**: Peel's second run, at 31.2 °C, was as fast as its
+  first. 14.9's slow runs were at 33.4 °C and above; whether heat or something else on the
+  phone caused them is still open.
+
+So the ranking of 14.9 stands for a build without the debuggable flag. A minified release build
+was not measured; R8 touches the same Kotlin code that moved by a second in 60 here.
+
+**Licence (read 2026-12-30).** `BananaPeelLabs/peel-listen-1` is tagged `license:apache-2.0`,
+its `LICENSE` file is the unmodified Apache License 2.0 text, and the repository has no `NOTICE`
+file. Its card says the model may be used, changed and sold under that licence. The base model
+`SpeedAudio261119/SpeedASR-v1-65M` is tagged `license:apache-2.0` as well. Apache-2.0 material
+may be distributed with a GPL-3.0 app. A published pack has to carry the licence text and state
+what was changed (the pack renames the three model files and adds `transducer.json`). The card
+lists the training speech as CC BY 3.0/4.0, CC0 and public domain, with transcripts written by
+an Apache-2.0 model; crediting those sources in the pack is not required of a redistributor of
+the weights and costs nothing. The bundled `silero_vad.onnx` (MIT) is not used by this engine
+and would not be in the pack.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
@@ -1425,6 +1471,9 @@ complete stream split by each run's start time (one process id per window, check
   (`c-api/docs/offline-asr.dox`, `csrc/offline-recognizer-transducer-impl.h`), pull request
   4641, releases `nightly` and `v2.0.4`; Peel's `config.json`, `low-memory.cfg` and
   `peel_listen.py`.
+- Section 14.10: Hugging Face API for `BananaPeelLabs/peel-listen-1` and
+  `SpeedAudio261119/SpeedASR-v1-65M` (licence tags, file lists), Peel's card and `LICENSE`,
+  2026-12-30.
 - `docs/research/2026-12-29-tinyasr-benchmark.md` for every figure marked "first note".
 - Section 12: Hugging Face API (file sizes and tags) for `moonshine-ai/moonshine-voice-assets`,
   `csukuangfj` and `csukuangfj2` sherpa-onnx exports, `alphacep`, `Banafo/Kroko-ASR`; Moonshine's

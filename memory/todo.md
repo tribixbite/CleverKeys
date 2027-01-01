@@ -1011,8 +1011,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     (§14.8): same text, Peel pass 126–138 ms, peak 430 MB, native heap flat; Moonshine tiny is
     faster per pass there. Galaxy S8+ `.152` (§14.9, Snapdragon 835): both engines run at about
     one core per second of audio, peak 380 MB, Peel pass 471–649 ms and segment close 1.5–2.0 s
-    against Moonshine tiny's 539–578 ms and 4.0–4.2 s. Next: a release build, a person
-    speaking; then the published pack
+    against Moonshine tiny's 539–578 ms and 4.0–4.2 s; the same without the debuggable flag
+    (§14.10). Peel and its base model are Apache-2.0 (§14.10), so a pack may ship. Next: a
+    person speaking; then the published pack
     (`build_voice_pack.py`), licence list entries,
     `RELEASE_RECORD.md` row 787 (says only `stt/moonshine/` names an engine) and the
     spec `docs/specs/voice-input.md`. A deeply nested `streaming_config.json` can overflow
