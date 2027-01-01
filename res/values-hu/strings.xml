@@ -2806,6 +2806,8 @@
     <string name="voice_pack_remove_body">A csomag fájljai törlődnek erről az eszközről. A hangbevitelhez hangcsomag szükséges. Ezt a csomagot később újra importálhatja.</string>
     <string name="voice_pack_busy">Egy másik hangcsomag importálása vagy eltávolítása még folyamatban van. Próbálja újra, ha befejeződött.</string>
     <string name="voice_pack_unsupported">A(z) %1$s a CleverKeys újabb verzióját igényli, és nem használható.</string>
+    <string name="voice_pack_in_use">Használatban ehhez: %1$s</string>
+    <string name="voice_pack_use">Csomag használata</string>
     <string name="voice_permission_blocked_desc">A mikrofon-hozzáférés le van tiltva a CleverKeys számára. A hangbevitel használatához engedélyezze a rendszerbeállításokban.</string>
     <string name="voice_open_app_settings">Alkalmazásbeállítások megnyitása</string>
     <string name="voice_permission_blocked_title">A mikrofon-hozzáférés le van tiltva</string>

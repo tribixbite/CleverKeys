@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import tribixbite.cleverkeys.BuildConfig
+import tribixbite.cleverkeys.DirectBootAwarePreferences
 import java.io.File
 
 /**
@@ -29,6 +30,13 @@ object VoicePacks {
      */
     const val PREF_PERMISSION_BLOCKED = "voice_mic_permission_blocked"
 
+    /**
+     * INTERNAL, never exported: which installed pack is used, per language, by pack id
+     * ([VoicePackChoice.encode]). It names packs in THIS device's `files/voicepacks/`, which a
+     * backup does not carry, so a restore must not replace it with another device's choice.
+     */
+    const val PREF_ACTIVE_PACKS = "voice_active_packs"
+
     @SuppressLint("StaticFieldLeak") // application context only
     @Volatile
     private var manager: VoicePackManager? = null
@@ -40,7 +48,31 @@ object VoicePacks {
             scratchDir = context.applicationContext.cacheDir,
             appVersionCode = BuildConfig.VERSION_CODE,
             log = { Log.i(TAG, it) },
+            choiceStore = PrefsChoiceStore(context.applicationContext),
         ).also { manager = it }
+    }
+
+    /**
+     * The pack choice in the settings file ([PREF_ACTIVE_PACKS]). The file is opened on first
+     * use, not when the manager is built, and read on every call: it is the device-protected
+     * file, so the keyboard can read it before the first unlock as well.
+     */
+    private class PrefsChoiceStore(private val appContext: Context) : VoicePackChoiceStore {
+        private val prefs: SharedPreferences by lazy { DirectBootAwarePreferences.get_shared_preferences(appContext) }
+
+        override fun load(): VoicePackChoice = VoicePackChoice.decode(
+            try {
+                prefs.getString(PREF_ACTIVE_PACKS, null)
+            } catch (e: ClassCastException) {
+                null
+            }
+        )
+
+        override fun save(choice: VoicePackChoice) {
+            val editor = prefs.edit()
+            if (choice.isEmpty) editor.remove(PREF_ACTIVE_PACKS) else editor.putString(PREF_ACTIVE_PACKS, choice.encode())
+            editor.apply()
+        }
     }
 
     fun isEnabled(prefs: SharedPreferences): Boolean = try {

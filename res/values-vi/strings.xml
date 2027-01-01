@@ -2782,6 +2782,8 @@
     <string name="voice_pack_remove_body">Các tệp của gói sẽ bị xóa khỏi thiết bị này. Nhập bằng giọng nói cần có gói giọng nói. Có thể nhập lại gói này sau.</string>
     <string name="voice_pack_busy">Một thao tác nhập hoặc xóa gói giọng nói khác vẫn đang chạy. Hãy thử lại khi thao tác đó xong.</string>
     <string name="voice_pack_unsupported">%1$s cần phiên bản CleverKeys mới hơn và không thể sử dụng.</string>
+    <string name="voice_pack_in_use">Đang dùng cho: %1$s</string>
+    <string name="voice_pack_use">Dùng gói này</string>
     <string name="voice_permission_blocked_desc">Quyền truy cập micrô của CleverKeys đang bị chặn. Hãy cho phép trong cài đặt hệ thống để dùng nhập bằng giọng nói.</string>
     <string name="voice_open_app_settings">Mở cài đặt ứng dụng</string>
     <string name="voice_permission_blocked_title">Quyền truy cập micrô bị chặn</string>

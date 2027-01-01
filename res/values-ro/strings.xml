@@ -2873,6 +2873,8 @@
     <string name="voice_pack_remove_body">Fișierele pachetului vor fi eliminate de pe acest dispozitiv. Introducerea vocală necesită un pachet vocal. Acesta poate fi importat din nou mai târziu.</string>
     <string name="voice_pack_busy">Un alt import sau o altă eliminare a unui pachet vocal este încă în curs. Încercați din nou după ce se termină.</string>
     <string name="voice_pack_unsupported">%1$s necesită o versiune mai nouă de CleverKeys și nu poate fi folosit.</string>
+    <string name="voice_pack_in_use">În uz pentru: %1$s</string>
+    <string name="voice_pack_use">Folosește acest pachet</string>
     <string name="voice_permission_blocked_desc">Accesul la microfon este blocat pentru CleverKeys. Permiteți-l în setările sistemului pentru a folosi introducerea vocală.</string>
     <string name="voice_open_app_settings">Deschide setările aplicației</string>
     <string name="voice_permission_blocked_title">Accesul la microfon este blocat</string>

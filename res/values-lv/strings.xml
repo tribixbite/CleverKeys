@@ -2857,6 +2857,8 @@
     <string name="voice_pack_remove_body">Pakotnes faili tiks noņemti no šīs ierīces. Balss ievadei ir nepieciešama balss pakotne. Šo pakotni vēlāk var importēt atkārtoti.</string>
     <string name="voice_pack_busy">Joprojām notiek citas balss pakotnes importēšana vai noņemšana. Mēģiniet vēlreiz, kad tā būs pabeigta.</string>
     <string name="voice_pack_unsupported">Pakotnei %1$s nepieciešama jaunāka CleverKeys versija, un to nevar izmantot.</string>
+    <string name="voice_pack_in_use">Tiek izmantota: %1$s</string>
+    <string name="voice_pack_use">Izmantot šo pakotni</string>
     <string name="voice_permission_blocked_desc">Piekļuve mikrofonam ir bloķēta lietotnei CleverKeys. Atļaujiet to sistēmas iestatījumos, lai izmantotu balss ievades funkciju.</string>
     <string name="voice_open_app_settings">Atvērt lietotnes iestatījumus</string>
     <string name="voice_permission_blocked_title">Piekļuve mikrofonam ir bloķēta</string>

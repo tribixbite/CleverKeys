@@ -36,15 +36,17 @@ while you dictate, is never stored and never leaves the device.
    command to a short swipe or open it from the command palette.
 
 The pack row shows its name, size, engine, languages and license; **License and notice** shows the
-pack's LICENSE and NOTICE text, and **Remove** deletes it after asking.
+pack's LICENSE and NOTICE text, and **Remove** deletes it after asking. When two installed packs are
+for the same language, the row of the one in use says so and the other offers **Use this pack**.
 
 **Tiny or small?** Start with tiny. The small pack (`voicepack-moonshine-v2-small-en.zip`) made about
 half the mistakes in our tests (on three phones, 9–10 against 18–19, 12–15 against 28 and 5–6
 against 15–17 words wrong out of 228, played through the phone's speaker),
 but it is three times the download and storage, needs about twice the processing per second of speech
 and roughly 220–270 MB more memory while you dictate. On a 2022 flagship it kept up comfortably.
-Install one of them: with both installed, CleverKeys uses small, and you switch back by removing it.
-A choice between installed packs is planned.
+With both installed, each pack's row says which one is in use (small at first), and **Use this pack**
+on the other row switches; the next dictation uses it. The rows show this only when two installed
+packs are for the same language.
 
 ## Dictating
 

@@ -90,6 +90,12 @@ object SettingsValidation {
         // permission state. The voice pack itself is files, not prefs, and is not backed up.
         "voice_input_enabled",
         "voice_mic_permission_blocked",
+        // Which installed voice pack is used, per language, by pack id (stt.VoicePacks
+        // .PREF_ACTIVE_PACKS). DEVICE-BOUND: it names packs in this device's files/voicepacks/,
+        // which no backup carries. Exported, a restore would replace a working choice here with
+        // ids that may not be installed (ignored by VoicePackChoice.select, but the local choice
+        // would be gone).
+        "voice_active_packs",
     )
 
     fun isInternalPreference(key: String): Boolean = key in INTERNAL_KEYS

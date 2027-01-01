@@ -42,6 +42,11 @@ class VoicePackManager(
     private val usableSpace: (File) -> Long = { it.usableSpace },
     /** [MAX_EXTRACTED_BYTES]; injectable so a test needs no archive of that size. */
     private val maxExtractedBytes: Long = MAX_EXTRACTED_BYTES,
+    /**
+     * The user's choice between installed packs ([choose], [activePack]). The app passes the
+     * settings file; without one the choice lasts as long as this manager.
+     */
+    private val choiceStore: VoicePackChoiceStore = VoicePackChoiceStore.InMemory(),
 ) {
 
     /** An installed, readable pack. */
@@ -307,24 +312,56 @@ class VoicePackManager(
     }
 
     /**
-     * The pack to use for [language] (`en`, `de`, …): the first installed pack that lists it,
-     * else the first installed pack (a model for another language still beats none — the user
-     * chose to install it). Null when nothing usable is installed.
+     * The pack to use for [language] (`en`, `de`, …): among the installed packs that list it, the
+     * one the user chose for it ([choose]), else the first; when none lists it, the pack chosen
+     * last, else the first installed pack (a model for another language still beats none — the
+     * user chose to install it). A chosen pack that is gone, or that this build cannot run, is
+     * passed over ([VoicePackChoice.select]). Null when nothing usable is installed.
      */
-    fun activePack(language: String?): InstalledPack? {
-        val packs = installedPacks()
-        val lang = language?.lowercase()?.substringBefore('-')?.substringBefore('_')
-        return packs.firstOrNull { lang != null && lang in it.manifest.languages } ?: packs.firstOrNull()
+    fun activePack(language: String?): InstalledPack? = choice().select(installedPacks(), language)
+
+    /** The stored choice between installed packs, as it is (it may name packs no longer installed). */
+    fun choice(): VoicePackChoice = choiceStore.load()
+
+    /**
+     * Use pack [id] for every language it lists, and for languages no installed pack lists
+     * ([VoicePackChoice.choosing]). Listeners are told, so a model loaded from the pack used
+     * before is freed. False, and nothing stored, when [id] is not an installed pack this build
+     * can run.
+     */
+    fun choose(id: String): Boolean {
+        val pack = installedPacks().firstOrNull { it.manifest.id == id } ?: return false
+        synchronized(lock) { choiceStore.save(choiceStore.load().choosing(pack.manifest)) }
+        log("Voice pack ${pack.manifest.id} chosen for ${pack.manifest.languages}")
+        changeListeners.forEach { it() }
+        return true
     }
 
-    /** Remove pack [id]. True when it no longer exists under its own name. */
+    /** What the pack list shows for each installed pack ([VoicePackChoice.usage]), by pack id. */
+    fun packUsage(): Map<String, VoicePackChoice.Usage> = choice().usage(installedPacks())
+
+    /**
+     * Remove pack [id]. True when it no longer exists under its own name. A choice of that pack
+     * is forgotten with it, so importing it again later does not switch packs by itself.
+     */
     fun remove(id: String): Boolean {
         if (!LanguagePackSwap.VALID_PACK_CODE.matches(id)) return false
         return try {
-            synchronized(lock) { swap.remove(id, System.currentTimeMillis()) }
+            synchronized(lock) {
+                val removed = swap.remove(id, System.currentTimeMillis())
+                if (removed) forgetChoiceOf(id)
+                removed
+            }
         } finally {
             invalidateScan()
         }
+    }
+
+    /** Drop every stored choice of pack [id]; writes only when there was one. Holds [lock]. */
+    private fun forgetChoiceOf(id: String) {
+        val stored = choiceStore.load()
+        val pruned = stored.without(id)
+        if (pruned != stored) choiceStore.save(pruned)
     }
 
     /** The pack's NOTICE.txt (capped), or null. */

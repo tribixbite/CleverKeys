@@ -1067,6 +1067,43 @@ class VoiceInputControllerTest {
         assertWithMessage("the manager outlives the controller").that(packListeners).isEmpty()
     }
 
+    /**
+     * The user picks another installed pack in Settings (both stay installed): the waiting model
+     * of the pack used before is freed at once, and the next dictation loads the chosen pack.
+     */
+    @Test
+    fun choosingAnotherPackFreesTheWaitingModelAndTheNextDictationLoadsTheChosenOne() {
+        val first = installed("a".repeat(64))
+        val chosen = VoicePackManager.InstalledPack(first.manifest.copy(id = "en-other"), File("/packs/en-other"))
+        every { packs.activePack(any()) } returns first
+        every { packs.installedPacks() } returns listOf(first, chosen)
+        dictateOnce()
+        assertThat(factory.loaded.single().closed).isFalse()
+
+        every { packs.activePack(any()) } returns chosen
+        packListeners.single().invoke() // VoicePackManager.choose
+        drainMain()
+        assertWithMessage("the model of the pack used before is freed now").that(factory.loaded.single().closed).isTrue()
+        verify { packs.activePack("en") }
+
+        dictateOnce()
+        assertWithMessage("the chosen pack's model is loaded").that(factory.loaded).hasSize(2)
+        assertThat(factory.loaded[1].closed).isFalse()
+    }
+
+    /** Without the listener's call (a choice restored some other way) the next press still switches. */
+    @Test
+    fun aChoiceChangedBehindTheControllerIsFollowedByTheNextDictation() {
+        val first = installed("a".repeat(64))
+        val chosen = VoicePackManager.InstalledPack(first.manifest.copy(id = "en-other"), File("/packs/en-other"))
+        every { packs.activePack(any()) } returns first
+        dictateOnce()
+        every { packs.activePack(any()) } returns chosen
+        dictateOnce()
+        assertThat(factory.loaded).hasSize(2)
+        assertWithMessage("the old model is freed").that(factory.loaded[0].closed).isTrue()
+    }
+
     /** A dictation under way keeps the model it started with. */
     @Test
     fun aPackChangeDoesNotTouchARunningDictation() {

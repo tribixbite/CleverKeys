@@ -2754,6 +2754,8 @@
     <string name="voice_pack_remove_body">이 팩의 파일이 이 기기에서 삭제됩니다. 음성 입력에는 음성 팩이 필요합니다. 나중에 이 팩을 다시 가져올 수 있습니다.</string>
     <string name="voice_pack_busy">다른 음성 팩 가져오기 또는 삭제가 아직 진행 중입니다. 끝난 후 다시 시도하세요.</string>
     <string name="voice_pack_unsupported">%1$s은(는) 최신 버전의 CleverKeys가 필요하여 사용할 수 없습니다.</string>
+    <string name="voice_pack_in_use">사용 중: %1$s</string>
+    <string name="voice_pack_use">이 팩 사용</string>
     <string name="voice_permission_blocked_desc">CleverKeys의 마이크 액세스가 차단되어 있습니다. 음성 입력을 사용하려면 시스템 설정에서 허용하세요.</string>
     <string name="voice_open_app_settings">앱 설정 열기</string>
     <string name="voice_permission_blocked_title">마이크 액세스가 차단되었습니다</string>

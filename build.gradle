@@ -899,6 +899,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.moonshine.MoonshinePackLimitsTest',
     'tribixbite.cleverkeys.stt.SegmentedRecognizerTest',
     'tribixbite.cleverkeys.stt.VoicePackManagerTest',
+    // The user's choice between installed voice packs, by pack id and per language.
+    'tribixbite.cleverkeys.stt.VoicePackChoiceTest',
     'tribixbite.cleverkeys.stt.SttArchitectureDriftTest',
     'tribixbite.cleverkeys.stt.moonshine.MoonshineTokenizerTest',
     'tribixbite.cleverkeys.stt.moonshine.MoonshineV2StreamingEngineTest',

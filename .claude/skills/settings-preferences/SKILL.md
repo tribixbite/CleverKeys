@@ -347,6 +347,11 @@ German is served, on for a de-CH / de-LI system language. Consequences for such 
   maintainer rule: no microphone request until the user turns voice input on). Keys live in
   `stt.VoicePacks`; Settings → Voice input is `ui/settings/sections/VoiceInputSection.kt`
   (section key `voice`), its SAF/permission plumbing `ui/settings/io/SettingsVoiceHandlers.kt`.
+- `voice_active_packs` (2027-01-01, `VoicePacks.PREF_ACTIVE_PACKS`): which installed voice pack is
+  used, per language, by pack id (`stt.VoicePackChoice`, read through `VoicePackChoiceStore` by
+  `VoicePackManager.activePack`). Device-bound: packs are files no backup carries. Written only by
+  `VoicePackManager.choose` / `remove`; spec `docs/specs/voice-input.md` "Choosing between
+  installed packs".
 
 - `legacy_custom_freq_offer_dismissed` (per language): the Custom-tab offer to raise
   frequency-100 words was dismissed for the listed words; the offer returns only when a word at

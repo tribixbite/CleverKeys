@@ -40,10 +40,12 @@ import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.PendingVoicePackRemoval
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.stt.VoicePackChoice
 import tribixbite.cleverkeys.stt.VoicePackManager
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
 import tribixbite.cleverkeys.ui.settings.io.VoiceImportStatus
+import tribixbite.cleverkeys.ui.settings.io.chooseVoicePack
 import tribixbite.cleverkeys.ui.settings.io.onVoiceSwitchChanged
 import tribixbite.cleverkeys.ui.settings.io.openMicAppSettings
 import tribixbite.cleverkeys.ui.settings.io.performVoicePackImport
@@ -165,11 +167,11 @@ internal fun SettingsActivity.VoiceInputSection() {
                 fontSize = 14.sp,
             )
             installedVoicePacks.forEach { pack ->
-                VoicePackRow(pack, supported = true, onNotice = { noticePackId = pack.manifest.id })
+                VoicePackRow(pack, supported = true, usage = voicePackUsage[pack.manifest.id], onNotice = { noticePackId = pack.manifest.id })
             }
         }
         unsupportedVoicePacks.forEach { pack ->
-            VoicePackRow(pack, supported = false, onNotice = { noticePackId = pack.manifest.id })
+            VoicePackRow(pack, supported = false, usage = null, onNotice = { noticePackId = pack.manifest.id })
         }
     }
 
@@ -226,9 +228,21 @@ internal fun SettingsActivity.VoiceInputSection() {
     }
 }
 
-/** One installed pack: name, size, engine, languages, licence; notice and remove actions. */
+/**
+ * One installed pack: name, size, engine, languages, licence; notice and remove actions.
+ *
+ * [usage] adds the choice between packs, and only where there is one: a pack that shares a
+ * language with another installed pack says which of those languages it is used for, and offers
+ * "Use this pack" while another pack is used for one of them. A lone pack, packs for different
+ * languages and a pack this build cannot run ([usage] null) show neither.
+ */
 @Composable
-private fun SettingsActivity.VoicePackRow(pack: VoicePackManager.InstalledPack, supported: Boolean, onNotice: () -> Unit) {
+private fun SettingsActivity.VoicePackRow(
+    pack: VoicePackManager.InstalledPack,
+    supported: Boolean,
+    usage: VoicePackChoice.Usage?,
+    onNotice: () -> Unit,
+) {
     val m = pack.manifest
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(m.name, fontSize = 14.sp)
@@ -240,7 +254,21 @@ private fun SettingsActivity.VoicePackRow(pack: VoicePackManager.InstalledPack, 
         Text(stringResource(R.string.voice_pack_engine, m.engineId, m.engineVersion), fontSize = 11.sp, color = secondary)
         Text(stringResource(R.string.voice_pack_languages, m.languages.joinToString(", ")), fontSize = 11.sp, color = secondary)
         m.license?.let { Text(stringResource(R.string.voice_pack_license, it), fontSize = 11.sp, color = secondary) }
+        if (usage != null && usage.inUseFor.isNotEmpty()) {
+            Text(
+                stringResource(R.string.voice_pack_in_use, usage.inUseFor.joinToString(", ")),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (usage?.canChoose == true) {
+                // Off while an import or a removal runs, like Remove: the list is about to change.
+                TextButton(onClick = { chooseVoicePack(this@VoicePackRow, m.id) }, enabled = !voiceImportInProgress) {
+                    Text(stringResource(R.string.voice_pack_use))
+                }
+            }
             TextButton(onClick = onNotice) { Text(stringResource(R.string.voice_pack_notice)) }
             TextButton(onClick = { showVoiceRemovePackDialog = PendingVoicePackRemoval(m.id, m.name) }, enabled = !voiceImportInProgress) {
                 Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error)

@@ -647,9 +647,13 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `VoicePackManager.activePack` returns the first installed pack for the language in manifest-name
   order, so with `tiny` and `small` English both installed, `small` wins only because "small" sorts
   before "tiny"; the user cannot pick either, and a later or smaller pack is silently ignored. The
-  bench had to remove `small` to measure `tiny`. OPEN: an explicit per-language active-pack setting
-  in Voice settings (default: the most recently imported, or the only one), covered by a pure test
-  of the selection rule; ties into roadmap item 1's "several dictionary/voice packs per language".
+  bench had to remove `small` to measure `tiny`. BUILT 2027-01-01 on branch
+  `agent/voice-pack-select` (not merged): a per-language choice by pack id (`voice_active_packs`,
+  device-bound, not in backups), "Use this pack" on the Settings pack rows that share a language,
+  `VoicePackChoiceTest` for the selection rule; spec `docs/specs/voice-input.md` "Choosing between
+  installed packs". Without a choice the first by name is still used (NOT the most recently
+  imported: open, spec Open Questions 4). OWED (device): the Settings rows with tiny + small
+  installed, and a dictation after switching. Dictionary packs: roadmap item 1, untouched.
 
 - **Bench pilot swipe misses (2026-12-20, agent):** every CleverKeys miss of the Note10+ pilot
   replayed on the JVM ([doc](../docs/eval/2026-12-20-bench-pilot-swipe-misses.md),

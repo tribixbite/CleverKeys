@@ -169,12 +169,13 @@ internal fun refreshVoiceInputState(activity: SettingsActivity) {
         voiceInputEnabled = VoicePacks.isEnabled(prefs)
         voicePermissionBlocked = !granted && VoicePacks.isPermissionBlocked(prefs)
         lifecycleScope.launch {
-            val (ok, unsupported) = withContext(Dispatchers.IO) {
+            val (ok, unsupported, usage) = withContext(Dispatchers.IO) {
                 val m = VoicePacks.manager(this@with)
-                m.installedPacks() to m.unsupportedPacks()
+                Triple(m.installedPacks(), m.unsupportedPacks(), m.packUsage())
             }
             installedVoicePacks = ok
             unsupportedVoicePacks = unsupported
+            voicePackUsage = usage
         }
     }
 }
@@ -294,6 +295,21 @@ internal fun removeVoicePack(activity: SettingsActivity, id: String) {
         if (!VoicePacks.manager(appContext).remove(id)) Log.w(TAG, "Voice pack $id was not removed")
     }
     if (!started) Toast.makeText(activity, R.string.voice_pack_busy, Toast.LENGTH_LONG).show()
+}
+
+/**
+ * Use pack [id] for the languages it lists, in place of the installed pack used for them now
+ * ([VoicePackManager.choose]). The keyboard is told through the manager: a model loaded from the
+ * other pack is freed and the next dictation loads this one. The write is off the main thread;
+ * the list is read again when it is done.
+ */
+internal fun chooseVoicePack(activity: SettingsActivity, id: String) {
+    val appContext = activity.applicationContext
+    activity.lifecycleScope.launch {
+        val chosen = withContext(Dispatchers.IO) { VoicePacks.manager(appContext).choose(id) }
+        if (!chosen) Log.w(TAG, "Voice pack $id is not installed and was not chosen")
+        refreshVoiceInputState(activity)
+    }
 }
 
 /** The pack's NOTICE.txt + LICENSE for the notice dialog (IO). */

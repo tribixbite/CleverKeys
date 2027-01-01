@@ -2846,6 +2846,8 @@
     <string name="voice_pack_remove_body">Os arquivos do pacote serão removidos deste dispositivo. A entrada de voz precisa de um pacote de voz. Este pode ser importado novamente depois.</string>
     <string name="voice_pack_busy">Outra importação ou remoção de pacote de voz ainda está em andamento. Tente novamente quando terminar.</string>
     <string name="voice_pack_unsupported">%1$s precisa de uma versão mais recente do CleverKeys e não pode ser usado.</string>
+    <string name="voice_pack_in_use">Em uso para: %1$s</string>
+    <string name="voice_pack_use">Usar este pacote</string>
     <string name="voice_permission_blocked_desc">O acesso ao microfone está bloqueado para o CleverKeys. Permita-o nas configurações do sistema para usar a entrada de voz.</string>
     <string name="voice_open_app_settings">Abrir configurações do aplicativo</string>
     <string name="voice_permission_blocked_title">O acesso ao microfone está bloqueado</string>

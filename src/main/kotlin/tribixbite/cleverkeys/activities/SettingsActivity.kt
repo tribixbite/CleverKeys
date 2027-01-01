@@ -310,6 +310,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var voiceImportStatus by mutableStateOf<tribixbite.cleverkeys.ui.settings.io.VoiceImportStatus?>(null)
     internal var installedVoicePacks by mutableStateOf(listOf<tribixbite.cleverkeys.stt.VoicePackManager.InstalledPack>())
     internal var unsupportedVoicePacks by mutableStateOf(listOf<tribixbite.cleverkeys.stt.VoicePackManager.InstalledPack>())
+    /** Per installed pack id: the shared languages it is used for, and whether it can be picked instead. */
+    internal var voicePackUsage by mutableStateOf(mapOf<String, tribixbite.cleverkeys.stt.VoicePackChoice.Usage>())
 
     // Custom URL-sanitization rules (Chunk 4). SAF-only, mime-restricted to JSON.
     internal val customRulesPickerLauncher = registerForActivityResult(

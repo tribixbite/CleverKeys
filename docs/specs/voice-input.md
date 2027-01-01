@@ -81,7 +81,9 @@ see NFR-1 and research §6.7.1).
    search/editor/tag, emoji and GIF search) receive final text through the inline-field path;
    password fields refuse dictation.
 6. **FR-6** Settings → Voice input (off by default): enable switch, import/remove pack, pack
-   name, size, engine, languages and licence/NOTICE. Turning it on or importing a pack is the
+   name, size, engine, languages and licence/NOTICE, and, where two installed packs list the same
+   language, which one is used and a "Use this pack" action ("Choosing between installed packs"
+   below). Turning it on or importing a pack is the
    ONLY moment the microphone permission is requested, via a transparent activity.
 7. **FR-7** Denied permission → voice stays off and the section/bar explains why; "don't ask
    again" → a button opens the app's system settings page. One policy for Settings and the
@@ -293,9 +295,48 @@ the downloaded asset was re-hashed), marked experimental, tiny still the recomme
   (tiny 1,673). An emulator is not a phone; the phone figures are still owed.
 - Device (Saga, 2026-11-05, below "Device test 2026-11-05"): 387 ms median pass as shipped (tiny
   168), 3 of 112 passes over 1 s; through a real microphone 9–10 errors in 228 words (tiny 18–19).
-- With tiny and small both installed, `activePack` takes the first by NAME, i.e. small
-  ("English — Moonshine v2 small…" sorts before "…tiny"). There is no choice in Settings; the
-  user removes one to switch (Open Questions 4; roadmap: plan doc §3.2).
+- With tiny and small both installed and no choice made, `activePack` takes the first by NAME,
+  i.e. small ("English — Moonshine v2 small…" sorts before "…tiny"). The user picks the other in
+  Settings ("Choosing between installed packs", next).
+
+### Choosing between installed packs (2027-01-01)
+Several installed packs may list the same language (tiny and small English today; a pack for
+another engine later). The user chooses by **pack id**, per language; nothing in the choice names
+an engine.
+
+- **Stored** as one string preference, `voice_active_packs` (`VoicePacks.PREF_ACTIVE_PACKS`):
+  `language=packId` entries joined by commas plus the pack chosen last under `*`
+  (`de=de-x,en=en-y,*=en-y`; `VoicePackChoice.encode`/`decode`). Decoding drops any entry that is
+  not a valid language and a valid pack id, so a damaged value loses the choice and nothing else.
+  Per language, not one global id: with two English and two German packs a global id could hold
+  only one of the two choices.
+- **Rule** (`VoicePackChoice.select`, behind `VoicePackManager.activePack(language)`), over the
+  installed packs this build can run, in name order:
+  1. some packs list the language → the one chosen for it if it is among them, else the first;
+  2. no pack lists it → the pack chosen last (`*`) if installed, else the first pack.
+
+  A chosen pack never takes a language it does not list from a pack that lists it. A choice naming
+  a pack that is not installed, or whose engine this build does not register, is passed over (rule
+  as if there were no choice); it is not an error.
+- **Choosing** (`VoicePackManager.choose(id)`, Settings "Use this pack"): the pack is chosen for
+  every language its manifest lists, other languages keep their choice, and it becomes `*`.
+- **Removal** (`VoicePackManager.remove`) forgets every choice of the removed pack, so importing
+  it again later does not switch packs by itself. A re-import over an installed pack (a new build,
+  same id) keeps the choice.
+- **Settings** (`VoicePackRow`): a pack that shares a language with another installed pack shows
+  "In use for: en" for the shared languages it is used for, and "Use this pack" while another pack
+  is used for one of them (`VoicePackChoice.usage`). One pack, or packs for different languages:
+  neither is shown. The button is off while an import or removal runs.
+- **The loaded model**: `choose` calls the manager's change listeners. `VoiceInputController
+  .onPacksChanged` frees an idle model when the pack its language gets now is another one; a
+  dictation under way keeps its model, and every start compares packs anyway (`ensureEngine`), so
+  the next dictation always uses the chosen pack.
+- **Backup**: `voice_active_packs` is INTERNAL (`SettingsValidation.INTERNAL_KEYS`), neither
+  exported nor imported, like the other two voice preferences: it names packs in this device's
+  `files/voicepacks/`, which no backup carries, and an import would replace a working choice with
+  ids that may not be installed. Reset All leaves it alone for the same reason.
+- Not built: a choice for a language no installed pack lists other than "the pack chosen last",
+  and any choice between dictionary packs (roadmap, plan doc §3.2).
 
 ### Data Structures
 ```kotlin
@@ -324,8 +365,8 @@ applies in LISTENING and FINISHING (one decoded just before stop arrives after i
 period's `Final`). Cancel from any state → IDLE with the
 composing text cleared; FieldChanged from any state → IDLE with no text operation (FR-8). Any
 engine/capture error → IDLE after the bar message. Only the
-`voice_input_enabled` preference persists; the active pack is the installed pack whose languages
-contain the current language, else the first installed one.
+`voice_input_enabled` preference and the pack choice (`voice_active_packs`) persist; the active
+pack follows "Choosing between installed packs" above.
 
 LISTENING means the period was accepted, not yet that the microphone is on: the bar keeps
 "Loading voice model…", and TalkBack stays silent, until the recorder has started.
@@ -493,6 +534,12 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
 - `VoicePackManagerTest`: import happy path; member/total caps; sha256 and size mismatch;
   missing declared file; traversal; replace keeps old pack on refused rename; rollback; recovery;
   removal.
+- `VoicePackChoiceTest`: the selection rule through `activePack` (chosen pack used; chosen pack not
+  installed or for an unregistered engine passed over; a chosen pack does not take a language it
+  does not list; two languages keep their own choices; a multi-language pack; a language no pack
+  lists), removal forgetting the choice, a replaced pack keeping it, the stored form and its damage
+  tolerance, and what the pack list shows (`usage`). Mock suite, `VoiceInputControllerTest`:
+  choosing another pack frees the waiting model and the next dictation loads the chosen one.
 - `HypothesisStabilizerTest`, `VoiceSessionMachineTest`, `VoiceTextPolicyTest`,
   `MicPermissionGateTest`.
 - `SpeechSegmenterTest` (synthetic audio: silence, quiet and loud noise, clicks, syllable-modulated
@@ -586,9 +633,12 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 3. Languages: de/es/ja/zh/ar/vi/tl streaming tiny models exist upstream; one pack each.
    A second engine is the alternative for languages Moonshine lacks: TinyASR, measured
    2026-12-29 (`docs/research/2026-12-29-tinyasr-benchmark.md`); no decision.
-4. Two packs for one language (tiny + the optional small): today the first by name is used and
-   the user removes one to switch (2026-11-05). Roadmap: a per-language pack choice for voice AND
-   dictionary packs (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §3.2, target 2.1).
+4. ~~Two packs for one language~~ DONE for voice packs 2027-01-01 ("Choosing between installed
+   packs"): a per-language choice by pack id in Settings; without one the first by name is used,
+   as before. Still open: whether the default should be the most recently imported pack instead of
+   the first by name, and the same choice for dictionary packs
+   (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §3.2, target 2.1). Not yet checked on
+   a phone (the Settings row and a real switch between tiny and small).
 5. ~~Engine setting~~ DECIDED 2026-11-05 (research §6.7.1): the CPU EP with the arena ON (1.6–2×
    faster per pass, less CPU, flat RSS over 12 min, freed on release). XNNPACK is equally fast
    but ORT 1.21's XNNPACK allocator is a process-wide arena that keeps 274–540 MB after close.

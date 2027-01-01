@@ -564,6 +564,9 @@ class SettingsImportPlanBuilderTest {
             // again" state; a restore elsewhere must not turn voice input on.
             "voice_input_enabled",
             "voice_mic_permission_blocked",
+            // The choice between THIS device's installed voice packs, by pack id; packs are
+            // files no backup carries.
+            "voice_active_packs",
         )
         assertThat(SettingsValidation.INTERNAL_KEYS).isEqualTo(expected)
     }

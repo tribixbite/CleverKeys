@@ -121,6 +121,12 @@ class VoiceInputController(
      */
     private var enginePack: VoicePackManager.InstalledPack? = null
 
+    /**
+     * The language [engine] was last asked for ([ensureEngine]), so a change of packs or of the
+     * user's choice can ask which pack that language gets now ([onPacksChanged]). Worker-owned.
+     */
+    private var engineLanguage: String? = null
+
     /** The manager this controller listens to for imports and removals ([onPacksChanged]). */
     private var watchedPacks: VoicePackManager? = null
 
@@ -274,16 +280,18 @@ class VoiceInputController(
     }
 
     /**
-     * A pack was imported or removed, on whatever thread did it: a model whose pack is gone or
-     * replaced is freed now, not a minute later. A running period keeps its model; the next one
-     * compares packs itself ([ensureEngine]).
+     * A pack was imported or removed, or the user chose another one, on whatever thread did it:
+     * a model whose pack is gone, replaced or no longer the one its language gets is freed now,
+     * not a minute later. A running period keeps its model; the next one compares packs itself
+     * ([ensureEngine]).
      */
     private fun onPacksChanged() {
         main.post {
             if (machine.isActive) return@post
             worker.post {
                 val loaded = enginePack ?: return@post
-                if (loaded !in packs().installedPacks()) releaseEngine()
+                val manager = packs()
+                if (loaded !in manager.installedPacks() || manager.activePack(engineLanguage) != loaded) releaseEngine()
             }
         }
     }
@@ -370,7 +378,10 @@ class VoiceInputController(
             releaseEngine() // of a pack removed since
             throw NoPackException()
         }
-        if (engine != null && enginePack == pack) return
+        if (engine != null && enginePack == pack) {
+            engineLanguage = language
+            return
+        }
         releaseEngine()
         val factory = when (val r = registry.resolve(pack.manifest)) {
             is SpeechEngineRegistry.Resolution.Supported -> r.factory
@@ -378,6 +389,7 @@ class VoiceInputController(
         }
         engine = factory.load(pack.dir, SpeechEngineOptions())
         enginePack = pack
+        engineLanguage = language
         Log.i(TAG, "Voice engine loaded: ${pack.manifest.id} ${engine?.memoryReport()}")
     }
 
@@ -385,6 +397,7 @@ class VoiceInputController(
         engine?.close()
         engine = null
         enginePack = null
+        engineLanguage = null
     }
 
     private fun startStreaming() {

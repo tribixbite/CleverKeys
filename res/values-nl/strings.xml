@@ -2800,6 +2800,8 @@
     <string name="voice_pack_remove_body">De bestanden van het pakket worden van dit apparaat verwijderd. Spraakinvoer heeft een spraakpakket nodig. Dit pakket kan later opnieuw worden geïmporteerd.</string>
     <string name="voice_pack_busy">Er loopt nog een andere import of verwijdering van een spraakpakket. Probeer het opnieuw als die klaar is.</string>
     <string name="voice_pack_unsupported">%1$s vereist een nieuwere versie van CleverKeys en kan niet worden gebruikt.</string>
+    <string name="voice_pack_in_use">In gebruik voor: %1$s</string>
+    <string name="voice_pack_use">Dit pakket gebruiken</string>
     <string name="voice_permission_blocked_desc">Microfoontoegang is geblokkeerd voor CleverKeys. Sta die toe in de systeeminstellingen om spraakinvoer te gebruiken.</string>
     <string name="voice_open_app_settings">App-instellingen openen</string>
     <string name="voice_permission_blocked_title">Microfoontoegang geblokkeerd</string>

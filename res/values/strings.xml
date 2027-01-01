@@ -3284,6 +3284,8 @@
     <string name="voice_pack_remove_body">The pack\'s files are removed from this device. Voice input needs a voice pack. You can import this one again later.</string>
     <string name="voice_pack_busy">Another voice pack import or removal is still running. Try again when it finishes.</string>
     <string name="voice_pack_unsupported">%1$s needs a newer version of CleverKeys and cannot be used.</string>
+    <string name="voice_pack_in_use">In use for: %1$s</string>
+    <string name="voice_pack_use">Use this pack</string>
     <string name="voice_permission_blocked_desc">Microphone access is blocked for CleverKeys. Allow it in the system settings to use voice input.</string>
     <string name="voice_open_app_settings">Open app settings</string>
     <!-- A request Android refused without a prompt ("don't ask again"); docs/specs/voice-input.md FR-7 -->

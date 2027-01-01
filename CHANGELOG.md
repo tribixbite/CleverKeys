@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Voice input: a choice between installed voice packs for the same language. With the tiny and the
+  small English pack both installed, Settings → Voice input says which one is in use and the other
+  row has "Use this pack"; the next dictation uses it. Before, the first by name was used and
+  the only way to switch was to remove a pack.
+
 ### Fixed
 
 - Swiping works on a layout whose language is only the secondary one (#31): with English as the primary

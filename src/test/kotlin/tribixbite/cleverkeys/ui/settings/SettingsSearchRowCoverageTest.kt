@@ -187,6 +187,8 @@ class SettingsSearchRowCoverageTest {
             "shown only while the microphone permission is blocked; the Voice input switch result lands above it",
         "VoiceInputSection.kt/voice_pack_notice" to "per installed voice pack; reached through the Voice input section",
         "VoiceInputSection.kt/common_remove" to "per installed voice pack; reached through the Voice input section",
+        "VoiceInputSection.kt/voice_pack_use" to
+            "per installed voice pack, shown only while another pack is used for one of its languages",
         "MultiLanguageSection.kt/multilang_pack_view_notice" to "per pack, inside the Manage language packs dialog",
         "MultiLanguageSection.kt/multilang_pack_attribution_toggle" to "per pack, inside the Manage language packs dialog",
         // The pack's source links (label = the link text, no resource).
