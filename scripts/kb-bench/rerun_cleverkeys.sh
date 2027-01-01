@@ -15,7 +15,7 @@ LOG="$P/run.log"
 OLD="$D/../../docs/eval/2026-12-21-keyboard-bench-data/$PHONE"
 K=(python3 -I "$D/kbbench.py" --phone "$PHONE" --out "$OUT")
 case $PHONE in
-  pixel) IP=192.168.0.210;; note) IP=192.168.0.111;; saga) IP=192.168.0.202;; p11) IP=192.168.0.168;;
+  pixel) IP=192.168.0.164;; note) IP=192.168.0.55;; saga) IP=192.168.0.202;; p11) IP=192.168.0.168;;
   *) echo "unknown phone" >&2; exit 2;;
 esac
 A=(adb -P 5038 -s "$IP:5555")

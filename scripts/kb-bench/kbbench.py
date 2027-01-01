@@ -7,7 +7,7 @@ is injected by one on-phone process per batch (injector/Inj.java through app_pro
 shell user), so the timing of a whole swipe or word does not depend on adb round trips; the
 injector prints the same monotonic clock, so tap/insets/text timings line up without the host.
 
-Subcommands (all take --phone note|saga|pixel):
+Subcommands (all take --phone note|saga|pixel|p11|saga2):
   snapshot        record the settings the bench may change (json in the run dir)
   restore         put them back from the snapshot and read them back
   setup KB        launch the host app and select keyboard KB (ime enable + ime set)
@@ -49,10 +49,11 @@ ADB_PORT = "5038"
 SEED = 20261220
 
 PHONES: Dict[str, str] = {
-    "pixel": "192.168.0.210:5555",
-    "note": "192.168.0.111:5555",
+    "pixel": "192.168.0.164:5555",
+    "note": "192.168.0.55:5555",
     "saga": "192.168.0.202:5555",
     "p11": "192.168.0.168:5555",  # Pixel 11 Pro (added 2026-12-21, maintainer)
+    "saga2": "192.168.1.243:5555",  # rooted Saga, Android 13 (added 2027-01-01)
 }
 # Never touch these (other agents / the host dev phone / reserved phones).
 FORBIDDEN = {"192.168.0.81", "127.0.0.1", "emulator-5554", "192.168.0.83", "192.168.0.68"}
