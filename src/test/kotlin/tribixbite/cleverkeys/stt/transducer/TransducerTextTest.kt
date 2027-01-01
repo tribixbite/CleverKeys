@@ -27,6 +27,22 @@ class TransducerTextTest {
     }
 
     @Test
+    fun specialPiecesAreLeftOutOfTinyAsrText() {
+        // Spelled as in the German and Korean exports' tables.
+        val pieces = listOf(
+            "<blk>", "<sos/eos>", "<unk>", "▁", ",", "▁Haus", "<reserved23>", "<pad>", "<s>", "</s>", "<dup:de:<unk>>", "<dup:de:,>",
+            "<dup:de:▁>", "<", ">", "<>", "a<b>", "<b>c",
+        )
+        val t = TokenTable.parse(pieces.withIndex().joinToString("\n") { (id, piece) -> "$piece $id" })
+        val text = t.decodeWithoutSpecials(IntArray(pieces.size) { it })
+        // Only whole `<…>` pieces go: a lone bracket, `<>` and brackets inside a piece are text.
+        assertThat(text).isEqualTo(" , Haus<><>a<b><b>c")
+        assertThat(t.decodeWithoutSpecials(intArrayOf(5, 2, 4, 99))).isEqualTo(" Haus,")
+        // The other path still shows them: Peel's marks are such pieces.
+        assertThat(t.decode(intArrayOf(5, 2, 4))).isEqualTo(" Haus<unk>,")
+    }
+
+    @Test
     fun aPieceMayHoldASpaceAndWindowsLineEndsAreNotPartOfTheId() {
         val t = TokenTable.parse("<blk> 0\na b 1\n")
         assertThat(t.piece(1)).isEqualTo("a b")

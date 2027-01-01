@@ -109,6 +109,19 @@ class TinyAsrGreedySearchTest {
         val (tokens, _) = run(search, 1, listOf(floatArrayOf(-1f, 5f, 5f, -1f, -1f, -1f), rnnt(0)))
         assertThat(tokens).containsExactly(1)
         assertThat(search.decode(2, null, stateless, { _, _ -> FloatArray(vocab) { Float.NaN } })).isEmpty()
+        // NaN for the blank only: nothing compares greater, so it is a blank although 3 is high.
+        assertThat(search.decode(2, null, stateless, { _, _ -> rnnt(3).also { it[0] = Float.NaN } })).isEmpty()
+        // NaN for another token: passed over, before the maximum and after it.
+        for (nan in listOf(1, 5)) {
+            val (found, _) = run(search, 1, listOf(rnnt(3).also { it[nan] = Float.NaN }, rnnt(0)))
+            assertThat(found).containsExactly(3)
+        }
+        // The durations follow the same rule: NaN for duration 0 keeps it, NaN for 4 is passed over.
+        val tdt = TinyAsrGreedySearch(2, vocab, durations)
+        val (_, stays) = run(tdt, 2, listOf(tdt(3, 2).also { it[vocab] = Float.NaN }, tdt(0, 1), tdt(0, 1)))
+        assertThat(stays).containsExactly(0, 0, 1).inOrder()
+        val (_, moves) = run(tdt, 2, listOf(tdt(3, 1).also { it[vocab + 4] = Float.NaN }, tdt(0, 1)))
+        assertThat(moves).containsExactly(0, 1).inOrder()
     }
 
     @Test

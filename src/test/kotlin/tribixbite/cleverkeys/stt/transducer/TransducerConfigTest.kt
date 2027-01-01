@@ -101,6 +101,7 @@ class TransducerConfigTest {
             """{"contextSize": 3, "vocabSize": 500, "search": "tinyasr", "numDurations": 33}""",
             """{"contextSize": 3, "vocabSize": 500, "search": "tinyasr", "numDurations": "five"}""",
             """{"contextSize": 3, "vocabSize": 500, "search": "tinyasr", "recurrentDecoder": "maybe"}""",
+            """{"contextSize": 3, "vocabSize": 500, "search": "tinyasr", "inlineMarks": true}""",
             // The stateless loop has neither: a file that says so describes other graphs.
             """{"contextSize": 3, "vocabSize": 500, "numDurations": 5}""",
             """{"contextSize": 3, "vocabSize": 500, "search": "stateless", "recurrentDecoder": true}""",

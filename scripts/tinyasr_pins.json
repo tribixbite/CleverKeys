@@ -28,7 +28,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-de-int8",
-    "revision": "9d8149b20626fcaad3590166a11b46079c709bb1"
+    "revision": "9d8149b20626fcaad3590166a11b46079c709bb1",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/fr-de/model.dequantized.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "19893e6e4377780f2636779680c6eedee512498f2fb7038c7a78d9e093e5c70b"
+    }
   },
   "en": {
     "arch": "zipformer",
@@ -59,7 +64,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8",
-    "revision": "8f42fbdd60a15d4ed36df49b37322de204d4058f"
+    "revision": "8f42fbdd60a15d4ed36df49b37322de204d4058f",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/en-es-it-pt/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532"
+    }
   },
   "es": {
     "arch": "zipformer",
@@ -90,7 +100,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-es-int8",
-    "revision": "f0114f9e6bc1d90754d23dc91f3e85f53d39ae55"
+    "revision": "f0114f9e6bc1d90754d23dc91f3e85f53d39ae55",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/en-es-it-pt/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532"
+    }
   },
   "fr": {
     "arch": "zipformer",
@@ -121,7 +136,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-fr-int8",
-    "revision": "30bf4d0d688b95387dd464e524dbc94e89816c43"
+    "revision": "30bf4d0d688b95387dd464e524dbc94e89816c43",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/fr-de/model.dequantized.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "19893e6e4377780f2636779680c6eedee512498f2fb7038c7a78d9e093e5c70b"
+    }
   },
   "it": {
     "arch": "zipformer",
@@ -152,7 +172,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-it-int8",
-    "revision": "dee50e41a7cabda5a68fb49605039c729d49280c"
+    "revision": "dee50e41a7cabda5a68fb49605039c729d49280c",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/en-es-it-pt/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532"
+    }
   },
   "ja": {
     "arch": "zapformer",
@@ -183,7 +208,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8",
-    "revision": "f29314022bb3d116e86633227ecbac5d43765a36"
+    "revision": "f29314022bb3d116e86633227ecbac5d43765a36",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/ja/model.dequantized.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121"
+    }
   },
   "kk": {
     "arch": "zapformer",
@@ -214,7 +244,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8",
-    "revision": "49f66d5dce5a0385d84262d0be46149799dd5ea7"
+    "revision": "49f66d5dce5a0385d84262d0be46149799dd5ea7",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/kk-ky/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3"
+    }
   },
   "ko": {
     "arch": "zapformer",
@@ -257,7 +292,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8",
-    "revision": "e63cc57bfb9f69c76f2250b6b537dac8cfbf835b"
+    "revision": "e63cc57bfb9f69c76f2250b6b537dac8cfbf835b",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/ko/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4"
+    }
   },
   "ky": {
     "arch": "zapformer",
@@ -288,7 +328,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky-int8",
-    "revision": "a0ce5d04159ffb88fe40cf84c9136e806e5fd41e"
+    "revision": "a0ce5d04159ffb88fe40cf84c9136e806e5fd41e",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/kk-ky/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3"
+    }
   },
   "lo": {
     "arch": "zapformer",
@@ -319,7 +364,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lo-int8",
-    "revision": "beb14797c1f3268243258fc2bb03763eaa090d1b"
+    "revision": "beb14797c1f3268243258fc2bb03763eaa090d1b",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/th-lo/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "5c441ceed14152ac8ef9b40248525ee1c82997d21f16466644da2ca6fc83b2d6"
+    }
   },
   "lt": {
     "arch": "zapformer",
@@ -350,7 +400,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lt-int8",
-    "revision": "ffdd8c7074433b2d3123314c2de60f926553f0c6"
+    "revision": "ffdd8c7074433b2d3123314c2de60f926553f0c6",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/lt-lv/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117"
+    }
   },
   "lv": {
     "arch": "zapformer",
@@ -381,7 +436,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lv-int8",
-    "revision": "5988693b5e1ed1aa390fba108a8430601395c1f2"
+    "revision": "5988693b5e1ed1aa390fba108a8430601395c1f2",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/lt-lv/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117"
+    }
   },
   "pt": {
     "arch": "zipformer",
@@ -412,7 +472,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-pt-int8",
-    "revision": "54d5665559a37f657389924a347208b885b6abc9"
+    "revision": "54d5665559a37f657389924a347208b885b6abc9",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/en-es-it-pt/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532"
+    }
   },
   "th": {
     "arch": "zapformer",
@@ -443,7 +508,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-th-int8",
-    "revision": "ea2a1b95f28955873f30e264129d8f9b0245ba5e"
+    "revision": "ea2a1b95f28955873f30e264129d8f9b0245ba5e",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/th-lo/model.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "5c441ceed14152ac8ef9b40248525ee1c82997d21f16466644da2ca6fc83b2d6"
+    }
   },
   "zh-hans": {
     "arch": "zipformer",
@@ -474,7 +544,12 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hans-int8",
-    "revision": "d04795ff00e15feb384faab31f6c3d74b6d23d63"
+    "revision": "d04795ff00e15feb384faab31f6c3d74b6d23d63",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/zh/model.dequantized.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "f875fb6aae8cde09a5df1f503e88560db878f52d5c324ba59590c3938f0bdb15"
+    }
   },
   "zh-hant": {
     "arch": "zipformer",
@@ -505,6 +580,11 @@
       }
     },
     "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant-int8",
-    "revision": "e908838ff1918cad9ed4342bced3152de50ee575"
+    "revision": "e908838ff1918cad9ed4342bced3152de50ee575",
+    "upstream": {
+      "checkpoint": "checkpoints/float32/zh/model.dequantized.safetensors",
+      "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
+      "sha256": "f875fb6aae8cde09a5df1f503e88560db878f52d5c324ba59590c3938f0bdb15"
+    }
   }
 }

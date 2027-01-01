@@ -44,13 +44,20 @@ For version 2 of the same engine: these graphs need the search loop that version
 with version 1 refuses the pack. The graphs and tokens.txt come from sherpa-onnx's exports on
 Hugging Face, `csukuangfj/sherpa-onnx-tiny-asr-{zipformer,zapformer}-<language>-int8`, one
 repository and one pinned revision a language; every size and sha256 is in tinyasr_pins.json beside
-this script, for all 16 exported languages. Renames and transducer.json as for Peel. Each
-repository declares GPL-3.0 and its LICENSE is that text, so the pack declares GPL-3.0 and carries
-it, although the graphs' own metadata and the model's authors say Apache-2.0; NOTICE.txt says both.
+this script, for all 16 exported languages. Renames and transducer.json as for Peel.
+
+Licence: each repository's LICENSE file is the GPL-3.0 text, while its model card and the encoder's
+own metadata say Apache-2.0, as the model's authors do since 2026-12-29. The pack declares GPL-3.0
+and carries both texts (LICENSE, and LICENSE-APACHE-2.0.txt from the authors' repository), so it
+meets either; NOTICE.txt says all of this.
 
 Eleven languages build: en es it pt de fr ko lt lv kk ky. For each, the graphs' shapes were read
 and the repository's own test clips decoded with scripts/research/stt/tinyasr_onnx_ref.py. Five do
 not: ja, zh-hans, zh-hant, th, lo (see TINYASR_WITHOUT_WORD_SPACES).
+
+--fetch-export <language> only fills the cache: every pinned file of one language's export, its
+test clips included, size and sha256 checked. The engine tests read the clips (and the Japanese
+graphs) from there; no pack ever holds a clip.
 
 Usage
 -----
@@ -58,6 +65,7 @@ Usage
     python3 scripts/build_voice_pack.py --variant small   # the optional, more accurate pack
     python3 scripts/build_voice_pack.py --variant peel-listen-1   # Peel, for the transducer engine
     python3 scripts/build_voice_pack.py --variant tinyasr-es      # Spanish, for the same engine
+    python3 scripts/build_voice_pack.py --fetch-export es         # its graphs and test clips, no pack
     python3 scripts/build_voice_pack.py --offline  # cache only; fail if a file is missing
     python3 scripts/build_voice_pack.py --from-dir <dir>  # take the files from a local dir
                                                    # (still verified against the pins; the
@@ -225,16 +233,30 @@ PEEL_CONFIG: dict[str, int | float | bool] = {
 }
 
 # --- TinyASR, as exported by sherpa-onnx -------------------------------------------------------
-# {language: {repo, arch, revision, files: {name upstream: {size, sha256}}}}, hashed from downloads
-# on 2027-01-01. test_wavs/ is pinned for the engine tests and never packed.
+# {language: {repo, arch, revision, files: {name upstream: {size, sha256}}, upstream}}, read on
+# 2027-01-01. Twelve languages were downloaded in full and match. For th, lo, zh-hans and zh-hant
+# the graphs and clips were never downloaded here: their size and sha256 are the ones the Hugging
+# Face API gives for LFS files, and only tokens.txt and LICENSE were fetched and hashed.
+# test_wavs/ is pinned for the engine tests (--fetch-export) and never packed. `upstream` is the
+# checkpoint the export was made from, as the export's model card states it.
 TINYASR_PINS: dict[str, dict] = json.loads((Path(__file__).resolve().parent / "tinyasr_pins.json").read_text(encoding="utf-8"))
 TINYASR_VARIANT_PREFIX = "tinyasr-"
 TINYASR_UPSTREAM = "TelegramMessenger/TinyASR"
-# Version 1 of the engine ignores the config's "search" and would decode these graphs with the
-# wrong loop, so the packs ask for version 2 (OfflineTransducerEngine.Factory.versions).
+# The engine version that has the loop these graphs need (OfflineTransducerEngine.Factory.versions).
+# Only this constant keeps it in step with the config's "search": the engine is not told the version.
 TINYASR_ENGINE_VERSION = 2
 TINYASR_ZIP_TIME = (2027, 1, 1, 0, 0, 0)
 TINYASR_LICENSE_FILE = "LICENSE"
+# The model authors' current licence, for the second licence text in the pack. Their repository has
+# no NOTICE file (Apache License 2.0, section 4(d)), and their LICENSE leaves the appendix's
+# copyright line unfilled.
+TINYASR_UPSTREAM_REVISION = "688bb321efd4609a4ff1378647faba0a6ce4e48e"  # main @ 2027-01-01T11:37:33Z
+TINYASR_APACHE_FILE = "LICENSE-APACHE-2.0.txt"
+TINYASR_APACHE_PIN = (
+    11_357,
+    "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+    f"https://huggingface.co/{TINYASR_UPSTREAM}/resolve/{TINYASR_UPSTREAM_REVISION}/LICENSE",
+)
 
 
 @dataclass(frozen=True)
@@ -299,6 +321,9 @@ class PackPlan:
     license_from_dir: Path | None = None  # also look for LICENSE in this local directory
     # A token list to hold to the config: (name in the pack, tokens it must have)
     token_count: tuple[str, int] | None = None
+    # A second licence text: (name in the pack, its directory in the cache, (size, sha256, url)).
+    # The importer keeps only LICENSE and NOTICE.txt by themselves, so the manifest lists this one.
+    second_license: tuple[str, Path, tuple[int, str, str]] | None = None
 
 # Mirrors of the importer's caps (src/main/kotlin/tribixbite/cleverkeys/stt/VoicePackManifest.kt,
 # VoicePackManager.kt). Checked here so a pack the app would refuse is never written.
@@ -473,10 +498,17 @@ def config_bytes(config: dict[str, int | float | bool | str]) -> bytes:
 
 def transducer_manifest(*, pack_id: str, name: str, engine_version: int, language: str,
                         upstream: dict[str, tuple[str, int, str]], config: bytes,
-                        license_id: str, attribution: str, source: str) -> dict:
-    """manifest.json of a pack for the offline transducer engine. `upstream` is shaped as PEEL_FILES."""
+                        license_id: str, attribution: str, source: str,
+                        second_license: tuple[str, int, str] | None = None) -> dict:
+    """manifest.json of a pack for the offline transducer engine.
+
+    `upstream` is shaped as PEEL_FILES; `second_license` is (name in the pack, size, sha256).
+    """
     files = [{"path": n, "sha256": sha, "size": size} for n, (_, size, sha) in upstream.items()]
     files.append({"path": PEEL_CONFIG_FILE, "sha256": hashlib.sha256(config).hexdigest(), "size": len(config)})
+    if second_license is not None:
+        name_in_pack, size, sha = second_license
+        files.append({"path": name_in_pack, "sha256": sha, "size": size})
     return {
         "kind": "voice",
         "format": 1,
@@ -605,6 +637,9 @@ def tinyasr_notice(lang: str) -> str:
     v, pin = TINYASR_LANGUAGES[lang], TINYASR_PINS[lang]
     repo, revision, files = pin["repo"], pin["revision"], tinyasr_files(lang)
     base = f"https://huggingface.co/{repo}"
+    up = pin["upstream"]
+    up_base = f"https://huggingface.co/{TINYASR_UPSTREAM}"
+    apache_size, apache_sha, apache_url = TINYASR_APACHE_PIN
     lines = [
         f"CleverKeys voice pack: {v.label}, TinyASR (offline)",
         "",
@@ -615,14 +650,32 @@ def tinyasr_notice(lang: str) -> str:
         f"  {base}/tree/{revision}",
         f"  Hugging Face repository {repo}, revision {revision}",
         f"  LICENSE: {base}/resolve/{revision}/{TINYASR_LICENSE_FILE} (sha256 {pin['files'][TINYASR_LICENSE_FILE]['sha256']})",
-        f"  Original model: {TINYASR_UPSTREAM} on Hugging Face, by TelegramMessenger",
+        "",
+        "Original model",
+        f"  TinyASR, Hugging Face repository {TINYASR_UPSTREAM}. The export's model card says it",
+        "  was made from this checkpoint of it, with sherpa-onnx's scripts/tiny_asr/export_onnx.py",
+        "  (https://github.com/k2-fsa/sherpa-onnx):",
+        f"  {up_base}/blob/{up['revision']}/{up['checkpoint']}",
+        f"  (sha256 {up['sha256']})",
+        f"  The same file is in the repository's revision {TINYASR_UPSTREAM_REVISION}.",
+        "",
+        "Attribution",
+        "  The metadata inside the exported encoder gives: author TelegramMessenger, maintainer k2-fsa.",
+        f"  {TINYASR_UPSTREAM} names no copyright holder: the copyright line in the appendix of",
+        "  its LICENSE is not filled in, and it has no NOTICE file. Its model card says the models",
+        "  were trained primarily on YODAS v3 (ESPnet, CC BY 3.0).",
         "",
         "Licence",
-        "  The export repository declares the GNU General Public License, version 3, and its LICENSE",
-        "  file is that text. This pack is redistributed under it; the full text is the file LICENSE.",
-        "  Two other statements exist: the metadata inside the exported graphs says Apache-2.0, and",
-        f"  {TINYASR_UPSTREAM} changed its own licence from GPL-3.0 to Apache-2.0 on 2026-12-29.",
-        "  CleverKeys is GPL-3.0, which is compatible with both.",
+        "  This pack declares the GNU General Public License, version 3, and is conveyed under it;",
+        "  the text is the file LICENSE. The reason: that text is the LICENSE file of the export",
+        "  repository, and the original model was under the GPL version 3 at the revision the export",
+        "  was made from.",
+        "  Other statements say Apache License 2.0: the model card of the export repository, the",
+        f"  metadata inside the encoder, and {TINYASR_UPSTREAM} itself, which changed its licence",
+        "  from GPL-3.0 to Apache-2.0 on 2026-12-29 for all its models and checkpoints.",
+        f"  That text is the file {TINYASR_APACHE_FILE}, from",
+        f"  {apache_url}",
+        "  Both texts are included so that the pack meets the terms of either.",
         "",
         "Changes made for this pack (2027-01-01)",
         "  No upstream file's contents were changed. The graphs were renamed where the CleverKeys",
@@ -632,11 +685,13 @@ def tinyasr_notice(lang: str) -> str:
         "  (scripts/build_voice_pack.py) wrote it to tell the engine the decoder's context size,",
         "  whether it carries a state, the vocabulary size, the number of duration outputs, the",
         "  search loop to use and the shortest audio the model is given.",
-        "  manifest.json and this NOTICE.txt are also written by the pack builder.",
+        "  manifest.json and this NOTICE.txt are also written by the pack builder, and",
+        f"  {TINYASR_APACHE_FILE} was added as said above.",
         "  Nothing else from the repository is in the pack; its test audio (test_wavs/) is not",
         "  included.",
         "",
         *transducer_file_lines(files, config_bytes(tinyasr_config(lang))),
+        f"  {TINYASR_APACHE_FILE}  {apache_size}  {apache_sha}",
         "",
         *TRANSDUCER_USE_LINES,
         "  kaldi-native-fbank and its search a port of `greedy_search` in sherpa-onnx's",
@@ -646,12 +701,17 @@ def tinyasr_notice(lang: str) -> str:
     return "\n".join(lines)
 
 
+def tinyasr_cache(lang: str, cache_root: Path | None) -> Path:
+    """Where one export's files are kept, under their upstream names."""
+    base = cache_root if cache_root is not None else Path.home() / ".cache" / "cleverkeys-voice"
+    return base / f"sherpa-tiny-asr-{lang}-{TINYASR_PINS[lang]['revision']}"
+
+
 def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> PackPlan:
     v, pin = TINYASR_LANGUAGES[lang], TINYASR_PINS[lang]
     repo, revision, files = pin["repo"], pin["revision"], tinyasr_files(lang)
     resolve = f"https://huggingface.co/{repo}/resolve/{revision}"
-    base = cache_root if cache_root is not None else Path.home() / ".cache" / "cleverkeys-voice"
-    root = base / f"sherpa-tiny-asr-{lang}-{revision}"
+    root = tinyasr_cache(lang, cache_root)
     license_pin = pin["files"][TINYASR_LICENSE_FILE]
     config = config_bytes(tinyasr_config(lang))
     return PackPlan(
@@ -665,7 +725,8 @@ def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> P
         license_phrase_error="the export's LICENSE is not the GPL version 3 text; review before shipping",
         license_from_dir=from_dir,
         manifest=transducer_manifest(
-            pack_id=f"{lang}-tinyasr-int8",
+            # Not "-int8": the de and fr decoders are FP32.
+            pack_id=f"{lang}-tinyasr",
             name=f"{v.label} — TinyASR (offline)",
             engine_version=TINYASR_ENGINE_VERSION,
             language=lang,
@@ -674,10 +735,11 @@ def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> P
             license_id="GPL-3.0",
             attribution=(
                 f"TinyASR ({v.label}) by TelegramMessenger, exported to ONNX by sherpa-onnx: Hugging Face repository "
-                f"{repo}, declared GPL-3.0. Model graphs and token list unchanged, graphs renamed; transducer.json "
-                "added by CleverKeys; see NOTICE.txt."
+                f"{repo}. Conveyed under GPL-3.0; the Apache-2.0 text is included too. Model graphs and token list "
+                "unchanged, graphs renamed; transducer.json added by CleverKeys; see NOTICE.txt."
             ),
             source=f"https://huggingface.co/{repo}/tree/{revision}",
+            second_license=(TINYASR_APACHE_FILE, *TINYASR_APACHE_PIN[:2]),
         ),
         notice=tinyasr_notice(lang),
         out_name=f"voicepack-tinyasr-{lang}.zip",
@@ -686,7 +748,18 @@ def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> P
         upstream_names={n: upstream for n, (upstream, _, _) in files.items() if n != upstream},
         cache_keeps_upstream_names=True,
         token_count=(PEEL_TOKENS_FILE, v.vocab_size),
+        second_license=(TINYASR_APACHE_FILE, root.parent / f"tinyasr-upstream-{TINYASR_UPSTREAM_REVISION}", TINYASR_APACHE_PIN),
     )
+
+
+def fetch_tinyasr_export(lang: str, cache_root: Path | None, from_dir: Path | None, offline: bool) -> None:
+    """Put every pinned file of one export, test clips included, into the cache; build nothing."""
+    pin = TINYASR_PINS[lang]
+    root = tinyasr_cache(lang, cache_root)
+    print(f"TinyASR export {lang} @ {pin['repo']}@{pin['revision'][:12]}")
+    for name, file in pin["files"].items():
+        url = f"https://huggingface.co/{pin['repo']}/resolve/{pin['revision']}/{name}"
+        print(f"  {obtain(name, file['size'], file['sha256'], url, root, from_dir, offline)}")
 
 
 def plan_moonshine(v: Variant, cache_root: Path | None, from_dir: Path | None) -> PackPlan:
@@ -761,7 +834,13 @@ def main() -> None:
     ap.add_argument("--out-dir", type=Path, default=REPO_ROOT / "build" / "voicepacks")
     ap.add_argument("--from-dir", type=Path, help="take upstream files from this directory (verified)")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--fetch-export", metavar="LANGUAGE", choices=sorted(TINYASR_PINS),
+                    help="only download (and verify) one TinyASR export with its test clips into the cache; "
+                         "builds no pack, --variant is ignored")
     args = ap.parse_args()
+    if args.fetch_export is not None:
+        fetch_tinyasr_export(args.fetch_export, args.cache, args.from_dir, args.offline)
+        return
     if args.variant == PEEL_VARIANT:
         plan = plan_peel(args.cache, args.from_dir)
     elif args.variant.startswith(TINYASR_VARIANT_PREFIX):
@@ -786,12 +865,17 @@ def main() -> None:
     if plan.license_phrase not in " ".join(lic_text.split()):
         sys.exit(f"error: {plan.license_phrase_error}")
 
+    extra: list[tuple[str, bytes | Path]] = []
+    if plan.second_license is not None:
+        name_in_pack, directory, (size, sha, url) = plan.second_license
+        extra.append((name_in_pack, obtain("LICENSE", size, sha, url, directory, None, args.offline)))
+
     out = args.out_dir / plan.out_name
     members: list[tuple[str, bytes | Path]] = [
         ("manifest.json", (json.dumps(plan.manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")),
         ("LICENSE", lic.read_bytes()),
         ("NOTICE.txt", plan.notice.encode("utf-8")),
-    ] + [(name, paths[name]) for name in plan.upstream] + list(plan.generated.items())
+    ] + [(name, paths[name]) for name in plan.upstream] + list(plan.generated.items()) + extra
     write_zip(out, members, plan.zip_time)
     verify_zip(out)
     digest = sha256_of(out)

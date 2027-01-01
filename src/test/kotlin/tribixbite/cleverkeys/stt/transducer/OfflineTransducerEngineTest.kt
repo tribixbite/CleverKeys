@@ -33,10 +33,14 @@ import java.nio.file.Files
  * peel-listen-1`), goes through the app's importer in its own test.
  * The TinyASR packs, `build/voicepacks/voicepack-tinyasr-<language>.zip` (`--variant
  * tinyasr-<language>`), likewise, each with its export's own test clip from the builder's download
- * cache (`~/.cache/cleverkeys-voice/sherpa-tiny-asr-<language>-<revision>/test_wavs/`).
+ * cache (`~/.cache/cleverkeys-voice/sherpa-tiny-asr-<language>-<revision>/test_wavs/`), where
+ * `--fetch-export <language>` puts it.
  * Audio for the rest: the LibriSpeech clips in `-PvoiceSamples=<dir>` or
  * `~/.cache/cleverkeys-test/voice-samples/` when present, else the tracked
  * `src/androidTestModels/assets/voicepack/sample.wav` (CC BY 4.0).
+ *
+ * TODO: nothing here covers a recurrent decoder (the German and French exports) where the packs are
+ * absent, so on CI: that needs a small synthetic ONNX fixture with a `state` input.
  */
 class OfflineTransducerEngineTest {
 
@@ -80,9 +84,10 @@ class OfflineTransducerEngineTest {
     private fun norm(text: String): List<String> =
         text.lowercase().replace(Regex("[^\\p{L}\\p{N}' ]"), " ").split(Regex("\\s+")).filter { it.isNotEmpty() }
 
-    private fun wordErrors(reference: String, hypothesis: String): Int {
-        val r = norm(reference)
-        val h = norm(hypothesis)
+    private fun wordErrors(reference: String, hypothesis: String): Int = edits(norm(reference), norm(hypothesis))
+
+    /** Insertions, deletions and replacements that turn [r] into [h] (Levenshtein). */
+    private fun edits(r: List<String>, h: List<String>): Int {
         var prev = IntArray(h.size + 1) { it }
         for (i in 1..r.size) {
             val cur = IntArray(h.size + 1)
@@ -320,14 +325,27 @@ class OfflineTransducerEngineTest {
     /**
      * One language's test clip and what the reference decode prints for it
      * (`scripts/research/stt/tinyasr_onnx_ref.py`, 2027-01-01: sherpa-onnx's own search loop on
-     * onnxruntime for Python, one thread, the whole clip). The mistakes are the model's.
+     * onnxruntime 1.26 for Python, one thread, the whole clip). The mistakes are the model's.
      *
-     * [nearTie] is for the clips where two tokens are so close that rounding decides: the other
-     * text the reference prints when 1e-4 of noise is added to its features. The app's features
-     * and the reference's differ by up to 3e-4 (two FFTs), so either text is a faithful decode.
+     * Not compared exactly: these INT8 encoders change their output with changes of their input far
+     * below anything audible. Noise of 1e-6 on the features changed the Japanese text, 1e-4 the
+     * German ("Kovlum", "Covlum", "Koblum") and Latvian ones, and the app's features differ from the
+     * reference's by up to 3e-4 (two FFTs). Another CPU or ONNX Runtime build can do the same.
+     *
+     * [differences] ignores case and punctuation and counts words, at most two a clip; in Korean
+     * and Japanese characters, at most one in ten (a Korean word is long, a Japanese clip one word).
+     * A wrong feature, history or duration gives garbage, far past either.
      */
-    private class TinyAsrClip(val language: String, val wav: String, val text: String, val nearTie: String? = null) {
-        fun accepts(actual: String): Boolean = actual == text || actual == nearTie
+    private inner class TinyAsrClip(val language: String, val wav: String, val text: String) {
+        private val byCharacter = language == "ko" || language == "ja"
+        private fun units(s: String): List<String> = if (byCharacter) norm(s).flatMap { word -> word.map { it.toString() } } else norm(s)
+
+        val unitCount: Int get() = units(text).size
+        val allowed: Int get() = if (byCharacter) unitCount / 10 else 2
+        fun differences(actual: String): Int = edits(units(text), units(actual))
+
+        /** For the printed line: how far [actual] is from the reference, and of how much. */
+        fun score(actual: String): String = "${differences(actual)}/$unitCount ${if (byCharacter) "characters" else "words"}"
     }
 
     private val tinyAsrClips = listOf(
@@ -342,17 +360,13 @@ class OfflineTransducerEngineTest {
         // TDT joiner, stateless decoder that reads six tokens.
         TinyAsrClip("ko", "2.wav", "부모가 저지르는 큰 실수 중 하나는 자기 아이를 다른 집 아이와 비교하는 것이다."),
         TinyAsrClip("lt", "0.wav", "Ant piramidžių rodomos scenos, o skirtingos piramidės apšviečiamos.\""),
-        TinyAsrClip("lv", "0.wav", "2002. gadā Gomu iznīcināja Lavana Ņiragongo vulkāna, kas apraka vairuma pilsētas ielu, jo īpaši tās centrā.\"",
-            nearTie = "2002. gadā Gomu iznīcināja Lavana Ņiragongo vulkāna, kas apraka vairuma pilsētas ielu, jo īpaši tās centrā."),
+        TinyAsrClip("lv", "0.wav", "2002. gadā Gomu iznīcināja Lavana Ņiragongo vulkāna, kas apraka vairuma pilsētas ielu, jo īpaši tās centrā.\""),
         TinyAsrClip("kk", "0.wav", "АҚШ-тың гимнастика федерациясы АҚШ Олимпиада комитетінің хатын қолдайды және біздің барлық спортсмендер үшін қоршаған ортаның қауіпсіздігін арттырудың абсолютті қажеттілігін мойындайды.\""),
         TinyAsrClip("ky", "0.wav", "Спектрдин башка жагынан караганда адам жамаат жасап жаткан нерселердин баарын өзгөртүп, аны өзүнө ылайыкташтыруусу керек деп сезген таанылгыс инсанга айланат.\""),
     )
 
     /** As [tinyAsrClips]: the engine runs this export, but no pack is built for it (see the builder). */
-    private val japaneseClip = TinyAsrClip(
-        "ja", "ja.wav", "うちの中学は弁当せいで持っていけない場合は50円の学校販売のパンを買う。",
-        nearTie = "うちの中学は弁当性で持っていけない場合は50円の学校販売のパンを買う。",
-    )
+    private val japaneseClip = TinyAsrClip("ja", "ja.wav", "うちの中学は弁当せいで持っていけない場合は50円の学校販売のパンを買う。")
 
     private fun tinyAsrZip(clip: TinyAsrClip) = File("build/voicepacks/voicepack-tinyasr-${clip.language}.zip")
 
@@ -361,6 +375,11 @@ class OfflineTransducerEngineTest {
         val revision = JSONObject(File("scripts/tinyasr_pins.json").readText()).getJSONObject(language).getString("revision")
         return File("${System.getProperty("user.home")}/.cache/cleverkeys-voice/sherpa-tiny-asr-$language-$revision")
     }
+
+    /** How to get what a skipped test misses. */
+    private fun tinyAsrHint(languages: String, pack: Boolean = true): String =
+        "for $languages run: python3 scripts/build_voice_pack.py --fetch-export <language>" +
+            if (pack) "; python3 scripts/build_voice_pack.py --variant tinyasr-<language>" else ""
 
     private fun tinyAsrWav(clip: TinyAsrClip) = File(tinyAsrDownload(clip.language), "test_wavs/${clip.wav}")
 
@@ -372,16 +391,24 @@ class OfflineTransducerEngineTest {
             val imported = tinyAsrZip(clip).inputStream().use { manager.import(it) }
             assertWithMessage("import: $imported").that(imported).isInstanceOf(VoicePackManager.ImportResult.Success::class.java)
             val installed = manager.activePack(clip.language)!!
-            assertThat(installed.manifest.id).isEqualTo("${clip.language}-tinyasr-int8")
+            assertThat(installed.manifest.id).isEqualTo("${clip.language}-tinyasr")
             assertThat(installed.manifest.languages).containsExactly(clip.language)
             assertThat(installed.manifest.engineId).isEqualTo(OfflineTransducerEngine.ENGINE_ID)
-            // The licence the export declares, its text, and both facts about it in the notice.
+            // Conveyed under GPL-3.0 with that text; the Apache text of the model's authors is
+            // installed beside it (it is a declared file: the importer drops undeclared ones).
             assertThat(installed.manifest.license).isEqualTo("GPL-3.0")
             assertThat(manager.readLicense(installed.manifest.id)).contains("GNU GENERAL PUBLIC LICENSE")
+            val apache = File(installed.dir, "LICENSE-APACHE-2.0.txt")
+            assertWithMessage("$apache").that(apache.isFile).isTrue()
+            assertThat(apache.readText()).contains("Apache License")
+            assertThat(apache.readText()).contains("Version 2.0, January 2004")
             val notice = manager.readNotice(installed.manifest.id)
             assertThat(notice).contains("encoder.int8.onnx  ->  encoder.onnx")
             assertThat(notice).contains("${OfflineTransducerEngine.CONFIG_FILE} is not an upstream file")
-            assertThat(notice).contains("Apache-2.0")
+            assertThat(notice).contains("conveyed under it")
+            assertThat(notice).contains("changed its licence\n  from GPL-3.0 to Apache-2.0 on 2026-12-29")
+            assertThat(notice).contains("names no copyright holder")
+            assertThat(notice).contains(apache.name)
             // A build whose engine has only the first loop must refuse the pack, not mistype it.
             val older = object : SpeechEngineFactory by OfflineTransducerEngine.Factory {
                 override val versions: IntRange = 1..1
@@ -404,12 +431,12 @@ class OfflineTransducerEngineTest {
             partials to session.finish()
         }
 
-    /** The port against the reference: one call, one pass, so the text must be the same. */
+    /** The port against the reference, one call and one pass: see [TinyAsrClip] for the tolerance. */
     @Test
     fun everyBuiltTinyAsrPackImportsAndGivesTheReferenceText() {
         val present = tinyAsrClips.filter { tinyAsrZip(it).isFile && tinyAsrWav(it).isFile }
         println("tinyasr packs present: ${present.map { it.language }}")
-        assumeTrue("no TinyASR pack in build/voicepacks, or no test clip in the builder's cache", present.isNotEmpty())
+        assumeTrue("no TinyASR pack with its test clip; ${tinyAsrHint("any of ${tinyAsrClips.map { it.language }}")}", present.isNotEmpty())
         val wrong = ArrayList<String>()
         for (clip in present) {
             withImportedTinyAsrPack(clip) { engine ->
@@ -417,9 +444,9 @@ class OfflineTransducerEngineTest {
                     session.accept(readWav(tinyAsrWav(clip)))
                     session.finish()
                 }
-                println("tinyasr ${clip.language}: ${final.text}")
+                println("tinyasr ${clip.language} ${clip.score(final.text)}: ${final.text}")
                 println("  ${engine.memoryReport()}")
-                if (!clip.accepts(final.text)) wrong += "${clip.language}: ${final.text}"
+                if (clip.differences(final.text) > clip.allowed) wrong += "${clip.language}: ${final.text}"
                 // 0.3 s, as little as a segment can hold: padded to half a second, no text.
                 engine.newSession().use { s ->
                     assertThat(s.accept(FloatArray(4_800))).isNull()
@@ -427,27 +454,26 @@ class OfflineTransducerEngineTest {
                 }
             }
         }
-        assertWithMessage("texts that differ from the reference").that(wrong).isEmpty()
+        assertWithMessage("texts too far from the reference").that(wrong).isEmpty()
     }
 
     /** Dictation as the keyboard runs it, for both joiner kinds: es is RNN-T, de TDT with a state. */
     @Test
     fun tinyAsrSpeechArrivesAsLiveTextThatEndsAsTheWholeClipText() {
         val present = tinyAsrClips.filter { it.language in setOf("es", "de") && tinyAsrZip(it).isFile && tinyAsrWav(it).isFile }
-        assumeTrue("no es or de TinyASR pack in build/voicepacks, or no test clip", present.isNotEmpty())
+        assumeTrue("no TinyASR pack with its test clip; ${tinyAsrHint("es and de")}", present.isNotEmpty())
         for (clip in present) {
             withImportedTinyAsrPack(clip) { engine ->
                 val (partials, final) = live(engine, readWav(tinyAsrWav(clip)))
-                val errors = wordErrors(clip.text, final.text)
                 println("tinyasr live ${clip.language}: partials=${partials.size} committed early=${partials.maxOfOrNull { it.stableWordCount }} " +
-                    "errors=$errors/${norm(clip.text).size} | ${final.text}")
+                    "differences=${clip.score(final.text)} | ${final.text}")
                 assertWithMessage("${clip.language} partials").that(partials.size).isAtLeast(3)
                 // Words are committed while the speaker talks, and never change afterwards.
                 assertWithMessage("${clip.language} early words").that(partials.last().stableWordCount).isGreaterThan(5)
                 for (p in partials) assertThat(final.words.take(p.stableWordCount)).isEqualTo(p.stableWords)
                 assertThat(final.isFinal).isTrue()
                 // A word two early passes agreed on may still differ from the whole clip's.
-                assertWithMessage("${clip.language}: ${final.text}").that(errors * 10).isAtMost(norm(clip.text).size)
+                assertWithMessage("${clip.language}: ${final.text}").that(clip.differences(final.text)).isAtMost(clip.allowed)
             }
         }
     }
@@ -455,7 +481,7 @@ class OfflineTransducerEngineTest {
     /** [language]'s downloaded graphs under the engine's names, with [config] as transducer.json. */
     private fun withTinyAsrDirectory(language: String, config: String, block: (File) -> Unit) {
         val download = tinyAsrDownload(language)
-        assumeTrue("no export in $download", File(download, "tokens.txt").isFile)
+        assumeTrue("no export in $download; ${tinyAsrHint(language, pack = false)}", File(download, "tokens.txt").isFile)
         val dir = kotlin.io.path.createTempDirectory("ck-tinyasr").toFile()
         try {
             for (stem in listOf("encoder", "decoder", "joiner")) {
@@ -488,30 +514,63 @@ class OfflineTransducerEngineTest {
             .contains("2085 logits for 2080 tokens and 4 durations")
         assertThat(refusal("de", """{"contextSize": 3, "vocabSize": 2080, "search": "tinyasr", "numDurations": 5, "recurrentDecoder": true}"""))
             .contains("decoder context 2")
-        // A Peel-style file for a recurrent TDT export: refused, never decoded with the other loop.
-        assertThat(refusal("de", """{"contextSize": 2, "vocabSize": 2080}""")).contains("state")
+        // A Peel-style file. For es every shape fits it, so only the encoder's metadata can tell.
+        for ((language, vocab) in listOf("de" to 2080, "es" to 4128)) {
+            assertThat(refusal(language, """{"contextSize": 2, "vocabSize": $vocab}"""))
+                .contains("model_type \"tiny_asr\" with search \"stateless\"")
+        }
         // es: a stateless decoder that the config calls recurrent.
         assertThat(refusal("es", """{"contextSize": 2, "vocabSize": 4128, "search": "tinyasr", "recurrentDecoder": true}"""))
             .contains("recurrentDecoder true")
     }
 
-    /** No pack is built for it (its live text needs a word split first), but the engine runs it. */
+    /** The other mix-up: Peel's graphs under a file that asks for the TinyASR loop. */
+    @Test
+    fun aStatelessExportIsNotRunWithTheTinyAsrLoop() {
+        assumeTrue("no transducer pack in $pack", OfflineTransducerEngine.REQUIRED_FILES.all { File(pack, it).isFile })
+        val config = TransducerConfig.parse(File(pack, OfflineTransducerEngine.CONFIG_FILE).readText())
+        val dir = kotlin.io.path.createTempDirectory("ck-transducer-mixup").toFile()
+        try {
+            for (name in OfflineTransducerEngine.REQUIRED_FILES - OfflineTransducerEngine.CONFIG_FILE) {
+                Files.createSymbolicLink(File(dir, name).toPath(), File(pack, name).absoluteFile.toPath())
+            }
+            File(dir, OfflineTransducerEngine.CONFIG_FILE)
+                .writeText("""{"contextSize": ${config.contextSize}, "vocabSize": ${config.vocabSize}, "search": "tinyasr"}""")
+            val refused = assertThrows(SpeechEngineException::class.java) {
+                OfflineTransducerEngine.Factory.load(dir, SpeechEngineOptions()).close()
+            }
+            assertThat(refused.message).contains("with search \"tinyasr\"")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * No pack is built for it: the engine decodes it, but its live text is one "word" a segment.
+     * TODO: turn the second half round once scripts without spaces are split into words.
+     */
     @Test
     fun theJapaneseExportGivesTheReferenceText() {
-        assumeTrue("no Japanese test clip", tinyAsrWav(japaneseClip).isFile)
+        assumeTrue("no Japanese test clip; ${tinyAsrHint("ja", pack = false)}", tinyAsrWav(japaneseClip).isFile)
         val config = """{"contextSize": 6, "vocabSize": 4128, "minSeconds": 0.5, "search": "tinyasr", "numDurations": 5}"""
         withTinyAsrDirectory("ja", config) { dir ->
             OfflineTransducerEngine.Factory.load(dir, SpeechEngineOptions()).use { engine ->
                 val pcm = readWav(tinyAsrWav(japaneseClip))
                 val whole = engine.newSession().use { it.accept(pcm); it.finish() }
-                assertWithMessage(whole.text).that(japaneseClip.accepts(whole.text)).isTrue()
-                // What live dictation would show: printed as the evidence for leaving it out.
-                val (partials, final) = live(engine, pcm)
-                partials.forEach { println("tinyasr ja live: stable=${it.stableWordCount} of ${it.words.size} | ${it.text}") }
-                println("tinyasr ja live final: ${final.text}")
-                // The clip, four seconds of silence, the clip again, all in one segment.
-                val (pausedPartials, paused) = live(engine, pcm + FloatArray(64_000) + pcm)
-                println("tinyasr ja live, clip + 4 s silence + clip: stable=${pausedPartials.map { it.stableWordCount }} final: ${paused.text}")
+                println("tinyasr ja ${japaneseClip.score(whole.text)}: ${whole.text}")
+                assertWithMessage(whole.text).that(japaneseClip.differences(whole.text)).isAtMost(japaneseClip.allowed)
+                // The clip, four seconds of silence (several passes that hear nothing new, so that
+                // two of them agree), the clip again, all in one segment.
+                val twice = pcm + FloatArray(4 * 16_000) + pcm
+                val (partials, final) = live(engine, twice)
+                println("tinyasr ja live, clip + 4 s silence + clip: stable=${partials.map { it.stableWordCount }} final: ${final.text}")
+                // One pass over the same audio hears both…
+                val heard = engine.newSession().use { it.accept(twice); it.finish() }
+                println("tinyasr ja, the same in one pass: ${heard.text}")
+                assertThat(heard.text.length).isGreaterThan(whole.text.length * 3 / 2)
+                // …live, the agreed text is one committed word and everything after it is dropped.
+                assertThat(partials.maxOf { it.stableWordCount }).isEqualTo(1)
+                assertWithMessage(final.text).that(final.text.length).isLessThan(whole.text.length * 3 / 2)
             }
         }
     }

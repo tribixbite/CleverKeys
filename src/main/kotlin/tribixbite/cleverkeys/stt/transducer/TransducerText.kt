@@ -28,8 +28,24 @@ class TokenTable private constructor(private val pieces: Array<String>) {
         return out.toString().replace(WORD_START, ' ')
     }
 
+    /**
+     * [decode] without the special pieces, those spelled `<…>` ([isSpecial]): the TinyASR tables
+     * hold dozens (`<sos/eos>`, `<unk>`, `<reserved23>`, `<pad>`, `<s>`, `<dup:de:,>`), their
+     * search keeps whatever id wins, and none of them is something a person said.
+     *
+     * A guard, not a correction of anything seen: no such piece appeared in 80 Spanish and German
+     * Common Voice clips through the reference decode, and the German model writes its punctuation
+     * with the plain pieces `,` and `.`, not their `<dup:de:…>` copies. The ids stay in the
+     * search's history, as in the reference; only the text leaves them out.
+     */
+    fun decodeWithoutSpecials(ids: IntArray): String =
+        decode(ids.filter { id -> pieces.getOrNull(id)?.let(::isSpecial) != true }.toIntArray())
+
     companion object {
         private const val WORD_START = '\u2581'
+
+        /** A whole piece in angle brackets with something between them; `<`, `>` and `<>` are text. */
+        private fun isSpecial(piece: String): Boolean = piece.length >= 3 && piece.startsWith('<') && piece.endsWith('>')
 
         /** Largest vocabulary accepted (Peel Listen 1: 500; the TinyASR exports: about 4,000). */
         const val MAX_TOKENS = 1 shl 16

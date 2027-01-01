@@ -218,8 +218,11 @@ class OfflineTransducerEngine private constructor(
             passInterval = samplesBeforeNextPass((System.nanoTime() - started) / 1_000_000)
             passes++
             decodedLength = length
-            val joined = tokens.decode(ids)
-            text = if (config.inlineMarks) InlineMarks.apply(joined) else joined.trim()
+            text = when {
+                config.search == TransducerConfig.Search.TINYASR -> tokens.decodeWithoutSpecials(ids).trim()
+                config.inlineMarks -> InlineMarks.apply(tokens.decode(ids))
+                else -> tokens.decode(ids).trim()
+            }
             return stabilizer.update(text, isFinal = final)
         }
 
@@ -337,9 +340,13 @@ class OfflineTransducerEngine private constructor(
 
         /**
          * 1: graphs for [TransducerGreedySearch]. 2 (2027-01-01): graphs that need
-         * [TinyAsrGreedySearch]. A build with only version 1 ignores the config's `search` field
-         * and would decode such a pack with the wrong loop, so those packs declare 2 and it refuses them at
-         * import ("needs a newer CleverKeys").
+         * [TinyAsrGreedySearch]. Version 1 alone exists only in earlier commits of the branch this
+         * was written on: it ignores the config's `search` field, so it must refuse such a pack,
+         * which the registry does at import ("needs a newer CleverKeys"). Released builds have no
+         * engine of this id and refuse either kind for that reason.
+         *
+         * [load] is not told which version the manifest declared, so a pack that declares 1 and
+         * asks for the newer loop is not refused here; the pack builder keeps the two in step.
          */
         override val versions: IntRange = 1..2
 
@@ -428,6 +435,13 @@ class OfflineTransducerEngine private constructor(
                     "$what is ${tensor?.let { "${it.type} of rank ${it.shape.size}" } ?: "not a tensor"}, expected $type of rank $rank"
                 }
                 return tensor!!.shape
+            }
+            // First, because a mix-up of loop and graphs can fit every shape below (the Spanish
+            // TinyASR export has Peel's) and would only show as wrong text. Peel Listen 1 says
+            // "zipformer2"; what else a stateless export may say, or nothing, is not our business.
+            val modelType = encoder.metadata.getCustomMetadataValue(META_MODEL_TYPE).orElse("")
+            need((modelType == MODEL_TYPE_TINYASR) == (config.search == TransducerConfig.Search.TINYASR)) {
+                "encoder $META_MODEL_TYPE \"${modelType.take(MAX_SHOWN_METADATA)}\" with search \"${config.search.id}\""
             }
             need(encoder.inputNames == setOf(ENCODER_FEATURES, ENCODER_LENGTHS)) { "encoder inputs ${encoder.inputNames}" }
             need(encoder.outputNames.containsAll(listOf(ENCODER_OUT, ENCODER_OUT_LENGTHS))) { "encoder outputs ${encoder.outputNames}" }
@@ -560,6 +574,13 @@ class OfflineTransducerEngine private constructor(
         /** Most layers of decoder state accepted (the recurrent TinyASR decoders have 2). */
         private const val MAX_STATE_LAYERS = 16L
         private const val UNKNOWN_PIECE = "<unk>"
+
+        // The encoder's own statement of what it is (ONNX custom metadata).
+        private const val META_MODEL_TYPE = "model_type"
+        private const val MODEL_TYPE_TINYASR = "tiny_asr"
+
+        /** Longest metadata value repeated in a message; it is pack input. */
+        private const val MAX_SHOWN_METADATA = 32
 
         // Tensor names of an icefall/k2 transducer export.
         private const val ENCODER_FEATURES = "x"

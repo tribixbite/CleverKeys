@@ -258,6 +258,11 @@ clip), so they include process start-up noise; its TTFT and tokens/s are the eng
 | **sherpa Zipformer 20M int8** (streaming by construction), 5 s | 21 | 4.8 | 643 | 565 | 36 | 15 steps | 0.142 | 0.214 | first token @ 0.96 s audio | 16/280 = 5.71 % | 105 / 115 | 21.0, 18.3, 16.7 |
 | Zipformer 20M int8, 15 s | 7 | 14.4 | 2499 | 2234 | 158 | 45 steps | 0.158 | 0.190 | 0.96 s | 3/308 = 0.97 % | 105 / 147 | 22.6, 19.1, 17.1 |
 
+(erratum 2027-01-01) The features of the sherpa Zipformer 20M rows here and in 5.2 were framed 5 ms early: the numpy
+filterbank of `sherpa_zipformer_ort.py` started each frame 80 samples before Kaldi's. The figures
+stand as measured with that mistake and were not re-run; what the right framing would give is not
+known. Details: `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` section 16.
+
 Per-clip spreads (5 s set, total ms sorted): needle 144–224; Whistle fp32 1 thr 244–398; Whistle
 fp32 XNNPACK 276–469; Moonshine 290–454; Whistle fp32 4 thr re-run 270–834; Whistle int8 232–668.
 Decoder step cost (ORT, 4 thr, under load): Whistle ≈ 11–20 ms per token, Moonshine ≈ 13–21 ms;

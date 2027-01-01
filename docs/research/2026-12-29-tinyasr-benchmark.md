@@ -230,6 +230,11 @@ Other error types on these clips are ordinary: proper names ("Kaffar" → "Caffe
 | Moonshine tiny, 1 s pseudo-stream, 2 threads | 10 · 3.57 % | 13 · 4.22 % | — | median pass 137 / 176 ms; compute / audio 0.15 / 0.23 |
 | sherpa Zipformer 20M int8 (4 threads) | 16 · 5.71 % | 3 · 0.97 % | — | 26.8 / 25.3 ms per 0.32 s step (0.091 / 0.086) |
 
+(erratum 2027-01-01) The features of the sherpa Zipformer 20M row were framed 5 ms early: the numpy
+filterbank of `sherpa_zipformer_ort.py` started each frame 80 samples before Kaldi's. The figures
+stand as measured with that mistake and were not re-run; what the right framing would give is not
+known. Details: `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` section 16.
+
 Moonshine small-streaming was not re-run; the earlier study measured it at 10 / 6 / 43 errors on
 these sets (its §6.6).
 

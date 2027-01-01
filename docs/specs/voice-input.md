@@ -321,23 +321,35 @@ optional, choose the search loop; a file without them (Peel's) means what it alw
 
 The load holds the file to the graphs: context size, `vocabSize + numDurations` exactly, and whether
 the decoder has a state input (read from the graph; a disagreement either way refuses the pack). The
-state's shape is the graph's, at most 16 layers of 4,096.
+encoder's metadata must say `model_type` `tiny_asr` for `search` `tinyasr` and must not for
+`stateless` (any other value, or none, is accepted there): a mix-up can fit every shape.
+The state's shape is the graph's, at most 16 layers of 4,096.
 
 **Two search loops.** `TransducerGreedySearch` (Peel): history starts `[-1, …, -1, 0]`, at most one
 token a frame, `<unk>` skipped. `TinyAsrGreedySearch`, a port of `greedy_search` in sherpa-onnx's
 `scripts/tiny_asr/test_onnx.py`: history starts all blank; without durations (RNN-T) a token stays on
 its frame and a blank advances one; with them (TDT) a token advances `argmax(durations)` frames and a
 blank `1 + argmax(durations[1:])`; the third (RNN-T) or fifth (TDT) emission in a row that does not
-advance moves one frame on, which also bounds the loop whatever the graphs return; `<unk>` is kept.
+advance moves one frame on, which also bounds the loop whatever the graphs return; `<unk>` is kept in the
+history. The text of this loop leaves out every piece spelled `<…>` (`TokenTable.decodeWithoutSpecials`;
+the tables hold 23 to 56 of them): a guard, none appeared in 80 Spanish and German clips through the
+reference. `inlineMarks` is refused with it.
 
 **Engine version.** The factory accepts versions 1 and 2. A pack for the `tinyasr` loop declares 2:
-a build with version 1 ignores `search` and would decode the stateless exports with the wrong loop,
-so it must refuse them, which the registry does at import ("needs a newer CleverKeys").
+the version-1 engine ignores `search` and would decode the stateless exports with the wrong loop,
+so it must refuse them, which the registry does at import ("needs a newer CleverKeys"). That engine
+exists only as earlier commits of the branch this was written on; released builds refuse both kinds
+because they have no engine of this id. Only the pack builder keeps the declared version and
+`search` in step: `SpeechEngineFactory.load` is not given the version, so a pack that declares 1 and
+asks for `tinyasr` loads here.
 
 **TinyASR packs** (2027-01-01): `scripts/build_voice_pack.py --variant tinyasr-<language>` writes
-`voicepack-tinyasr-<language>.zip` (id `<language>-tinyasr-int8`, 69–79 MB) from
+`voicepack-tinyasr-<language>.zip` (id `<language>-tinyasr`, 69–79 MB) from
 `csukuangfj/sherpa-onnx-tiny-asr-{zipformer,zapformer}-<language>-int8`; revision, size and sha256 of
-every file are in `scripts/tinyasr_pins.json`. The build is reproducible. `minSeconds` is 0.5.
+every file are in `scripts/tinyasr_pins.json`. For th, lo, zh-hans and zh-hant the graphs and clips
+were never downloaded: their sha256 are the Hugging Face API's. The build is reproducible.
+`minSeconds` is 0.5. `--fetch-export <language>` puts an export with its test clips into the
+builder's cache, where the engine tests read them.
 
 | Languages | Joiner | Decoder | Status |
 |---|---|---|---|
@@ -348,15 +360,22 @@ every file are in `scripts/tinyasr_pins.json`. The build is reproducible. `minSe
 | ja | TDT, 4,128 tokens | stateless, 6 tokens | engine runs it, no pack (below) |
 | zh-hans, zh-hant, th, lo | not read | not read | pinned only, never run here |
 
-"Builds" means: imported and transcribed in the app's engine on the JVM, with the reference decode's
-text for that export's own test clip (one clip a language, `OfflineTransducerEngineTest`; Latvian
-again without the stray closing quotation mark, a near tie). Accuracy
+"Builds" means: imported and transcribed in the app's engine on the JVM, within a
+small tolerance of the reference decode's text for that export's own test clip (one clip a language,
+`OfflineTransducerEngineTest`: two words; in Korean and Japanese one character in ten). Not compared
+exactly because the INT8 exports are unstable to tiny changes of their input: noise of 1e-6 on the
+features changed the Japanese text in 4 of 4 runs, 1e-4 the German in 5 of 12. So the text of a clip
+can also differ between CPUs and ONNX Runtime versions (app 1.21.1, reference 1.26). Accuracy
 was measured outside the app and for three languages: Spanish and German (research note section 13),
 English (sections 5, 9 and 10). No TinyASR
 pack has run on a phone in this engine.
 
-Licence: each export repository declares GPL-3.0 and carries that text, so the pack does too; the
-graphs' metadata and upstream TinyASR (since 2026-12-29) say Apache-2.0. `NOTICE.txt` states both.
+Licence: the pack declares GPL-3.0 and carries two texts, `LICENSE` (GPL-3.0, the export
+repository's own file) and `LICENSE-APACHE-2.0.txt` (the model authors' file), so it meets either.
+The sources disagree: each export's `LICENSE` is the GPL-3.0 text, but its model card is tagged
+Apache-2.0 and so is the encoder's metadata; the authors changed from GPL-3.0 to Apache-2.0 on
+2026-12-29, for the same checkpoints the exports were made from. They name no copyright holder and
+have no NOTICE file. `NOTICE.txt` in the pack says all of this.
 
 **Scripts without spaces have no pack.** `HypothesisStabilizer` and `VoiceTextPlanner` count words
 between spaces. A Japanese segment is one word: partials are shown but nothing is committed while it
@@ -370,7 +389,8 @@ for ja, zh, th and lo, then their packs (a Chinese pack would declare `zh`, whic
 Open for these packs: load time (about 5 s on the dev phone under load, Peel about 1 s: the INT8
 encoder is slow to open even with graph optimisation off; cause not found); memory on a phone;
 German nouns (`caseFirstWord` lowers a segment's first word in mid-sentence, which is wrong for a
-noun).
+noun). TODO: the recurrent decoder (de, fr) is tested only where a pack or export is present, so
+never on CI; that needs a small synthetic ONNX fixture with a `state` input.
 
 Peel pack builder (2027-01-01): `scripts/build_voice_pack.py --variant peel-listen-1` writes
 `voicepack-peel-listen-1-en.zip` (id `en-peel-listen-1`, 45,979,902 B, sha256 `bbf92eb6…`) from

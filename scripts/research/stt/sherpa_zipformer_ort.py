@@ -57,15 +57,15 @@ def _mel_banks(n_mels: int, n_fft: int, rate: int, low: float = 20.0, high: floa
 class KaldiFbank:
     """Kaldi log-mel features in numpy.
 
-    The default framing is 80 samples (5 ms) early and reflects without the edge sample: frame `f`
-    starts at `f * shift - length / 2`, where Kaldi's `snip_edges=false` starts it at
-    `f * shift + shift / 2 - length / 2`. Found 2027-01-01 (research note of 2026-12-29, section
-    16). It stays the default because the published runs of this directory used it;
-    `kaldi_framing=True` is the library's framing, checked against kaldi-native-fbank's own output
-    (src/test/resources, the fixtures of KaldiFbankTest).
+    With `kaldi_framing` (the default since 2027-01-01) frame `f` starts where Kaldi's
+    `snip_edges=false` starts it, at `f * shift + shift / 2 - length / 2`; checked against
+    kaldi-native-fbank's own output (src/test/resources, the fixtures of KaldiFbankTest).
+    Without it the frames are 80 samples (5 ms) early and reflect without the edge sample: a
+    mistake, kept only so that the 20M-Zipformer figures published from this script can be
+    reproduced (research note of 2026-12-29, section 16).
     """
 
-    def __init__(self, kaldi_framing: bool = False) -> None:
+    def __init__(self, kaldi_framing: bool = True) -> None:
         self.kaldi_framing = kaldi_framing
         n = np.arange(FRAME_LEN)
         self.window = (0.5 - 0.5 * np.cos(2 * np.pi * n / (FRAME_LEN - 1))) ** 0.85  # povey
@@ -126,7 +126,7 @@ class ZipformerStream:
             sym, idx = line.rstrip("\n").rsplit(" ", 1)
             self.tokens[int(idx)] = sym
         self.state_inputs = [i for i in self.sessions["encoder"].get_inputs() if i.name != "x"]
-        self.fbank = KaldiFbank()
+        self.fbank = KaldiFbank(kaldi_framing=False)  # as the published runs; see KaldiFbank
 
     def init_states(self) -> dict[str, np.ndarray]:
         states = {}

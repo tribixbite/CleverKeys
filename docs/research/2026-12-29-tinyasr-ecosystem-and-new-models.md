@@ -1498,22 +1498,30 @@ version 2 and `build_voice_pack.py --variant tinyasr-<language>`. Design and lan
 `docs/specs/voice-input.md`, "Offline transducer engine". Everything below ran on the dev phone
 (load average 12 to 18, so the times are upper bounds), nothing on a test phone.
 
-**Same text as the reference.** The eleven packs (en es it pt de fr ko lt lv kk ky) were imported
+**Text against the reference.** The eleven packs (en es it pt de fr ko lt lv kk ky) were imported
 through `VoicePackManager` and each transcribed its export's own test clip in one pass. Ten gave the
 text of `scripts/research/stt/tinyasr_onnx_ref.py` exactly; Latvian lacked a stray closing quotation
 mark the reference prints. Japanese, run from the download without a pack, wrote 弁当性 where the
-reference writes 弁当せい. Both are near ties: 1e-4 of noise on the reference's features gives the
-engine's text too. One clip a language shows the port is right, not how accurate a language is.
+reference writes 弁当せい. One clip a language shows the port is right, not how accurate a language is.
+
+**The INT8 exports are unstable to tiny changes of their input.** Noise of 1e-6 on the reference's
+features changed the Japanese text in 4 of 4 runs, 1e-4 the German one in 5 of 12 (a second check;
+in the first, 12 runs at 1e-4 gave German 8 "Kovlum", 3 "Covlum" and 1 "Koblum", and 12 equal
+Spanish texts). The app's features differ from the reference's by up to 3e-4, and the ONNX Runtimes
+differ (1.21.1 and 1.26). So the differences above say nothing about the port, a clip's text may
+change with the CPU or the runtime, and the engine tests allow two words (Korean and Japanese: one
+character in ten) instead of comparing exactly.
 
 **Live text.** The clips in 320 ms pieces: Spanish 10 partial results, 0 errors in 29 words; German
 14 partial results, 0 errors in 18 words, both against the whole-clip text.
 
 **The reference's features were 5 ms early.** `sherpa_zipformer_ort.py`'s numpy filterbank starts
 frame `f` at `f·160 − 200` samples, Kaldi at `f·160 − 120`. Against kaldi-native-fbank's own output
-(the `KaldiFbankTest` fixture) it was off by up to 7.4; with Kaldi's framing by 0.00044. The early
-framing changed the text of one clip in three of the twelve languages (German "Koblum" for "Kovlum", Japanese,
-Latvian). The app's Kotlin features were right. The script has a switch for the right framing and the
-TinyASR reference uses it; the 20M-Zipformer baseline runs of this directory used the early one.
+(the `KaldiFbankTest` fixture) it was off by up to 7.4; with Kaldi's framing by 0.00044. With
+the early framing one clip's text differed in three of the twelve languages (German "Koblum" for
+"Kovlum", Japanese, Latvian), the same three that noise changes. The app's Kotlin features were right.
+`KaldiFbank` in that script now has Kaldi's framing by default; only its 20M-Zipformer stream asks
+for the early one, so that the published baseline (the two older notes) can be reproduced.
 
 **Cost, whole clip, two threads** (features + encoder + search): Spanish 12.84 s of audio
 34 + 520 + 92 ms; German 17.94 s 48 + 713 + 39 ms; French 10.2 s 23 + 358 + 31 ms. **Loading** took
@@ -1526,7 +1534,14 @@ Peel's 1.3 and 1.9 s. Why is not known; it decides how long the first dictation 
 So ja, zh-hans, zh-hant, th and lo get no pack until the app can split them into words.
 
 Not done: a phone, a person speaking, memory, the Chinese, Thai and Lao exports (never run),
-accuracy beyond sections 5, 9, 10 and 13.
+accuracy beyond sections 5, 9, 10 and 13, and a test of the recurrent decoder that runs on CI.
+
+**Licence, checked at the pinned revisions.** All 16 export repositories have the GPL-3.0 text as
+`LICENSE` and the tag `apache-2.0` in their model card; the metadata of the 12 encoders read here says Apache-2.0. Each card
+names the checkpoint it was made from, at `TelegramMessenger/TinyASR` revision `7a22af6e…`, which
+was under GPL-3.0 then; the same files (equal sha256) are in revision `688bb321…`, whose `LICENSE`
+is Apache-2.0. That repository has no NOTICE file and names no copyright holder. The packs declare
+GPL-3.0 and carry both texts.
 
 ## Sources
 

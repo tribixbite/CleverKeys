@@ -14,7 +14,8 @@ package tribixbite.cleverkeys.stt.transducer
  *   several tokens;
  * - a run of emissions that do not advance is cut: the [maxRepeats]th of them advances one frame;
  * - the decoder may carry a state, fed back after every emission;
- * - `<unk>` is a token like any other.
+ * - `<unk>` is a token like any other here; [TokenTable.decodeWithoutSpecials] keeps it out of the
+ *   text.
  *
  * It always ends: every [maxRepeats] joiner calls advance at least one frame, so [decode] makes at
  * most `frames * maxRepeats` of them and returns at most that many tokens whatever the graphs say.
@@ -103,7 +104,14 @@ class TinyAsrGreedySearch(
         return tokens.copyOf(count)
     }
 
-    /** Offset from [from] of the largest of `values[from until until]`; the first of equal ones. */
+    /**
+     * Offset from [from] of the largest of `values[from until until]`; the first of equal ones.
+     *
+     * NaN compares greater than nothing and nothing compares greater than it. So a NaN at [from]
+     * stays the answer (for the tokens: a blank, which advances), and a NaN anywhere else is
+     * passed over. NumPy's argmax, which the reference uses, would return the NaN; a healthy
+     * graph returns none.
+     */
     private fun argmax(values: FloatArray, from: Int, until: Int): Int {
         var best = from
         for (i in from + 1 until until) if (values[i] > values[best]) best = i

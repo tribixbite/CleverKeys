@@ -1021,7 +1021,10 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).
     TinyASR in the same engine (2027-01-01, §16): a second search loop (`TinyAsrGreedySearch`,
     engine version 2) and `build_voice_pack.py --variant tinyasr-<language>` for en es it pt de fr
-    ko lt lv kk ky; each gives the reference text on its export's test clip on the JVM. Owed: a
+    ko lt lv kk ky (ids `<language>-tinyasr`, declared GPL-3.0, both licence texts inside); each is
+    within two words of the reference text on its export's test clip on the JVM (the INT8 exports are
+    unstable to tiny input changes). The exports' model cards say Apache-2.0, their LICENSE files
+    GPL-3.0: maintainer may want to choose. Owed: a CI test of the recurrent decoder (de, fr), a
     phone run (the encoder takes about 5 s to load on the dev phone, cause not found), accuracy for
     anything but en/es/de, a word split for scripts without spaces before ja/zh/th/lo get packs
     (`HypothesisStabilizer` loses text there), German nouns lowered at a segment start in

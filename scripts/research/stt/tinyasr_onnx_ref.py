@@ -109,7 +109,7 @@ def main() -> None:
     def run_joiner(enc, dec):
         return joiner.run(None, {"encoder_out": enc, "decoder_out": dec})[0]
 
-    fbank = KaldiFbank(kaldi_framing=True)
+    fbank = KaldiFbank()
     for wav in a.wavs:
         whole = read_wav(wav)
         for cut in [0.0] + a.cut:

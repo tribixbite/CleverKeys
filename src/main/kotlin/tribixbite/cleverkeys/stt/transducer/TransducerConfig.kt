@@ -13,7 +13,7 @@ import org.json.JSONObject
  *                 "lowFreq": 20, "highFreq": -400, "preemphasis": 0.97, "removeDcOffset": true } }
  * ```
  *
- * A TinyASR export adds the loop its graphs need (engine version 2, see
+ * A TinyASR export adds the loop its graphs need (its pack declares engine version 2, see
  * `OfflineTransducerEngine.Factory.versions`):
  *
  * ```
@@ -104,6 +104,9 @@ data class TransducerConfig(
             require(search == Search.TINYASR || (numDurations == 0 && !recurrentDecoder)) {
                 "numDurations and recurrentDecoder need search \"${Search.TINYASR.id}\""
             }
+            val inlineMarks = o.optBoolean("inlineMarks", false)
+            // That loop's text leaves out every `<…>` piece, and marks are such pieces.
+            require(!(inlineMarks && search == Search.TINYASR)) { "inlineMarks needs search \"${Search.STATELESS.id}\"" }
             val f = o.optJSONObject("features") ?: JSONObject()
             val d = KaldiFbank.Options()
             require(f.optInt("sampleRate", SAMPLE_RATE) == SAMPLE_RATE) { "sample rate must be $SAMPLE_RATE" }
@@ -122,7 +125,7 @@ data class TransducerConfig(
             return TransducerConfig(
                 contextSize = contextSize,
                 vocabSize = vocabSize,
-                inlineMarks = o.optBoolean("inlineMarks", false),
+                inlineMarks = inlineMarks,
                 minSeconds = minSeconds,
                 maxSegmentSeconds = maxSegment,
                 features = features,
