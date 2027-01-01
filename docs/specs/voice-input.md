@@ -420,6 +420,11 @@ Moonshine tiny's 638 MB, native heap back at its level before the load after eve
 Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
 count for decoder and joiner), `spin=off`.
 
+TinyASR packs on the same phone (2027-01-01, research note section 16; Spanish and German, 40
+Common Voice clips each, fed as files): live text as accurate as the reference decode (33 of 432
+and 54 of 431 word errors), median pass 299 and 222 ms with none over a second, but a load of
+6.6–6.8 s (Peel: about 1 s; cause not found) and a peak of 697–732 MB from 307 MB before the load.
+
 Owed before this engine can ship: publishing the pack (the builder and pins exist), licence
 entries for the four ports (kaldi-native-fbank, sherpa-onnx's greedy search and its TinyASR
 `greedy_search`, `_tidy` of `peel_listen.py`; all Apache-2.0), a row in `docs/RELEASE_RECORD.md` superseding the

@@ -1496,7 +1496,7 @@ What still stands for it is every language other than English (section 12).
 Built: the second search loop (`TinyAsrGreedySearch`), three `transducer.json` fields, engine
 version 2 and `build_voice_pack.py --variant tinyasr-<language>`. Design and language table:
 `docs/specs/voice-input.md`, "Offline transducer engine". Everything below ran on the dev phone
-(load average 12 to 18, so the times are upper bounds), nothing on a test phone.
+(load average 12 to 18, so the times are upper bounds) except the Pixel 8 Pro run at the end.
 
 **Text against the reference.** The eleven packs (en es it pt de fr ko lt lv kk ky) were imported
 through `VoicePackManager` and each transcribed its export's own test clip in one pass. Ten gave the
@@ -1533,7 +1533,39 @@ Peel's 1.3 and 1.9 s. Why is not known; it decides how long the first dictation 
 4 s of silence and the clip again in one segment: the second copy was missing from the final text.
 So ja, zh-hans, zh-hant, th and lo get no pack until the app can split them into words.
 
-Not done: a phone, a person speaking, memory, the Chinese, Thai and Lao exports (never run),
+**On the Pixel 8 Pro** (Android 17, nobody using it, battery 22.4 °C before and 29.9 °C after the
+first two runs; debug build of `1703843f3`, the packs as first built, whose model files are the ones
+in today's packs). `VoiceEngineDeviceBenchmark` as in section 14: each pack imported by
+`VoicePackManager`, 80 Common Voice clips fed as files a second at a time (section 13's `cv-es` and
+`cv-de`, 40 each, 530.4 s; no sound played), two threads, arena on. Each pack decoded all 80 clips;
+only its own language's 40 are scored, offline, from the logged texts with section 13's normaliser
+(the benchmark's own count folds accents away and is not used). Pass times and CPU are over all 80.
+
+| | Spanish pack | German pack |
+|---|---|---|
+| Live text, errors · WER (S/D/I) | 33 of 432 · 7.6 % (29/3/1) | 54 of 431 · 12.5 % (41/5/8) |
+| Reference script on this phone's CPU, whole clip | 34 (30/2/2) | 50 (39/4/7) |
+| sherpa-onnx, section 13.3 | 33 | 54 |
+| Pass median · p90 · max | 299 · 472 · 695 ms | 222 · 348 · 483 ms |
+| Passes over 1 s | 0 of 488 | 0 of 492 |
+| CPU seconds per second of audio | 0.557 | 0.439 |
+| Features · encoder · search, all passes | 28.0 · 112.8 · 44.5 s | 28.1 · 93.6 · 18.6 s |
+| Load | 6,791 ms | 6,616 ms |
+| Process memory before load · peak | 307 · 732 MB | 307 · 697 MB |
+
+No text held a `<...>` piece (this build did not yet filter them). German's search is cheaper than
+Spanish's although its decoder is the larger: the durations skip frames. With `arena=off` the
+Spanish pack peaked at 662 MB, its median pass was 381 ms and 12 of 425 passes took over a second
+(max 1,300 ms), load 6,683 ms. Against section 14.6 (other clips, so only roughly comparable): the
+peak is about 390 to 425 MB over the level before the load, where Peel's was about 270 MB and
+Moonshine tiny's about 350 MB.
+
+**The load is slow on the phone too**, 6.6 to 6.8 s. On the dev phone in Python (ONNX Runtime 1.26,
+two threads, load average 11) the Spanish encoder opened in 6.0 and 6.3 s; saved in ONNX Runtime's
+own format it opened in 4.1 s, with or without graph optimisation (Peel's encoder: 1.1 s and 0.9 s).
+So neither parsing nor optimising is most of it; the cause is still not known.
+
+Not done: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports (never run),
 accuracy beyond sections 5, 9, 10 and 13, and a test of the recurrent decoder that runs on CI.
 
 **Licence, checked at the pinned revisions.** All 16 export repositories have the GPL-3.0 text as

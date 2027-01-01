@@ -1024,8 +1024,11 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     ko lt lv kk ky (ids `<language>-tinyasr`, declared GPL-3.0, both licence texts inside); each is
     within two words of the reference text on its export's test clip on the JVM (the INT8 exports are
     unstable to tiny input changes). The exports' model cards say Apache-2.0, their LICENSE files
-    GPL-3.0: maintainer may want to choose. Owed: a CI test of the recurrent decoder (de, fr), a
-    phone run (the encoder takes about 5 s to load on the dev phone, cause not found), accuracy for
+    GPL-3.0: maintainer may want to choose. Pixel 8 Pro, files fed in (§16): live text 33 of 432 errors
+    (es) and 54 of 431 (de) on Common Voice, as the reference; median pass 299 and 222 ms, none over
+    1 s; load 6.6–6.8 s (cause not found; ORT's own file format only brings 6.0 s to 4.1 s on the
+    dev phone); peak memory 697–732 MB from 307 MB before the load, above Peel and Moonshine tiny.
+    Owed: a CI test of the recurrent decoder (de, fr), the load time, a person speaking, accuracy for
     anything but en/es/de, a word split for scripts without spaces before ja/zh/th/lo get packs
     (`HypothesisStabilizer` loses text there), German nouns lowered at a segment start in
     mid-sentence (`VoiceTextPlanner.caseFirstWord`), publishing.
