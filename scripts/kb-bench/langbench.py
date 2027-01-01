@@ -584,7 +584,8 @@ def check() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--phone", choices=("pixel", "saga", "note"))
+    ap.add_argument("--phone", choices=("pixel", "saga", "note", "saga2"))
+    ap.add_argument("--out", type=Path, default=OUT, help="results directory (default: the 2026-12-22 run)")
     ap.add_argument("--layout", choices=sorted(LAYOUTS))
     sub = ap.add_subparsers(dest="cmd", required=True)
     for n in ("check", "score", "qwerty"):
@@ -611,7 +612,7 @@ def main() -> None:
             ap.error("--phone and --layout are required")
         lay = LAYOUTS[a.layout]
         bind(lay)
-        ph = kb.Phone(a.phone, OUT / lay.key)
+        ph = kb.Phone(a.phone, a.out.resolve() / lay.key)
         ph.push_injector()
         if a.cmd == "cell":
             sys.exit(0 if cell(ph, a.kb, lay, a.limit, [x for x in a.sets.split(",") if x]) else 1)

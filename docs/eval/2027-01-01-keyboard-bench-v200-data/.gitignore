@@ -1,0 +1,10 @@
+*.log
+*.out
+*.txt
+!plan-*.txt
+!README.txt
+raw/
+work/
+misses/
+shots/
+unrestored
