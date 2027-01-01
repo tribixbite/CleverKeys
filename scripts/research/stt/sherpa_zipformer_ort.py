@@ -55,7 +55,18 @@ def _mel_banks(n_mels: int, n_fft: int, rate: int, low: float = 20.0, high: floa
 
 
 class KaldiFbank:
-    def __init__(self) -> None:
+    """Kaldi log-mel features in numpy.
+
+    The default framing is 80 samples (5 ms) early and reflects without the edge sample: frame `f`
+    starts at `f * shift - length / 2`, where Kaldi's `snip_edges=false` starts it at
+    `f * shift + shift / 2 - length / 2`. Found 2027-01-01 (research note of 2026-12-29, section
+    16). It stays the default because the published runs of this directory used it;
+    `kaldi_framing=True` is the library's framing, checked against kaldi-native-fbank's own output
+    (src/test/resources, the fixtures of KaldiFbankTest).
+    """
+
+    def __init__(self, kaldi_framing: bool = False) -> None:
+        self.kaldi_framing = kaldi_framing
         n = np.arange(FRAME_LEN)
         self.window = (0.5 - 0.5 * np.cos(2 * np.pi * n / (FRAME_LEN - 1))) ** 0.85  # povey
         self.bank = _mel_banks(N_MELS, N_FFT, RATE, high=-400.0)  # sherpa-onnx FeatureExtractorConfig.high_freq
@@ -69,10 +80,15 @@ class KaldiFbank:
         n_frames = (n + FRAME_SHIFT // 2) // FRAME_SHIFT  # snip_edges=False
         if n_frames <= 0:
             return np.zeros((0, N_MELS), np.float32)
-        half = FRAME_LEN // 2
-        padded = np.concatenate([x[1 : half + 1][::-1], x, x[-half - 1 : -1][::-1]])  # reflect
         idx = np.arange(n_frames)[:, None] * FRAME_SHIFT + np.arange(FRAME_LEN)[None, :]
-        frames = padded[idx]
+        if self.kaldi_framing:
+            # -1 -> 0, -2 -> 1, n -> n - 1, ...; the modulus repeats it for very short signals.
+            at = (idx + FRAME_SHIFT // 2 - FRAME_LEN // 2) % (2 * n)
+            frames = x[np.where(at < n, at, 2 * n - 1 - at)]
+        else:
+            half = FRAME_LEN // 2
+            padded = np.concatenate([x[1 : half + 1][::-1], x, x[-half - 1 : -1][::-1]])  # reflect
+            frames = padded[idx]
         frames = frames - frames.mean(axis=1, keepdims=True)  # remove_dc_offset
         pre = np.empty_like(frames)
         pre[:, 1:] = frames[:, 1:] - 0.97 * frames[:, :-1]

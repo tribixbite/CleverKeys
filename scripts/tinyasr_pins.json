@@ -1,0 +1,510 @@
+{
+  "de": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.onnx": {
+        "sha256": "0658e7637e2ff649219771ba575fc07f389506fb8d793ce40f145aae1a1a67e9",
+        "size": 13733600
+      },
+      "encoder.int8.onnx": {
+        "sha256": "94158da36ca18f9c8fb0c36094a52c01d1fa5f0ca1f97f20539ff66ea96b7bf5",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "485f603ce6abd47c24d8d1460cd321df940f8cd19cc9e6fef7e3143970ff5e47",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "7131c007c5c5c7b72c2fae333c9bccf5e2c02a4abb32b740f314e58b1488f149",
+        "size": 574124
+      },
+      "tokens.txt": {
+        "sha256": "f9cf66a227bd4a2a6fe9bc6618de28fc90da1af2513994dcc9a563db2ff62c2e",
+        "size": 21572
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-de-int8",
+    "revision": "9d8149b20626fcaad3590166a11b46079c709bb1"
+  },
+  "en": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4",
+        "size": 2132870
+      },
+      "encoder.int8.onnx": {
+        "sha256": "9c82d8d9d8cf6fc7377df6254888208f66ffef330815109b9692cfe762f6be99",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "a06e5673e0348647afc8b6fdd3e892bdfa5522f6fc9e36f22dbb7c3b4ee56ce9",
+        "size": 2693519
+      },
+      "test_wavs/0.wav": {
+        "sha256": "7835bd6ffb54ce38a2a9bcde3905ba424faed94d50a474f21a9cbe9209b869df",
+        "size": 337964
+      },
+      "tokens.txt": {
+        "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630",
+        "size": 43879
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8",
+    "revision": "8f42fbdd60a15d4ed36df49b37322de204d4058f"
+  },
+  "es": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4",
+        "size": 2132870
+      },
+      "encoder.int8.onnx": {
+        "sha256": "1ed0c8a7ad9d89570ef276651fe5624290082e86e3776565cf7cacc8f1390792",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "85df9d23a5219fed6bd35452353faaa6dd1428b2da1a838affdb23ca20999f51",
+        "size": 2693519
+      },
+      "test_wavs/0.wav": {
+        "sha256": "518e4998d7fc4cb32bf9cb6c479b4cfe632bc68c6a2db376eeff98b68fea2bd1",
+        "size": 410924
+      },
+      "tokens.txt": {
+        "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630",
+        "size": 43879
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-es-int8",
+    "revision": "f0114f9e6bc1d90754d23dc91f3e85f53d39ae55"
+  },
+  "fr": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.onnx": {
+        "sha256": "0658e7637e2ff649219771ba575fc07f389506fb8d793ce40f145aae1a1a67e9",
+        "size": 13733600
+      },
+      "encoder.int8.onnx": {
+        "sha256": "3b0e6490e3b18a6cff77131853c80e33e27aec0b36f43bf6a78ddbc98cd46de1",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "8e4bd220d89968944b6bc916f4a7180ad0ee4164ed8a795c5f3f032b2c65c152",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "f3bcc73d77ba26bb9c312383cc1a56a84a2c3a8eaa93ff321783c2353c6f9790",
+        "size": 326444
+      },
+      "tokens.txt": {
+        "sha256": "f9cf66a227bd4a2a6fe9bc6618de28fc90da1af2513994dcc9a563db2ff62c2e",
+        "size": 21572
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-fr-int8",
+    "revision": "30bf4d0d688b95387dd464e524dbc94e89816c43"
+  },
+  "it": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4",
+        "size": 2132870
+      },
+      "encoder.int8.onnx": {
+        "sha256": "19991bfd1b2d1c1a522977a11d371e97b691852016716f18725563ad8bc5da5d",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "8a49cbe72047d770bff555ba45a4575c86aac0fb187c751d3d76275302bcd1c4",
+        "size": 2693519
+      },
+      "test_wavs/0.wav": {
+        "sha256": "ab169704aef5ab764d5942bcd94e4e2da02c7e05ab95d0962811b17b8c4ce499",
+        "size": 368684
+      },
+      "tokens.txt": {
+        "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630",
+        "size": 43879
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-it-int8",
+    "revision": "dee50e41a7cabda5a68fb49605039c729d49280c"
+  },
+  "ja": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "4fb631083b44972386ff3524fe62549c9c093f8ae245bb438028f24d7d98ab9a",
+        "size": 2560803
+      },
+      "encoder.int8.onnx": {
+        "sha256": "00502b395e7da362d49289a4cec94523904efa08ddb1cc2bc7fa14f9e5ff46c5",
+        "size": 67349409
+      },
+      "joiner.int8.onnx": {
+        "sha256": "3ad897e659ce8e1aaab62f4def35746157df86335f77ef4c0504ad316ad3da9e",
+        "size": 2692602
+      },
+      "test_wavs/ja.wav": {
+        "sha256": "460bd8dccb0d2a5f4e29c628f837be4082d13defc64c3fc21dd1b6bb0e119095",
+        "size": 230444
+      },
+      "tokens.txt": {
+        "sha256": "0ad3852f4ecf833df0eeb9fb03da40fcffee6c4c3455cc4d795551be607a5405",
+        "size": 42392
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8",
+    "revision": "f29314022bb3d116e86633227ecbac5d43765a36"
+  },
+  "kk": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "2162b62295246befaf363c4d543012b997236b83123e3af5c53cb095bb676e7e",
+        "size": 2036512
+      },
+      "encoder.int8.onnx": {
+        "sha256": "d834de51353442f62d3cea4fbff1ac1a87f52d36f3137196aac69ccab0609f36",
+        "size": 67346379
+      },
+      "joiner.int8.onnx": {
+        "sha256": "9655c9bfda73b4f365468877bce13f60ddbf44d34666321e5df69f6267922dc4",
+        "size": 2159092
+      },
+      "test_wavs/0.wav": {
+        "sha256": "e720064d6e482a1f0268c6bd60448297f7b354230e786e8d1817f1cca54311da",
+        "size": 476204
+      },
+      "tokens.txt": {
+        "sha256": "d09314d58067c1e27cfa73254bfd3a6418ac1a796d5715e3fe761619052d833c",
+        "size": 42153
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8",
+    "revision": "49f66d5dce5a0385d84262d0be46149799dd5ea7"
+  },
+  "ko": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "cea84bfa6a7af600fd966b5168c4520d0f54832cfdd24ea7c9c4afdc80b406c9",
+        "size": 2036512
+      },
+      "encoder.int8.onnx": {
+        "sha256": "9d9f67a5fedb7eceb26eb970aa59eab42e179ce95ff8459568e8bdd05886e70e",
+        "size": 67346467
+      },
+      "joiner.int8.onnx": {
+        "sha256": "9a2524f0af3b23a81ef7ddeb985e65c4f51e43957c4f9c1713601e6893821faa",
+        "size": 2159092
+      },
+      "test_wavs/0.wav": {
+        "sha256": "0faf0b037efe428e5e561195f4d2aa148b2a0a2a5fc540b2c184b9d5c241e984",
+        "size": 112892
+      },
+      "test_wavs/1.wav": {
+        "sha256": "b59bf1209d0d37088335d94f21394f31d794743bc9c849e3a4c9932a985c0bae",
+        "size": 108992
+      },
+      "test_wavs/2.wav": {
+        "sha256": "ed95184720061842e8f0f5df7e5826f97b0b26cd3c9bff18709f5be07ff18728",
+        "size": 212142
+      },
+      "test_wavs/3.wav": {
+        "sha256": "b1d2de5f90c73dfacddc1d6ab93a41427c89573f261ed2d425a6a37b3ee32931",
+        "size": 85834
+      },
+      "tokens.txt": {
+        "sha256": "7f8baf30184dc58f2a28820d7a23abe5cb3539ea7d0be32aa6da4427e7ad83b8",
+        "size": 34316
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8",
+    "revision": "e63cc57bfb9f69c76f2250b6b537dac8cfbf835b"
+  },
+  "ky": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "eaf977b9ab44e703e7431713a97852c5da87634ea117ccaf2fbd9992ca8bdf94",
+        "size": 2036512
+      },
+      "encoder.int8.onnx": {
+        "sha256": "5e289dc749b23807b37402736d4a79121e189ba6a097e18cd2774dca7ff4f53e",
+        "size": 67346379
+      },
+      "joiner.int8.onnx": {
+        "sha256": "647901ecdb82b2d032a051149105ac822657a3b076a0dc1d21448b757cdbba94",
+        "size": 2162530
+      },
+      "test_wavs/0.wav": {
+        "sha256": "8b5cca3cfd6e47ea2bbd1e4fd984a81bc953ffb8b0e4584d94cb154f56a5a659",
+        "size": 395564
+      },
+      "tokens.txt": {
+        "sha256": "d09314d58067c1e27cfa73254bfd3a6418ac1a796d5715e3fe761619052d833c",
+        "size": 42153
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky-int8",
+    "revision": "a0ce5d04159ffb88fe40cf84c9136e806e5fd41e"
+  },
+  "lo": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "9b845a0f8db3a9c94b94f09dd0c295cae67cbff1b33f15638d2c0486c9e3ada1",
+        "size": 1512224
+      },
+      "encoder.int8.onnx": {
+        "sha256": "df6e88cd1faf173919e6ae8c0e138fd860976d3520d9269df0c6a1812bee1c83",
+        "size": 67346704
+      },
+      "joiner.int8.onnx": {
+        "sha256": "9ef2a80259e522fc463fe5b31ec74f3c0aedf0c5454133b4093236234699afe7",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "fc58ddb9ff71df87083b00feeca36c59149c3d8184d78f8659df5965db756cea",
+        "size": 241964
+      },
+      "tokens.txt": {
+        "sha256": "af04da19e2a882048af80930e5496bbd4f852f010c63944fb5706dea5907ba9a",
+        "size": 28133
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lo-int8",
+    "revision": "beb14797c1f3268243258fc2bb03763eaa090d1b"
+  },
+  "lt": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "73922efcd04f899c4e0edf3c1f39884f635770806a4be7709058159626105519",
+        "size": 1512223
+      },
+      "encoder.int8.onnx": {
+        "sha256": "44f84b92d9d9063c015cf00ce6a6855a5eb3ccd48e6c609fcfffc34c7baa3049",
+        "size": 67346384
+      },
+      "joiner.int8.onnx": {
+        "sha256": "a43b0b89b5fba9c273b617c563e1cb5fad9d7dbc5cc17f6428190c5abbc151d6",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "ed650a2387ec3e5dd1f725fcc2e53b0149cca273affa06d5ac7465a99155bf64",
+        "size": 184364
+      },
+      "tokens.txt": {
+        "sha256": "414ad9040676db19c1c48a7661db1967f89f143de5f33c4be16aa6f6f32322fd",
+        "size": 21282
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lt-int8",
+    "revision": "ffdd8c7074433b2d3123314c2de60f926553f0c6"
+  },
+  "lv": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "a9ebdba42850bbef1a933bb57f953d989048b72ecf9f4cc29cc3cbb867388818",
+        "size": 1512223
+      },
+      "encoder.int8.onnx": {
+        "sha256": "24c62d228084905e192812189e0f4662b07061ffc7c65f4e4b5469a950f2e971",
+        "size": 67346384
+      },
+      "joiner.int8.onnx": {
+        "sha256": "7073ccc5e69541270e7eb4e6deab5119def2289b9f26be154851ac8c1f43b263",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "4d9deb48ac1d634d88d28741ca5fbd69d1c0cd76bc05e35cb37c33ee5297f8ba",
+        "size": 387884
+      },
+      "tokens.txt": {
+        "sha256": "414ad9040676db19c1c48a7661db1967f89f143de5f33c4be16aa6f6f32322fd",
+        "size": 21282
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-lv-int8",
+    "revision": "5988693b5e1ed1aa390fba108a8430601395c1f2"
+  },
+  "pt": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4",
+        "size": 2132870
+      },
+      "encoder.int8.onnx": {
+        "sha256": "ca8ef69cebac0ca3397292f1326afad59aa59d7a7fd4e66e904a74bf9fb6dd0e",
+        "size": 63834398
+      },
+      "joiner.int8.onnx": {
+        "sha256": "2dd7ad126475641cc4cfeadd2ca49b80f3fec6f25abb5032b501180ab31370ea",
+        "size": 2693519
+      },
+      "test_wavs/0.wav": {
+        "sha256": "9d0d4278dfcc2720f453cbe180138997e89f93e20baa4c1cf0b16c35a321d16f",
+        "size": 568364
+      },
+      "tokens.txt": {
+        "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630",
+        "size": 43879
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-pt-int8",
+    "revision": "54d5665559a37f657389924a347208b885b6abc9"
+  },
+  "th": {
+    "arch": "zapformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.int8.onnx": {
+        "sha256": "e74eb1606e1588e31d7ea919a312f25973e3e014cf347c7e2e2f1e63e8d7d2bb",
+        "size": 1512224
+      },
+      "encoder.int8.onnx": {
+        "sha256": "8ef27ac3809ef957cd402a0c4e9d8cf846ee17e4099c4076443316b9f6cfe4f0",
+        "size": 67346704
+      },
+      "joiner.int8.onnx": {
+        "sha256": "3bbcd0b42c4b95b89404eaaf152c6402a6a2524db36b4c72eacfd7857dd45c7d",
+        "size": 1628001
+      },
+      "test_wavs/0.wav": {
+        "sha256": "7cc0db92065212b3b78175b91e0408f63e14f03f3e089b89bfc7c7b87f93c002",
+        "size": 282284
+      },
+      "tokens.txt": {
+        "sha256": "af04da19e2a882048af80930e5496bbd4f852f010c63944fb5706dea5907ba9a",
+        "size": 28133
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zapformer-th-int8",
+    "revision": "ea2a1b95f28955873f30e264129d8f9b0245ba5e"
+  },
+  "zh-hans": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.onnx": {
+        "sha256": "728495c780eb6f772aa9c0426dfa194f46c11209f282035e4493df9392d30dd4",
+        "size": 24221547
+      },
+      "encoder.int8.onnx": {
+        "sha256": "f74343af9bf29fcaf663a46b15ec9b35d70cf01b9178e258954fa135a4116891",
+        "size": 63834403
+      },
+      "joiner.int8.onnx": {
+        "sha256": "67bc4c10e7f8066c061c4d2d2cd65e62565de744b8ccb057b1a234894e2cf68d",
+        "size": 4300648
+      },
+      "test_wavs/0.wav": {
+        "sha256": "5214e16584b6498ddbd22f321738c0f62b19117ab1880b21e405fba983986b6a",
+        "size": 332204
+      },
+      "tokens.txt": {
+        "sha256": "8b02feeb1e4f35b11e37cb4b050eafa0a024866c9bccc4de164596fd3636eba4",
+        "size": 64441
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hans-int8",
+    "revision": "d04795ff00e15feb384faab31f6c3d74b6d23d63"
+  },
+  "zh-hant": {
+    "arch": "zipformer",
+    "files": {
+      "LICENSE": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "size": 35149
+      },
+      "decoder.onnx": {
+        "sha256": "a701d70ecd3ebff3ecd996db13dbb1bd554a2f12a6f38986d489d4ddda0ae289",
+        "size": 24221547
+      },
+      "encoder.int8.onnx": {
+        "sha256": "414df4081c5a5fd3f27df211eda81ed10bb81e3b73e10159571a01099d7743be",
+        "size": 63834403
+      },
+      "joiner.int8.onnx": {
+        "sha256": "c034a0f23e6060db36ee665a09391f683e3037e4174fb44af1731cb73a4ee8ff",
+        "size": 4300648
+      },
+      "test_wavs/0.wav": {
+        "sha256": "5214e16584b6498ddbd22f321738c0f62b19117ab1880b21e405fba983986b6a",
+        "size": 332204
+      },
+      "tokens.txt": {
+        "sha256": "8b02feeb1e4f35b11e37cb4b050eafa0a024866c9bccc4de164596fd3636eba4",
+        "size": 64441
+      }
+    },
+    "repo": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant-int8",
+    "revision": "e908838ff1918cad9ed4342bced3152de50ee575"
+  }
+}

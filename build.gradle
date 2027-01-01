@@ -906,6 +906,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.transducer.KaldiFbankTest',
     'tribixbite.cleverkeys.stt.transducer.TransducerTextTest',
     'tribixbite.cleverkeys.stt.transducer.TransducerGreedySearchTest',
+    'tribixbite.cleverkeys.stt.transducer.TinyAsrGreedySearchTest',
     'tribixbite.cleverkeys.stt.transducer.TransducerConfigTest',
     'tribixbite.cleverkeys.stt.transducer.OfflineTransducerEngineTest',
     // RTL (fa): directional arrows must be Icons.AutoMirrored.*.

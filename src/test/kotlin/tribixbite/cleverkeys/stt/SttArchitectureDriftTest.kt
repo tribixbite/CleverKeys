@@ -66,7 +66,7 @@ class SttArchitectureDriftTest {
     @Test
     fun onlyTheTransducerPackageAndTheRegistryNameTheTransducerEngine() {
         val dir = File(mainRoot, "stt/transducer")
-        val reference = Regex("""stt\.transducer|OfflineTransducer|TransducerGreedySearch|KaldiFbank""")
+        val reference = Regex("""stt\.transducer|OfflineTransducer|TransducerGreedySearch|TinyAsrGreedySearch|KaldiFbank""")
         val offenders = kotlinFiles(mainRoot)
             .filterNot { it.canonicalPath.startsWith(dir.canonicalPath + File.separator) }
             .filterNot { it.canonicalFile == registryFile.canonicalFile }

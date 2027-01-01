@@ -16,9 +16,10 @@ package tribixbite.cleverkeys.stt.transducer
  *
  * TODO: Peel Listen 1's own script decodes with a modified beam search of four paths; this is
  * the greedy search the desk measurements in
- * `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` were made with. The TinyASR
- * exports' loop (several tokens a frame, optional durations, a recurrent decoder) is a
- * different function in the reference and is not ported.
+ * `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` were made with.
+ *
+ * The TinyASR exports need another loop (several tokens a frame, optional durations, a recurrent
+ * decoder): [TinyAsrGreedySearch].
  */
 class TransducerGreedySearch(
     /** Tokens of history the decoder reads (`context_size` in the decoder's metadata). */

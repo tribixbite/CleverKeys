@@ -13,6 +13,14 @@ import org.json.JSONObject
  *                 "lowFreq": 20, "highFreq": -400, "preemphasis": 0.97, "removeDcOffset": true } }
  * ```
  *
+ * A TinyASR export adds the loop its graphs need (engine version 2, see
+ * `OfflineTransducerEngine.Factory.versions`):
+ *
+ * ```
+ * { "contextSize": 2, "vocabSize": 2080, "minSeconds": 0.5,
+ *   "search": "tinyasr", "numDurations": 5, "recurrentDecoder": true }
+ * ```
+ *
  * `features` and each of its fields are optional (sherpa-onnx's defaults, see [KaldiFbank]).
  * The file is pack input: every number is bounded here or by the class that consumes it.
  * Pure (`TransducerConfigTest`).
@@ -29,7 +37,22 @@ data class TransducerConfig(
     /** See `SpeechEngine.maxSegmentSeconds`. */
     val maxSegmentSeconds: Int,
     val features: KaldiFbank.Options,
+    /** Which search loop the graphs were trained for. */
+    val search: Search = Search.STATELESS,
+    /** Duration logits the joiner returns after the token logits; 0 for none. */
+    val numDurations: Int = 0,
+    /** True when the decoder takes and returns a state. The engine holds the graph to it. */
+    val recurrentDecoder: Boolean = false,
 ) {
+    /** The search loops the engine has, by their name in the file. */
+    enum class Search(val id: String) {
+        /** [TransducerGreedySearch]; what a file without the field means. */
+        STATELESS("stateless"),
+
+        /** [TinyAsrGreedySearch]. */
+        TINYASR("tinyasr"),
+    }
+
     companion object {
         /** Voice packs are 16 kHz (`VoicePackManifest`); the features are built for that rate. */
         const val SAMPLE_RATE = 16_000
@@ -67,6 +90,20 @@ data class TransducerConfig(
             val maxSegment = o.optInt("maxSegmentSeconds", DEFAULT_MAX_SEGMENT_SECONDS)
             require(maxSegment in SEGMENT_RANGE) { "maxSegmentSeconds $maxSegment" }
             require(minSeconds <= maxSegment) { "minSeconds $minSeconds over maxSegmentSeconds $maxSegment" }
+            // Read strictly when present: a loop this build lacks, or a count that is not a
+            // number, must refuse the pack and not fall back to a loop that types nonsense.
+            val search = if (o.has("search")) {
+                val id = o.getString("search")
+                requireNotNull(Search.entries.firstOrNull { it.id == id }) { "search \"${id.take(32)}\"" }
+            } else {
+                Search.STATELESS
+            }
+            val numDurations = if (o.has("numDurations")) o.getInt("numDurations") else 0
+            require(TinyAsrGreedySearch.isDurationCount(numDurations)) { "numDurations $numDurations" }
+            val recurrentDecoder = if (o.has("recurrentDecoder")) o.getBoolean("recurrentDecoder") else false
+            require(search == Search.TINYASR || (numDurations == 0 && !recurrentDecoder)) {
+                "numDurations and recurrentDecoder need search \"${Search.TINYASR.id}\""
+            }
             val f = o.optJSONObject("features") ?: JSONObject()
             val d = KaldiFbank.Options()
             require(f.optInt("sampleRate", SAMPLE_RATE) == SAMPLE_RATE) { "sample rate must be $SAMPLE_RATE" }
@@ -89,6 +126,9 @@ data class TransducerConfig(
                 minSeconds = minSeconds,
                 maxSegmentSeconds = maxSegment,
                 features = features,
+                search = search,
+                numDurations = numDurations,
+                recurrentDecoder = recurrentDecoder,
             )
         }
     }

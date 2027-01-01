@@ -26,12 +26,13 @@ import kotlin.math.min
 
 /**
  * An offline Zipformer transducer (icefall/k2 export: `encoder`, `decoder`, `joiner` graphs and
- * `tokens.txt`; Peel Listen 1 is the model it was built for) on the ONNX Runtime the app ships.
+ * `tokens.txt`) on the ONNX Runtime the app ships. Built for Peel Listen 1; it also runs
+ * sherpa-onnx's exports of TinyASR, whose search is another loop ([TinyAsrGreedySearch], chosen by
+ * `transducer.json`, see [TransducerConfig.Search]).
  *
  * The model takes a finished piece of audio, so live text comes from decoding the open segment
  * again: once a second of new audio has arrived, [Session.accept] computes the features of
- * everything received, runs the encoder over all of it and searches greedily
- * ([TransducerGreedySearch]); the engine-neutral [HypothesisStabilizer] commits a word once two
+ * everything received, runs the encoder over all of it and searches greedily; the engine-neutral [HypothesisStabilizer] commits a word once two
  * passes agree on it. Measured as a simulation in
  * `docs/research/2026-12-29-tinyasr-ecosystem-and-new-models.md` section 11: a pass costs
  * 55–75 ms per second of open segment on a fast phone core, which is why the pack's
@@ -40,8 +41,8 @@ import kotlin.math.min
  *
  * Nothing outside this package and `SpeechEngineRegistry` names it.
  *
- * TODO: registered on the research branch only; its pack builds
- * (`scripts/build_voice_pack.py --variant peel-listen-1`) and is not published. Spec:
+ * TODO: registered on the research branch only; its packs build (`scripts/build_voice_pack.py
+ * --variant peel-listen-1` and `--variant tinyasr-<language>`) and none is published. Spec:
  * `docs/specs/voice-input.md` "Offline transducer engine". Phone runs (that document, section 14: Pixel 8 Pro,
  * 2026-12-30): the encoder is 84 % of a pass; with the settings of [OrtSettings] a pass over a
  * 4.5–11 s clip takes a median 0.3 s. Open: a person speaking, other phones, and a cut at
@@ -54,11 +55,14 @@ class OfflineTransducerEngine private constructor(
     private val decoder: OrtSession,
     private val joiner: OrtSession,
     private val tokens: TokenTable,
+    /** What the decoder's `state` input takes; null for a stateless decoder. */
+    private val decoderState: DecoderState?,
     private val report: SpeechMemoryReport,
 ) : SpeechEngine {
 
     private val fbank = KaldiFbank(config.features)
-    private val search = TransducerGreedySearch(config.contextSize, config.vocabSize, tokens.idOf(UNKNOWN_PIECE))
+    private val statelessSearch = TransducerGreedySearch(config.contextSize, config.vocabSize, tokens.idOf(UNKNOWN_PIECE))
+    private val tinyAsrSearch = TinyAsrGreedySearch(config.contextSize, config.vocabSize, config.numDurations)
     private val minSamples = (config.minSeconds * TransducerConfig.SAMPLE_RATE).toInt()
 
     override val sampleRate: Int = TransducerConfig.SAMPLE_RATE
@@ -259,26 +263,17 @@ class OfflineTransducerEngine private constructor(
             encoderNanos.addAndGet(t2 - t1)
             if (stopped) return null
 
-            val logits = FloatArray(config.vocabSize)
-            val predictor = TransducerGreedySearch.Predictor { history ->
-                OnnxTensor.createTensor(env, LongBuffer.wrap(history), longArrayOf(1, history.size.toLong())).use { y ->
-                    decoder.run(mapOf(DECODER_HISTORY to y)).use { out ->
-                        val t = out.get(0) as OnnxTensor
-                        check(t.info.shape.let { it.size == 2 && it[0] == 1L && it[1] in 1L..MAX_DIM }) {
-                            "decoder output ${t.info.shape.contentToString()}"
-                        }
-                        FloatArray(t.info.shape[1].toInt()).also { t.floatBuffer.get(it) }
-                    }
-                }
-            }
+            val logits = FloatArray(config.vocabSize + config.numDurations)
             val joiner = TransducerGreedySearch.Joiner { frame, decoderOut ->
                 OnnxTensor.createTensor(env, FloatBuffer.wrap(encoded, frame * dim, dim), longArrayOf(1, dim.toLong())).use { e ->
                     OnnxTensor.createTensor(env, FloatBuffer.wrap(decoderOut), longArrayOf(1, decoderOut.size.toLong())).use { d ->
                         this@OfflineTransducerEngine.joiner.run(mapOf(JOINER_ENCODER to e, JOINER_DECODER to d)).use { out ->
                             val buf = (out.get(0) as OnnxTensor).floatBuffer
-                            // Exactly the vocabulary, as the reference requires: more would mean the
+                            // Exactly the vocabulary and the declared durations: more would mean the
                             // pack's token table is not this joiner's.
-                            check(buf.remaining() == logits.size) { "joiner returned ${buf.remaining()} logits for ${logits.size} tokens" }
+                            check(buf.remaining() == logits.size) {
+                                "joiner returned ${buf.remaining()} logits for ${config.vocabSize} tokens and ${config.numDurations} durations"
+                            }
                             buf.get(logits)
                             // One array for the whole pass: the search reads it before the next call.
                             logits
@@ -286,20 +281,67 @@ class OfflineTransducerEngine private constructor(
                     }
                 }
             }
-            val ids = search.decode(encodedFrames, predictor, joiner) { stopped }
+            val ids = when (config.search) {
+                TransducerConfig.Search.STATELESS ->
+                    statelessSearch.decode(encodedFrames, { history -> predict(history, null).output }, joiner) { stopped }
+                TransducerConfig.Search.TINYASR ->
+                    tinyAsrSearch.decode(encodedFrames, decoderState?.zeros(), ::predict, joiner) { stopped }
+            }
             searchNanos.addAndGet(System.nanoTime() - t2)
             timedPasses.incrementAndGet()
             return ids
         }
+
+        /** One decoder run; [state] is null exactly when the decoder has no state input. */
+        private fun predict(history: LongArray, state: FloatArray?): TinyAsrGreedySearch.Prediction =
+            OnnxTensor.createTensor(env, LongBuffer.wrap(history), longArrayOf(1, history.size.toLong())).use { y ->
+                if (state == null) return runDecoder(mapOf(DECODER_HISTORY to y), null)
+                val shape = checkNotNull(decoderState) { "a state for a stateless decoder" }
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(state), shape.tensorShape()).use { s ->
+                    runDecoder(mapOf(DECODER_HISTORY to y, DECODER_STATE to s), shape)
+                }
+            }
+
+        private fun runDecoder(inputs: Map<String, OnnxTensor>, state: DecoderState?): TinyAsrGreedySearch.Prediction =
+            decoder.run(inputs).use { out ->
+                // A stateless decoder has one output, whatever the export called it (checkGraphs).
+                val t = (if (state == null) out.get(0) else out.get(DECODER_OUT).orElseThrow { IllegalStateException("no $DECODER_OUT") }) as OnnxTensor
+                check(t.info.shape.let { it.size == 2 && it[0] == 1L && it[1] in 1L..MAX_DIM }) {
+                    "decoder output ${t.info.shape.contentToString()}"
+                }
+                val next = state?.let {
+                    val n = out.get(DECODER_NEXT_STATE).orElseThrow { IllegalStateException("no $DECODER_NEXT_STATE") } as OnnxTensor
+                    // What comes out goes back in, so it must be the shape the input takes.
+                    check(n.info.shape.contentEquals(it.tensorShape())) { "decoder state ${n.info.shape.contentToString()}" }
+                    FloatArray(it.size).also { values -> n.floatBuffer.get(values) }
+                }
+                TinyAsrGreedySearch.Prediction(FloatArray(t.info.shape[1].toInt()).also { t.floatBuffer.get(it) }, next)
+            }
     }
 
     /** A segment may run this far past the declared maximum before [Session.accept] refuses. */
     private val hardLimitSamples: Int = (config.maxSegmentSeconds + HARD_LIMIT_SLACK_SECONDS) * TransducerConfig.SAMPLE_RATE
 
+    /** The `[N, layers, width]` state of a recurrent decoder, as its graph declares it, for N = 1. */
+    private class DecoderState(private val layers: Int, private val width: Int) {
+        val size: Int get() = layers * width
+        fun tensorShape(): LongArray = longArrayOf(1, layers.toLong(), width.toLong())
+
+        /** The state a segment starts with. */
+        fun zeros(): FloatArray = FloatArray(size)
+    }
+
     /** Registered under [ENGINE_ID] in `SpeechEngineRegistry` (research branch; see the class TODO). */
     object Factory : SpeechEngineFactory {
         override val engineId: String = ENGINE_ID
-        override val versions: IntRange = 1..1
+
+        /**
+         * 1: graphs for [TransducerGreedySearch]. 2 (2027-01-01): graphs that need
+         * [TinyAsrGreedySearch]. A build with only version 1 ignores the config's `search` field
+         * and would type nonsense from such a pack, so those packs declare 2 and it refuses them at
+         * import ("needs a newer CleverKeys").
+         */
+        override val versions: IntRange = 1..2
 
         override fun load(packDir: File, options: SpeechEngineOptions): SpeechEngine {
             val started = System.nanoTime()
@@ -347,16 +389,16 @@ class OfflineTransducerEngine private constructor(
                     val encoder = open(ENCODER, encoderOptions)
                     val decoder = open(DECODER, searchOptions)
                     val joiner = open(JOINER, searchOptions)
-                    checkGraphs(config, encoder, decoder, joiner)
+                    val decoderState = checkGraphs(config, encoder, decoder, joiner)
                     val report = SpeechMemoryReport(
                         modelBytes = REQUIRED_FILES.sumOf { File(packDir, it).length() },
                         loadMillis = (System.nanoTime() - started) / 1_000_000,
-                        detail = "offline transducer, context ${config.contextSize}, ${config.vocabSize} tokens, CPU EP, " +
+                        detail = "offline transducer, ${config.search.id} search, context ${config.contextSize}, ${config.vocabSize} tokens, CPU EP, " +
                             "${settings.threads} threads, arena ${if (settings.arena) "on" else "off"}" +
                             ", search ${settings.searchThreads}" +
                             (if (settings.spin) "" else ", spin off"),
                     )
-                    return OfflineTransducerEngine(env, config, encoder, decoder, joiner, tokens, report)
+                    return OfflineTransducerEngine(env, config, encoder, decoder, joiner, tokens, decoderState, report)
                   }
                 }
             } catch (e: Throwable) {
@@ -371,8 +413,11 @@ class OfflineTransducerEngine private constructor(
             }
         }
 
-        /** The graphs must be the three this engine feeds, with the sizes the config declares. */
-        private fun checkGraphs(config: TransducerConfig, encoder: OrtSession, decoder: OrtSession, joiner: OrtSession) {
+        /**
+         * The graphs must be the three this engine feeds, with the sizes the config declares.
+         * Returns the decoder's state shape, or null for a stateless decoder.
+         */
+        private fun checkGraphs(config: TransducerConfig, encoder: OrtSession, decoder: OrtSession, joiner: OrtSession): DecoderState? {
             fun need(ok: Boolean, what: () -> String) {
                 if (!ok) throw SpeechEngineException("transducer graphs do not match $CONFIG_FILE: ${what()}")
             }
@@ -386,10 +431,17 @@ class OfflineTransducerEngine private constructor(
             }
             need(encoder.inputNames == setOf(ENCODER_FEATURES, ENCODER_LENGTHS)) { "encoder inputs ${encoder.inputNames}" }
             need(encoder.outputNames.containsAll(listOf(ENCODER_OUT, ENCODER_OUT_LENGTHS))) { "encoder outputs ${encoder.outputNames}" }
-            // A recurrent decoder (a second `state` input) is a different search loop.
-            need(decoder.inputNames == setOf(DECODER_HISTORY)) { "decoder inputs ${decoder.inputNames}" }
+            // Whether the decoder is recurrent is the graph's to say; the config must agree.
+            val recurrent = DECODER_STATE in decoder.inputNames
+            need(recurrent == config.recurrentDecoder) {
+                "decoder inputs ${decoder.inputNames}, recurrentDecoder ${config.recurrentDecoder}"
+            }
+            val decoderInputs = if (recurrent) setOf(DECODER_HISTORY, DECODER_STATE) else setOf(DECODER_HISTORY)
+            need(decoder.inputNames == decoderInputs) { "decoder inputs ${decoder.inputNames}" }
             need(joiner.inputNames == setOf(JOINER_ENCODER, JOINER_DECODER)) { "joiner inputs ${joiner.inputNames}" }
-            need(decoder.outputNames.size == 1 && joiner.outputNames.size == 1) {
+            val decoderOutputsFit =
+                if (recurrent) decoder.outputNames == setOf(DECODER_OUT, DECODER_NEXT_STATE) else decoder.outputNames.size == 1
+            need(decoderOutputsFit && joiner.outputNames.size == 1) {
                 "decoder outputs ${decoder.outputNames}, joiner outputs ${joiner.outputNames}"
             }
             // Every tensor the engine feeds or reads, by element type and rank. A dimension the
@@ -401,11 +453,26 @@ class OfflineTransducerEngine private constructor(
             shape("encoder $ENCODER_OUT_LENGTHS", encoder.outputInfo[ENCODER_OUT_LENGTHS], OnnxJavaType.INT64, 1)
             val context = shape("decoder $DECODER_HISTORY", decoder.inputInfo[DECODER_HISTORY], OnnxJavaType.INT64, 2)[1]
             need(context == -1L || context == config.contextSize.toLong()) { "decoder context $context" }
-            shape("decoder output", decoder.outputInfo.values.first(), OnnxJavaType.FLOAT, 2)
+            val decoderOut = if (recurrent) decoder.outputInfo[DECODER_OUT] else decoder.outputInfo.values.first()
+            shape("decoder output", decoderOut, OnnxJavaType.FLOAT, 2)
+            val state = if (recurrent) {
+                val (batch, layers, width) = shape("decoder $DECODER_STATE", decoder.inputInfo[DECODER_STATE], OnnxJavaType.FLOAT, 3)
+                // The engine allocates it, so its size must be written in the graph and bounded.
+                need((batch == -1L || batch == 1L) && layers in 1L..MAX_STATE_LAYERS && width in 1L..MAX_DIM) {
+                    "decoder $DECODER_STATE of $batch x $layers x $width"
+                }
+                shape("decoder $DECODER_NEXT_STATE", decoder.outputInfo[DECODER_NEXT_STATE], OnnxJavaType.FLOAT, 3)
+                DecoderState(layers.toInt(), width.toInt())
+            } else {
+                null
+            }
             shape("joiner $JOINER_ENCODER", joiner.inputInfo[JOINER_ENCODER], OnnxJavaType.FLOAT, 2)
             shape("joiner $JOINER_DECODER", joiner.inputInfo[JOINER_DECODER], OnnxJavaType.FLOAT, 2)
-            val vocab = shape("joiner output", joiner.outputInfo.values.first(), OnnxJavaType.FLOAT, 2)[1]
-            need(vocab == -1L || vocab == config.vocabSize.toLong()) { "joiner returns $vocab logits" }
+            val logits = shape("joiner output", joiner.outputInfo.values.first(), OnnxJavaType.FLOAT, 2)[1]
+            need(logits == -1L || logits == (config.vocabSize + config.numDurations).toLong()) {
+                "joiner returns $logits logits for ${config.vocabSize} tokens and ${config.numDurations} durations"
+            }
+            return state
         }
 
         private fun readCapped(file: File, maxBytes: Long): ByteArray {
@@ -489,6 +556,9 @@ class OfflineTransducerEngine private constructor(
 
         private const val HARD_LIMIT_SLACK_SECONDS = 30
         private const val MAX_DIM = 4_096L
+
+        /** Most layers of decoder state accepted (the recurrent TinyASR decoders have 2). */
+        private const val MAX_STATE_LAYERS = 16L
         private const val UNKNOWN_PIECE = "<unk>"
 
         // Tensor names of an icefall/k2 transducer export.
@@ -497,6 +567,9 @@ class OfflineTransducerEngine private constructor(
         private const val ENCODER_OUT = "encoder_out"
         private const val ENCODER_OUT_LENGTHS = "encoder_out_lens"
         private const val DECODER_HISTORY = "y"
+        private const val DECODER_OUT = "decoder_out"
+        private const val DECODER_STATE = "state"
+        private const val DECODER_NEXT_STATE = "next_state"
         private const val JOINER_ENCODER = "encoder_out"
         private const val JOINER_DECODER = "decoder_out"
     }

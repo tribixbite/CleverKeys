@@ -95,6 +95,25 @@ class HypothesisStabilizerTest {
         }
     }
 
+    /**
+     * A KNOWN LIMIT, not a wish: why `scripts/build_voice_pack.py` builds no Japanese, Chinese,
+     * Thai or Lao pack. A word is what stands between spaces, so in such a script the whole
+     * segment is one word.
+     * TODO: split these scripts into units before they get a pack, then turn this test round.
+     */
+    @Test
+    fun textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost() {
+        val s = HypothesisStabilizer()
+        // While the speaker talks each pass is another "word": nothing is ever committed.
+        assertThat(s.update("うちの中学は", isFinal = false).stableWordCount).isEqualTo(0)
+        assertThat(s.update("うちの中学は弁当", isFinal = false).stableWordCount).isEqualTo(0)
+        // Two passes without new text (a hesitation) commit all of it as one word…
+        assertThat(s.update("うちの中学は弁当", isFinal = false).stableWordCount).isEqualTo(1)
+        // …and the rest of the segment counts as a revision of that word: dropped, final included.
+        assertThat(s.update("うちの中学は弁当を買う", isFinal = false).text).isEqualTo("うちの中学は弁当")
+        assertThat(s.update("うちの中学は弁当を買う。", isFinal = true).text).isEqualTo("うちの中学は弁当")
+    }
+
     @Test
     fun normaliseStripsOnlyTheOutside() {
         assertThat(HypothesisStabilizer.normalise("Don't,")).isEqualTo("don't")

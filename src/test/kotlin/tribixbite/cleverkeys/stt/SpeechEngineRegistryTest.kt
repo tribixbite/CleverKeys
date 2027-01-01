@@ -59,5 +59,10 @@ class SpeechEngineRegistryTest {
             .isInstanceOf(SpeechEngineRegistry.Resolution.Unsupported::class.java)
         assertThat(SpeechEngineRegistry.DEFAULT.resolve("zipformer-transducer-offline", 1))
             .isInstanceOf(SpeechEngineRegistry.Resolution.Supported::class.java)
+        // Version 2 (2027-01-01): packs whose graphs need the TinyASR search loop.
+        assertThat(SpeechEngineRegistry.DEFAULT.resolve("zipformer-transducer-offline", 2))
+            .isInstanceOf(SpeechEngineRegistry.Resolution.Supported::class.java)
+        assertThat(SpeechEngineRegistry.DEFAULT.resolve("zipformer-transducer-offline", 3))
+            .isInstanceOf(SpeechEngineRegistry.Resolution.Unsupported::class.java)
     }
 }

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build a CleverKeys voice pack: Moonshine v2 streaming English (tiny, or the optional small),
-or Peel Listen 1 English for the offline transducer engine.
+or, for the offline transducer engine, Peel Listen 1 English or one language of TinyASR.
 
-Output (never committed): build/voicepacks/voicepack-moonshine-v2-{tiny,small}-en.zip or
-voicepack-peel-listen-1-en.zip, each with a .sha256.
+Output (never committed): build/voicepacks/voicepack-moonshine-v2-{tiny,small}-en.zip,
+voicepack-peel-listen-1-en.zip or voicepack-tinyasr-<language>.zip, each with a .sha256.
 Spec: docs/specs/voice-input.md ("Voice pack format", manifest format 1).
 
-The text below describes the Moonshine packs; "Peel Listen 1" further down says what differs.
+The text below describes the Moonshine packs; "Peel Listen 1" and "TinyASR"
+further down say what differs.
 
 What it does
 ------------
@@ -37,15 +38,30 @@ because the engine loads fixed names. `transducer.json` is written here: it is C
 description of the graphs, not an upstream file. NOTICE.txt states all of this, which is what
 section 4 of the Apache License asks of a redistribution.
 
+TinyASR (--variant tinyasr-<language>)
+--------------------------------------
+For version 2 of the same engine: these graphs need the search loop that version added, and an app
+with version 1 refuses the pack. The graphs and tokens.txt come from sherpa-onnx's exports on
+Hugging Face, `csukuangfj/sherpa-onnx-tiny-asr-{zipformer,zapformer}-<language>-int8`, one
+repository and one pinned revision a language; every size and sha256 is in tinyasr_pins.json beside
+this script, for all 16 exported languages. Renames and transducer.json as for Peel. Each
+repository declares GPL-3.0 and its LICENSE is that text, so the pack declares GPL-3.0 and carries
+it, although the graphs' own metadata and the model's authors say Apache-2.0; NOTICE.txt says both.
+
+Eleven languages build: en es it pt de fr ko lt lv kk ky. For each, the graphs' shapes were read
+and the repository's own test clips decoded with scripts/research/stt/tinyasr_onnx_ref.py. Five do
+not: ja, zh-hans, zh-hant, th, lo (see TINYASR_WITHOUT_WORD_SPACES).
+
 Usage
 -----
     python3 scripts/build_voice_pack.py            # download (if needed), verify, build (tiny)
     python3 scripts/build_voice_pack.py --variant small   # the optional, more accurate pack
-    python3 scripts/build_voice_pack.py --variant peel-listen-1   # the transducer engine's pack
+    python3 scripts/build_voice_pack.py --variant peel-listen-1   # Peel, for the transducer engine
+    python3 scripts/build_voice_pack.py --variant tinyasr-es      # Spanish, for the same engine
     python3 scripts/build_voice_pack.py --offline  # cache only; fail if a file is missing
     python3 scripts/build_voice_pack.py --from-dir <dir>  # take the files from a local dir
-                                                   # (still verified against the pins; Peel's
-                                                   # graphs under either name)
+                                                   # (still verified against the pins; the
+                                                   # transducer graphs under either name)
 """
 from __future__ import annotations
 
@@ -208,6 +224,55 @@ PEEL_CONFIG: dict[str, int | float | bool] = {
     "minSeconds": 1.0,
 }
 
+# --- TinyASR, as exported by sherpa-onnx -------------------------------------------------------
+# {language: {repo, arch, revision, files: {name upstream: {size, sha256}}}}, hashed from downloads
+# on 2027-01-01. test_wavs/ is pinned for the engine tests and never packed.
+TINYASR_PINS: dict[str, dict] = json.loads((Path(__file__).resolve().parent / "tinyasr_pins.json").read_text(encoding="utf-8"))
+TINYASR_VARIANT_PREFIX = "tinyasr-"
+TINYASR_UPSTREAM = "TelegramMessenger/TinyASR"
+# Version 1 of the engine ignores the config's "search" and would decode these graphs with the
+# wrong loop, so the packs ask for version 2 (OfflineTransducerEngine.Factory.versions).
+TINYASR_ENGINE_VERSION = 2
+TINYASR_ZIP_TIME = (2027, 1, 1, 0, 0, 0)
+TINYASR_LICENSE_FILE = "LICENSE"
+
+
+@dataclass(frozen=True)
+class TinyAsrLanguage:
+    """One buildable language: its name and what its graphs' shapes and metadata say."""
+
+    label: str
+    context_size: int  # decoder metadata context_size = width of its input `y`
+    vocab_size: int  # decoder metadata vocab_size = lines of tokens.txt
+    num_durations: int  # joiner metadata num_durations; its output is vocab_size + this wide
+    recurrent: bool  # the decoder has a `state` input
+
+
+# Read from each language's graphs on 2027-01-01 (tinyasr_onnx_ref.py --describe). The engine holds
+# every value to the graphs again when it loads the pack.
+TINYASR_LANGUAGES: dict[str, TinyAsrLanguage] = {
+    "en": TinyAsrLanguage("English", 2, 4128, 0, False),
+    "es": TinyAsrLanguage("Spanish", 2, 4128, 0, False),
+    "it": TinyAsrLanguage("Italian", 2, 4128, 0, False),
+    "pt": TinyAsrLanguage("Portuguese", 2, 4128, 0, False),
+    "de": TinyAsrLanguage("German", 2, 2080, 5, True),
+    "fr": TinyAsrLanguage("French", 2, 2080, 5, True),
+    "ko": TinyAsrLanguage("Korean", 6, 3104, 5, False),
+    "lt": TinyAsrLanguage("Lithuanian", 6, 2080, 5, False),
+    "lv": TinyAsrLanguage("Latvian", 6, 2080, 5, False),
+    "kk": TinyAsrLanguage("Kazakh", 6, 3104, 5, False),
+    "ky": TinyAsrLanguage("Kyrgyz", 6, 3104, 5, False),
+}
+
+# TODO: not buildable. The app commits live text word by word, and a word is what stands between
+# spaces (stt/HypothesisStabilizer.kt). In these scripts a whole segment is one "word": nothing is
+# committed while it grows, and once two passes agree on it everything said after that in the same
+# segment is lost (HypothesisStabilizerTest.textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost).
+# They need a word split for such scripts first. A pack for either Chinese export would declare the
+# language "zh": the app looks a pack up by the code before the hyphen.
+TINYASR_WITHOUT_WORD_SPACES = frozenset({"ja", "zh-hans", "zh-hant", "th", "lo"})
+assert TINYASR_LANGUAGES.keys() | TINYASR_WITHOUT_WORD_SPACES == TINYASR_PINS.keys()
+
 
 @dataclass(frozen=True)
 class PackPlan:
@@ -229,6 +294,11 @@ class PackPlan:
     generated: dict[str, bytes] = field(default_factory=dict)
     # name in the pack -> its other name upstream, also looked for in from_dir
     upstream_names: dict[str, str] = field(default_factory=dict)
+    # True when the cache directory keeps the upstream names (a plain copy of the repository)
+    cache_keeps_upstream_names: bool = False
+    license_from_dir: Path | None = None  # also look for LICENSE in this local directory
+    # A token list to hold to the config: (name in the pack, tokens it must have)
+    token_count: tuple[str, int] | None = None
 
 # Mirrors of the importer's caps (src/main/kotlin/tribixbite/cleverkeys/stt/VoicePackManifest.kt,
 # VoicePackManager.kt). Checked here so a pack the app would refuse is never written.
@@ -261,15 +331,15 @@ def fetch(url: str, dest: Path) -> None:
 
 
 def obtain(name: str, size: int, sha: str, url: str, cache: Path, from_dir: Path | None, offline: bool,
-           upstream_name: str | None = None) -> Path:
-    """Return a verified local copy of one upstream file.
+           other_name: str | None = None) -> Path:
+    """Return a verified local copy of one upstream file, `cache`/`name`.
 
-    `from_dir` may hold it under its name in the pack or under `upstream_name`, the name it has
-    upstream when that differs (a plain download of the upstream repository).
+    `from_dir` may hold it under `name` or under `other_name`: the graphs are called one thing
+    upstream and another in the pack, and either is accepted.
     """
     dest = cache / name
     if from_dir is not None and not dest.exists():
-        candidates = [from_dir / n for n in (name, upstream_name) if n is not None]
+        candidates = [from_dir / n for n in (name, other_name) if n is not None]
         src = next((c for c in candidates if c.exists()), None)
         if src is not None:
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -396,37 +466,72 @@ def verify_zip(out: Path) -> None:
         assert sum(f["size"] for f in m["files"]) <= MAX_TOTAL_BYTES, "the files exceed the total cap"
 
 
-def peel_config_bytes() -> bytes:
-    return (json.dumps(PEEL_CONFIG) + "\n").encode("utf-8")
+def config_bytes(config: dict[str, int | float | bool | str]) -> bytes:
+    """The transducer.json of a pack."""
+    return (json.dumps(config) + "\n").encode("utf-8")
 
 
-def peel_manifest() -> dict:
-    config = peel_config_bytes()
-    files = [{"path": n, "sha256": sha, "size": size} for n, (_, size, sha) in PEEL_FILES.items()]
+def transducer_manifest(*, pack_id: str, name: str, engine_version: int, language: str,
+                        upstream: dict[str, tuple[str, int, str]], config: bytes,
+                        license_id: str, attribution: str, source: str) -> dict:
+    """manifest.json of a pack for the offline transducer engine. `upstream` is shaped as PEEL_FILES."""
+    files = [{"path": n, "sha256": sha, "size": size} for n, (_, size, sha) in upstream.items()]
     files.append({"path": PEEL_CONFIG_FILE, "sha256": hashlib.sha256(config).hexdigest(), "size": len(config)})
     return {
         "kind": "voice",
         "format": 1,
-        "id": PEEL_PACK_ID,
-        "name": PEEL_PACK_NAME,
+        "id": pack_id,
+        "name": name,
         "version": PACK_VERSION,
-        "engine": {"id": PEEL_ENGINE_ID, "version": PEEL_ENGINE_VERSION},
-        "languages": ["en"],
+        "engine": {"id": PEEL_ENGINE_ID, "version": engine_version},
+        "languages": [language],
         "sampleRate": 16000,
         "minAppVersionCode": 0,
         "files": files,
-        "license": "Apache-2.0",
-        "attribution": (
+        "license": license_id,
+        "attribution": attribution,
+        "source": source,
+    }
+
+
+def peel_manifest() -> dict:
+    return transducer_manifest(
+        pack_id=PEEL_PACK_ID,
+        name=PEEL_PACK_NAME,
+        engine_version=PEEL_ENGINE_VERSION,
+        language="en",
+        upstream=PEEL_FILES,
+        config=config_bytes(PEEL_CONFIG),
+        license_id="Apache-2.0",
+        attribution=(
             f"Peel Listen 1 ({PEEL_SUBDIR}) from the Hugging Face repository {PEEL_HF_REPO}, Apache License 2.0. "
             "Model graphs and token list unchanged, graphs renamed; transducer.json added by CleverKeys; "
             "see NOTICE.txt."
         ),
-        "source": PEEL_TREE_URL,
-    }
+        source=PEEL_TREE_URL,
+    )
+
+
+def transducer_file_lines(upstream: dict[str, tuple[str, int, str]], config: bytes) -> list[str]:
+    """The file table of a transducer pack's NOTICE.txt."""
+    lines = ["Files (size in bytes, sha256)"]
+    for name, (_, size, sha) in upstream.items():
+        lines.append(f"  {name}  {size}  {sha}")
+    lines.append(f"  {PEEL_CONFIG_FILE}  {len(config)}  {hashlib.sha256(config).hexdigest()}")
+    return lines
+
+
+TRANSDUCER_USE_LINES = [
+    "How CleverKeys uses it",
+    "  The keyboard runs these graphs on the ONNX Runtime it already ships, entirely on the",
+    "  device. Audio is recorded only while voice input is listening, is never stored and",
+    "  never leaves the device (CleverKeys has no network permission). The runtime code in",
+    "  CleverKeys (stt/transducer/) is Kotlin: its audio features are a port of part of",
+]
 
 
 def peel_notice() -> str:
-    config = peel_config_bytes()
+    config = config_bytes(PEEL_CONFIG)
     lines = [
         "CleverKeys voice pack: English, Peel Listen 1 (offline)",
         "",
@@ -456,24 +561,132 @@ def peel_notice() -> str:
         "  Nothing else from the upstream repository is in the pack (left out are, among others,",
         "  its other model size, its voice-activity model, its Python code and its samples).",
         "",
-        "Files (size in bytes, sha256)",
-    ]
-    for name, (_, size, sha) in PEEL_FILES.items():
-        lines.append(f"  {name}  {size}  {sha}")
-    lines.append(f"  {PEEL_CONFIG_FILE}  {len(config)}  {hashlib.sha256(config).hexdigest()}")
-    lines += [
+        *transducer_file_lines(PEEL_FILES, config),
         "",
-        "How CleverKeys uses it",
-        "  The keyboard runs these graphs on the ONNX Runtime it already ships, entirely on the",
-        "  device. Audio is recorded only while voice input is listening, is never stored and",
-        "  never leaves the device (CleverKeys has no network permission). The runtime code in",
-        "  CleverKeys (stt/transducer/) is Kotlin: its audio features are a port of part of",
+        *TRANSDUCER_USE_LINES,
         "  kaldi-native-fbank, its search a port of sherpa-onnx's offline transducer greedy search",
         f"  and its handling of the model's marks a port of `_tidy` in {PEEL_HF_REPO}'s",
         "  peel_listen.py (all three Apache-2.0).",
         "",
     ]
     return "\n".join(lines)
+
+
+def tinyasr_files(lang: str) -> dict[str, tuple[str, int, str]]:
+    """Name in the pack -> (name upstream, size, sha256), in the engine's order (as PEEL_FILES).
+
+    The recurrent decoders are published as FP32 `decoder.onnx` only; every other graph is INT8.
+    """
+    pinned = TINYASR_PINS[lang]["files"]
+    out = {}
+    for stem in ("encoder", "decoder", "joiner"):
+        upstream = next(n for n in (f"{stem}.int8.onnx", f"{stem}.onnx") if n in pinned)
+        out[f"{stem}.onnx"] = (upstream, pinned[upstream]["size"], pinned[upstream]["sha256"])
+    tokens = pinned[PEEL_TOKENS_FILE]
+    out[PEEL_TOKENS_FILE] = (PEEL_TOKENS_FILE, tokens["size"], tokens["sha256"])
+    return out
+
+
+def tinyasr_config(lang: str) -> dict[str, int | float | bool | str]:
+    """transducer.json (stt/transducer/TransducerConfig.kt) for one language."""
+    v = TINYASR_LANGUAGES[lang]
+    return {
+        "contextSize": v.context_size,
+        "vocabSize": v.vocab_size,
+        "inlineMarks": False,  # the model writes capitals and punctuation as text
+        "minSeconds": 0.5,  # the least the engine accepts; the reference decodes less unpadded
+        "search": "tinyasr",
+        "numDurations": v.num_durations,
+        "recurrentDecoder": v.recurrent,
+    }
+
+
+def tinyasr_notice(lang: str) -> str:
+    v, pin = TINYASR_LANGUAGES[lang], TINYASR_PINS[lang]
+    repo, revision, files = pin["repo"], pin["revision"], tinyasr_files(lang)
+    base = f"https://huggingface.co/{repo}"
+    lines = [
+        f"CleverKeys voice pack: {v.label}, TinyASR (offline)",
+        "",
+        f"This pack contains the {v.label} speech-to-text model TinyASR in the ONNX export made by the",
+        "sherpa-onnx project.",
+        "",
+        "Source",
+        f"  {base}/tree/{revision}",
+        f"  Hugging Face repository {repo}, revision {revision}",
+        f"  LICENSE: {base}/resolve/{revision}/{TINYASR_LICENSE_FILE} (sha256 {pin['files'][TINYASR_LICENSE_FILE]['sha256']})",
+        f"  Original model: {TINYASR_UPSTREAM} on Hugging Face, by TelegramMessenger",
+        "",
+        "Licence",
+        "  The export repository declares the GNU General Public License, version 3, and its LICENSE",
+        "  file is that text. This pack is redistributed under it; the full text is the file LICENSE.",
+        "  Two other statements exist: the metadata inside the exported graphs says Apache-2.0, and",
+        f"  {TINYASR_UPSTREAM} changed its own licence from GPL-3.0 to Apache-2.0 on 2026-12-29.",
+        "  CleverKeys is GPL-3.0, which is compatible with both.",
+        "",
+        "Changes made for this pack (2027-01-01)",
+        "  No upstream file's contents were changed. The graphs were renamed where the CleverKeys",
+        "  engine loads another name:",
+        *[f"    {upstream}  ->  {name}" for name, (upstream, _, _) in files.items() if name != upstream],
+        f"  {PEEL_CONFIG_FILE} is not an upstream file. CleverKeys' pack builder",
+        "  (scripts/build_voice_pack.py) wrote it to tell the engine the decoder's context size,",
+        "  whether it carries a state, the vocabulary size, the number of duration outputs, the",
+        "  search loop to use and the shortest audio the model is given.",
+        "  manifest.json and this NOTICE.txt are also written by the pack builder.",
+        "  Nothing else from the repository is in the pack; its test audio (test_wavs/) is not",
+        "  included.",
+        "",
+        *transducer_file_lines(files, config_bytes(tinyasr_config(lang))),
+        "",
+        *TRANSDUCER_USE_LINES,
+        "  kaldi-native-fbank and its search a port of `greedy_search` in sherpa-onnx's",
+        "  scripts/tiny_asr/test_onnx.py (both Apache-2.0).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> PackPlan:
+    v, pin = TINYASR_LANGUAGES[lang], TINYASR_PINS[lang]
+    repo, revision, files = pin["repo"], pin["revision"], tinyasr_files(lang)
+    resolve = f"https://huggingface.co/{repo}/resolve/{revision}"
+    base = cache_root if cache_root is not None else Path.home() / ".cache" / "cleverkeys-voice"
+    root = base / f"sherpa-tiny-asr-{lang}-{revision}"
+    license_pin = pin["files"][TINYASR_LICENSE_FILE]
+    config = config_bytes(tinyasr_config(lang))
+    return PackPlan(
+        label=f"TinyASR {v.label} @ {repo}@{revision[:12]}",
+        cache=root,
+        from_dir=from_dir,
+        upstream={n: (size, sha, f"{resolve}/{upstream}") for n, (upstream, size, sha) in files.items()},
+        license_cache=root,
+        license_pin=(license_pin["size"], license_pin["sha256"], f"{resolve}/{TINYASR_LICENSE_FILE}"),
+        license_phrase="GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007",
+        license_phrase_error="the export's LICENSE is not the GPL version 3 text; review before shipping",
+        license_from_dir=from_dir,
+        manifest=transducer_manifest(
+            pack_id=f"{lang}-tinyasr-int8",
+            name=f"{v.label} — TinyASR (offline)",
+            engine_version=TINYASR_ENGINE_VERSION,
+            language=lang,
+            upstream=files,
+            config=config,
+            license_id="GPL-3.0",
+            attribution=(
+                f"TinyASR ({v.label}) by TelegramMessenger, exported to ONNX by sherpa-onnx: Hugging Face repository "
+                f"{repo}, declared GPL-3.0. Model graphs and token list unchanged, graphs renamed; transducer.json "
+                "added by CleverKeys; see NOTICE.txt."
+            ),
+            source=f"https://huggingface.co/{repo}/tree/{revision}",
+        ),
+        notice=tinyasr_notice(lang),
+        out_name=f"voicepack-tinyasr-{lang}.zip",
+        zip_time=TINYASR_ZIP_TIME,
+        generated={PEEL_CONFIG_FILE: config},
+        upstream_names={n: upstream for n, (upstream, _, _) in files.items() if n != upstream},
+        cache_keeps_upstream_names=True,
+        token_count=(PEEL_TOKENS_FILE, v.vocab_size),
+    )
 
 
 def plan_moonshine(v: Variant, cache_root: Path | None, from_dir: Path | None) -> PackPlan:
@@ -517,16 +730,18 @@ def plan_peel(cache_root: Path | None, from_dir: Path | None) -> PackPlan:
         notice=peel_notice(),
         out_name=PEEL_OUT_NAME,
         zip_time=PEEL_ZIP_TIME,
-        generated={PEEL_CONFIG_FILE: peel_config_bytes()},
+        generated={PEEL_CONFIG_FILE: config_bytes(PEEL_CONFIG)},
         upstream_names={n: upstream for n, (upstream, _, _) in PEEL_FILES.items() if n != upstream},
+        token_count=(PEEL_TOKENS_FILE, int(PEEL_CONFIG["vocabSize"])),
     )
 
 
-def check_peel_tokens(tokens: Path) -> None:
+def check_tokens(tokens: Path, expected: int) -> None:
     """The engine refuses a pack whose token list and transducer.json disagree; refuse it here."""
-    count = sum(1 for line in tokens.read_text(encoding="utf-8").splitlines() if line.strip())
-    if count != PEEL_CONFIG["vocabSize"]:
-        sys.exit(f"error: {tokens.name} has {count} tokens, {PEEL_CONFIG_FILE} says {PEEL_CONFIG['vocabSize']}")
+    # Split on "\n" only: a piece may be a character str.splitlines() takes for a line end.
+    count = sum(1 for line in tokens.read_text(encoding="utf-8").split("\n") if line.strip())
+    if count != expected:
+        sys.exit(f"error: {tokens.name} has {count} tokens, {PEEL_CONFIG_FILE} says {expected}")
 
 
 PEEL_VARIANT = "peel-listen-1"
@@ -534,30 +749,38 @@ PEEL_VARIANT = "peel-listen-1"
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--variant", choices=sorted([*VARIANTS, PEEL_VARIANT]), default="tiny",
-                    help="tiny (default, the shipped pack) or small: Moonshine v2; peel-listen-1: the transducer engine's pack")
+    ap.add_argument("--variant", default="tiny",
+                    choices=[*VARIANTS, PEEL_VARIANT, *(TINYASR_VARIANT_PREFIX + lang for lang in TINYASR_LANGUAGES)],
+                    help="tiny (default, the shipped pack) or small: Moonshine v2; peel-listen-1 and "
+                         "tinyasr-<language>: packs for the transducer engine")
     ap.add_argument("--cache", type=Path,
                     help="download cache. Moonshine: default ~/.cache/cleverkeys-voice/<upstream revision>, a "
                          "variant's files in <cache>/<size>-streaming-en/. Peel: default ~/.cache/cleverkeys-voice, "
-                         "its files in <cache>/peel-listen-1-<upstream revision>/")
+                         "its files in <cache>/peel-listen-1-<upstream revision>/. TinyASR: the same default, "
+                         "its files in <cache>/sherpa-tiny-asr-<language>-<upstream revision>/")
     ap.add_argument("--out-dir", type=Path, default=REPO_ROOT / "build" / "voicepacks")
     ap.add_argument("--from-dir", type=Path, help="take upstream files from this directory (verified)")
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
     if args.variant == PEEL_VARIANT:
         plan = plan_peel(args.cache, args.from_dir)
+    elif args.variant.startswith(TINYASR_VARIANT_PREFIX):
+        plan = plan_tinyasr(args.variant.removeprefix(TINYASR_VARIANT_PREFIX), args.cache, args.from_dir)
     else:
         plan = plan_moonshine(VARIANTS[args.variant], args.cache, args.from_dir)
 
     print(plan.label)
-    paths = {
-        name: obtain(name, size, sha, url, plan.cache, plan.from_dir, args.offline, plan.upstream_names.get(name))
-        for name, (size, sha, url) in plan.upstream.items()
-    }
-    if args.variant == PEEL_VARIANT:
-        check_peel_tokens(paths[PEEL_TOKENS_FILE])
+    paths = {}
+    for name, (size, sha, url) in plan.upstream.items():
+        cached_as, other = name, plan.upstream_names.get(name)
+        if plan.cache_keeps_upstream_names and other is not None:
+            cached_as, other = other, name
+        paths[name] = obtain(cached_as, size, sha, url, plan.cache, plan.from_dir, args.offline, other)
+    if plan.token_count is not None:
+        tokens, expected = plan.token_count
+        check_tokens(paths[tokens], expected)
     lic_size, lic_sha, lic_url = plan.license_pin
-    lic = obtain("LICENSE", lic_size, lic_sha, lic_url, plan.license_cache, None, args.offline)
+    lic = obtain("LICENSE", lic_size, lic_sha, lic_url, plan.license_cache, plan.license_from_dir, args.offline)
     lic_text = lic.read_text(encoding="utf-8")
     # Belt and braces on top of the hash pin: the licence grant this pack relies on.
     if plan.license_phrase not in " ".join(lic_text.split()):
