@@ -1453,6 +1453,44 @@ an Apache-2.0 model; crediting those sources in the pack is not required of a re
 the weights and costs nothing. The bundled `silero_vad.onnx` (MIT) is not used by this engine
 and would not be in the pack.
 
+## 15. Upstream check, 2027-01-01
+
+Read from the Hugging Face API and the GitHub API on 2027-01-01. Nothing was run.
+
+**TinyASR (`TelegramMessenger/TinyASR`, revision `688bb321…`, 2027-01-01 11:37 UTC).**
+
+- **Licence: now Apache-2.0.** The `LICENSE` was the GPL version 3 text up to commit `fd84d0d9…`
+  (2026-12-28, with a `LICENSE-EXCEPTION.md` for app stores) and is the Apache License 2.0 text
+  from commit `044d057f…` (2026-12-29 12:40 UTC), which also deleted the exception file. The card
+  says `license: apache-2.0` and its License section covers the quantised models and the float32
+  checkpoints. The runtime repository `dkaraush/tinyasr` reports Apache-2.0 too. Sections 2, 3
+  and 12 of this note call TinyASR GPL-3.0; that was so when they were read and is no longer.
+  For this project the change matters little (a GPL-3.0 app could take either licence).
+- **Model files: unchanged.** `models/en-ru-uk.tzf.gz` (33,400,935 B, sha256 `5215d4e6…`) and
+  `models/en-es-it-pt.tzf.gz` (32,201,841 B, `7f2dcfcf…`) are the files of the first release
+  (2026-12-17), the ones measured here. Every accuracy figure in this note still describes the
+  published model.
+- **New documents.** `models.json` (every downloadable file with the lowest library version
+  allowed to load it; all at version 10) and `INTEGRATION.md` (build the Rust library with its C
+  API, call it on Android "through a small JNI bridge", download rules, language list, language
+  detection thresholds, the live-session event list). It states a loaded model takes "around
+  120 MiB of RAM". The README now links a per-language benchmark page for all 75 languages.
+- **Training code.** One change, to the Zipformer trainer (`lang_dec` load, train and export).
+- **Runtime.** `dkaraush/tinyasr` merged a batch of live-session fixes on 2027-01-01 (a dropped
+  first word, a cut sentence, a silent open region, chunked file onsets). Issue 72, the one
+  section 1 flagged for a keyboard (the open sentence growing without limit on a slow device),
+  was closed the same day by pull request 171. There is no tagged release. Not re-measured.
+
+**Peel Listen 1 (`BananaPeelLabs/peel-listen-1`).** Still at revision `e0b0d515…` of 2026-12-28,
+the revision `scripts/build_voice_pack.py` pins. No change.
+
+**What this changes.** The case for Peel as this app's English engine did not rest on licence
+and is not weakened: the model files and so the measured accuracy are the same. Two of TinyASR's
+costs are lower than they were: the integration is now documented by its authors, and the
+slow-device defect is fixed upstream (unverified here). What still stands against it for
+English is accuracy (sections 9.4, 9.5, 10.4) and a second native library next to ONNX Runtime.
+What still stands for it is every language other than English (section 12).
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare
@@ -1471,6 +1509,9 @@ and would not be in the pack.
   (`c-api/docs/offline-asr.dox`, `csrc/offline-recognizer-transducer-impl.h`), pull request
   4641, releases `nightly` and `v2.0.4`; Peel's `config.json`, `low-memory.cfg` and
   `peel_listen.py`.
+- Section 15: Hugging Face API (model info, commit list, file tree, `LICENSE` at two revisions,
+  `INTEGRATION.md`, `models.json`) for `TelegramMessenger/TinyASR` and `BananaPeelLabs/peel-listen-1`;
+  GitHub API for `dkaraush/tinyasr` (licence, commits, issue 72, pull request 171), 2027-01-01.
 - Section 14.10: Hugging Face API for `BananaPeelLabs/peel-listen-1` and
   `SpeedAudio261119/SpeedASR-v1-65M` (licence tags, file lists), Peel's card and `LICENSE`,
   2026-12-30.
