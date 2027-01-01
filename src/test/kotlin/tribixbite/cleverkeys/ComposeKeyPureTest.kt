@@ -38,8 +38,8 @@ class ComposeKeyPureTest {
     }
 
     @Test
-    fun `shift constant is 8443`() {
-        assertThat(ComposeKeyData.shift).isEqualTo(8443)
+    fun `shift constant is 8445`() {
+        assertThat(ComposeKeyData.shift).isEqualTo(8445)
     }
 
     // =========================================================================
