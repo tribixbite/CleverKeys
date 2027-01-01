@@ -652,8 +652,13 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   device-bound, not in backups), "Use this pack" on the Settings pack rows that share a language,
   `VoicePackChoiceTest` for the selection rule; spec `docs/specs/voice-input.md` "Choosing between
   installed packs". Without a choice the first by name is still used (NOT the most recently
-  imported: open, spec Open Questions 4). OWED (device): the Settings rows with tiny + small
-  installed, and a dictation after switching. Dictionary packs: roadmap item 1, untouched.
+  imported: open, spec Open Questions 4). Device check 2027-01-01, Galaxy S8+ (Android 9), release
+  build of `2876c8ad0`: one pack shows no control; with tiny + small, small has "In use for: en"
+  and tiny "Use this pack"; after choosing tiny the next dictation logged `Voice engine loaded:
+  en-moonshine2-tiny` in the same process (small before it), and again after a force-stop;
+  removing tiny left small with no control, and importing tiny again left small in use. Not
+  checked: speech into it (room sound only), other locales' row layout, landscape. Dictionary
+  packs: roadmap item 1, untouched.
 
 - **Bench pilot swipe misses (2026-12-20, agent):** every CleverKeys miss of the Note10+ pilot
   replayed on the JVM ([doc](../docs/eval/2026-12-20-bench-pilot-swipe-misses.md),
