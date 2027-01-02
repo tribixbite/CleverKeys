@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.stt.transducer
 
+import ai.onnxruntime.OrtSession.SessionOptions.ExecutionMode
 import ai.onnxruntime.OrtSession.SessionOptions.OptLevel
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -167,6 +168,47 @@ class OfflineTransducerEngineTest {
         for (value in listOf("", "all", "parallel", "NONE")) {
             assertWithMessage("plan=$value").that(hinted(OfflineTransducerEngine.HINT_PLAN, value)).isEqualTo(shipped)
             assertWithMessage("opt=$value").that(hinted(OfflineTransducerEngine.HINT_OPTIMIZATION, value)).isEqualTo(shipped)
+        }
+    }
+
+    /** What the three sessions are created with, for the default and for each hint. */
+    @Test
+    fun onlyTheEncoderSessionIsParallelAndOnlyWithoutPlanReuse() {
+        fun settings(vararg hints: Pair<String, String>) =
+            OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(engineHints = mapOf(*hints)))
+        val encoder = OfflineTransducerEngine.SessionSettings(
+            executionMode = ExecutionMode.PARALLEL,
+            intraOpThreads = 2,
+            interOpThreads = 2, // with one, ONNX Runtime goes back to sequential mode
+            arena = true,
+            optimization = null,
+            configEntries = mapOf("session.inter_op.allow_spinning" to "0"),
+        )
+        val search = OfflineTransducerEngine.SessionSettings(
+            executionMode = ExecutionMode.SEQUENTIAL,
+            intraOpThreads = 1,
+            interOpThreads = 1,
+            arena = true,
+            optimization = null,
+            configEntries = emptyMap(),
+        )
+        val noIntraOpSpin = mapOf("session.intra_op.allow_spinning" to "0")
+        val cases = listOf(
+            settings() to (encoder to search),
+            settings(OfflineTransducerEngine.HINT_PLAN to "reuse") to
+                (encoder.copy(executionMode = ExecutionMode.SEQUENTIAL, interOpThreads = 1, configEntries = emptyMap()) to search),
+            settings(OfflineTransducerEngine.HINT_THREADS to "one") to (encoder.copy(intraOpThreads = 1) to search),
+            settings(OfflineTransducerEngine.HINT_SEARCH_THREADS to "options") to (encoder to search.copy(intraOpThreads = 2)),
+            settings(OfflineTransducerEngine.HINT_ARENA to "off") to (encoder.copy(arena = false) to search.copy(arena = false)),
+            settings(OfflineTransducerEngine.HINT_SPIN to "off") to
+                (encoder.copy(configEntries = encoder.configEntries + noIntraOpSpin) to search.copy(configEntries = noIntraOpSpin)),
+            settings(OfflineTransducerEngine.HINT_OPTIMIZATION to "none") to (encoder.copy(optimization = OptLevel.NO_OPT) to search),
+            settings(OfflineTransducerEngine.HINT_OPTIMIZATION to "basic") to (encoder.copy(optimization = OptLevel.BASIC_OPT) to search),
+            settings(OfflineTransducerEngine.HINT_OPTIMIZATION to "extended") to (encoder.copy(optimization = OptLevel.EXTENDED_OPT) to search),
+        )
+        for ((given, sessions) in cases) {
+            assertWithMessage("encoder under $given").that(given.encoderSession()).isEqualTo(sessions.first)
+            assertWithMessage("search under $given").that(given.searchSession()).isEqualTo(sessions.second)
         }
     }
 
@@ -591,8 +633,9 @@ class OfflineTransducerEngineTest {
             assertWithMessage(text).that(clip.differences(text)).isAtMost(clip.allowed)
             assertThat(reusedText).isEqualTo(text)
             assertWithMessage(basicText).that(clip.differences(basicText)).isAtMost(clip.allowed)
-            // The report names a setting only when it is not the default.
-            assertThat(reusedDetail).isEqualTo("$detail, plan reuse")
+            // The report always says which plan ran, and an optimisation level only when it is not the default.
+            assertThat(detail).endsWith(", parallel plan")
+            assertThat(reusedDetail).isEqualTo(detail.replace("parallel plan", "plan reuse"))
             assertThat(basicDetail).isEqualTo("$detail, opt basic")
         }
     }
@@ -622,11 +665,11 @@ class OfflineTransducerEngineTest {
     private fun onePass(engine: SpeechEngine, pcm: FloatArray): String =
         engine.newSession().use { it.accept(pcm); it.finish() }.text
 
-    /** Live text in the scripts without spaces: Japanese, Chinese (recurrent decoder) and Thai. */
+    /** Live text in the scripts without spaces: Japanese, Chinese (recurrent decoder), Thai and Lao. */
     @Test
     fun liveTextWithoutSpacesCommitsWhileTheSpeakerTalksAndEndsAsTheWholeClip() {
-        val present = tinyAsrClips.filter { it.language in setOf("ja", "zh-hans", "th") && tinyAsrZip(it).isFile && tinyAsrWav(it).isFile }
-        assumeTrue("no TinyASR pack with its test clip; ${tinyAsrHint("ja, zh-hans and th")}", present.isNotEmpty())
+        val present = tinyAsrClips.filter { it.language in setOf("ja", "zh-hans", "zh-hant", "th", "lo") && tinyAsrZip(it).isFile && tinyAsrWav(it).isFile }
+        assumeTrue("no TinyASR pack with its test clip; ${tinyAsrHint("ja, zh-hans, zh-hant, th and lo")}", present.isNotEmpty())
         for (clip in present) {
             withImportedTinyAsrPack(clip) { engine ->
                 val pcm = readWav(tinyAsrWav(clip))
@@ -636,7 +679,9 @@ class OfflineTransducerEngineTest {
                     "differences from one pass=${clip.differences(final.text, whole)} | ${final.text}")
                 for (p in partials) println("  ${SpeechUnits.join(p.units.take(p.stableWordCount))} | ${p.pendingText}")
                 assertWithMessage("${clip.language}: ${final.text}").that(clip.differences(final.text, whole)).isAtMost(clip.allowed)
-                assertWithMessage("${clip.language} early characters").that(partials.last().stableWordCount).isGreaterThan(0)
+                // Before the last partial, not only in it: that one may hear the whole clip already.
+                assertWithMessage("${clip.language} partials with committed characters before the last")
+                    .that(partials.dropLast(1).count { it.stableWordCount > 0 }).isGreaterThan(0)
                 // Only ever grows, its spacing included.
                 var committed = ""
                 for (h in partials + final) {
