@@ -71,10 +71,13 @@ importing one's own GIFs next, then take the current packs down; limit `make_pac
 collection is on the maintainer's USB drive (62 GB Giphy originals for 37,913 of the GIFs, 12 GB Discord originals).
 F-Droid 2026-12-28 14:39 UTC: still 1.5.0, its metadata not updated yet (last touched 12-11).
 
+**Next work, in order: [`2027-01-02-post-2.0-work-plan.md`](../docs/plans/2027-01-02-post-2.0-work-plan.md)** (maintainer's go 2027-01-02, Fable reviews
+architecture changes). In progress: contractions. F-Droid serves 2.0.0 (checked 2027-01-02); the metadata copy is not synced yet.
+
 **Keyboard bench on the published 2.0.0, done** (2027-01-01; [doc](../docs/eval/2027-01-01-keyboard-bench-v200.md)). README table now from two
 Sagas and the Pixel 8 Pro, no SwiftKey caveat, no asterisk. In December Gboard, SwiftKey and FUTO had learned the first slang list; the
 README uses the unseen second one. All phones restored; the rooted Saga's extra keyboards removed. Pixel 8 Pro is `192.168.0.253` now.
-Open from it (agent): (1) contractions: behind all four others, tapped (88 %) and swiped (80 %); (2) typing a word it knows, with learning on, did not
+Open from it (agent): (1) contractions: tapped, only the five that are real words (`id ill its well were`) are missed, plain ones are 30 of 30; swiped, `theyre werent wheres wasnt` are real misses; (2) typing a word it knows, with learning on, did not
 make CleverKeys swipe it better; three others gained (untested: accepting "Prefer … when swiping?"); (3) everyday sentences swiped at an even speed fell by 5 of 90 between `fb04cfda1` and 2.0.0, cause unknown;
 (4) French `près`, `J'aime`, `clé` still wrong when tapped without accents; (5) Colemak `the → tn` (9 of 13 missed sentences).
 
