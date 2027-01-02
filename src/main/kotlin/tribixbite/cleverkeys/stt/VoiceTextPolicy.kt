@@ -249,6 +249,10 @@ class VoiceTextPlanner(
         val units = hypothesis.units
         val first = units.firstOrNull() ?: return units
         if (units.size > 1 && !units[1].spaceBefore) return units // glued: see the class comment
+        // TODO: a hypothesis of "T" alone, committed in mid-sentence, is lowered here before the
+        //  next pass says "Tシャツ", and "tシャツ" stays. Two passes must agree on the lone letter,
+        //  so it takes a pause right after it. Holding such a unit back would delay every first
+        //  word of dictated Latin text by a pass (test: knownLimitALatinLetterCommitted…).
         return listOf(first.copy(text = caseFirstWord(first.text))) + units.drop(1)
     }
 

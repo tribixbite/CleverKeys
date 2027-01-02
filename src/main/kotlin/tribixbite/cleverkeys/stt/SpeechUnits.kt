@@ -114,16 +114,22 @@ object SpeechUnits {
     private fun startsUnit(previous: Int, cp: Int): Boolean =
         !attaches(cp) && previous !in STACKERS && (isSpaceless(previous) || isSpaceless(cp))
 
-    /** The last character of [text] that is not an attached mark, or its last mark if all are. */
+    /**
+     * The character at the end of [text] that decides, in [split], whether a new unit begins after
+     * it: the last one that is not an attached mark. Marks that follow a space (or nothing) have no
+     * such character; there [split] goes by the first of them, and so does this.
+     */
     private fun lastBase(text: CharSequence): Int? {
-        if (text.isEmpty()) return null
+        var firstMark: Int? = null
         var end = text.length
         while (end > 0) {
             val cp = Character.codePointBefore(text, end)
+            if (firstMark != null && isSpace(cp)) return firstMark
             if (!attaches(cp) || cp in STACKERS) return cp
+            firstMark = cp
             end -= Character.charCount(cp)
         }
-        return Character.codePointBefore(text, text.length)
+        return firstMark
     }
 
     /**
@@ -138,7 +144,8 @@ object SpeechUnits {
     private fun isSpace(cp: Int): Boolean = Character.isWhitespace(cp) || Character.isSpaceChar(cp)
 
     private fun isSpaceless(cp: Int): Boolean =
-        cp >= FIRST_SPACELESS && (inRanges(SOUTH_EAST_ASIAN, cp) || (isCjk(cp) && !isFullwidthAlphanumeric(cp)))
+        cp >= FIRST_SPACELESS && cp != BAHT && cp != RIEL &&
+            (inRanges(SOUTH_EAST_ASIAN, cp) || (isCjk(cp) && !isFullwidthAlphanumeric(cp)))
 
     private fun isCjk(cp: Int): Boolean = cp >= FIRST_SPACELESS && inRanges(CJK, cp)
 
@@ -153,6 +160,11 @@ object SpeechUnits {
     private const val ZWJ = 0x200D
     private const val THAI_SARA_AM = 0x0E33
     private const val LAO_AM = 0x0EB3
+
+    // Currency signs that Unicode keeps in the Thai and Khmer blocks: ฿100 is one unit like $100.
+    private const val BAHT = 0x0E3F
+    private const val RIEL = 0x17DB
+
     private val HALFWIDTH_VOICING = 0xFF9E..0xFF9F
 
     /** Burmese virama and Khmer coeng: the letter after one is written under the letter before it. */

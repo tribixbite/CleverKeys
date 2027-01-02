@@ -64,6 +64,14 @@ class SpeechUnitsTest {
         assertThat(shown("မန္တ")).containsExactly("မ", "န္တ").inOrder()
     }
 
+    /** In the Thai and Khmer blocks, but written like $ and €: an amount is one word. */
+    @Test
+    fun aCurrencySignStaysWithItsAmount() {
+        assertThat(shown("฿100")).containsExactly("฿100")
+        assertThat(shown("ราคา฿100 บาท")).containsExactly("ร", "า", "ค", "า", "฿100", "_บ", "า", "ท").inOrder()
+        assertThat(shown("៛100")).containsExactly("៛100")
+    }
+
     @Test
     fun hanOutsideTheBasicPlaneIsNotCutInHalf() {
         assertThat(shown("𠮷野家𠀋")).containsExactly("𠮷", "野", "家", "𠀋").inOrder()
@@ -85,6 +93,7 @@ class SpeechUnitsTest {
             "iPhoneを買った Android も",
             "ខ្មែរ ၁၂ မြန်မာ",
             "𠮷野家 a𠀋b",
+            "น ่ok", // a stray tone mark after a space is a unit by itself
         )) {
             val units = SpeechUnits.split(text)
             assertThat(SpeechUnits.join(units)).isEqualTo(text)

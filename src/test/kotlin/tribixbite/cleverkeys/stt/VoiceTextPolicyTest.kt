@@ -474,6 +474,19 @@ class VoiceTextPolicyTest {
         assertThat(run("昨日", "中学は")).isEqualTo("昨日中学は")
     }
 
+    /**
+     * A known limit, not a wish (TODO at `VoiceTextPlanner.casedUnits`): committed before the
+     * character it is glued to was heard, the letter still looks like a capitalised word.
+     */
+    @Test
+    fun knownLimitALatinLetterCommittedBeforeItsKanaIsLowered() {
+        val ed = FakeEditor("昨日、")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "昨日、")
+        ed.apply(p.onHypothesis(partial("T", 1)))
+        ed.apply(p.onHypothesis(final("Tシャツを買った")))
+        assertThat(ed.text).isEqualTo("昨日、tシャツを買った")
+    }
+
     @Test
     fun aForcedCutDropsAFullwidthClosingMark() {
         fun cut(text: String) = final(text).withoutClosingSentenceMark()

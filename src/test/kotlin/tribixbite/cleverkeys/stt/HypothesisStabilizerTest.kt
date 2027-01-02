@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys.stt
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /** [HypothesisStabilizer]: the two-pass agreement rule and its "commits never change" guarantee. */
@@ -161,20 +162,68 @@ class HypothesisStabilizerTest {
         assertThat(commitThenFinal("「はい」", "「はい」。次")).isEqualTo("「はい」。次")
     }
 
+    /** [commitThenFinal] for each `committed to final`, next to the text it has to give. */
+    private fun assertFinals(vararg cases: Pair<Pair<String, String>, String>) {
+        val actual = cases.associate { (passes, _) -> passes to commitThenFinal(passes.first, passes.second) }
+        assertThat(actual).containsExactlyEntriesIn(cases.toMap())
+    }
+
+    /**
+     * The boundary lies behind Latin words or numbers, but what a pass inserts before it is text
+     * without spaces: it moves by characters, further than words ever move it.
+     */
+    @Test
+    fun charactersInsertedBeforeABoundaryBetweenWordsRepeatNothing() {
+        assertFinals(
+            ("昨日は大学で iPhone 15" to "昨日は新しい市立大学で iPhone 15 を買った。") to "昨日は大学で iPhone 15 を買った。",
+            ("เขาไปโรงเรียนปี 1963 2000" to "เขาเคยไปที่โรงเรียนปี 1963 2000 แล้ว") to "เขาไปโรงเรียนปี 1963 2000 แล้ว",
+            // Nothing committed is a character: only the pass shows what shifted the boundary.
+            ("NHK 15" to "今日の朝のNHK 15 を見た。") to "NHK 15 を見た。",
+        )
+    }
+
+    @Test
+    fun charactersDroppedBeforeABoundaryBetweenWordsLoseNothing() {
+        assertFinals(
+            ("昨日は新しい市立大学で iPhone 15" to "昨日は大学で iPhone 15 を買った。") to "昨日は新しい市立大学で iPhone 15 を買った。",
+            ("เขาเคยไปที่โรงเรียนปี 1963 2000" to "เขาไปโรงเรียนปี 1963 2000 แล้ว") to "เขาเคยไปที่โรงเรียนปี 1963 2000 แล้ว",
+        )
+    }
+
+    /** What opens a quotation or an amount belongs to the text after it: no revision of a 。. */
+    @Test
+    fun anOpeningMarkAfterTheBoundaryIsNotTakenForARevisedClosingOne() {
+        assertFinals(
+            ("今日は。" to "今日は「雨」だ。") to "今日は。「雨」だ。",
+            ("今日は。" to "今日は、「雨」だ。") to "今日は。「雨」だ。",
+            ("今日は。" to "今日は￥100だ。") to "今日は。￥100だ。",
+            // Committed itself, it is not written twice, whatever stands before it now.
+            ("今日は「" to "今日は「雨」だ。") to "今日は「雨」だ。",
+            ("今日は「" to "今日は。「雨」だ。") to "今日は「雨」だ。",
+            ("今日は。「" to "今日は「雨」だ。") to "今日は。「雨」だ。",
+            ("「" to "「はい」") to "「はい」",
+        )
+    }
+
+    /**
+     * Each prefix is heard twice, so all of it is committed before the text goes on: every space
+     * then stands at a commit boundary once, where only the unit after it knows about it.
+     */
     @Test
     fun spacesInsideThaiAndLaoTextSurvive() {
         for (text in listOf("แจเนียล เลนเชิญผู้เชี่ยวชาญ", "ໃນປີ 1963 ນໍ້າຖ້ວມ", "iPhoneを買った Android も")) {
+            val units = SpeechUnits.split(text)
             val s = HypothesisStabilizer()
-            var last = ""
-            // Every prefix as a pass, as a growing segment gives them.
-            for (end in 1..text.length) {
-                val h = s.update(text.substring(0, end), isFinal = false)
-                val stable = h.stableWordCount
-                assertThat(h.text).isEqualTo(text.substring(0, end).trim())
-                assertThat(h.words.take(stable)).isEqualTo(h.stableWords)
-                last = h.text
+            for (n in 1..units.size) {
+                // Whole units: a prefix that ends inside one is a revision of it, not growth.
+                val prefix = SpeechUnits.join(units.take(n))
+                val grown = s.update(prefix, isFinal = false)
+                assertThat(grown.text).isEqualTo(prefix)
+                assertWithMessage(prefix).that(grown.stableWordCount).isEqualTo(n - 1)
+                val settled = s.update(prefix, isFinal = false)
+                assertThat(settled.text).isEqualTo(prefix)
+                assertWithMessage(prefix).that(settled.stableWordCount).isEqualTo(n)
             }
-            assertThat(last).isEqualTo(text)
             assertThat(s.update(text, isFinal = true).text).isEqualTo(text)
         }
     }
