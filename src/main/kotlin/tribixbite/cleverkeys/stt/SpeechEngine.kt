@@ -21,9 +21,10 @@ import java.io.File
  *
  * @property text the whole transcript of the session so far, as the engine would type it
  *   (engine-normalised spacing; may be empty).
- * @property stableWordCount how many leading whitespace-separated words of [text] the engine
- *   will not revise any more. They may be committed to the editor; the rest is a pending tail
- *   that may still change on the next pass.
+ * @property stableWordCount how many leading words of [text] the engine will not revise any more.
+ *   They may be committed to the editor; the rest is a pending tail that may still change on the
+ *   next pass. A word here is a [SpeechUnit]: what stands between spaces, or one character in a
+ *   script written without them.
  * @property isFinal true for the result of [SpeechSession.finish]: nothing will change, every
  *   word is stable.
  */
@@ -32,23 +33,26 @@ data class SpeechHypothesis(
     val stableWordCount: Int,
     val isFinal: Boolean,
 ) {
-    /** The transcript split into words (whitespace-separated, empties dropped). */
+    /** The transcript split into its units; [stableWordCount] counts these. */
+    val units: List<SpeechUnit> get() = SpeechUnits.split(text)
+
+    /** The text of each of [units]. */
     val words: List<String> get() = splitWords(text)
 
     /** The stable leading words, clamped to the word count. */
-    val stableWords: List<String> get() = words.take(stableWordCount.coerceIn(0, words.size))
+    val stableWords: List<String> get() = words.take(stableWordCount.coerceAtLeast(0))
 
     /** The pending (still revisable) tail words. */
-    val pendingWords: List<String> get() = words.drop(stableWordCount.coerceIn(0, words.size))
+    val pendingWords: List<String> get() = words.drop(stableWordCount.coerceAtLeast(0))
+
+    /** The pending tail as text. */
+    val pendingText: String get() = SpeechUnits.join(units.drop(stableWordCount.coerceAtLeast(0)))
 
     companion object {
         val EMPTY = SpeechHypothesis("", 0, isFinal = false)
 
-        /** Whitespace word split shared by every stability calculation. */
-        fun splitWords(text: String): List<String> =
-            text.split(WHITESPACE).filter { it.isNotEmpty() }
-
-        private val WHITESPACE = Regex("\\s+")
+        /** The words of [text] as [stableWordCount] counts them ([SpeechUnits.split]). */
+        fun splitWords(text: String): List<String> = SpeechUnits.split(text).map { it.text }
     }
 }
 

@@ -95,23 +95,111 @@ class HypothesisStabilizerTest {
         }
     }
 
+    // ---- scripts written without spaces: a unit is a character (SpeechUnits) -------------------
+
+    @Test
+    fun textWithoutSpacesCommitsCharacterByCharacterAndLosesNothing() {
+        val s = HypothesisStabilizer()
+        assertThat(s.update("うちの中学は", isFinal = false).stableWordCount).isEqualTo(0)
+        // The second pass agrees on the six characters it shares with the first.
+        val p = s.update("うちの中学は弁当", isFinal = false)
+        assertThat(p.stableWords.joinToString("")).isEqualTo("うちの中学は")
+        assertThat(p.text).isEqualTo("うちの中学は弁当")
+        // A hesitation (two equal passes) commits the rest, and what is said next still arrives.
+        assertThat(s.update("うちの中学は弁当", isFinal = false).stableWordCount).isEqualTo(8)
+        assertThat(s.update("うちの中学は弁当を買う", isFinal = false).text).isEqualTo("うちの中学は弁当を買う")
+        val f = s.update("うちの中学は弁当を買う。", isFinal = true)
+        assertThat(f.text).isEqualTo("うちの中学は弁当を買う。")
+        assertThat(f.stableWordCount).isEqualTo(f.words.size)
+    }
+
+    /** Commit [committed] (two equal passes), then end the segment with [final]. */
+    private fun commitThenFinal(committed: String, final: String): String {
+        val s = HypothesisStabilizer()
+        s.update(committed, isFinal = false)
+        val p = s.update(committed, isFinal = false)
+        assertThat(p.stableWordCount).isEqualTo(p.words.size)
+        val f = s.update(final, isFinal = true)
+        assertThat(f.stableWordCount).isEqualTo(f.words.size)
+        return f.text
+    }
+
+    @Test
+    fun aWordInsertedBeforeTheBoundaryOfTextWithoutSpacesRepeatsNothing() {
+        // Two and three characters, far from the boundary and close to it.
+        assertThat(commitThenFinal("昨日は大学で友達に", "昨日は市立大学で友達に会った。")).isEqualTo("昨日は大学で友達に会った。")
+        assertThat(commitThenFinal("昨日は大学で友達に", "昨日は大学で新しい友達に会った。")).isEqualTo("昨日は大学で友達に会った。")
+        assertThat(commitThenFinal("昨日は大学で友達", "昨日は大学で新しい友達に会った。")).isEqualTo("昨日は大学で友達に会った。")
+        // Thai: the inserted word is four units (a vowel sign or tone mark is none).
+        assertThat(commitThenFinal("เขาไปโรงเรียน", "เขาเคยไปโรงเรียนแล้ว")).isEqualTo("เขาไปโรงเรียนแล้ว")
+    }
+
+    @Test
+    fun aWordDroppedBeforeTheBoundaryOfTextWithoutSpacesLosesNothing() {
+        assertThat(commitThenFinal("昨日は市立大学で友達に", "昨日は大学で友達に会った。")).isEqualTo("昨日は市立大学で友達に会った。")
+        assertThat(commitThenFinal("昨日は大学で新しい友達に", "昨日は大学で友達に会った。")).isEqualTo("昨日は大学で新しい友達に会った。")
+        assertThat(commitThenFinal("昨日は大学で新しい友達", "昨日は大学で友達に会った。")).isEqualTo("昨日は大学で新しい友達に会った。")
+    }
+
+    /** A passage said twice: its own characters recur, and the copy nearest the boundary counts. */
+    @Test
+    fun aRepeatedPhraseWithoutSpacesIsKept() {
+        assertThat(commitThenFinal("はい、はい", "はい、はい、はい。")).isEqualTo("はい、はい、はい。")
+        assertThat(commitThenFinal("弁当を買う。", "弁当を買う。弁当を買う。")).isEqualTo("弁当を買う。弁当を買う。")
+    }
+
     /**
-     * A KNOWN LIMIT, not a wish: why `scripts/build_voice_pack.py` builds no Japanese, Chinese,
-     * Thai or Lao pack. A word is what stands between spaces, so in such a script the whole
-     * segment is one word.
-     * TODO: split these scripts into units before they get a pack, then turn this test round.
+     * A mark is a unit of its own here and passes disagree about marks most of all: one that was
+     * committed and then revised must neither pull the boundary to another mark nor shift it.
      */
     @Test
-    fun textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost() {
+    fun aRevisedMarkAtTheBoundaryOfTextWithoutSpacesLosesNoWords() {
+        assertThat(commitThenFinal("昨日は。", "昨日は大学、行った。")).isEqualTo("昨日は。大学、行った。")
+        assertThat(commitThenFinal("昨日は。", "昨日は、大学に行った。")).isEqualTo("昨日は。大学に行った。")
+        assertThat(commitThenFinal("今日は、雨", "今日は雨が降る。")).isEqualTo("今日は、雨が降る。")
+        assertThat(commitThenFinal("今日は雨", "今日は、雨が降る。")).isEqualTo("今日は雨が降る。")
+        assertThat(commitThenFinal("「はい」", "「はい」。次")).isEqualTo("「はい」。次")
+    }
+
+    @Test
+    fun spacesInsideThaiAndLaoTextSurvive() {
+        for (text in listOf("แจเนียล เลนเชิญผู้เชี่ยวชาญ", "ໃນປີ 1963 ນໍ້າຖ້ວມ", "iPhoneを買った Android も")) {
+            val s = HypothesisStabilizer()
+            var last = ""
+            // Every prefix as a pass, as a growing segment gives them.
+            for (end in 1..text.length) {
+                val h = s.update(text.substring(0, end), isFinal = false)
+                val stable = h.stableWordCount
+                assertThat(h.text).isEqualTo(text.substring(0, end).trim())
+                assertThat(h.words.take(stable)).isEqualTo(h.stableWords)
+                last = h.text
+            }
+            assertThat(last).isEqualTo(text)
+            assertThat(s.update(text, isFinal = true).text).isEqualTo(text)
+        }
+    }
+
+    /** The vowel sign or tone mark is the difference between two Thai or Lao units. */
+    @Test
+    fun aRevisedVowelSignIsARevisionNotAnAgreement() {
         val s = HypothesisStabilizer()
-        // While the speaker talks each pass is another "word": nothing is ever committed.
-        assertThat(s.update("うちの中学は", isFinal = false).stableWordCount).isEqualTo(0)
-        assertThat(s.update("うちの中学は弁当", isFinal = false).stableWordCount).isEqualTo(0)
-        // Two passes without new text (a hesitation) commit all of it as one word…
-        assertThat(s.update("うちの中学は弁当", isFinal = false).stableWordCount).isEqualTo(1)
-        // …and the rest of the segment counts as a revision of that word: dropped, final included.
-        assertThat(s.update("うちの中学は弁当を買う", isFinal = false).text).isEqualTo("うちの中学は弁当")
-        assertThat(s.update("うちの中学は弁当を買う。", isFinal = true).text).isEqualTo("うちの中学は弁当")
+        s.update("ที", isFinal = false)
+        assertThat(s.update("ทิ", isFinal = false).stableWordCount).isEqualTo(0)
+        assertThat(HypothesisStabilizer.normalise("น้")).isNotEqualTo(HypothesisStabilizer.normalise("นี"))
+        // Han outside the basic plane are letters too, and two of them are not equal.
+        assertThat(HypothesisStabilizer.normalise("𠮷")).isNotEqualTo(HypothesisStabilizer.normalise("𠀋"))
+        assertThat(HypothesisStabilizer.normalise("。")).isEqualTo("")
+    }
+
+    /** A revised pass may put a Latin word right behind a committed one: they must stay two units. */
+    @Test
+    fun theStableCountStaysTrueWhenARevisionWouldFuseTwoLatinWords() {
+        val s = HypothesisStabilizer()
+        s.update("A", isFinal = false)
+        assertThat(s.update("A", isFinal = false).stableWords).containsExactly("A")
+        val f = s.update("あB", isFinal = true)
+        assertThat(f.words).containsExactly("A", "B").inOrder()
+        assertThat(f.stableWordCount).isEqualTo(2)
     }
 
     @Test

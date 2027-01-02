@@ -889,6 +889,7 @@ tasks.register('runPureTests', JavaExec) {
     // Moonshine v2 model (skipped unless build/voicepacks/ + ~/.cache/cleverkeys-test/voice-samples exist).
     'tribixbite.cleverkeys.stt.VoicePackManifestTest',
     'tribixbite.cleverkeys.stt.SpeechEngineRegistryTest',
+    'tribixbite.cleverkeys.stt.SpeechUnitsTest',
     'tribixbite.cleverkeys.stt.HypothesisStabilizerTest',
     'tribixbite.cleverkeys.stt.VoiceSessionMachineTest',
     'tribixbite.cleverkeys.stt.VoiceTextPolicyTest',

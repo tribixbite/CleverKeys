@@ -585,7 +585,7 @@ class VoiceInputController(
             if (!write(ops)) return
             host.onFieldEditedExternally()
         }
-        if (!h.isFinal && machine.state == VoiceState.LISTENING) showPending(h.pendingWords.joinToString(" "))
+        if (!h.isFinal && machine.state == VoiceState.LISTENING) showPending(h.pendingText)
     }
 
     /**

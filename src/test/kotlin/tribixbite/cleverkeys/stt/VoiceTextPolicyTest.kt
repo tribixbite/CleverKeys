@@ -372,4 +372,145 @@ class VoiceTextPolicyTest {
         ed.apply(p.onSegmentEnd(final("It is done.").withoutClosingSentenceMark()))
         assertThat(ed.text).isEqualTo("It is done.")
     }
+
+    // ---- scripts written without spaces (SpeechUnits) --------------------------------------
+
+    @Test
+    fun japaneseAndChineseSegmentsJoinWithoutASpace() {
+        for (trailing in listOf(false, true)) {
+            val ed = FakeEditor("")
+            dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "", trailingSpace = trailing), ed, "パンを買う。", "パンを買う。", "終わり")
+            assertThat(ed.text).isEqualTo("パンを買う。パンを買う。終わり")
+            val zh = FakeEditor("他说")
+            dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "他说", trailingSpace = trailing), zh, "这并不是告别，", "这是开始。")
+            assertThat(zh.text).isEqualTo("他说这并不是告别，这是开始。")
+        }
+    }
+
+    @Test
+    fun thaiAndLaoSegmentsKeepTheSpaceBetweenClauses() {
+        for (trailing in listOf(false, true)) {
+            val ed = FakeEditor("")
+            dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "", trailingSpace = trailing), ed, "แจเนียล เลนเชิญ", "ผู้เชี่ยวชาญ")
+            assertThat(ed.text.trimEnd()).isEqualTo("แจเนียล เลนเชิญ ผู้เชี่ยวชาญ")
+            assertThat(ed.text.endsWith(" ")).isEqualTo(trailing)
+            val lo = FakeEditor("")
+            dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "", trailingSpace = trailing), lo, "ໃນປີ 1963 ນໍ້າຖ້ວມ", "ຢຸດລົງ")
+            assertThat(lo.text.trimEnd()).isEqualTo("ໃນປີ 1963 ນໍ້າຖ້ວມ ຢຸດລົງ")
+        }
+    }
+
+    @Test
+    fun aSpaceStandsBetweenLatinTextAndASpacelessScriptAcrossSegments() {
+        val ed = FakeEditor("hello")
+        dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "hello"), ed, "日本", "World")
+        assertThat(ed.text).isEqualTo("hello 日本 world")
+        // A Han character outside the basic plane is two chars, neither of them a letter.
+        val rare = FakeEditor("hello")
+        rare.apply(VoiceTextPlanner(VoiceFieldKind.TEXT, "hello").onHypothesis(final("𠮷野家")))
+        assertThat(rare.text).isEqualTo("hello 𠮷野家")
+        // A mark attaches to the word before it, and a fullwidth one brings its own space.
+        val marks = FakeEditor("hello")
+        dictate(VoiceTextPlanner(VoiceFieldKind.TEXT, "hello"), marks, "。", "50円です。")
+        assertThat(marks.text).isEqualTo("hello。50円です。")
+    }
+
+    @Test
+    fun aCommitBoundaryInsideTextWithoutSpacesAddsNone() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        val ops = p.onHypothesis(partial("うちの中学は", 3))
+        assertThat(ops).containsExactly(Commit("うちの"), SetComposing("中学は")).inOrder()
+        ed.apply(ops)
+        ed.apply(p.onHypothesis(partial("うちの中学は50円", 7)))
+        assertThat(ed.committed).isEqualTo("うちの中学は50")
+        assertThat(ed.composing).isEqualTo("円")
+        ed.apply(p.onHypothesis(final("うちの中学は50円の iPhone です")))
+        assertThat(ed.text).isEqualTo("うちの中学は50円の iPhone です")
+        // Thai: glued inside the clause, and the model's own space where it put one.
+        val th = FakeEditor("")
+        val t = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        val text = "ในปี 1963 น้ำท่วม"
+        for (n in 0..SpeechHypothesis.splitWords(text).size) {
+            th.apply(t.onHypothesis(partial(text, n)))
+            assertThat(th.text).isEqualTo(text)
+        }
+    }
+
+    @Test
+    fun blindAndInlineFieldsAppendTextWithoutSpacesAsItIs() {
+        val blind = VoiceTextPlanner(VoiceFieldKind.BLIND, null)
+        assertThat(blind.onHypothesis(partial("うちの中学", 3))).containsExactly(Commit("うちの"))
+        assertThat(blind.onSegmentEnd(final("うちの中学。"))).containsExactly(Commit("中学。"))
+        assertThat(blind.onHypothesis(final("弁当"))).containsExactly(Commit("弁当"))
+        val inline = VoiceTextPlanner(VoiceFieldKind.INLINE, "猫の")
+        assertThat(inline.onHypothesis(partial("動画を", 2))).containsExactly(Commit("動画"))
+        assertThat(inline.onHypothesis(final("動画を見る"))).containsExactly(Commit("を見る"))
+    }
+
+    @Test
+    fun theFullwidthFullStopEndsASentence() {
+        val ed = FakeEditor("終わり。")
+        ed.apply(VoiceTextPlanner(VoiceFieldKind.TEXT, "終わり。").onHypothesis(final("hello there")))
+        assertThat(ed.text).isEqualTo("終わり。Hello there")
+        for (mark in listOf("！", "？")) {
+            val e = FakeEditor("何$mark ")
+            e.apply(VoiceTextPlanner(VoiceFieldKind.TEXT, "何$mark ").onHypothesis(final("hello")))
+            assertThat(e.text).isEqualTo("何$mark Hello")
+        }
+    }
+
+    /** Japanese and Chinese have no sentence case: a Latin letter glued to them is a spelling. */
+    @Test
+    fun latinLettersGluedToASpacelessScriptKeepTheirCase() {
+        fun run(before: String, said: String): String {
+            val ed = FakeEditor(before)
+            ed.apply(VoiceTextPlanner(VoiceFieldKind.TEXT, before).onHypothesis(final(said)))
+            return ed.text
+        }
+        assertThat(run("昨日、", "Tシャツを買った")).isEqualTo("昨日、Tシャツを買った")
+        assertThat(run("", "iPhoneを買った")).isEqualTo("iPhoneを買った")
+        assertThat(run("昨日、", "ＮＨＫで見た")).isEqualTo("昨日、ＮＨＫで見た")
+        assertThat(run("昨日", "中学は")).isEqualTo("昨日中学は")
+    }
+
+    @Test
+    fun aForcedCutDropsAFullwidthClosingMark() {
+        fun cut(text: String) = final(text).withoutClosingSentenceMark()
+        assertThat(cut("弁当を買う。").text).isEqualTo("弁当を買う")
+        assertThat(cut("弁当を買う。").stableWordCount).isEqualTo(5)
+        assertThat(cut("本当！？").text).isEqualTo("本当")
+        assertThat(cut("弁当を、買う").text).isEqualTo("弁当を、買う")
+        assertThat(cut("弁当を、").text).isEqualTo("弁当を、")
+        assertThat(cut("彼は言う「はい。」").text).isEqualTo("彼は言う「はい。」")
+        assertThat(cut("ในปี 1963.").text).isEqualTo("ในปี 1963")
+        // The next segment goes straight on.
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "", trailingSpace = true)
+        ed.apply(p.onHypothesis(partial("弁当を買う。", 4)))
+        ed.apply(p.onSegmentEnd(cut("弁当を買う。")))
+        ed.apply(p.onHypothesis(final("つもりだ。")))
+        assertThat(ed.text).isEqualTo("弁当を買うつもりだ。")
+    }
+
+    @Test
+    fun anEditInsideTextWithoutSpacesGoesOnWithoutASpace() {
+        val ed = FakeEditor("")
+        val p = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        ed.apply(p.onHypothesis(partial("ผู้เชี่ยวช", 2)))
+        // The user deletes nothing and types nothing that shows: the caret moved and came back.
+        ed.apply(p.onManualEdit())
+        p.refreshContext(ed.text)
+        ed.apply(p.onHypothesis(final("ผู้เชี่ยวชาญ 50")))
+        assertThat(ed.text).isEqualTo("ผู้เชี่ยวชาญ 50")
+        // A Latin word typed in between is a word of its own.
+        val typed = FakeEditor("")
+        val q = VoiceTextPlanner(VoiceFieldKind.TEXT, "")
+        typed.apply(q.onHypothesis(partial("ผู้เชี่ยวช", 2)))
+        typed.apply(q.onManualEdit())
+        typed.committed += " ok"
+        q.refreshContext(typed.text)
+        typed.apply(q.onHypothesis(final("ผู้เชี่ยวชาญ")))
+        assertThat(typed.text).isEqualTo("ผู้เชี่ยวช ok าญ")
+    }
 }

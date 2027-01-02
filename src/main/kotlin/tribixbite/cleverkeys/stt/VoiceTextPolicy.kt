@@ -61,19 +61,32 @@ sealed interface VoiceTextOp {
  * loses its full stop; "Dr." before the cut loses its dot; and a proper noun that opens the
  * next segment is lowered like any other capital (the planner spares only "I" and words such
  * as "iPhone"). Only a mark that is the word's last character is dropped (`had."` stays). The
- * marks are the Latin ones: the planner's own sentence rule knows no others either.
+ * marks are the ones the planner's own sentence rule knows ([SENTENCE_MARKS]), the fullwidth
+ * 。！？ among them. Those are units of their own, so a run of them ("！？") goes as a whole.
  */
 fun SpeechHypothesis.withoutClosingSentenceMark(): SpeechHypothesis {
-    val all = words
-    val last = all.lastOrNull() ?: return this
-    val trimmed = last.trimEnd { it in CLOSING_SENTENCE_MARKS }
-    if (trimmed.length == last.length || '.' in trimmed) return this
-    // A last "word" that was only marks ("…") goes entirely.
-    val kept = if (trimmed.isEmpty()) all.dropLast(1) else all.dropLast(1) + trimmed
-    return SpeechHypothesis(kept.joinToString(" "), stableWordCount.coerceAtMost(kept.size), isFinal)
+    val kept = units.toMutableList()
+    var changed = false
+    while (kept.isNotEmpty()) {
+        val last = kept.last()
+        val trimmed = last.text.trimEnd { it in SENTENCE_MARKS }
+        if (trimmed.length == last.text.length || '.' in trimmed) break
+        changed = true
+        kept.removeAt(kept.lastIndex)
+        if (trimmed.isNotEmpty()) {
+            kept += last.copy(text = trimmed)
+            break
+        }
+        // A last "word" that was only marks ("…") goes entirely, and with it the marks it was
+        // glued to; one that stood alone leaves the word before it as it is.
+        if (last.spaceBefore) break
+    }
+    if (!changed) return this
+    return SpeechHypothesis(SpeechUnits.join(kept), stableWordCount.coerceAtMost(kept.size), isFinal)
 }
 
-private const val CLOSING_SENTENCE_MARKS = ".!?…"
+/** What ends a sentence, in Latin and in Chinese and Japanese text. */
+private const val SENTENCE_MARKS = ".!?…。！？"
 
 /**
  * Turns a listening period's hypotheses into editor operations for one field (pure;
@@ -89,15 +102,20 @@ private const val CLOSING_SENTENCE_MARKS = ".!?…"
  * that did not answer the read) followed by everything this planner committed since (the
  * keyboard knows its own text, even in a blind field):
  *  - **Spacing**: a leading space when the dictation would otherwise fuse with the preceding
- *    character; words of one segment are joined by single spaces; [trailingSpace] (the user's
- *    "auto space after a suggestion") adds one after each segment's final text in TEXT fields,
- *    so the next segment needs no leading space and none is ever doubled.
+ *    character; units of one segment are joined as the engine spaced them ([SpeechUnits]);
+ *    [trailingSpace] (the user's "auto space after a suggestion") adds one after each segment's
+ *    final text in TEXT fields, so the next segment needs no leading space and none is ever
+ *    doubled. Chinese and Japanese put nothing between sentences: neither space is written between
+ *    two of their characters or after one of their marks. Thai, Lao, Khmer and Burmese get both
+ *    like Latin text: they write no space between words but one between clauses, and a segment
+ *    (speech up to a pause) is nearest to a clause.
  *  - **Capitalisation**: engines capitalise each utterance's (so each segment's) first word.
  *    Mid-sentence (the text before does not end a sentence) that capital is undone when
  *    [matchSentenceCase] is on — except for "I"-forms and words that are not plain capitalised
  *    (acronyms, "iPhone"). At a sentence start (after the engine's own `.`, `?`, `!` too) the
  *    first letter is capitalised. A blind field's first segment keeps the engine's casing (no
- *    context); later segments follow the planner's own text.
+ *    context); later segments follow the planner's own text. A first word glued to a script
+ *    without case ("Tシャツ", "iPhoneを") is never changed: its capital is spelling.
  *  - **Stability**: stable words are committed as they arrive; in TEXT fields the pending tail
  *    is composing text. BLIND and INLINE fields receive stable words only (append-only).
  *  - **Cancel** drops the composing tail; committed words stay (they were the user's to keep).
@@ -151,7 +169,7 @@ class VoiceTextPlanner(
     /** The operations for [hypothesis] (a partial or the period's final result). */
     fun onHypothesis(hypothesis: SpeechHypothesis): List<VoiceTextOp> {
         if (finished || kind == VoiceFieldKind.PASSWORD) return emptyList()
-        val words = casedWords(hypothesis)
+        val words = casedUnits(hypothesis)
         if (hypothesis.isFinal) {
             finished = true
             return finalOps(words)
@@ -180,7 +198,7 @@ class VoiceTextPlanner(
      */
     fun onSegmentEnd(hypothesis: SpeechHypothesis): List<VoiceTextOp> {
         if (finished || kind == VoiceFieldKind.PASSWORD) return emptyList()
-        val ops = finalOps(casedWords(hypothesis))
+        val ops = finalOps(casedUnits(hypothesis))
         committedWords = 0
         contextWord = 0
         segmentSent = false
@@ -227,26 +245,28 @@ class VoiceTextPlanner(
         return listOf(VoiceTextOp.ClearComposing)
     }
 
-    private fun casedWords(hypothesis: SpeechHypothesis): MutableList<String> {
-        val words = hypothesis.words.toMutableList()
-        if (words.isNotEmpty()) words[0] = caseFirstWord(words[0])
-        return words
+    private fun casedUnits(hypothesis: SpeechHypothesis): List<SpeechUnit> {
+        val units = hypothesis.units
+        val first = units.firstOrNull() ?: return units
+        if (units.size > 1 && !units[1].spaceBefore) return units // glued: see the class comment
+        return listOf(first.copy(text = caseFirstWord(first.text))) + units.drop(1)
     }
 
     /** Commit every word of a segment's final, drop a leftover composing span, auto-space. */
-    private fun finalOps(words: List<String>): List<VoiceTextOp> {
+    private fun finalOps(words: List<SpeechUnit>): List<VoiceTextOp> {
         val ops = ArrayList<VoiceTextOp>(3)
         commitThrough(words, words.size, ops)
         if (composing) {
             ops += VoiceTextOp.ClearComposing
             composing = false
         }
-        if (trailingSpace && kind == VoiceFieldKind.TEXT && segmentSent) commit(" ", ops)
+        // After Chinese or Japanese the next segment decides: a Latin one brings its own space.
+        if (trailingSpace && kind == VoiceFieldKind.TEXT && segmentSent && !SpeechUnits.endsCjk(written)) commit(" ", ops)
         return ops
     }
 
     /** Commit words up to [stable] that are not committed yet. */
-    private fun commitThrough(words: List<String>, stable: Int, ops: MutableList<VoiceTextOp>) {
+    private fun commitThrough(words: List<SpeechUnit>, stable: Int, ops: MutableList<VoiceTextOp>) {
         if (stable <= committedWords) return
         commit(joinFrom(words, committedWords, stable), ops)
         committedWords = stable
@@ -260,25 +280,26 @@ class VoiceTextPlanner(
     }
 
     /**
-     * Words [from, to) joined with spaces, with the separator the field needs before them:
-     * a space between this segment's pieces, or before the piece that follows [segmentContext]
-     * when that ends in a non-space character.
+     * Words [from, to) joined, with the separator the field needs before them: between this
+     * segment's pieces the space the engine wrote, if any; before the piece that follows
+     * [segmentContext] a space when that ends in a non-space character.
      */
-    private fun joinFrom(words: List<String>, from: Int, to: Int): String {
-        val body = words.subList(from, to).joinToString(" ")
-        val lead = when {
-            from > contextWord -> " "
-            needsLeadingSpace(body) -> " "
-            else -> ""
-        }
-        return lead + body
+    private fun joinFrom(words: List<SpeechUnit>, from: Int, to: Int): String {
+        val space = if (from > contextWord) words[from].spaceBefore else needsLeadingSpace(words, from)
+        return (if (space) " " else "") + SpeechUnits.join(words.subList(from, to))
     }
 
-    private fun needsLeadingSpace(body: String): Boolean {
+    private fun needsLeadingSpace(words: List<SpeechUnit>, from: Int): Boolean {
         val before = segmentContext ?: return false // BLIND, nothing written yet: never guessed
         if (before.isEmpty() || before.last().isWhitespace()) return false
+        val next = words[from]
+        if (SpeechUnits.meetWithoutSpace(before, next.text)) return false
+        // After the user's edit the segment goes on in the middle: text the engine glued to the
+        // word before it stays glued when such a character is still what stands there.
+        if (from > 0 && !next.spaceBefore && SpeechUnits.endsSpaceless(before)) return false
         // Punctuation that attaches to the previous word ("." "," "?" …) takes no space.
-        return body.firstOrNull()?.let { it.isLetterOrDigit() || it in OPENING } ?: false
+        val first = next.text.codePointAt(0)
+        return SpeechUnits.isLetterOrDigit(first) || OPENING.indexOf(next.text[0]) >= 0
     }
 
     private fun caseFirstWord(word: String): String {
@@ -297,7 +318,7 @@ class VoiceTextPlanner(
         private const val OPENING = "\"'“‘([{¿¡"
 
         /** Text before the cursor that ends a sentence (or a line) — capitalise after it. */
-        private val SENTENCE_START = Regex("(?:[.!?…]\\s*|\\n\\s*)$")
+        private val SENTENCE_START = Regex("(?:[$SENTENCE_MARKS]\\s*|\\n\\s*)$")
 
         /** "Hello", "Hello,", "A" — one leading capital then only non-uppercase letters. */
         fun isPlainCapitalised(word: String): Boolean {
