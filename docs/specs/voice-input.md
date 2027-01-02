@@ -368,8 +368,9 @@ exactly because the INT8 exports are unstable to tiny changes of their input: no
 features changed the Japanese text in 4 of 4 runs, 1e-4 the German in 5 of 12. So the text of a clip
 can also differ between CPUs and ONNX Runtime versions (app 1.21.1, reference 1.26). Accuracy
 was measured outside the app and for three languages: Spanish and German (research note section 13),
-English (sections 5, 9 and 10). No TinyASR
-pack has run on a phone in this engine.
+English (sections 5, 9 and 10). On a
+phone (Pixel 8 Pro): Spanish and German, 40 clips each, and one clip each of ja, zh-hans and th
+(section 16).
 
 Licence: the pack declares GPL-3.0 and carries two texts, `LICENSE` (GPL-3.0, the export
 repository's own file) and `LICENSE-APACHE-2.0.txt` (the model authors' file), so it meets either.
@@ -388,9 +389,13 @@ and the one join of dictated text:
   (`iPhone`, `50`, `ＮＨＫ`) stay whole. Korean writes spaces and is split at them. Each piece
   knows whether whitespace stood before it, and the join puts a space exactly there, so the spaces
   the Thai and Lao models write survive. Text without such a character splits and joins as before.
-- `stableWordCount` counts pieces. Where the committed boundary lies in such text,
-  `HypothesisStabilizer` finds it again in the next pass by up to six characters within 2k + 1 places
-  for k characters (words: two, within three), and leaves punctuation out of the comparison.
+- `stableWordCount` counts pieces. Where such text stands anywhere before the committed boundary,
+  `HypothesisStabilizer` finds the boundary again in the next pass by up to six pieces within 2k + 1
+  places for k pieces (text of words alone: two, within three), and leaves punctuation out of the
+  comparison. A closing mark there may be a revision of the committed one; an opening bracket,
+  opening quotation mark or currency sign belongs to what follows and is kept.
+- `฿` and `៛` are in the Thai and Khmer blocks but count as currency signs do elsewhere: `฿100` is one
+  piece.
 - `VoiceTextPlanner` puts nothing between two Chinese or Japanese characters across segments, nor
   after one of their marks, and no automatic trailing space after them. Thai, Lao, Khmer and Burmese
   segments get a space between them, as those scripts put one between clauses. `。`, `！` and `？` end a
@@ -403,10 +408,11 @@ and `…` are not counted as Chinese, so a segment that begins or ends with one 
 inside a word, and a committed character that later passes revise stays, as a committed word does. Khmer
 and Burmese have no model here; only the split was tested. The two Chinese packs both declare `zh`,
 which is what `activePack` looks up: with both installed the first by id (`zh-hans-tinyasr`) is used.
-No accuracy was measured for ja, zh, th or lo, and nothing of this has run on a phone.
+A single Latin letter that two passes heard alone in mid-sentence is committed in lower case before
+"Tシャツ" arrives (TODO in `VoiceTextPlanner`). No accuracy was measured for ja, zh, th or lo; on a phone ja,
+zh-hans and th ran with one clip each, lo and zh-hant not at all (research note section 16).
 
-Open for these packs: load time on a phone with the encoder's parallel execution mode ("ONNX
-Runtime settings" below; not measured yet); memory on a phone; German nouns (`caseFirstWord`
+Open for these packs: load time against CPU, a decision ("ONNX Runtime settings" below); German nouns (`caseFirstWord`
 lowers a segment's first word in mid-sentence, which is wrong for a noun). TODO: the recurrent decoder (de, fr) is tested only where a pack or export is present, so
 never on CI; that needs a small synthetic ONNX fixture with a `state` input.
 
@@ -437,21 +443,45 @@ per second of audio (Moonshine tiny: 0.37 s and 0.83), peak process memory 547�
 Moonshine tiny's 638 MB, native heap back at its level before the load after every close.
 The encoder session is created in parallel execution mode with two inter-op threads, because in
 sequential mode ONNX Runtime's memory planner searches a growing list of free buffers for every node
-output, which is quadratic on a TinyASR encoder (9,867 nodes) and took more than half of its
-session creation. Parallel mode skips that search; on the CPU provider the graph still runs as one
-task, and output, run time and peak memory were the same in Python. The decoder and joiner stay
-sequential: they are small, and run once a token, where a hand-over between threads would be paid
-every time. Figures: research note section 16.
+output, which is quadratic on a TinyASR encoder (nearly 10,000 nodes: 9,867 in the zipformer ones, en
+es it pt de fr zh, 9,687 in the zapformer ones, ja th lo among them) and took more than half of its
+session creation. Parallel mode skips that search, and buffer reuse in place with it. On the CPU
+provider the graph still runs as one task on the inter-op pool, and the calling thread waits for it in
+a loop that spins: one more busy core for the whole encoder run. Text, pass time and peak memory are
+the same; CPU time is not. `session.inter_op.allow_spinning=0` only makes the pool's own idle threads
+sleep at once between passes. The decoder and joiner stay sequential: they are small, and run once a
+token, where a hand-over between threads would be paid every time. The choice is a plain value
+(`SessionSettings`), tested without a pack.
+
+Pixel 8 Pro, 2027-01-02, Spanish pack, 40 Common Voice clips fed as files, a fresh process per row,
+debug build (series 2 after inter-op spinning was switched off, with the phone at thermal status 1 and a
+load average of about 5 from other work: compare within a series only):
+
+| Series | Setting | load (ms) | median (ms) | cpuPerAudioS | peak (MB) | errors |
+|---|---|---|---|---|---|---|
+| 1 | default (parallel) | 5350 | 288 | 0.699 | 640 | 36/464 |
+| 1 | `plan=reuse` | 9615 | 319 | 0.549 | 644 | 36/464 |
+| 2 | default, first run | 5641 | 381 | 0.835 | 645 | 37/464 |
+| 2 | `plan=reuse`, first run | 14390 | 382 | 0.632 | 632 | 37/464 |
+| 2 | default, second run | 8152 | 384 | 0.854 | 639 | 37/464 |
+| 2 | `plan=reuse`, second run | 14293 | 378 | 0.622 | 638 | 37/464 |
+
+Parallel mode loads 4.3 to 8.7 s sooner with the same errors and about the same peak memory, and
+costs 27 to 37 % more process CPU while dictating. **That is a trade, and the maintainer has not
+decided it**: the default is parallel mode, `plan=reuse` is the other side. The direct fix, turning
+the buffer search off in sequential mode (ONNX Runtime's `enable_mem_reuse`), is out of reach today:
+it is neither in the Java API nor a configuration key. Research note section 16 has all figures.
 
 Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
-count for decoder and joiner), `spin=off` (the intra-op threads; the encoder's inter-op
-ones never spin, they run one task a pass), `plan=reuse` (the encoder in sequential mode, one
+count for decoder and joiner), `spin=off` (the intra-op threads; the encoder's idle inter-op
+ones never spin, but the thread that waits for the encoder always does), `plan=reuse` (the encoder in sequential mode, one
 inter-op thread), `opt=none|basic|extended` (the encoder's graph optimisation level; default all).
 
 TinyASR packs on the same phone (2027-01-01, research note section 16; Spanish and German, 40
 Common Voice clips each, fed as files): live text as accurate as the reference decode (33 of 432
 and 54 of 431 word errors), median pass 299 and 222 ms with none over a second, but a load of
-6.6–6.8 s (Peel: about 1 s; measured before the encoder's parallel execution mode) and a peak of
+6.6–6.8 s (Peel: about 1 s; measured before the encoder's parallel execution mode, table above for
+after) and a peak of
 697–732 MB from 307 MB before the load.
 
 Owed before this engine can ship: publishing the pack (the builder and pins exist), licence

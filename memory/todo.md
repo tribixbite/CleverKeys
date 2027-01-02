@@ -1027,14 +1027,16 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     GPL-3.0: maintainer may want to choose. Pixel 8 Pro, files fed in (§16): live text 33 of 432 errors
     (es) and 54 of 431 (de) on Common Voice, as the reference; median pass 299 and 222 ms, none over
     1 s; load 6.6–6.8 s, mostly ORT's memory planner (quadratic buffer search in sequential mode); the
-    encoder session is now created in parallel mode, which skips it (Python ORT 1.26 on the dev
-    phone: 5.6 to 2.5 CPU seconds; hint `plan=reuse` gives the old mode back); peak memory
+    encoder session is now created in parallel mode, which skips it; peak memory
     697–732 MB from 307 MB before the load, above Peel and Moonshine tiny.
-    Owed: a CI test of the recurrent decoder (de, fr), the load time on the Pixel with parallel mode
-    (`plan=reuse` against the default, then `opt=`), a person speaking, accuracy for
-    anything but en/es/de, the ja/zh/th/lo packs on a phone and read by someone who knows the
-    language (live text there commits character by character, `SpeechUnits`, 2027-01-02; JVM tests
-    only), German nouns lowered at a segment start in
+    **Open decision, maintainer: load time or CPU (§16, Pixel 8 Pro, 2027-01-02).** Parallel mode (the
+    default now) loads the Spanish pack in 5.3–8.2 s instead of 9.6–14.4 s and uses 27–37 % more CPU while
+    dictating, same errors and pass time; `plan=reuse` is the other side. Having both needs ORT's
+    `enable_mem_reuse`, which its Java API does not offer.
+    Owed: a CI test of the recurrent decoder (de, fr), a person speaking, accuracy for
+    anything but en/es/de, lo and zh-hant on a phone (ja, zh-hans and th ran there with one clip each),
+    all five read by someone who knows the
+    language (live text there commits character by character, `SpeechUnits`, 2027-01-02), German nouns lowered at a segment start in
     mid-sentence (`VoiceTextPlanner.caseFirstWord`), publishing.
 
 ### Test phones

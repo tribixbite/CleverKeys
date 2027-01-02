@@ -1568,11 +1568,15 @@ So neither parsing nor optimising is most of it.
 
 **Most of it is ONNX Runtime's memory planner.** In 1.21.1's `core/framework/allocation_planner.cc`,
 `ComputeSingleStreamReusePlan` calls `FindReusableTensor` for each node output, which walks a list
-of free buffers with a lookup by name per entry. The TinyASR encoder has 9,867 nodes, and outputs
+of free buffers with a lookup by name per entry. The TinyASR encoders have nearly 10,000 nodes (9,867
+in the zipformer ones: en, es, it, pt, de, fr, zh-*; 9,687 in the zapformer ones: ja, th, lo…), and outputs
 with symbolic shapes never match, so the list only grows and the work is quadratic. The search is
 skipped when the session's execution mode is parallel, which needs at least two inter-op threads
-(with one there is no inter-op pool and `inference_session.cc` goes back to sequential). On the CPU
-provider a parallel session still runs the whole graph as one task.
+(with one there is no inter-op pool and `inference_session.cc` goes back to sequential). It skips
+`FindReusableInput` too, so nodes do not work in place either. On the CPU provider a parallel session
+still runs the whole graph as one task, on a thread of the inter-op pool, while the calling thread
+waits for it in `StreamExecutionContext::WaitAll`, `while (remain_tasks_.Get()) SpinPause();`: it keeps
+another core busy for as long as the encoder runs.
 
 Session creation in Python (ONNX Runtime 1.26, dev phone under other load, CPU seconds):
 
@@ -1582,15 +1586,52 @@ Session creation in Python (ONNX Runtime 1.26, dev phone under other load, CPU s
 | Peel | 1.0 | 0.7 |
 
 In parallel mode the Spanish encoder took 1.22 s with no graph optimisation, 2.17 basic, 2.63 extended
-and 2.65 with all. The output bytes were identical in every case, run time and peak memory the same
-within noise. The app's engine now creates the encoder session in parallel mode; the hint
+and 2.65 with all. The output bytes were identical in every case, wall time and peak memory the same
+within noise; CPU time was not compared then. It differs: Spanish encoder, 800 frames, 4 runs, all
+spinning options off (same setup), sequential 1.22 s wall and 2.08 s CPU, parallel 1.20 s and 3.21 s, with the same output
+checksum. The app's engine now creates the encoder session in parallel mode; the hint
 `plan=reuse` gives sequential mode back and `opt=none|basic|extended` sets the optimisation level,
 for comparisons. In the engine itself (1.21.1, JVM test on the dev phone, one load each, wall time,
 all three graphs, other load running) the Spanish export loaded in 2,190 ms by default, 4,576 ms with
-`plan=reuse` and 2,561 ms with `opt=basic`, with the same text each time. The Pixel figures above are from before this change; the load on the phone with it
-is still to be measured.
+`plan=reuse` and 2,561 ms with `opt=basic`, with the same text each time. The Pixel figures above are
+from before this change; the next paragraphs have the ones with it.
 
-Not done that day: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports,
+**Parallel mode on the Pixel 8 Pro, 2027-01-02.** Spanish pack, 40 Common Voice clips fed as files, one
+fresh process per setting, debug build. Series 1 is build `7f5e0469d` (inter-op spinning still on), series 2
+build `87fc4632d` (off), run in the order default, reuse, default, reuse while the phone was at thermal
+status 1 with a load average of about 5 from other work: compare within a series only. Errors here
+are the benchmark's own count.
+
+| Series | Setting | load (ms) | median (ms) | cpuPerAudioS | peak (MB) | errors |
+|---|---|---|---|---|---|---|
+| 1 | default (parallel) | 5350 | 288 | 0.699 | 640 | 36/464 |
+| 1 | `plan=reuse` | 9615 | 319 | 0.549 | 644 | 36/464 |
+| 2 | default, first run | 5641 | 381 | 0.835 | 645 | 37/464 |
+| 2 | `plan=reuse`, first run | 14390 | 382 | 0.632 | 632 | 37/464 |
+| 2 | default, second run | 8152 | 384 | 0.854 | 639 | 37/464 |
+| 2 | `plan=reuse`, second run | 14293 | 378 | 0.622 | 638 | 37/464 |
+
+Series 1 as printed, with the optimisation levels:
+
+```
+default     load=5350ms median=288ms p90=458ms max=930ms errors=36/464 cpuPerAudioS=0.699 peak=640MB
+plan=reuse  load=9615ms median=319ms p90=491ms max=764ms errors=36/464 cpuPerAudioS=0.549 peak=644MB
+opt=basic   load=5548ms median=384ms p90=634ms errors=37/464 cpuPerAudioS=0.860 peak=656MB
+opt=none    load=3808ms median=409ms p90=731ms max=1032ms over1s=1 errors=37/464 cpuPerAudioS=0.928 peak=644MB
+```
+
+Parallel mode loads 4.3 to 8.7 s sooner with the same errors and about the same peak memory, and costs
+27 to 37 % more process CPU while dictating, in both series. Switching inter-op spinning off did not
+change that, which fits the busy wait in `WaitAll`: that option only reaches the pool's own idle
+threads. 5.3 to 8.2 s of load remain, graph parsing and optimisation on every load; `opt=none` loads
+sooner, but every pass is slower, so it is not used.
+
+So the default, parallel mode, is a trade of load time against CPU while dictating. The maintainer has
+not decided it; `plan=reuse` is the other side. The direct fix would be sequential mode without the
+buffer search: ONNX Runtime has a session option for it, `enable_mem_reuse`, but it is neither in the
+Java API nor a configuration key.
+
+Not done on 2027-01-01: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports,
 accuracy beyond sections 5, 9, 10 and 13, and a test of the recurrent decoder that runs on CI.
 
 **Licence, checked at the pinned revisions.** All 16 export repositories have the GPL-3.0 text as
@@ -1615,21 +1656,50 @@ twice with the same sha256:
 On the dev phone's JVM, each pack imported and its export's one test clip in one pass, characters
 different from the reference script's text (letters, digits, vowel signs and tone marks): ja 2 of
 35, th 3 of 126, lo 0 of 89, zh-hans 0 of 23, zh-hant 0 of 23. The same clips live, a second at a time,
-against the engine's own one-pass text: ja 1 character different, th 1, zh-hans 0. Characters committed after
+against the engine's own one-pass text: ja 1 character different, th 1, lo 2, zh-hans 0, zh-hant 0. Characters committed after
 each pass: ja 0, 4, 9, 14, 20, 27, 34 (of 34); zh-hans 0, 0, 0, 5, 7, 13, 18, 23, 26, 26 (of 26); th 0, 0, 0,
-30, 46, 59, 70, 79 (of 101, the rest with the final pass). What was committed only ever grew.
+30, 46, 59, 70, 79 (of 101, the rest with the final pass); lo 0, 5, 6, 20, 20, 23, 49 (of 61, likewise);
+zh-hant 0, 0, 0, 5, 7, 11, 18, 23, 26, 26 (of 26). What was committed only ever grew.
 
 The Japanese clip, 4 s of silence and the clip again: in one session both copies are in the final text (4 of
 70 characters different from the reference text twice), through the segmenter and the planner
 they are two segments, equal to the reference text in letters and digits, with no space between them.
 
-Other scripts are unchanged: the stabilizer and planner before and after this change gave equal
-results for 960,000 random hypotheses of Latin, Cyrillic and Hangul words with marks, insertions,
-deletions and manual edits (a throwaway test, not kept). Not done: a phone, a speaker, any accuracy
+Other scripts are unchanged: `SpacedTextUnchangedTest` runs the split, stabilizer and planner against
+a frozen copy of what they were before this change. It prints
+`spaced text unchanged: 8000 dictations, 97035 hypotheses, 29719 passes that committed words`:
+generated Latin, Cyrillic, Greek and Hangul dictations with revisions, hesitations, forced cuts and
+manual edits, in three kinds of field, every hypothesis and editor operation equal. Its class comment
+names the four kinds of input where a difference is intended. Not done: a speaker, any accuracy
 figure for these languages, a reader who knows them.
 
+**The same packs on the Pixel 8 Pro** (2027-01-02, build `7089a734e`; ja, zh-hans and th). Three clips, each
+export's own test clip, as one dictation with 2 s of digital silence between them, through
+`SegmentedRecognizer` and the planner, and each clip alone in 1 s chunks:
+
+- Chinese alone: `这并不是告别，这是一个篇章的结束，也是新篇章的开始。`, equal to the reference. In the dictation it was cut at
+  its own pause into `这并不是告别。` and `这是一个篇章的结束，也是新篇章的开始。`; the field held them with no space between.
+- Japanese alone: `うちの中学は弁当製で持っていけない場合は50円の学校販売のパンを買う。` The reference has `せい` where this has `製`
+  (in the dictation `性`).
+- Thai alone: `แจเนียล เลนชั้น ผู้เชี่ยวชาญด้านโรคภัยประจําสหประชาชาติแถลงว่าเป็นไปได้ที่การระบาดของโลกในครั้งนี้เกิดจากเจ้าหน้าที่รักษาความสงบ"` The
+  reference has `เลนเชิญผู้` where this has `เลนชั้น ผู้`.
+
+| | ja | zh-hans | th |
+|---|---|---|---|
+| Load | 7203 ms | 9055 ms | 8052 ms |
+| Peak process memory | 582 MB | 622 MB | 593 MB |
+
+No pass took over 1 s. Clips of the other two languages give nonsense in each pack, as expected. lo
+and zh-hant were not run on the phone, and no accuracy was measured.
+
 **Inter-op spinning.** The encoder's parallel mode gives its session a second pool that runs one task
-a pass. Its idle threads no longer spin; the intra-op threads do as before.
+a pass. Its idle threads no longer spin; the intra-op threads do as before. The thread that calls the
+encoder still spins while it waits (above), which no option switches off.
+
+**After an independent review, 2027-01-02.** A boundary behind Latin words or digits inside text without
+spaces was searched as in text of words, three places at most: `昨日は大学で iPhone 15` committed and then heard as
+`昨日は新しい市立大学で iPhone 15 を買った。` came out as `昨日は大学で iPhone 15大学で iPhone 15 を買った。`. What stands before the
+boundary decides now. And `今日は。` followed by `今日は「雨」だ。` lost its opening bracket.
 
 ## Sources
 
