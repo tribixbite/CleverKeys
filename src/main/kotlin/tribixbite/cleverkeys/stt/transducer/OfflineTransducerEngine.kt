@@ -376,10 +376,30 @@ class OfflineTransducerEngine private constructor(
             try {
                 // Two option sets: the decoder and joiner (the search) are tiny graphs run once a
                 // token and get one thread; see OrtSettings.
-                fun sessionOptions(threads: Int) = OrtSession.SessionOptions().also { so ->
+                fun sessionOptions(threads: Int, isEncoder: Boolean) = OrtSession.SessionOptions().also { so ->
                     try {
                         so.setIntraOpNumThreads(threads)
-                        so.setInterOpNumThreads(1)
+                        if (isEncoder && !settings.planReuse) {
+                            // Parallel mode for what it leaves out of session creation, not for
+                            // parallel nodes. In sequential mode ONNX Runtime's memory planner
+                            // (allocation_planner.cc, ComputeSingleStreamReusePlan) looks for a
+                            // dead buffer to reuse for every node output: FindReusableTensor walks
+                            // a list of them, and since shapes with symbolic sizes never match,
+                            // the list only grows. On a TinyASR encoder (9,867 nodes) that
+                            // quadratic scan is most of the load. Parallel mode skips it
+                            // (IsParallelExecutionEnabled). On the CPU provider the whole plan is
+                            // still one task, run by an inter-op thread while the caller waits.
+                            // Two inter-op threads, because with one there is no inter-op pool
+                            // and inference_session.cc falls back to sequential mode.
+                            so.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.PARALLEL)
+                            so.setInterOpNumThreads(2)
+                            if (!settings.spin) so.addConfigEntry("session.inter_op.allow_spinning", "0")
+                        } else {
+                            // The decoder and joiner too: small graphs with little to plan, and
+                            // the hand-over to another thread would be paid on every token.
+                            so.setInterOpNumThreads(1)
+                        }
+                        if (isEncoder) settings.encoderOptimization?.let { so.setOptimizationLevel(it.level) }
                         so.setCPUArenaAllocator(settings.arena)
                         // The encoder's input grows with every pass: no fixed memory pattern.
                         so.setMemoryPatternOptimization(false)
@@ -389,8 +409,8 @@ class OfflineTransducerEngine private constructor(
                         throw e
                     }
                 }
-                sessionOptions(settings.threads).use { encoderOptions ->
-                  sessionOptions(settings.searchThreads).use { searchOptions ->
+                sessionOptions(settings.threads, isEncoder = true).use { encoderOptions ->
+                  sessionOptions(settings.searchThreads, isEncoder = false).use { searchOptions ->
                     fun open(name: String, so: OrtSession.SessionOptions) =
                         env.createSession(File(packDir, name).path, so).also { opened += it }
                     val encoder = open(ENCODER, encoderOptions)
@@ -403,7 +423,9 @@ class OfflineTransducerEngine private constructor(
                         detail = "offline transducer, ${config.search.id} search, context ${config.contextSize}, ${config.vocabSize} tokens, CPU EP, " +
                             "${settings.threads} threads, arena ${if (settings.arena) "on" else "off"}" +
                             ", search ${settings.searchThreads}" +
-                            (if (settings.spin) "" else ", spin off"),
+                            (if (settings.spin) "" else ", spin off") +
+                            (if (settings.planReuse) ", plan reuse" else "") +
+                            settings.encoderOptimization?.let { ", opt ${it.hint}" }.orEmpty(),
                     )
                     return OfflineTransducerEngine(env, config, encoder, decoder, joiner, tokens, decoderState, report)
                   }
@@ -507,7 +529,9 @@ class OfflineTransducerEngine private constructor(
      * the load in every one of six load–use–close cycles. The decoder and joiner sessions get
      * ONE thread: with the encoder's two the engine used 30 % more CPU for the same text and no
      * faster a pass (section 14.7). Spinning stays on: with it off a pass took nearly twice as
-     * long for the same CPU. The hints exist for comparisons. Pure (`OfflineTransducerEngineTest`).
+     * long for the same CPU. The encoder session is created in parallel execution mode, which
+     * shortens the load (see [Factory.load]); [planReuse] and [encoderOptimization] are there to
+     * measure that. The hints exist for comparisons. Pure (`OfflineTransducerEngineTest`).
      */
     internal data class OrtSettings(
         val threads: Int,
@@ -516,7 +540,21 @@ class OfflineTransducerEngine private constructor(
         val searchThreads: Int = 1,
         /** Whether idle ONNX Runtime threads spin before they sleep (its default). */
         val spin: Boolean = true,
+        /**
+         * Whether the encoder session is sequential, so that ONNX Runtime plans which buffers its
+         * nodes can share: the same text after a longer load.
+         */
+        val planReuse: Boolean = false,
+        /** The encoder's graph optimisation level; null leaves ONNX Runtime's default (all). */
+        val encoderOptimization: GraphOptimization? = null,
     ) {
+        /** The levels below ONNX Runtime's default, by the [hint] value that asks for each. */
+        enum class GraphOptimization(val hint: String, val level: OrtSession.SessionOptions.OptLevel) {
+            NONE("none", OrtSession.SessionOptions.OptLevel.NO_OPT),
+            BASIC("basic", OrtSession.SessionOptions.OptLevel.BASIC_OPT),
+            EXTENDED("extended", OrtSession.SessionOptions.OptLevel.EXTENDED_OPT),
+        }
+
         companion object {
             fun of(options: SpeechEngineOptions): OrtSettings {
                 val threads = if (options.engineHints[HINT_THREADS] == "one") 1 else options.threads.coerceIn(1, 8)
@@ -525,6 +563,8 @@ class OfflineTransducerEngine private constructor(
                     arena = options.engineHints[HINT_ARENA] != "off",
                     searchThreads = if (options.engineHints[HINT_SEARCH_THREADS] == "options") threads else 1,
                     spin = options.engineHints[HINT_SPIN] != "off",
+                    planReuse = options.engineHints[HINT_PLAN] == "reuse",
+                    encoderOptimization = GraphOptimization.entries.find { it.hint == options.engineHints[HINT_OPTIMIZATION] },
                 )
             }
         }
@@ -544,6 +584,12 @@ class OfflineTransducerEngine private constructor(
 
         /** `engineHints["spin"] = "off"`: ONNX Runtime's threads sleep at once when idle. */
         const val HINT_SPIN = "spin"
+
+        /** `engineHints["plan"] = "reuse"`: the encoder in sequential mode, with buffer reuse planned. */
+        const val HINT_PLAN = "plan"
+
+        /** `engineHints["opt"] = "none" | "basic" | "extended"`: the encoder's graph optimisation level. */
+        const val HINT_OPTIMIZATION = "opt"
 
         const val ENCODER = "encoder.onnx"
         const val DECODER = "decoder.onnx"

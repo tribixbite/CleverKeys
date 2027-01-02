@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.stt.transducer
 
+import ai.onnxruntime.OrtSession.SessionOptions.OptLevel
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.json.JSONObject
@@ -141,6 +142,27 @@ class OfflineTransducerEngineTest {
             )
         )
         assertThat(hinted).isEqualTo(OfflineTransducerEngine.OrtSettings(threads = 1, arena = false))
+    }
+
+    @Test
+    fun thePlanAndOptimisationHintsChangeOnlyTheirOwnSetting() {
+        fun hinted(key: String, value: String) =
+            OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions(engineHints = mapOf(key to value)))
+        val shipped = OfflineTransducerEngine.OrtSettings.of(SpeechEngineOptions())
+        assertThat(shipped.planReuse).isFalse()
+        assertThat(shipped.encoderOptimization).isNull()
+        assertThat(hinted(OfflineTransducerEngine.HINT_PLAN, "reuse")).isEqualTo(shipped.copy(planReuse = true))
+        val levels = mapOf("none" to OptLevel.NO_OPT, "basic" to OptLevel.BASIC_OPT, "extended" to OptLevel.EXTENDED_OPT)
+        for ((value, level) in levels) {
+            val settings = hinted(OfflineTransducerEngine.HINT_OPTIMIZATION, value)
+            assertWithMessage(value).that(settings.encoderOptimization?.level).isEqualTo(level)
+            assertWithMessage(value).that(settings.copy(encoderOptimization = null)).isEqualTo(shipped)
+        }
+        // A value no hint has is the default, as for the other hints.
+        for (value in listOf("", "all", "parallel", "NONE")) {
+            assertWithMessage("plan=$value").that(hinted(OfflineTransducerEngine.HINT_PLAN, value)).isEqualTo(shipped)
+            assertWithMessage("opt=$value").that(hinted(OfflineTransducerEngine.HINT_OPTIMIZATION, value)).isEqualTo(shipped)
+        }
     }
 
     @Test
@@ -522,6 +544,40 @@ class OfflineTransducerEngineTest {
         // es: a stateless decoder that the config calls recurrent.
         assertThat(refusal("es", """{"contextSize": 2, "vocabSize": 4128, "search": "tinyasr", "recurrentDecoder": true}"""))
             .contains("recurrentDecoder true")
+    }
+
+    /**
+     * The encoder's execution mode decides how ONNX Runtime plans memory, never what it computes:
+     * same natives, same features, so the text must be equal, not only close. Another optimisation
+     * level runs other kernels, so that one gets the clip's tolerance. Load times are printed,
+     * not asserted: they depend on what else the machine does.
+     */
+    @Test
+    fun theEncodersMemoryPlanDoesNotChangeTheText() {
+        val clip = tinyAsrClips.first { it.language == "es" }
+        assumeTrue("no Spanish test clip; ${tinyAsrHint("es", pack = false)}", tinyAsrWav(clip).isFile)
+        val config = """{"contextSize": 2, "vocabSize": 4128, "minSeconds": 0.5, "search": "tinyasr"}"""
+        withTinyAsrDirectory(clip.language, config) { dir ->
+            val pcm = readWav(tinyAsrWav(clip))
+            /** The final text and the load report's settings under [hints]. */
+            fun run(vararg hints: Pair<String, String>): Pair<String, String> =
+                OfflineTransducerEngine.Factory.load(dir, SpeechEngineOptions(engineHints = mapOf(*hints))).use { engine ->
+                    val loaded = engine.memoryReport()
+                    val text = engine.newSession().use { it.accept(pcm); it.finish() }.text
+                    println("tinyasr ${clip.language} hints=${hints.toMap()} load=${loaded.loadMillis}ms | $text")
+                    println("  ${engine.memoryReport().detail}")
+                    text to loaded.detail
+                }
+            val (text, detail) = run()
+            val (reusedText, reusedDetail) = run(OfflineTransducerEngine.HINT_PLAN to "reuse")
+            val (basicText, basicDetail) = run(OfflineTransducerEngine.HINT_OPTIMIZATION to "basic")
+            assertWithMessage(text).that(clip.differences(text)).isAtMost(clip.allowed)
+            assertThat(reusedText).isEqualTo(text)
+            assertWithMessage(basicText).that(clip.differences(basicText)).isAtMost(clip.allowed)
+            // The report names a setting only when it is not the default.
+            assertThat(reusedDetail).isEqualTo("$detail, plan reuse")
+            assertThat(basicDetail).isEqualTo("$detail, opt basic")
+        }
     }
 
     /** The other mix-up: Peel's graphs under a file that asks for the TinyASR loop. */

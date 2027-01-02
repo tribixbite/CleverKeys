@@ -1026,9 +1026,12 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     unstable to tiny input changes). The exports' model cards say Apache-2.0, their LICENSE files
     GPL-3.0: maintainer may want to choose. Pixel 8 Pro, files fed in (§16): live text 33 of 432 errors
     (es) and 54 of 431 (de) on Common Voice, as the reference; median pass 299 and 222 ms, none over
-    1 s; load 6.6–6.8 s (cause not found; ORT's own file format only brings 6.0 s to 4.1 s on the
-    dev phone); peak memory 697–732 MB from 307 MB before the load, above Peel and Moonshine tiny.
-    Owed: a CI test of the recurrent decoder (de, fr), the load time, a person speaking, accuracy for
+    1 s; load 6.6–6.8 s, mostly ORT's memory planner (quadratic buffer search in sequential mode); the
+    encoder session is now created in parallel mode, which skips it (Python ORT 1.26 on the dev
+    phone: 5.6 to 2.5 CPU seconds; hint `plan=reuse` gives the old mode back); peak memory
+    697–732 MB from 307 MB before the load, above Peel and Moonshine tiny.
+    Owed: a CI test of the recurrent decoder (de, fr), the load time on the Pixel with parallel mode
+    (`plan=reuse` against the default, then `opt=`), a person speaking, accuracy for
     anything but en/es/de, a word split for scripts without spaces before ja/zh/th/lo get packs
     (`HypothesisStabilizer` loses text there), German nouns lowered at a segment start in
     mid-sentence (`VoiceTextPlanner.caseFirstWord`), publishing.

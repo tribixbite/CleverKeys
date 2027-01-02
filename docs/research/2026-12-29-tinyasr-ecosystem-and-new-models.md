@@ -1527,7 +1527,8 @@ for the early one, so that the published baseline (the two older notes) can be r
 34 + 520 + 92 ms; German 17.94 s 48 + 713 + 39 ms; French 10.2 s 23 + 358 + 31 ms. **Loading** took
 4.9 to 5.5 s a pack. The encoder is the cause: opened alone in Python (ONNX Runtime 1.26, load
 average 18) the Spanish one took 7.8 s with every graph optimisation off and 8.8 s with all on,
-Peel's 1.3 and 1.9 s. Why is not known; it decides how long the first dictation waits.
+Peel's 1.3 and 1.9 s. The cause is at the end of this section; it decides how long the first
+dictation waits.
 
 **Scripts without spaces.** The Japanese clip live: no partial result had a stable word. The clip,
 4 s of silence and the clip again in one segment: the second copy was missing from the final text.
@@ -1563,7 +1564,31 @@ Moonshine tiny's about 350 MB.
 **The load is slow on the phone too**, 6.6 to 6.8 s. On the dev phone in Python (ONNX Runtime 1.26,
 two threads, load average 11) the Spanish encoder opened in 6.0 and 6.3 s; saved in ONNX Runtime's
 own format it opened in 4.1 s, with or without graph optimisation (Peel's encoder: 1.1 s and 0.9 s).
-So neither parsing nor optimising is most of it; the cause is still not known.
+So neither parsing nor optimising is most of it.
+
+**Most of it is ONNX Runtime's memory planner.** In 1.21.1's `core/framework/allocation_planner.cc`,
+`ComputeSingleStreamReusePlan` calls `FindReusableTensor` for each node output, which walks a list
+of free buffers with a lookup by name per entry. The TinyASR encoder has 9,867 nodes, and outputs
+with symbolic shapes never match, so the list only grows and the work is quadratic. The search is
+skipped when the session's execution mode is parallel, which needs at least two inter-op threads
+(with one there is no inter-op pool and `inference_session.cc` goes back to sequential). On the CPU
+provider a parallel session still runs the whole graph as one task.
+
+Session creation in Python (ONNX Runtime 1.26, dev phone under other load, CPU seconds):
+
+| Encoder | Sequential | Parallel, two inter-op threads |
+|---|---|---|
+| TinyASR Spanish | 5.6 | 2.5 |
+| Peel | 1.0 | 0.7 |
+
+In parallel mode the Spanish encoder took 1.22 s with no graph optimisation, 2.17 basic, 2.63 extended
+and 2.65 with all. The output bytes were identical in every case, run time and peak memory the same
+within noise. The app's engine now creates the encoder session in parallel mode; the hint
+`plan=reuse` gives sequential mode back and `opt=none|basic|extended` sets the optimisation level,
+for comparisons. In the engine itself (1.21.1, JVM test on the dev phone, one load each, wall time,
+all three graphs, other load running) the Spanish export loaded in 2,190 ms by default, 4,576 ms with
+`plan=reuse` and 2,561 ms with `opt=basic`, with the same text each time. The Pixel figures above are from before this change; the load on the phone with it
+is still to be measured.
 
 Not done: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports (never run),
 accuracy beyond sections 5, 9, 10 and 13, and a test of the recurrent decoder that runs on CI.

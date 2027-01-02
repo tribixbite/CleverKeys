@@ -386,10 +386,9 @@ also puts a space between segments and does not know `。` as a sentence end. TO
 for ja, zh, th and lo, then their packs (a Chinese pack would declare `zh`, which is what
 `activePack` looks up; two would be told apart by id and name only).
 
-Open for these packs: load time (about 5 s on the dev phone under load, Peel about 1 s: the INT8
-encoder is slow to open even with graph optimisation off; cause not found); memory on a phone;
-German nouns (`caseFirstWord` lowers a segment's first word in mid-sentence, which is wrong for a
-noun). TODO: the recurrent decoder (de, fr) is tested only where a pack or export is present, so
+Open for these packs: load time on a phone with the encoder's parallel execution mode ("ONNX
+Runtime settings" below; not measured yet); memory on a phone; German nouns (`caseFirstWord`
+lowers a segment's first word in mid-sentence, which is wrong for a noun). TODO: the recurrent decoder (de, fr) is tested only where a pack or export is present, so
 never on CI; that needs a small synthetic ONNX fixture with a `state` input.
 
 Peel pack builder (2027-01-01): `scripts/build_voice_pack.py --variant peel-listen-1` writes
@@ -417,13 +416,23 @@ encoder and one for the decoder and joiner, arena on, no fixed memory pattern. M
 Pixel 8 Pro: median pass 0.26–0.28 s over 4.5–11 s clips, none over a second, 0.60 CPU seconds
 per second of audio (Moonshine tiny: 0.37 s and 0.83), peak process memory 547–552 MB against
 Moonshine tiny's 638 MB, native heap back at its level before the load after every close.
+The encoder session is created in parallel execution mode with two inter-op threads, because in
+sequential mode ONNX Runtime's memory planner searches a growing list of free buffers for every node
+output, which is quadratic on a TinyASR encoder (9,867 nodes) and took more than half of its
+session creation. Parallel mode skips that search; on the CPU provider the graph still runs as one
+task, and output, run time and peak memory were the same in Python. The decoder and joiner stay
+sequential: they are small, and run once a token, where a hand-over between threads would be paid
+every time. Figures: research note section 16.
+
 Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
-count for decoder and joiner), `spin=off`.
+count for decoder and joiner), `spin=off`, `plan=reuse` (the encoder in sequential mode, one
+inter-op thread), `opt=none|basic|extended` (the encoder's graph optimisation level; default all).
 
 TinyASR packs on the same phone (2027-01-01, research note section 16; Spanish and German, 40
 Common Voice clips each, fed as files): live text as accurate as the reference decode (33 of 432
 and 54 of 431 word errors), median pass 299 and 222 ms with none over a second, but a load of
-6.6–6.8 s (Peel: about 1 s; cause not found) and a peak of 697–732 MB from 307 MB before the load.
+6.6–6.8 s (Peel: about 1 s; measured before the encoder's parallel execution mode) and a peak of
+697–732 MB from 307 MB before the load.
 
 Owed before this engine can ship: publishing the pack (the builder and pins exist), licence
 entries for the four ports (kaldi-native-fbank, sherpa-onnx's greedy search and its TinyASR
