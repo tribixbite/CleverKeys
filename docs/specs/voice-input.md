@@ -344,10 +344,10 @@ because they have no engine of this id. Only the pack builder keeps the declared
 asks for `tinyasr` loads here.
 
 **TinyASR packs** (2027-01-01): `scripts/build_voice_pack.py --variant tinyasr-<language>` writes
-`voicepack-tinyasr-<language>.zip` (id `<language>-tinyasr`, 69–79 MB) from
+`voicepack-tinyasr-<language>.zip` (id `<language>-tinyasr`, 69–92 MB) from
 `csukuangfj/sherpa-onnx-tiny-asr-{zipformer,zapformer}-<language>-int8`; revision, size and sha256 of
-every file are in `scripts/tinyasr_pins.json`. For th, lo, zh-hans and zh-hant the graphs and clips
-were never downloaded: their sha256 are the Hugging Face API's. The build is reproducible.
+every file are in `scripts/tinyasr_pins.json`; all 16 exports were downloaded and match. The build is
+reproducible.
 `minSeconds` is 0.5. `--fetch-export <language>` puts an export with its test clips into the
 builder's cache, where the engine tests read them.
 
@@ -357,12 +357,13 @@ builder's cache, where the engine tests read them.
 | de, fr | TDT (5 durations), 2,080 tokens | recurrent (FP32), 2 tokens | builds |
 | ko, kk, ky | TDT, 3,104 tokens | stateless, 6 tokens | builds |
 | lt, lv | TDT, 2,080 tokens | stateless, 6 tokens | builds |
-| ja | TDT, 4,128 tokens | stateless, 6 tokens | engine runs it, no pack (below) |
-| zh-hans, zh-hant, th, lo | not read | not read | pinned only, never run here |
+| ja | TDT, 4,128 tokens | stateless, 6 tokens | builds (no spaces, below) |
+| th, lo | TDT, 2,080 tokens | stateless, 6 tokens | builds (no spaces, below) |
+| zh-hans, zh-hant | TDT, 7,200 tokens | recurrent (FP32), 2 tokens | builds (no spaces, below); both declare `zh` |
 
 "Builds" means: imported and transcribed in the app's engine on the JVM, within a
 small tolerance of the reference decode's text for that export's own test clip (one clip a language,
-`OfflineTransducerEngineTest`: two words; in Korean and Japanese one character in ten). Not compared
+`OfflineTransducerEngineTest`: two words; in Korean, Japanese, Chinese, Thai and Lao one character in ten). Not compared
 exactly because the INT8 exports are unstable to tiny changes of their input: noise of 1e-6 on the
 features changed the Japanese text in 4 of 4 runs, 1e-4 the German in 5 of 12. So the text of a clip
 can also differ between CPUs and ONNX Runtime versions (app 1.21.1, reference 1.26). Accuracy
@@ -377,14 +378,32 @@ Apache-2.0 and so is the encoder's metadata; the authors changed from GPL-3.0 to
 2026-12-29, for the same checkpoints the exports were made from. They name no copyright holder and
 have no NOTICE file. `NOTICE.txt` in the pack says all of this.
 
-**Scripts without spaces have no pack.** `HypothesisStabilizer` and `VoiceTextPlanner` count words
-between spaces. A Japanese segment is one word: partials are shown but nothing is committed while it
-grows, and once two passes agree, all later text of that segment is dropped, the final included
-(seen with the Japanese clip played twice with 4 s of silence between: the second copy was lost;
-`HypothesisStabilizerTest.textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost`). The planner
-also puts a space between segments and does not know `。` as a sentence end. TODO: a word split
-for ja, zh, th and lo, then their packs (a Chinese pack would declare `zh`, which is what
-`activePack` looks up; two would be told apart by id and name only).
+**Scripts without spaces** (2027-01-02). Live text commits what two passes agree on, piece by piece,
+and a piece used to be what stands between spaces: a Japanese segment was one piece, nothing was
+committed while it grew and everything after its commit was lost. `SpeechUnits` is now the one split
+and the one join of dictated text:
+
+- A piece (`SpeechUnit`) is a word between spaces, or one character of Han, hiragana, katakana, Thai,
+  Lao, Khmer, Burmese or CJK/fullwidth punctuation, with its combining marks. Runs of anything else
+  (`iPhone`, `50`, `ＮＨＫ`) stay whole. Korean writes spaces and is split at them. Each piece
+  knows whether whitespace stood before it, and the join puts a space exactly there, so the spaces
+  the Thai and Lao models write survive. Text without such a character splits and joins as before.
+- `stableWordCount` counts pieces. Where the committed boundary lies in such text,
+  `HypothesisStabilizer` finds it again in the next pass by up to six characters within 2k + 1 places
+  for k characters (words: two, within three), and leaves punctuation out of the comparison.
+- `VoiceTextPlanner` puts nothing between two Chinese or Japanese characters across segments, nor
+  after one of their marks, and no automatic trailing space after them. Thai, Lao, Khmer and Burmese
+  segments get a space between them, as those scripts put one between clauses. `。`, `！` and `？` end a
+  sentence, and a forced cut drops them like `.`, `!` and `?`. A first word glued to such a script
+  ("Tシャツ", "iPhoneを") keeps its case.
+
+Limits: a space between Han and Latin that the model did not write is not added inside a segment,
+while between two segments one is ("買う" then "50円" gives "買う 50円"; after `。` none). The quotation marks “ ”
+and `…` are not counted as Chinese, so a segment that begins or ends with one may get a space. A commit can fall
+inside a word, and a committed character that later passes revise stays, as a committed word does. Khmer
+and Burmese have no model here; only the split was tested. The two Chinese packs both declare `zh`,
+which is what `activePack` looks up: with both installed the first by id (`zh-hans-tinyasr`) is used.
+No accuracy was measured for ja, zh, th or lo, and nothing of this has run on a phone.
 
 Open for these packs: load time on a phone with the encoder's parallel execution mode ("ONNX
 Runtime settings" below; not measured yet); memory on a phone; German nouns (`caseFirstWord`
@@ -650,7 +669,7 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
 - `VoicePackManagerTest`: import happy path; member/total caps; sha256 and size mismatch;
   missing declared file; traversal; replace keeps old pack on refused rename; rollback; recovery;
   removal.
-- `HypothesisStabilizerTest`, `VoiceSessionMachineTest`, `VoiceTextPolicyTest`,
+- `SpeechUnitsTest`, `HypothesisStabilizerTest`, `VoiceSessionMachineTest`, `VoiceTextPolicyTest`,
   `MicPermissionGateTest`.
 - `SpeechSegmenterTest` (synthetic audio: silence, quiet and loud noise, clicks, syllable-modulated
   tones; pre-roll and hangover lengths, split/no-split pauses, the learned noise floor, forced

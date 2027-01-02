@@ -1021,7 +1021,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     Android's org.json in the Moonshine factory too (review 2026-12-30, not fixed there).
     TinyASR in the same engine (2027-01-01, §16): a second search loop (`TinyAsrGreedySearch`,
     engine version 2) and `build_voice_pack.py --variant tinyasr-<language>` for en es it pt de fr
-    ko lt lv kk ky (ids `<language>-tinyasr`, declared GPL-3.0, both licence texts inside); each is
+    ko lt lv kk ky, since 2027-01-02 also ja zh-hans zh-hant th lo (ids `<language>-tinyasr`, declared GPL-3.0, both licence texts inside); each is
     within two words of the reference text on its export's test clip on the JVM (the INT8 exports are
     unstable to tiny input changes). The exports' model cards say Apache-2.0, their LICENSE files
     GPL-3.0: maintainer may want to choose. Pixel 8 Pro, files fed in (§16): live text 33 of 432 errors
@@ -1032,8 +1032,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
     697–732 MB from 307 MB before the load, above Peel and Moonshine tiny.
     Owed: a CI test of the recurrent decoder (de, fr), the load time on the Pixel with parallel mode
     (`plan=reuse` against the default, then `opt=`), a person speaking, accuracy for
-    anything but en/es/de, a word split for scripts without spaces before ja/zh/th/lo get packs
-    (`HypothesisStabilizer` loses text there), German nouns lowered at a segment start in
+    anything but en/es/de, the ja/zh/th/lo packs on a phone and read by someone who knows the
+    language (live text there commits character by character, `SpeechUnits`, 2027-01-02; JVM tests
+    only), German nouns lowered at a segment start in
     mid-sentence (`VoiceTextPlanner.caseFirstWord`), publishing.
 
 ### Test phones

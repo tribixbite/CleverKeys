@@ -12,9 +12,14 @@ import tribixbite.cleverkeys.stt.SpeechEngineException
 import tribixbite.cleverkeys.stt.SpeechEngineFactory
 import tribixbite.cleverkeys.stt.SpeechEngineOptions
 import tribixbite.cleverkeys.stt.SpeechEngineRegistry
+import tribixbite.cleverkeys.stt.SegmentedRecognizer
 import tribixbite.cleverkeys.stt.SpeechHypothesis
+import tribixbite.cleverkeys.stt.SpeechUnits
 import tribixbite.cleverkeys.stt.VoicePackImportFailure
+import tribixbite.cleverkeys.stt.VoiceFieldKind
 import tribixbite.cleverkeys.stt.VoicePackManager
+import tribixbite.cleverkeys.stt.VoiceTextOp
+import tribixbite.cleverkeys.stt.VoiceTextPlanner
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -354,17 +359,25 @@ class OfflineTransducerEngineTest {
      * German ("Kovlum", "Covlum", "Koblum") and Latvian ones, and the app's features differ from the
      * reference's by up to 3e-4 (two FFTs). Another CPU or ONNX Runtime build can do the same.
      *
-     * [differences] ignores case and punctuation and counts words, at most two a clip; in Korean
-     * and Japanese characters, at most one in ten (a Korean word is long, a Japanese clip one word).
+     * [differences] ignores case and punctuation and counts words, at most two a clip; in Korean,
+     * whose words are long, and in the scripts without spaces between words it counts characters
+     * (Thai and Lao vowel signs and tone marks too), at most one in ten.
      * A wrong feature, history or duration gives garbage, far past either.
      */
     private inner class TinyAsrClip(val language: String, val wav: String, val text: String) {
-        private val byCharacter = language == "ko" || language == "ja"
-        private fun units(s: String): List<String> = if (byCharacter) norm(s).flatMap { word -> word.map { it.toString() } } else norm(s)
+        /** The language its pack declares: what the app looks it up by. */
+        val packLanguage = language.substringBefore('-')
+        private val byCharacter = packLanguage in setOf("ko", "ja", "zh", "th", "lo")
+        private fun units(s: String): List<String> =
+            if (byCharacter) {
+                s.lowercase().codePoints().toArray().filter { SpeechUnits.isLetterOrDigit(it) || SpeechUnits.isMark(it) }.map { String(Character.toChars(it)) }
+            } else {
+                norm(s)
+            }
 
         val unitCount: Int get() = units(text).size
         val allowed: Int get() = if (byCharacter) unitCount / 10 else 2
-        fun differences(actual: String): Int = edits(units(text), units(actual))
+        fun differences(actual: String, reference: String = text): Int = edits(units(reference), units(actual))
 
         /** For the printed line: how far [actual] is from the reference, and of how much. */
         fun score(actual: String): String = "${differences(actual)}/$unitCount ${if (byCharacter) "characters" else "words"}"
@@ -385,10 +398,14 @@ class OfflineTransducerEngineTest {
         TinyAsrClip("lv", "0.wav", "2002. gadā Gomu iznīcināja Lavana Ņiragongo vulkāna, kas apraka vairuma pilsētas ielu, jo īpaši tās centrā.\""),
         TinyAsrClip("kk", "0.wav", "АҚШ-тың гимнастика федерациясы АҚШ Олимпиада комитетінің хатын қолдайды және біздің барлық спортсмендер үшін қоршаған ортаның қауіпсіздігін арттырудың абсолютті қажеттілігін мойындайды.\""),
         TinyAsrClip("ky", "0.wav", "Спектрдин башка жагынан караганда адам жамаат жасап жаткан нерселердин баарын өзгөртүп, аны өзүнө ылайыкташтыруусу керек деп сезген таанылгыс инсанга айланат.\""),
+        // Written without spaces between words: what live text commits is a character.
+        TinyAsrClip("ja", "ja.wav", "うちの中学は弁当せいで持っていけない場合は50円の学校販売のパンを買う。"),
+        TinyAsrClip("th", "0.wav", "แจเนียล เลนเชิญผู้เชี่ยวชาญด้านโรคภัยประจําสหประชาชาติแถลงว่าเป็นไปได้ที่การระบาดของโลกในครั้งนี้เกิดจากเจ้าหน้าที่รักษาความสงบ\""),
+        TinyAsrClip("lo", "0.wav", "ຫຼັງຈາກທີ່ອ່ານຖືກສ້າງຂຶ້ນໃນປີ 1963 ນໍ້າຖ້ວມລະດູການທີ່ກະຈາຍຕາກ່ອນອອກໄປທົ່ວແມ່ນໍ້າກໍໄດ້ຢຸດລົງ\""),
+        // …and these two with the recurrent decoder, at the largest vocabulary (7,200).
+        TinyAsrClip("zh-hans", "0.wav", "这并不是告别，这是一个篇章的结束，也是新篇章的开始。"),
+        TinyAsrClip("zh-hant", "0.wav", "這並不是告別，這是一個篇章的結束，也是新篇章的開始。"),
     )
-
-    /** As [tinyAsrClips]: the engine runs this export, but no pack is built for it (see the builder). */
-    private val japaneseClip = TinyAsrClip("ja", "ja.wav", "うちの中学は弁当せいで持っていけない場合は50円の学校販売のパンを買う。")
 
     private fun tinyAsrZip(clip: TinyAsrClip) = File("build/voicepacks/voicepack-tinyasr-${clip.language}.zip")
 
@@ -412,9 +429,9 @@ class OfflineTransducerEngineTest {
             val manager = VoicePackManager(File(scratch, "voicepacks"), File(scratch, "cache").apply { mkdirs() }, Int.MAX_VALUE)
             val imported = tinyAsrZip(clip).inputStream().use { manager.import(it) }
             assertWithMessage("import: $imported").that(imported).isInstanceOf(VoicePackManager.ImportResult.Success::class.java)
-            val installed = manager.activePack(clip.language)!!
+            val installed = manager.activePack(clip.packLanguage)!!
             assertThat(installed.manifest.id).isEqualTo("${clip.language}-tinyasr")
-            assertThat(installed.manifest.languages).containsExactly(clip.language)
+            assertThat(installed.manifest.languages).containsExactly(clip.packLanguage)
             assertThat(installed.manifest.engineId).isEqualTo(OfflineTransducerEngine.ENGINE_ID)
             // Conveyed under GPL-3.0 with that text; the Apache text of the model's authors is
             // installed beside it (it is a declared file: the importer drops undeclared ones).
@@ -446,10 +463,10 @@ class OfflineTransducerEngineTest {
         }
     }
 
-    /** [pcm] in 320 ms pieces, like AudioRecord reads: the partial results and the final one. */
-    private fun live(engine: SpeechEngine, pcm: FloatArray): Pair<List<SpeechHypothesis>, SpeechHypothesis> =
+    /** [pcm] in pieces (320 ms, like AudioRecord reads): the partial results and the final one. */
+    private fun live(engine: SpeechEngine, pcm: FloatArray, piece: Int = 5_120): Pair<List<SpeechHypothesis>, SpeechHypothesis> =
         engine.newSession().use { session ->
-            val partials = (pcm.indices step 5_120).mapNotNull { session.accept(pcm.copyOfRange(it, minOf(it + 5_120, pcm.size))) }
+            val partials = (pcm.indices step piece).mapNotNull { session.accept(pcm.copyOfRange(it, minOf(it + piece, pcm.size))) }
             partials to session.finish()
         }
 
@@ -601,32 +618,83 @@ class OfflineTransducerEngineTest {
         }
     }
 
+    /** [clip]'s text when the engine hears [pcm] in one call. */
+    private fun onePass(engine: SpeechEngine, pcm: FloatArray): String =
+        engine.newSession().use { it.accept(pcm); it.finish() }.text
+
+    /** Live text in the scripts without spaces: Japanese, Chinese (recurrent decoder) and Thai. */
+    @Test
+    fun liveTextWithoutSpacesCommitsWhileTheSpeakerTalksAndEndsAsTheWholeClip() {
+        val present = tinyAsrClips.filter { it.language in setOf("ja", "zh-hans", "th") && tinyAsrZip(it).isFile && tinyAsrWav(it).isFile }
+        assumeTrue("no TinyASR pack with its test clip; ${tinyAsrHint("ja, zh-hans and th")}", present.isNotEmpty())
+        for (clip in present) {
+            withImportedTinyAsrPack(clip) { engine ->
+                val pcm = readWav(tinyAsrWav(clip))
+                val whole = onePass(engine, pcm)
+                val (partials, final) = live(engine, pcm, piece = 16_000)
+                println("tinyasr live ${clip.language}: stable=${partials.map { it.stableWordCount }} of ${final.words.size} " +
+                    "differences from one pass=${clip.differences(final.text, whole)} | ${final.text}")
+                for (p in partials) println("  ${SpeechUnits.join(p.units.take(p.stableWordCount))} | ${p.pendingText}")
+                assertWithMessage("${clip.language}: ${final.text}").that(clip.differences(final.text, whole)).isAtMost(clip.allowed)
+                assertWithMessage("${clip.language} early characters").that(partials.last().stableWordCount).isGreaterThan(0)
+                // Only ever grows, its spacing included.
+                var committed = ""
+                for (h in partials + final) {
+                    val stable = SpeechUnits.join(h.units.take(h.stableWordCount))
+                    assertWithMessage("${clip.language}").that(stable).startsWith(committed)
+                    committed = stable
+                }
+                assertThat(committed).isEqualTo(final.text)
+            }
+        }
+    }
+
     /**
-     * No pack is built for it: the engine decodes it, but its live text is one "word" a segment.
-     * TODO: turn the second half round once scripts without spaces are split into words.
+     * The Japanese clip, four seconds of silence and the clip again. In one session several passes
+     * hear nothing new, so all of the first copy is committed before the second begins; through the
+     * segmenter they are two segments. Neither may lose the second copy or part the two.
      */
     @Test
-    fun theJapaneseExportGivesTheReferenceText() {
-        assumeTrue("no Japanese test clip; ${tinyAsrHint("ja", pack = false)}", tinyAsrWav(japaneseClip).isFile)
+    fun aJapaneseClipSaidTwiceIsWrittenTwiceWithNoSpaceBetween() {
+        val clip = tinyAsrClips.first { it.language == "ja" }
+        assumeTrue("no Japanese test clip; ${tinyAsrHint("ja", pack = false)}", tinyAsrWav(clip).isFile)
         val config = """{"contextSize": 6, "vocabSize": 4128, "minSeconds": 0.5, "search": "tinyasr", "numDurations": 5}"""
-        withTinyAsrDirectory("ja", config) { dir ->
+        withTinyAsrDirectory(clip.language, config) { dir ->
             OfflineTransducerEngine.Factory.load(dir, SpeechEngineOptions()).use { engine ->
-                val pcm = readWav(tinyAsrWav(japaneseClip))
-                val whole = engine.newSession().use { it.accept(pcm); it.finish() }
-                println("tinyasr ja ${japaneseClip.score(whole.text)}: ${whole.text}")
-                assertWithMessage(whole.text).that(japaneseClip.differences(whole.text)).isAtMost(japaneseClip.allowed)
-                // The clip, four seconds of silence (several passes that hear nothing new, so that
-                // two of them agree), the clip again, all in one segment.
-                val twice = pcm + FloatArray(4 * 16_000) + pcm
-                val (partials, final) = live(engine, twice)
-                println("tinyasr ja live, clip + 4 s silence + clip: stable=${partials.map { it.stableWordCount }} final: ${final.text}")
-                // One pass over the same audio hears both…
-                val heard = engine.newSession().use { it.accept(twice); it.finish() }
-                println("tinyasr ja, the same in one pass: ${heard.text}")
-                assertThat(heard.text.length).isGreaterThan(whole.text.length * 3 / 2)
-                // …live, the agreed text is one committed word and everything after it is dropped.
-                assertThat(partials.maxOf { it.stableWordCount }).isEqualTo(1)
-                assertWithMessage(final.text).that(final.text.length).isLessThan(whole.text.length * 3 / 2)
+                val pcm = readWav(tinyAsrWav(clip))
+                val silence = FloatArray(4 * 16_000)
+                val twice = clip.text + clip.text
+                val (partials, final) = live(engine, pcm + silence + pcm)
+                println("tinyasr ja twice, one session: stable=${partials.map { it.stableWordCount }} " +
+                    "differences=${clip.differences(final.text, twice)} | ${final.text}")
+                println("  the same in one pass: ${onePass(engine, pcm + silence + pcm)}")
+                assertWithMessage(final.text).that(clip.differences(final.text, twice)).isAtMost(2 * clip.allowed)
+
+                val recognizer = SegmentedRecognizer(engine)
+                val planner = VoiceTextPlanner(VoiceFieldKind.TEXT, textBefore = "", trailingSpace = true)
+                val field = StringBuilder()
+                var composing = ""
+                fun write(ops: List<VoiceTextOp>) {
+                    for (op in ops) when (op) {
+                        is VoiceTextOp.Commit -> { field.append(op.text); composing = "" }
+                        is VoiceTextOp.SetComposing -> composing = op.text
+                        VoiceTextOp.ClearComposing -> composing = ""
+                        VoiceTextOp.FinishComposing -> { field.append(composing); composing = "" }
+                    }
+                }
+                val audio = pcm + silence + pcm
+                for (off in audio.indices step 5_120) {
+                    for (u in recognizer.accept(audio.copyOfRange(off, minOf(off + 5_120, audio.size)))) {
+                        write(if (u is SegmentedRecognizer.Update.SegmentFinal) planner.onSegmentEnd(u.hypothesis) else planner.onHypothesis(u.hypothesis))
+                    }
+                }
+                write(planner.onHypothesis(recognizer.finish()))
+                recognizer.close()
+                println("tinyasr ja twice, ${recognizer.segmentsFinished} segments: differences=${clip.differences("$field", twice)} | $field")
+                assertThat(composing).isEmpty()
+                assertThat(recognizer.segmentsFinished).isAtLeast(2)
+                assertWithMessage("$field").that(field.none { it.isWhitespace() }).isTrue()
+                assertWithMessage("$field").that(clip.differences("$field", twice)).isAtMost(2 * clip.allowed)
             }
         }
     }

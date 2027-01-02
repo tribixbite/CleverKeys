@@ -1532,7 +1532,7 @@ dictation waits.
 
 **Scripts without spaces.** The Japanese clip live: no partial result had a stable word. The clip,
 4 s of silence and the clip again in one segment: the second copy was missing from the final text.
-So ja, zh-hans, zh-hant, th and lo get no pack until the app can split them into words.
+So ja, zh-hans, zh-hant, th and lo got no pack that day; the end of this section has what changed.
 
 **On the Pixel 8 Pro** (Android 17, nobody using it, battery 22.4 °C before and 29.9 °C after the
 first two runs; debug build of `1703843f3`, the packs as first built, whose model files are the ones
@@ -1590,7 +1590,7 @@ all three graphs, other load running) the Spanish export loaded in 2,190 ms by d
 `plan=reuse` and 2,561 ms with `opt=basic`, with the same text each time. The Pixel figures above are from before this change; the load on the phone with it
 is still to be measured.
 
-Not done: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports (never run),
+Not done that day: a person speaking, the packs through a microphone, a second phone, the Chinese, Thai and Lao exports,
 accuracy beyond sections 5, 9, 10 and 13, and a test of the recurrent decoder that runs on CI.
 
 **Licence, checked at the pinned revisions.** All 16 export repositories have the GPL-3.0 text as
@@ -1599,6 +1599,34 @@ names the checkpoint it was made from, at `TelegramMessenger/TinyASR` revision `
 was under GPL-3.0 then; the same files (equal sha256) are in revision `688bb321…`, whose `LICENSE`
 is Apache-2.0. That repository has no NOTICE file and names no copyright holder. The packs declare
 GPL-3.0 and carry both texts.
+
+**Scripts without spaces, 2027-01-02.** Live text in Japanese, Chinese, Thai and Lao is now committed
+character by character (`SpeechUnits`; design and limits in the spec), and the five packs build, each
+twice with the same sha256:
+
+| Pack | Zip bytes | sha256 |
+|---|---|---|
+| ja | 72,644,150 | `4fafbd2a…` |
+| zh-hans | 92,409,137 | `f49ac470…` |
+| zh-hant | 92,409,137 | `2d5ad9c5…` |
+| th | 70,518,742 | `d6261370…` |
+| lo | 70,518,738 | `f6aa150d…` |
+
+On the dev phone's JVM, each pack imported and its export's one test clip in one pass, characters
+different from the reference script's text (letters, digits, vowel signs and tone marks): ja 2 of
+35, th 3 of 126, lo 0 of 89, zh-hans 0 of 23, zh-hant 0 of 23. The same clips live, a second at a time,
+against the engine's own one-pass text: ja 1 character different, th 1, zh-hans 0. Characters committed after
+each pass: ja 0, 4, 9, 14, 20, 27, 34 (of 34); zh-hans 0, 0, 0, 5, 7, 13, 18, 23, 26, 26 (of 26); th 0, 0, 0,
+30, 46, 59, 70, 79 (of 101, the rest with the final pass). What was committed only ever grew.
+
+The Japanese clip, 4 s of silence and the clip again: in one session both copies are in the final text (4 of
+70 characters different from the reference text twice), through the segmenter and the planner
+they are two segments, equal to the reference text in letters and digits, with no space between them.
+
+Other scripts are unchanged: the stabilizer and planner before and after this change gave equal
+results for 960,000 random hypotheses of Latin, Cyrillic and Hangul words with marks, insertions,
+deletions and manual edits (a throwaway test, not kept). Not done: a phone, a speaker, any accuracy
+figure for these languages, a reader who knows them.
 
 **Inter-op spinning.** The encoder's parallel mode gives its session a second pool that runs one task
 a pass. Its idle threads no longer spin; the intra-op threads do as before.

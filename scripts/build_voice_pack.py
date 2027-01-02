@@ -51,13 +51,15 @@ own metadata say Apache-2.0, as the model's authors do since 2026-12-29. The pac
 and carries both texts (LICENSE, and LICENSE-APACHE-2.0.txt from the authors' repository), so it
 meets either; NOTICE.txt says all of this.
 
-Eleven languages build: en es it pt de fr ko lt lv kk ky. For each, the graphs' shapes were read
-and the repository's own test clips decoded with scripts/research/stt/tinyasr_onnx_ref.py. Five do
-not: ja, zh-hans, zh-hant, th, lo (see TINYASR_WITHOUT_WORD_SPACES).
+All 16 exported languages build: en es it pt de fr ko lt lv kk ky ja zh-hans zh-hant th lo. For
+each, the graphs' shapes were read and the repository's own test clips decoded with
+scripts/research/stt/tinyasr_onnx_ref.py. ja, zh-hans, zh-hant, th and lo are written without
+spaces between words; they need an app whose live text splits such scripts (stt/SpeechUnits.kt).
+Both Chinese packs declare the language "zh", and only their ids and names tell them apart.
 
 --fetch-export <language> only fills the cache: every pinned file of one language's export, its
-test clips included, size and sha256 checked. The engine tests read the clips (and the Japanese
-graphs) from there; no pack ever holds a clip.
+test clips included, size and sha256 checked. The engine tests read the clips (and some graphs)
+from there; no pack ever holds a clip.
 
 Usage
 -----
@@ -234,9 +236,8 @@ PEEL_CONFIG: dict[str, int | float | bool] = {
 
 # --- TinyASR, as exported by sherpa-onnx -------------------------------------------------------
 # {language: {repo, arch, revision, files: {name upstream: {size, sha256}}, upstream}}, read on
-# 2027-01-01. Twelve languages were downloaded in full and match. For th, lo, zh-hans and zh-hant
-# the graphs and clips were never downloaded here: their size and sha256 are the ones the Hugging
-# Face API gives for LFS files, and only tokens.txt and LICENSE were fetched and hashed.
+# 2027-01-01. Every language was downloaded in full and matches (th, lo, zh-hans and zh-hant on
+# 2027-01-02; until then their pins were the Hugging Face API's figures for LFS files).
 # test_wavs/ is pinned for the engine tests (--fetch-export) and never packed. `upstream` is the
 # checkpoint the export was made from, as the export's model card states it.
 TINYASR_PINS: dict[str, dict] = json.loads((Path(__file__).resolve().parent / "tinyasr_pins.json").read_text(encoding="utf-8"))
@@ -268,9 +269,12 @@ class TinyAsrLanguage:
     vocab_size: int  # decoder metadata vocab_size = lines of tokens.txt
     num_durations: int  # joiner metadata num_durations; its output is vocab_size + this wide
     recurrent: bool  # the decoder has a `state` input
+    # What the manifest declares when it is not the export's own code: the app looks a pack up by
+    # the primary subtag alone (VoicePackManager.activePack), so "zh-hans" would never be found.
+    manifest_language: str | None = None
 
 
-# Read from each language's graphs on 2027-01-01 (tinyasr_onnx_ref.py --describe). The engine holds
+# Read from each language's graphs on 2027-01-01 and -02 (tinyasr_onnx_ref.py --describe). The engine holds
 # every value to the graphs again when it loads the pack.
 TINYASR_LANGUAGES: dict[str, TinyAsrLanguage] = {
     "en": TinyAsrLanguage("English", 2, 4128, 0, False),
@@ -284,16 +288,13 @@ TINYASR_LANGUAGES: dict[str, TinyAsrLanguage] = {
     "lv": TinyAsrLanguage("Latvian", 6, 2080, 5, False),
     "kk": TinyAsrLanguage("Kazakh", 6, 3104, 5, False),
     "ky": TinyAsrLanguage("Kyrgyz", 6, 3104, 5, False),
+    "ja": TinyAsrLanguage("Japanese", 6, 4128, 5, False),
+    "zh-hans": TinyAsrLanguage("Chinese (Simplified)", 2, 7200, 5, True, "zh"),
+    "zh-hant": TinyAsrLanguage("Chinese (Traditional)", 2, 7200, 5, True, "zh"),
+    "th": TinyAsrLanguage("Thai", 6, 2080, 5, False),
+    "lo": TinyAsrLanguage("Lao", 6, 2080, 5, False),
 }
-
-# TODO: not buildable. The app commits live text word by word, and a word is what stands between
-# spaces (stt/HypothesisStabilizer.kt). In these scripts a whole segment is one "word": nothing is
-# committed while it grows, and once two passes agree on it everything said after that in the same
-# segment is lost (HypothesisStabilizerTest.textWithoutSpacesIsOneWordAndWhatFollowsItsCommitIsLost).
-# They need a word split for such scripts first. A pack for either Chinese export would declare the
-# language "zh": the app looks a pack up by the code before the hyphen.
-TINYASR_WITHOUT_WORD_SPACES = frozenset({"ja", "zh-hans", "zh-hant", "th", "lo"})
-assert TINYASR_LANGUAGES.keys() | TINYASR_WITHOUT_WORD_SPACES == TINYASR_PINS.keys()
+assert TINYASR_LANGUAGES.keys() == TINYASR_PINS.keys()
 
 
 @dataclass(frozen=True)
@@ -729,7 +730,7 @@ def plan_tinyasr(lang: str, cache_root: Path | None, from_dir: Path | None) -> P
             pack_id=f"{lang}-tinyasr",
             name=f"{v.label} — TinyASR (offline)",
             engine_version=TINYASR_ENGINE_VERSION,
-            language=lang,
+            language=v.manifest_language or lang,
             upstream=files,
             config=config,
             license_id="GPL-3.0",

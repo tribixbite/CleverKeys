@@ -47,7 +47,7 @@ class TokenTable private constructor(private val pieces: Array<String>) {
         /** A whole piece in angle brackets with something between them; `<`, `>` and `<>` are text. */
         private fun isSpecial(piece: String): Boolean = piece.length >= 3 && piece.startsWith('<') && piece.endsWith('>')
 
-        /** Largest vocabulary accepted (Peel Listen 1: 500; the TinyASR exports: about 4,000). */
+        /** Largest vocabulary accepted (Peel Listen 1: 500; the TinyASR exports: 2,080 to 7,200). */
         const val MAX_TOKENS = 1 shl 16
 
         /** Largest `tokens.txt` read into memory (Peel Listen 1: 5 kB). */
