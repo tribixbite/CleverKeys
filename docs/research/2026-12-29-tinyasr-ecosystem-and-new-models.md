@@ -1600,6 +1600,9 @@ was under GPL-3.0 then; the same files (equal sha256) are in revision `688bb321â
 is Apache-2.0. That repository has no NOTICE file and names no copyright holder. The packs declare
 GPL-3.0 and carry both texts.
 
+**Inter-op spinning.** The encoder's parallel mode gives its session a second pool that runs one task
+a pass. Its idle threads no longer spin; the intra-op threads do as before.
+
 ## Sources
 
 - GitHub API, 2026-12-29: `dkaraush/tinyasr` (repository, forks, issues 38 and 72, compare

@@ -393,7 +393,11 @@ class OfflineTransducerEngine private constructor(
                             // and inference_session.cc falls back to sequential mode.
                             so.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.PARALLEL)
                             so.setInterOpNumThreads(2)
-                            if (!settings.spin) so.addConfigEntry("session.inter_op.allow_spinning", "0")
+                            // That pool runs one task a pass and is idle between: threads that spin
+                            // while they wait for the next cost CPU time and save none. The
+                            // intra-op threads below are another matter: a pass hands them work
+                            // node after node.
+                            so.addConfigEntry("session.inter_op.allow_spinning", "0")
                         } else {
                             // The decoder and joiner too: small graphs with little to plan, and
                             // the hand-over to another thread would be paid on every token.
@@ -538,7 +542,7 @@ class OfflineTransducerEngine private constructor(
         val arena: Boolean,
         /** Threads of the decoder and joiner sessions: one unless a hint says the encoder's. */
         val searchThreads: Int = 1,
-        /** Whether idle ONNX Runtime threads spin before they sleep (its default). */
+        /** Whether idle intra-op threads spin before they sleep (ONNX Runtime's default). */
         val spin: Boolean = true,
         /**
          * Whether the encoder session is sequential, so that ONNX Runtime plans which buffers its
@@ -582,7 +586,7 @@ class OfflineTransducerEngine private constructor(
         /** `engineHints["search"] = "options"`: the encoder's thread count for the decoder and joiner too. */
         const val HINT_SEARCH_THREADS = "search"
 
-        /** `engineHints["spin"] = "off"`: ONNX Runtime's threads sleep at once when idle. */
+        /** `engineHints["spin"] = "off"`: the intra-op threads sleep at once when idle (the inter-op ones always do). */
         const val HINT_SPIN = "spin"
 
         /** `engineHints["plan"] = "reuse"`: the encoder in sequential mode, with buffer reuse planned. */

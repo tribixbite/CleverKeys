@@ -425,7 +425,8 @@ sequential: they are small, and run once a token, where a hand-over between thre
 every time. Figures: research note section 16.
 
 Hints for comparisons only: `threads=one`, `arena=off`, `search=options` (the encoder's thread
-count for decoder and joiner), `spin=off`, `plan=reuse` (the encoder in sequential mode, one
+count for decoder and joiner), `spin=off` (the intra-op threads; the encoder's inter-op
+ones never spin, they run one task a pass), `plan=reuse` (the encoder in sequential mode, one
 inter-op thread), `opt=none|basic|extended` (the encoder's graph optimisation level; default all).
 
 TinyASR packs on the same phone (2027-01-01, research note section 16; Spanish and German, 40
