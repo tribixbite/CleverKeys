@@ -891,6 +891,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.SpeechEngineRegistryTest',
     'tribixbite.cleverkeys.stt.SpeechUnitsTest',
     'tribixbite.cleverkeys.stt.HypothesisStabilizerTest',
+    'tribixbite.cleverkeys.stt.SpacedTextUnchangedTest',
     'tribixbite.cleverkeys.stt.VoiceSessionMachineTest',
     'tribixbite.cleverkeys.stt.VoiceTextPolicyTest',
     'tribixbite.cleverkeys.stt.MicPermissionGateTest',
