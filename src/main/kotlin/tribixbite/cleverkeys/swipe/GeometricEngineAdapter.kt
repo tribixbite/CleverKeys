@@ -174,6 +174,10 @@ class GeometricEngineAdapter(
         val geometry: LayoutGeometry,
         val letterBoxHeightPx: Float,
         val letterRowCount: Int,
+        /** A split keyboard's gap: [geometry] is the closed keyboard, so every trace is closed too. */
+        val gap: SplitGap?,
+        /** The width [geometry] and the trace are normalized over: the view's, less the gap. */
+        val frameWidthPx: Float,
     )
 
     private class GeometryMemo(
@@ -367,15 +371,17 @@ class GeometricEngineAdapter(
                         letterBoxHeightPx = mapped.letterBoxHeightPx,
                         letterRowCount = mapped.letterRowCount,
                     )
-                    val trace = if (yShift == 0f) points else {
-                        ArrayList<TracePoint>(points.size).also { shifted ->
-                            for (p in points) shifted.add(TracePoint(p.x, p.y + yShift, p.tMillis))
+                    // A split keyboard's trace without the gap; any other as it is.
+                    val closed = mapped.gap?.let { closeTrace(it, points) } ?: points
+                    val trace = if (yShift == 0f) closed else {
+                        ArrayList<TracePoint>(closed.size).also { shifted ->
+                            for (p in closed) shifted.add(TracePoint(p.x, p.y + yShift, p.tMillis))
                         }
                     }
                     applyContractionDisplay(
                         engineFor().decode(
                             GeometricSwipeRequest(
-                                trace, frameWidthPx, frameHeightPx, mapped.geometry, memo.dictionary
+                                trace, mapped.frameWidthPx, frameHeightPx, mapped.geometry, memo.dictionary
                             )
                         ),
                         language,
@@ -532,6 +538,14 @@ class GeometricEngineAdapter(
         return built
     }
 
+    private fun closeTrace(gap: SplitGap, points: List<TracePoint>): List<TracePoint> {
+        val n = points.size
+        val closed = gap.closeTrace(
+            FloatArray(n) { points[it].x }, FloatArray(n) { points[it].y }, LongArray(n) { points[it].tMillis },
+        )
+        return List(closed.x.size) { TracePoint(closed.x[it], closed.y[it], closed.t[it]) }
+    }
+
     /**
      * Builds the pure geometry model from the FINAL modified layout, applying the spec's
      * key-classification rules (geometric-swipe-engine.md § Geometry & Script Abstraction):
@@ -548,15 +562,21 @@ class GeometricEngineAdapter(
      * same letter-node rects the geometry is built from, which is the union
      * [CtcEngineAdapter.buildMappedLayout] takes over its a–z keys, so both engines shift a
      * trace identically on any layout both can serve.
+     *
+     * A split keyboard is built closed ([SplitGap]), over a frame narrower by the gap: the model of
+     * the keyboard in one piece.
      */
     private fun buildGeometry(
         keyboard: KeyboardData,
         params: KeyboardGeometry.Params,
-        frameWidthPx: Float,
+        viewWidthPx: Float,
         frameHeightPx: Float,
     ): MappedGeometry? {
-        val rects = KeyboardGeometry.computeKeyRects(keyboard, params)
-        if (rects.isEmpty()) return null
+        val shown = KeyboardGeometry.computeKeyRects(keyboard, params)
+        if (shown.isEmpty()) return null
+        val gap = SplitGap.of(keyboard.split, params)
+        val rects = gap?.closeKeys(shown) ?: shown
+        val frameWidthPx = viewWidthPx - (gap?.width ?: 0f)
 
         val keys = ArrayList<SwipeKey>(rects.size)
         val chars = HashMap<Int, MutableList<Int>>()
@@ -576,7 +596,8 @@ class GeometricEngineAdapter(
             for (key in row.keys) {
                 if (key.keys[0] == null) continue
                 colIdx++
-                val rect = rects[rectIdx++]
+                // Null: the second copy of a letter that a split keyboard has on both halves.
+                val rect = rects[rectIdx++] ?: continue
 
                 val centerLabel = letterLabelOf(rect.kv)
                 val isLetterNode = centerLabel != null
@@ -644,6 +665,8 @@ class GeometricEngineAdapter(
             ),
             letterBoxHeightPx = letterBottomPx - letterTopPx,
             letterRowCount = letterRows.size,
+            gap = gap,
+            frameWidthPx = frameWidthPx,
         )
     }
 

@@ -6,6 +6,8 @@ import com.google.gson.JsonParser
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SplitKeyboardMode
+import tribixbite.cleverkeys.SplitKeyboardPrefs
 import tribixbite.cleverkeys.GeoKnobRanges
 import tribixbite.cleverkeys.ClipboardHistoryLimits
 import tribixbite.cleverkeys.TerminalUtils
@@ -631,6 +633,9 @@ object SettingsValidation {
             // Show numpad options
             "show_numpad" -> value.matches(Regex("never|always|landscape|[0-9]+"))
 
+            // Which devices show the split keyboard
+            SplitKeyboardPrefs.MODE -> SplitKeyboardMode.of(value) != null
+
             // Numpad layout
             "numpad_layout" -> value.matches(Regex("high_first|low_first|default"))
 
@@ -702,7 +707,7 @@ object SettingsValidation {
         "theme", "number_row", "show_numpad", "numpad_layout",
         "number_entry_layout", "slider_sensitivity",
         "swipe_dist", "custom_terminal_packages",
-        "selection_delete_mode" -> true
+        "selection_delete_mode", SplitKeyboardPrefs.MODE -> true
         in EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD -> true
         in TUNING_STRINGS -> true
         else -> false

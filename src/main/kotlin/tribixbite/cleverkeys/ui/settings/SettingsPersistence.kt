@@ -18,6 +18,7 @@ import tribixbite.cleverkeys.PrivateCopyProcessTextActivity
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SplitKeyboardPrefs
 import tribixbite.cleverkeys.SwipeMinDistance
 import tribixbite.cleverkeys.floatScaleToPercent
 import tribixbite.cleverkeys.coerceInFinite
@@ -62,6 +63,7 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             KeyboardHeightPrefs.PORTRAIT_UNFOLDED, KeyboardHeightPrefs.LANDSCAPE_UNFOLDED -> {
                 refreshUnfoldedHeights()
             }
+            SplitKeyboardPrefs.MODE, SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS -> refreshSplitKeyboard()
             // GH #190: a backup import or reset must move the dropdown/slider too.
             "selection_delete_mode" -> { selectionDeleteMode = readSelectionDeleteMode() }
             "selection_delete_step_dp" -> { selectionDeleteStepDp = readSelectionDeleteStepDp() }
@@ -298,6 +300,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         keyboardHeight = prefs.getSafeInt("keyboard_height", Defaults.KEYBOARD_HEIGHT_PORTRAIT)
         keyboardHeightLandscape = prefs.getSafeInt("keyboard_height_landscape", Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
         refreshUnfoldedHeights()
+        refreshSplitKeyboard()
         scaleNumpadHeight = prefs.getSafeBoolean("scale_numpad_height", Defaults.SCALE_NUMPAD_HEIGHT)
 
         // Adaptive layout settings (percentages)
@@ -644,6 +647,12 @@ internal fun SettingsActivity.refreshGermanSwissSpelling() {
 internal fun SettingsActivity.refreshUnfoldedHeights() {
     keyboardHeightUnfolded = KeyboardHeightPrefs.percent(prefs, landscape = false, unfolded = true)
     keyboardHeightLandscapeUnfolded = KeyboardHeightPrefs.percent(prefs, landscape = true, unfolded = true)
+}
+
+/** Re-reads the two split-keyboard settings. */
+internal fun SettingsActivity.refreshSplitKeyboard() {
+    splitKeyboardMode = SplitKeyboardPrefs.mode(prefs)
+    splitRepeatMiddleKeys = SplitKeyboardPrefs.repeatMiddleKeys(prefs)
 }
 
 internal fun SettingsActivity.updateConfigFromSettings() {

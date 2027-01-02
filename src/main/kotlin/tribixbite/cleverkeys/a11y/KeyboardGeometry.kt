@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.a11y
 
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
+import tribixbite.cleverkeys.KeyboardSplit
 
 /**
  * Pure-JVM keyboard hit-test geometry, extracted verbatim from
@@ -71,20 +72,27 @@ object KeyboardGeometry {
      *    return 'a' (extends 'a''s zone to the left margin); any other row gives its first key
      *    (2026-12-27; it was null, so touches at the left screen edge did nothing).
      *  - gap slop: if `tx < xRight` for a key, return that key (the gap before a
-     *    key belongs to it).
+     *    key belongs to it). The gap of a split keyboard is shared instead: its near half belongs
+     *    to the key on its left, so a tap just past `t` does not type `y` from the other half.
      *  - right slop: if past the last key's right edge, return the last key.
      *  - top slop: the `margin_top` band above the first row (`0 <= ty < marginTop`) belongs to
      *    the first row (2026-12-20).
      */
     fun keyAt(keyboard: KeyboardData, params: Params, tx: Float, ty: Float): KeyboardData.Key? =
-        keyAt(keyboard.rows, params, tx, ty)
+        keyAt(keyboard.rows, params, tx, ty, keyboard.split)
 
     /**
      * [keyAt] operating directly on a row list. `internal` so the pure-JVM
      * geometry test can drive it with hand-built [KeyboardData.Row]s without
      * needing an Android XML parser to construct a full [KeyboardData].
      */
-    internal fun keyAt(rows: List<KeyboardData.Row>, params: Params, tx: Float, ty: Float): KeyboardData.Key? {
+    internal fun keyAt(
+        rows: List<KeyboardData.Row>,
+        params: Params,
+        tx: Float,
+        ty: Float,
+        split: KeyboardSplit? = null,
+    ): KeyboardData.Key? {
         val row = rowAt(rows, params, ty)
         // Mirrors getKeyAtPosition: uses the passed-in marginLeft (which the view
         // computes dynamically as maxOf(config.margin_left, insetsLeft) to avoid a
@@ -119,10 +127,13 @@ object KeyboardGeometry {
             return row.keys.firstOrNull()
         }
 
-        for (key in row.keys) {
+        for ((index, key) in row.keys.withIndex()) {
             val xLeft = x + key.shift * params.keyWidth
             val xRight = xLeft + key.width * params.keyWidth
 
+            if (index > 0 && tx < zoneLeft(x, xLeft, params, split)) {
+                return row.keys[index - 1]
+            }
             // GAP FIX: If touch is in the gap before this key (xLeft),
             // consider it part of this key for swiping purposes.
             if (tx < xRight) {
@@ -138,6 +149,16 @@ object KeyboardGeometry {
         }
 
         return null
+    }
+
+    /**
+     * Where the touch zone of a key starts: at [gapLeft], the right edge of the key before it, so
+     * that the gap is its own; or at the middle of the gap when that is the [split] keyboard's.
+     */
+    private fun zoneLeft(gapLeft: Float, keyLeft: Float, params: Params, split: KeyboardSplit?): Float {
+        if (split == null) return gapLeft
+        val middle = params.marginLeft + split.middle * params.keyWidth
+        return if (middle > gapLeft && middle < keyLeft) (gapLeft + keyLeft) / 2f else gapLeft
     }
 
     /**
@@ -257,12 +278,13 @@ object KeyboardGeometry {
         keyboard: KeyboardData,
         params: Params,
         hostWidth: Float,
-    ): List<KeyRect> = computeAccessibilityKeyRects(keyboard.rows, params, hostWidth)
+    ): List<KeyRect> = computeAccessibilityKeyRects(keyboard.rows, params, hostWidth, keyboard.split)
 
     internal fun computeAccessibilityKeyRects(
         rows: List<KeyboardData.Row>,
         params: Params,
         hostWidth: Float,
+        split: KeyboardSplit? = null,
     ): List<KeyRect> {
         require(hostWidth >= 0f) { "hostWidth must be non-negative" }
         val rects = ArrayList<KeyRect>()
@@ -282,8 +304,16 @@ object KeyboardGeometry {
                 if (kv != null) {
                     // The left margin: `a`'s in an a/l row, else the first key's, as in [keyAt].
                     val ownsLeftMargin = if (extendLeftToEdge) isCharacterKey(key, 'a') else index == 0
-                    val left = if (ownsLeftMargin) 0f else x
-                    val right = if (index == row.keys.lastIndex) hostWidth else physicalRight
+                    val left = when {
+                        ownsLeftMargin -> 0f
+                        index == 0 -> x
+                        else -> zoneLeft(x, physicalLeft, params, split)
+                    }
+                    val next = row.keys.getOrNull(index + 1)
+                    val right = if (next == null) hostWidth else {
+                        // This key's own right edge, or the middle of the split keyboard's gap.
+                        zoneLeft(physicalRight, physicalRight + next.shift * params.keyWidth, params, split)
+                    }
                     val boundedLeft = left.coerceIn(0f, hostWidth)
                     val boundedRight = right.coerceIn(0f, hostWidth)
                     if (boundedRight > boundedLeft && yBottom > rowTop) {

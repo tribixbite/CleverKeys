@@ -425,6 +425,14 @@
     <string name="appearance_height_landscape_unfolded_title">Taas sa Landscape (Panloob na Screen)</string>
     <string name="appearance_height_landscape_unfolded_desc">Taas ng keyboard sa landscape sa nakabukas na panloob na screen. Hangga\'t hindi mo binabago, kapareho ito ng landscape na taas sa itaas.</string>
     <string name="appearance_height_no_fold_detected">Walang natukoy na foldable na screen sa device na ito.</string>
+    <string name="appearance_split_title">Hating keyboard</string>
+    <string name="appearance_split_desc">Sa malapad na screen (nakabukas na foldable na telepono o tablet), lumalabas ang keyboard sa dalawang hati, isa para sa bawat hinlalaki. Hindi ito nalalapat habang ipinapakita ang numpad.</string>
+    <string name="appearance_split_never">Hindi kailanman</string>
+    <string name="appearance_split_foldables">Mga foldable na telepono</string>
+    <string name="appearance_split_foldables_tablets">Mga foldable na telepono at tablet</string>
+    <string name="appearance_split_too_narrow">Masyadong makitid ang screen na ito para sa hating keyboard.</string>
+    <string name="appearance_split_repeat_title">Ulitin ang mga gitnang key kapag hati</string>
+    <string name="appearance_split_repeat_desc">Lumalabas sa parehong hati ang mga key sa gitna (G at V sa QWERTY).</string>
     <string name="appearance_scale_numpad_title">I-scale ang taas ng numpad</string>
     <string name="appearance_scale_numpad_desc">Ibanat ang mga hilera ng PIN at numpad sa buong taas ng keyboard</string>
     <string name="appearance_bottom_margin_portrait_title">Margin sa Ibaba (Portrait)</string>

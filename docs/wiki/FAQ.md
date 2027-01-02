@@ -164,6 +164,10 @@ A: Adjust in **Settings → Appearance**:
 - **Keyboard Height (Portrait)** percentage slider
 - Separate sliders for landscape mode and, on foldables, the inner screen
 
+**Q: My keyboard is in two halves when I unfold my phone.**
+
+A: That is the split keyboard, on by default on foldable phones. Set **Settings → Appearance → Split keyboard** to **Never** for one wide keyboard.
+
 **Q: Autocorrect stopped working while I was typing a web address.**
 
 A: That's intentional. Autocorrect stays out of the way while you type URLs, email addresses, and file paths — any token containing characters like `. / : @ # ? & = %` or digits is left alone, so domains and pasted-then-edited links don't get corrupted. It resumes automatically on the next normal word. Relatedly, tapping a suggestion in a browser URL bar replaces the partial word you typed rather than appending to it.

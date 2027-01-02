@@ -451,6 +451,14 @@
     <string name="appearance_height_landscape_unfolded_title">ارتفاع افقی (صفحهٔ داخلی)</string>
     <string name="appearance_height_landscape_unfolded_desc">ارتفاع صفحه‌کلید در حالت افقی روی صفحهٔ داخلیِ بازشده. تا وقتی آن را تغییر ندهید، با ارتفاع افقی بالا برابر است.</string>
     <string name="appearance_height_no_fold_detected">صفحهٔ تاشو روی این دستگاه شناسایی نشد.</string>
+    <string name="appearance_split_title">صفحه‌کلید دوتکه</string>
+    <string name="appearance_split_desc">روی صفحهٔ پهن (گوشی تاشوی بازشده یا تبلت)، صفحه‌کلید در دو نیمه نمایش داده می‌شود، هر نیمه برای یک شست. هنگام نمایش صفحهٔ اعداد اعمال نمی‌شود.</string>
+    <string name="appearance_split_never">هرگز</string>
+    <string name="appearance_split_foldables">گوشی‌های تاشو</string>
+    <string name="appearance_split_foldables_tablets">گوشی‌های تاشو و تبلت‌ها</string>
+    <string name="appearance_split_too_narrow">این صفحه برای صفحه‌کلید دوتکه بیش از حد باریک است.</string>
+    <string name="appearance_split_repeat_title">تکرار کلیدهای میانی در حالت دوتکه</string>
+    <string name="appearance_split_repeat_desc">کلیدهای وسط (G و V در QWERTY) در هر دو نیمه دیده می‌شوند.</string>
     <string name="appearance_scale_numpad_title">مقیاس ارتفاع صفحهٔ عددی</string>
     <string name="appearance_scale_numpad_desc">کشیدن ردیف‌های PIN و صفحهٔ عددی تا ارتفاع کامل صفحه‌کلید</string>
     <string name="appearance_bottom_margin_portrait_title">حاشیه پایین (عمودی)</string>

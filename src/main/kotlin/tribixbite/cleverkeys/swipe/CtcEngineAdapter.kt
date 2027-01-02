@@ -429,6 +429,8 @@ class CtcEngineAdapter(
          * multi-script adapter. Inert at the shipped default offset of 0.
          */
         val letterRowCount: Int,
+        /** A split keyboard's gap: [layout] is the closed keyboard, so every trace is closed too. */
+        val gap: SplitGap?,
     )
 
     private class LayoutMemo(
@@ -530,7 +532,8 @@ class CtcEngineAdapter(
      * keys (bépo `é`, QWERTZ `ü`) become alias slots folded into their base letter, and their
      * rects join the normalization box; a board without such keys builds exactly the a–z
      * layout and frame it did before (`CtcParityTest`'s featurizer cases pin that frame;
-     * `app_layout.py` reproduces `computeKeyRects` + this mapping from the app's own XML).
+     * `app_layout.py` reproduces `computeKeyRects` + this mapping from the app's own XML). A split
+     * keyboard is mapped closed ([SplitGap]), which gives the layout of the unsplit one.
      */
     private fun buildMappedLayout(
         keyboard: KeyboardData,
@@ -538,12 +541,14 @@ class CtcEngineAdapter(
         alphabet: CharArray,
         aliasProjection: ((String) -> String?)?,
     ): MappedLayout? {
+        val gap = SplitGap.of(keyboard.split, params)
+        val shown = KeyboardGeometry.computeKeyRects(keyboard, params)
         val built = CtcMappedLayoutBuilder.build(
-            KeyboardGeometry.computeKeyRects(keyboard, params), alphabet, aliasProjection
+            gap?.closeKeys(shown)?.filterNotNull() ?: shown, alphabet, aliasProjection
         ) ?: return null
         return MappedLayout(
             built.layout, CtcFeaturizer.buildPaddedLayout(built.layout),
-            built.originX, built.originY, built.invW, built.invH, built.letterRowCount,
+            built.originX, built.originY, built.invW, built.invH, built.letterRowCount, gap,
         )
     }
 
@@ -1243,11 +1248,14 @@ class CtcEngineAdapter(
                         letterRowCount = mapped.letterRowCount,
                     )
 
-                    val px = DoubleArray(n) { ((rawX[it] - mapped.originX) * mapped.invW).toDouble() }
-                    val py = DoubleArray(n) {
-                        ((rawY[it] + yShift - mapped.originY) * mapped.invH).toDouble()
+                    // On a split keyboard, the trace without the gap; on any other, as it is.
+                    val trace = mapped.gap?.closeTrace(rawX, rawY, rawT) ?: SplitGap.Trace(rawX, rawY, rawT)
+                    val points = trace.x.size
+                    val px = DoubleArray(points) { ((trace.x[it] - mapped.originX) * mapped.invW).toDouble() }
+                    val py = DoubleArray(points) {
+                        ((trace.y[it] + yShift - mapped.originY) * mapped.invH).toDouble()
                     }
-                    val pt = DoubleArray(n) { rawT[it].toDouble() }
+                    val pt = DoubleArray(points) { trace.t[it].toDouble() }
                     val beamWidth = Config.globalConfig().ctc_beam_width.coerceIn(SettingsRanges.CTC_BEAM_WIDTH)
                     // Run the encoder ONCE, then decode each active language against its own
                     // trie/preset. Raw final scores use different frequency scales and are never

@@ -417,6 +417,14 @@
     <string name="appearance_height_landscape_unfolded_title">Altura em paisagem (tela interna)</string>
     <string name="appearance_height_landscape_unfolded_desc">Altura do teclado em paisagem na tela interna aberta. Enquanto não for alterada, é igual à altura em paisagem acima.</string>
     <string name="appearance_height_no_fold_detected">Nenhuma tela dobrável detectada neste dispositivo.</string>
+    <string name="appearance_split_title">Teclado dividido</string>
+    <string name="appearance_split_desc">Em uma tela larga (celular dobrável aberto ou tablet), o teclado aparece em duas metades, uma para cada polegar. Não se aplica enquanto o teclado numérico é exibido.</string>
+    <string name="appearance_split_never">Nunca</string>
+    <string name="appearance_split_foldables">Celulares dobráveis</string>
+    <string name="appearance_split_foldables_tablets">Celulares dobráveis e tablets</string>
+    <string name="appearance_split_too_narrow">Esta tela é estreita demais para um teclado dividido.</string>
+    <string name="appearance_split_repeat_title">Repetir teclas do meio no teclado dividido</string>
+    <string name="appearance_split_repeat_desc">As teclas do meio (G e V no QWERTY) aparecem nas duas metades.</string>
     <string name="appearance_scale_numpad_title">Ajustar altura do teclado numérico</string>
     <string name="appearance_scale_numpad_desc">Esticar as linhas de PIN e teclado numérico até à altura total do teclado</string>
     <string name="appearance_bottom_margin_portrait_title">Margem inferior (retrato)</string>

@@ -425,6 +425,14 @@
     <string name="appearance_height_landscape_unfolded_title">Tinggi Lanskap (Layar Dalam)</string>
     <string name="appearance_height_landscape_unfolded_desc">Tinggi keyboard lanskap di layar dalam yang dibuka. Selama tidak diubah, nilainya sama dengan tinggi lanskap di atas.</string>
     <string name="appearance_height_no_fold_detected">Tidak ada layar lipat yang terdeteksi di perangkat ini.</string>
+    <string name="appearance_split_title">Keyboard terpisah</string>
+    <string name="appearance_split_desc">Di layar lebar (ponsel lipat yang dibuka atau tablet), keyboard tampil dalam dua bagian, satu untuk setiap ibu jari. Tidak berlaku saat numpad ditampilkan.</string>
+    <string name="appearance_split_never">Tidak pernah</string>
+    <string name="appearance_split_foldables">Ponsel lipat</string>
+    <string name="appearance_split_foldables_tablets">Ponsel lipat dan tablet</string>
+    <string name="appearance_split_too_narrow">Layar ini terlalu sempit untuk keyboard terpisah.</string>
+    <string name="appearance_split_repeat_title">Ulangi tombol tengah saat terpisah</string>
+    <string name="appearance_split_repeat_desc">Tombol di tengah (G dan V pada QWERTY) muncul di kedua bagian.</string>
     <string name="appearance_scale_numpad_title">Skalakan tinggi numpad</string>
     <string name="appearance_scale_numpad_desc">Regangkan baris PIN dan numpad hingga tinggi keyboard penuh</string>
     <string name="appearance_bottom_margin_portrait_title">Margin Bawah (Potret)</string>

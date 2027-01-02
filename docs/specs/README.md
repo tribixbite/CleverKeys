@@ -13,6 +13,7 @@ Technical documentation for CleverKeys, an Android keyboard with on-device swipe
 | [Gesture System](./gesture-system.md) | Swipe detection, multi-touch, gesture classification |
 | [Layout System](./layout-system.md) | XML layouts (`src/main/layouts` → `R.raw`), ExtraKeys, per-layout language/theme bindings, modified-layout cache |
 | [Foldable Keyboard Height](./foldable-keyboard-height.md) | Inner/outer-screen keyboard height on foldables (implemented 2026-10-20) |
+| [Split Keyboard](./split-keyboard.md) | The keyboard in two halves on unfolded phones and tablets: where any layout is cut, and what the swipe engines see (implemented 2026-12-30) |
 
 ### Swipe Prediction
 

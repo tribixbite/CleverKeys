@@ -1216,6 +1216,12 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.customization.PrivateCopyCommandTest',
     // TalkBack accessibility (a11y) — pure geometry + labeller
     'tribixbite.cleverkeys.a11y.KeyboardGeometryTest',
+    // 2026-12-30: the split keyboard — where every layout is cut, when it applies, and the swipe
+    // engines' view of it (docs/specs/split-keyboard.md).
+    'tribixbite.cleverkeys.KeyboardSplitterTest',
+    'tribixbite.cleverkeys.SplitKeyboardPrefsTest',
+    'tribixbite.cleverkeys.swipe.SplitGapTest',
+    'tribixbite.cleverkeys.swipe.SplitKeyboardSwipeReplayTest',
     'tribixbite.cleverkeys.a11y.KeyLabelsTest',
     // TalkBack custom actions for short swipes (2026-10-26 maintainer report)
     'tribixbite.cleverkeys.a11y.ShortSwipeAccessibilityActionsTest',
@@ -2385,6 +2391,8 @@ tasks.register('runMockTests', JavaExec) {
     // DictionaryLoadException; a failed load caches nothing.
     'tribixbite.cleverkeys.MainDictionarySourceMemoryRetryTest',
     // iOS-/Gboard-/SwiftKey-style predefined layouts through the real layout parser.
+    'tribixbite.cleverkeys.SplitKeyboardLayoutTest',
+    'tribixbite.cleverkeys.ServiceSplitChangeTest',
     'tribixbite.cleverkeys.StyleLayoutsTest',
     // Per-layout theme binding through the real Config, ConfigurationManager (re-inflate only on an
     // effective-theme change), the layouts serializer (backup blob) and the XML `theme` attribute.

@@ -414,6 +414,14 @@
     <string name="appearance_height_landscape_unfolded_title">가로 높이 (내부 화면)</string>
     <string name="appearance_height_landscape_unfolded_desc">펼친 내부 화면에서 가로 방향 키보드 높이입니다. 변경하기 전까지는 위의 가로 높이와 같습니다.</string>
     <string name="appearance_height_no_fold_detected">이 기기에서 폴더블 화면이 감지되지 않았습니다.</string>
+    <string name="appearance_split_title">분할 키보드</string>
+    <string name="appearance_split_desc">넓은 화면(펼친 폴더블 휴대전화나 태블릿)에서 키보드를 양쪽 엄지용으로 둘로 나누어 표시합니다. 숫자 패드가 표시되는 동안에는 적용되지 않습니다.</string>
+    <string name="appearance_split_never">분할 안 함</string>
+    <string name="appearance_split_foldables">폴더블 휴대전화</string>
+    <string name="appearance_split_foldables_tablets">폴더블 휴대전화 및 태블릿</string>
+    <string name="appearance_split_too_narrow">이 화면은 분할 키보드를 표시하기에 너무 좁습니다.</string>
+    <string name="appearance_split_repeat_title">분할 시 가운데 키 반복</string>
+    <string name="appearance_split_repeat_desc">가운데 키(QWERTY의 G와 V)를 양쪽에 모두 표시합니다.</string>
     <string name="appearance_scale_numpad_title">숫자 패드 높이 조정</string>
     <string name="appearance_scale_numpad_desc">PIN 및 숫자 패드 행을 키보드 전체 높이로 늘립니다</string>
     <string name="appearance_bottom_margin_portrait_title">하단 여백（세로 모드）</string>

@@ -66,6 +66,7 @@ Your Appearance settings are never changed by a layout.
 | `numpad_height` | `true` / `false` (default) | Opt in to **Scale numpad height**. |
 | `symbols` | built-in pane name (`symbols_samsung_1`) | The pane a `switch_symbols` key opens instead of CleverKeys' number pane (QWERTY (Samsung-style)'s two pages; each page names the next). Without it `switch_symbols` opens the number pane. |
 | `width` | number | Total width in key units (default: the widest row). |
+| `split_at` | number | Where the [split keyboard](../settings/appearance.md#split-keyboard) cuts this layout, in key units from the left (default: the middle). `0` never splits it. |
 | `language` | language code (`de`, `fa`, `pt_br`) | Default language binding. |
 | `theme` | theme ID (`rosepine`, `look_gboard`, `custom_…`) | Default theme binding (beats `<theme>`). |
 | `key_horizontal_gap` | 0–5 | Horizontal key gap, in the Appearance slider's unit. |

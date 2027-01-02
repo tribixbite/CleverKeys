@@ -5,6 +5,7 @@ import tribixbite.cleverkeys.LanguagePrefs
 import tribixbite.cleverkeys.MarginPrefKeys
 import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.KeyboardHeightPrefs
+import tribixbite.cleverkeys.SplitKeyboardPrefs
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 
 /**
@@ -93,6 +94,8 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "number_row" to PrefValue.Str(Defaults.NUMBER_ROW),
     "number_entry_layout" to PrefValue.Str(Defaults.NUMBER_ENTRY_LAYOUT),
     "scale_numpad_height" to PrefValue.Bool(Defaults.SCALE_NUMPAD_HEIGHT),
+    SplitKeyboardPrefs.MODE to PrefValue.Str(Defaults.SPLIT_KEYBOARD),
+    SplitKeyboardPrefs.REPEAT_MIDDLE_KEYS to PrefValue.Bool(Defaults.SPLIT_REPEAT_MIDDLE_KEYS),
 
     // ── Input behavior ───────────────────────────────────────────────
     "vibrate_custom" to PrefValue.Bool(Defaults.VIBRATE_CUSTOM),

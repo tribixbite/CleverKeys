@@ -23,6 +23,7 @@ that differed from `Defaults`.
   Screen)". They show the effective value, so they match the outer sliders until changed. On
   devices without a hinge sensor (`FEATURE_SENSOR_HINGE_ANGLE`) they are visible but disabled,
   with "No foldable screen detected on this device."
+- The keyboard in two halves on the inner screen is its own feature: [split-keyboard.md](./split-keyboard.md).
 - Reset Settings removes the inner keys (they are in `NON_DEFAULTED_KEYS`, never seeded), so they
   go back to following the outer screen. Backup ranges were already registered
   (`SettingsValidation`, 10–100).

@@ -34,6 +34,21 @@ Adjust the overall keyboard height:
 3. Adjust the **Keyboard Height (Portrait)** or **Keyboard Height (Landscape)** slider
 4. Changes apply immediately
 
+## Split Keyboard
+
+On a wide screen (an unfolded phone or a tablet) the keyboard can show in two halves, one for each
+thumb. It works with every layout, and the symbol and number pages are split too.
+
+| Setting | Description |
+|---------|-------------|
+| **Split keyboard** | Where the keyboard splits: **Never**, **Foldable phones** (the default) or **Foldable phones and tablets** |
+| **Repeat middle keys when split** | Keys in the middle (G and V on QWERTY, the colon on symbol pages) appear on both halves, so either thumb reaches them (on by default) |
+
+- The keys keep their usual size and order, so they are where you expect them after unfolding.
+- A folded phone, and a regular phone held sideways, keep the whole keyboard.
+- While the numpad is shown beside the letters (**Input Behavior > Show Numpad**), the keyboard is not split.
+- Swipe typing works across the gap.
+
 ## Margins
 
 ### Bottom Margin
