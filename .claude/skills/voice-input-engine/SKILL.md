@@ -23,3 +23,14 @@ The app now runs the arena ON; never XNNPACK for the voice engine: ORT 1.21's XN
 is ONE process-wide BFC arena (`GetStoredAllocator`), deaf to `setCPUArenaAllocator(false)` and
 never freed, so closing the engine left 274–540 MB in the process. Check leaks with
 `Debug.getNativeHeapAllocatedSize()` after close, not RSS (RSS swings ±50 MB with freed pages).
+
+## Slow session creation on a large graph: ORT's buffer-reuse planner (2027-01-02)
+
+A TinyASR encoder (nearly 10,000 nodes) took 5–14 s to load on a Pixel 8 Pro. ORT's verbose log
+(on Android it goes to logcat, also under Termux Python: `logcat -d -s onnxruntime`) showed one gap
+in `allocation_planner.cc`: `FindReusableTensor` walks a free list per node output, quadratic when
+symbolic shapes never match. Python can switch it off (`SessionOptions.enable_mem_reuse = False`);
+the Java API and the config keys cannot. PARALLEL execution mode with 2 inter-op threads skips it,
+but then the calling thread busy-waits through every run (`StreamExecutionContext::WaitAll`): about
+30 % more process CPU for the same wall time. `plan=reuse` hint of `stt/transducer/` compares the
+two. Figures: spec `docs/specs/voice-input.md`, "ONNX Runtime settings".
